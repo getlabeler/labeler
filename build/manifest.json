@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Labeler",
+  "version": "1.0.0",
+  "description": "A simple tool to help manage multiple environments and accounts for web applications.",
+  "action": {
+    "default_popup": "index.html"
+  },
+  "permissions": []
+}
