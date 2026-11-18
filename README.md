@@ -1,175 +1,228 @@
 # Labeler
 
-**Labeler** is a browser extension that helps you quickly identify which **account, environment, or system** you’re currently using by applying clear visual labels directly on webpages.
+**Labeler** is a Chromium browser extension (Manifest V3) that helps you quickly identify which **account, environment, or system** you are currently using by overlaying clear, configurable visual indicators directly on web pages and tabs.
 
-It overlays configurable UI indicators—such as banners, badges, or borders—based on rule-based detection of site data like domains, paths, cookies, or storage values. This helps prevent costly mistakes like running production actions in the wrong environment.
+It eliminates costly mistakes—such as running dangerous operations in production under the assumption that you are in staging or development—by injecting banners, corner badges, viewport borders, and dynamic tab titles.
 
-Labeler is especially useful for developers, QA engineers, DevOps teams, and anyone who regularly switches between multiple environments or accounts.
+---
+
+## High-Level Architecture
+
+Labeler combines a **deterministic 4-step execution pipeline** with a **100% JSON-driven configuration system** designed for team collaboration and Git/GitHub version control:
+
+```mermaid
+flowchart TD
+    subgraph ExecutionPipeline["1. 4-Step Execution Pipeline"]
+        A["1. Trigger (1:m)<br/>Domain / Wildcard / Regex"] -->|Any Match = True| B["2. Extract (0:m)<br/>URL / Cookies / Web Storage"]
+        A -->|All False| X["Stop / Teardown"]
+        B --> C["3. Transform (0:m)<br/>Lookup / Casing / Format"]
+        C --> D["4. Action (0:m)<br/>Banners, Badges, Borders, Tabs"]
+    end
+
+    subgraph ConfigLayer["2. JSON-Driven Configuration & Team Sync"]
+        JSON["Portable JSON Configs<br/>(Strict Validation)"] <--> Ext["Extension Storage<br/>(chrome.storage.local)"]
+        JSON <--> ImpExp["Import / Export Files"]
+        JSON <--> GitSync["Git / GitHub Team Sync<br/>(Repo Sync, PRs, Versioning)"]
+    end
+```
+
+### The 4-Step Pipeline Flow
+
+Every configuration defines rules structured into 4 stages with distinct cardinalities:
+
+| Stage | Cardinality | Required? | Role |
+|---|---|---|---|
+| **1. Trigger** | **`1:m`** | **Yes** (at least 1) | Evaluates whether the rule applies to the active URL/page. |
+| **2. Extract** | **`0:m`** | Optional | Reads dynamic page data (URL, cookies, storage) into variables. |
+| **3. Transform** | **`0:m`** | Optional | Transforms/maps extracted variables (lookups, casing, fallbacks). |
+| **4. Action** | **`0:m`** | Optional | Applies visible indicators (banners, badges, borders, tab titles). |
+
+> **Why are Actions `0:m`?** In practice, an active configuration without an action produces no visible effect. However, allowing 0 actions makes the system exceptionally flexible during authoring, drafting, testing, and maintenance (e.g. temporarily disabling actions without deleting the rule).
+
+---
+
+#### 1. Trigger (`1:m`, Required)
+The gatekeeper. One or more trigger conditions evaluated against the current page. By default, if **any** trigger matches (`true`), the pipeline proceeds. If all triggers evaluate to `false`, evaluation stops immediately and any active indicators from this rule are cleared:
+* Exact domain or hostname matching (e.g., `app.example.com`)
+* Wildcard matching (e.g., `*.staging.example.com`)
+* Full URL regular expressions (e.g., `^https:\/\/([a-z0-9-]+)\.internal\.net\/.*$`)
+
+#### 2. Extract (`0:m`, Optional)
+Zero or more extractor definitions that extract dynamic values from the browser environment and assign them to user-defined variables (e.g., `$MY_SUBDOMAIN`, `$TENANT_ID`, `$ACCOUNT_ROLE`):
+* **URL Components**: Hostname, pathname segments, query parameters, or regex capture groups.
+* **Web Storage**: Keys or JSON-path queries inside `localStorage` or `sessionStorage`.
+* **Cookies**: Specific cookie names or parsed attributes.
+
+#### 3. Transform (`0:m`, Optional)
+Zero or more transformation rules applied to extracted variables before actions are executed:
+* **Value Mappings / Lookups**: Translate raw technical codes to friendly names (e.g., `"eu-west-1"` &rarr; `"Europe Production"`).
+* **String Transformations**: Uppercase, lowercase, capitalize, trim, or regex replacements.
+* **Fallback Values**: Deterministic defaults if an extracted value is missing or null.
+
+#### 4. Action (`0:m`, Optional)
+Zero or more actions executed using static text or variable interpolation:
+* **Browser Tab Renaming**: Prepend, append, or replace tab titles (e.g., `[PROD] Dashboard`).
+* **Top & Bottom Banners**: Fixed or floating banners with customizable color, text, font, and opacity.
+* **Corner Badges**: Compact visual flags anchored to viewport corners (e.g., `STAGING`).
+* **Colored Page Borders**: Highlight the entire viewport with a distinct perimeter color (e.g., bright red for production).
+* **Shadow DOM Isolation**: Injected DOM elements reside inside an isolated Shadow Root so host page styles do not interfere with labels.
+
+---
+
+## Example Walkthrough
+
+```text
+1. Trigger (1:m):      URL matches regex "^https:\/\/([a-z0-9-]+)\.company\.io\/(.*)$"
+                       OR domain matches "internal-preview.company.io"
+2. Extract (0:m):      Capture regex group 1 -> assigned to variable $REGION
+3. Transform (0:m):    Map $REGION: "eu-west" -> "EUROPE PRODUCTION", "us-east" -> "US PRODUCTION"
+                       Default -> "GLOBAL PRODUCTION"
+4. Action (0:m):
+   - Action 1: Inset 4px red border around viewport
+   - Action 2: Mount top banner "CRITICAL: $REGION" with background #D32F2F
+   - Action 3: Prepend tab title with "[PROD - $REGION] "
+```
+
+### Corresponding JSON Configuration
+
+```json
+{
+  "version": "1.0.0",
+  "labels": [
+    {
+      "id": "prod-region-guard",
+      "name": "Production Region Guard",
+      "isActive": true,
+      "triggers": [
+        {
+          "type": "regex",
+          "pattern": "^https:\\/\\/([a-z0-9-]+)\\.company\\.io\\/.*"
+        },
+        {
+          "type": "domain",
+          "pattern": "internal-preview.company.io"
+        }
+      ],
+      "extractions": [
+        {
+          "targetVariable": "$REGION",
+          "source": "url",
+          "pattern": "^https:\\/\\/([a-z0-9-]+)\\.company\\.io\\/.*",
+          "captureIndex": 1,
+          "defaultValue": "global"
+        }
+      ],
+      "transformations": [
+        {
+          "sourceVariable": "$REGION",
+          "operations": [
+            {
+              "type": "lookup",
+              "map": {
+                "eu-west": "EUROPE PRODUCTION",
+                "us-east": "US PRODUCTION"
+              },
+              "default": "GLOBAL PRODUCTION"
+            }
+          ]
+        }
+      ],
+      "actions": [
+        {
+          "type": "tab_title",
+          "mode": "prefix",
+          "text": "[PROD - $REGION] "
+        },
+        {
+          "type": "page_border",
+          "width": "4px",
+          "color": "#D32F2F"
+        },
+        {
+          "type": "banner",
+          "position": "top",
+          "color": "#D32F2F",
+          "opacity": 1.0,
+          "content": "CRITICAL: $REGION"
+        }
+      ]
+    }
+  ]
+}
+```
+
+---
+
+## JSON-Driven Configuration & Git/GitHub Team Integration
+
+* **100% JSON-Driven**: All configurations—triggers, extractions, transformations, actions, and settings—are fully serialized as portable, declarative JSON.
+* **Draft & Maintenance Flexibility**: With `0:m` extractions, transformations, and actions, users can author rules incrementally, staging triggers first and attaching actions later.
+* **"Labels as Code" via Git / GitHub Integration**:
+  * **Remote Repository Sync**: Teams subscribe browser extensions directly to a GitHub repository or raw URL (e.g. `https://raw.githubusercontent.com/my-org/infra-labels/main/labeler.json`).
+  * **Pull Request Review**: Audit and review rule changes through normal GitHub PR workflows.
+  * **Team-Wide Consistency**: Synchronize environment flags across developers, QA, DevOps, and support.
 
 ---
 
 ## Features
 
-- 🏷 **Visual Environment Labels**  
-  Add banners, badges, borders, or other visual indicators to any webpage.
-
-- ⚙️ **Rule-Based Detection**  
-  Automatically apply labels using configurable rules based on:
-  - Domain / hostname
-  - URL path
-  - Query parameters
-  - Cookies
-  - Local storage
-  - Session storage
-
-- 🎨 **Customizable Visual Indicators**  
-  Configure how labels appear:
-  - Top page banners (ex: `PRODUCTION`)
-  - Corner badges
-  - Page borders
-  - Custom colors and styles  
-  Multiple indicators can be applied simultaneously.
-
-- 🧠 **UI Rule Builder**  
-  Create and manage labeling rules directly inside the extension with an intuitive configuration interface.
-
-- 🔄 **Import / Export Configuration**  
-  Share rules with teammates or store them in version control using JSON configuration files.
-
-- 👥 **Team-Friendly**  
-  Standardize labeling rules across teams to reduce environment confusion.
+- 🏷 **Visual Environment Awareness**: Prevent environment mix-ups across hundreds of accounts and domains.
+- ⚡ **Flexible 4-Step Pipeline**: `Trigger (1:m)` &rarr; `Extract (0:m)` &rarr; `Transform (0:m)` &rarr; `Action (0:m)`.
+- 📄 **JSON-Driven Architecture**: Fully declarative, versionable, and portable configuration format.
+- 🐙 **Git & GitHub Integration**: Sync rules directly from repositories to standardize environment labels across entire engineering teams.
+- 🎨 **Multi-Action Overlays**: Combine banners, badges, borders, and tab renaming simultaneously.
+- 🔒 **Zero Page Interference**: Shadow DOM overlay ensures host website CSS does not corrupt Labeler indicators.
+- 🧠 **Intuitive Popup Builder**: Manage, toggle, search, and edit label rules without writing code.
 
 ---
 
-## Example Use Cases
+## Specifications
 
-### Environment Awareness
+Detailed functional specifications and behavior scenarios in Gherkin syntax are organized hierarchically under [`specs/`](./specs):
 
-Avoid running commands in the wrong environment.
+- [`specs/spec.md`](./specs/spec.md) — Master pipeline architecture, cardinalities, and lifecycle.
+- [`specs/01-trigger/`](./specs/01-trigger/) — Trigger evaluations (`1:m` domain, wildcard, regex).
+- [`specs/02-extract/`](./specs/02-extract/) — Data extractions (`0:m` URL, cookies, storage).
+- [`specs/03-transform/`](./specs/03-transform/) — Transformations (`0:m` lookups, casing, fallbacks).
+- [`specs/04-action/`](./specs/04-action/) — Actions (`0:m` banners, badges, borders, tab titles).
+- [`specs/05-configuration/`](./specs/05-configuration/) — JSON schemas, file import/export, and team Git/GitHub repository synchronization.
 
-| Environment | Visual Label |
+---
+
+## Tech Stack
+
+| Layer | Tooling |
 |---|---|
-| Production | 🔴 Red banner: `PRODUCTION` |
-| Staging | 🟠 Orange banner: `STAGING` |
-| Development | 🟢 Green banner: `DEV` |
+| **Runtime & Package Manager** | Bun |
+| **Framework** | React 19 + TypeScript 5.9 |
+| **Bundler** | Vite 7 |
+| **Platform** | Chromium Browser Extension (Manifest V3) |
+| **Validation** | Zod 4 |
+| **Testing & Specs** | Gherkin syntax BDD specifications |
 
 ---
 
-### Multiple Account Identification
+## Development & Build Commands
 
-Quickly see which account you're using when managing multiple sessions.
+Always use **Bun**:
 
-Examples:
+```bash
+# Install dependencies
+bun install
 
-- `ADMIN ACCOUNT`
-- `CUSTOMER TENANT`
-- `INTERNAL SUPPORT USER`
+# Run Vite dev server (UI popup preview)
+bun run dev
 
----
+# Build extension for Chrome/Chromium (outputs to build/)
+bun run build
 
-### System or Region Indicators
-
-Highlight different systems or deployments:
-
-- `US-EAST`
-- `EU-CLUSTER`
-- `SANDBOX`
-
----
-
-## Example Rule Logic
-
-Labeler rules can match against multiple signals.
-
-Example:
-
-```
-IF
-hostname = "app.company.com"
-AND cookie.account_type = "admin"
-
-THEN
-show banner "ADMIN"
-color = purple
+# Watch mode for extension building during active development
+bun run build:watch
 ```
 
-Another example:
-```
-IF
-hostname = "prod.company.com"
+### Loading Extension in Chrome / Chromium
 
-THEN
-show banner "PRODUCTION"
-color = red
-add page border 
-```
-
-
----
-
-## Configuration Sharing
-
-Labeler supports exporting rules as JSON so they can be:
-
-- shared with teammates
-- committed to Git repositories
-- versioned across teams
-- imported into other browsers
-
-
----
-
-## Installation
-
-Install Labeler from the Chrome Web Store.
-
-1. Open the Chrome Web Store
-2. Search for **Labeler**
-3. Click **Add to Chrome**
-4. Open the extension and start creating rules
-
-*(Web Store link coming soon)*
-
----
-
-## Why Labeler?
-
-When working across multiple environments and accounts, it’s easy to lose track of where you are.
-
-Labeler adds **immediate visual context** to every page so you always know:
-
-- which environment you’re in
-- which account you're using
-- which system you're operating on
-
-Reducing mistakes and improving workflow safety.
-
----
-
-## Roadmap Ideas
-
-- Rule priority ordering
-- Workspace/team configuration sync
-- Tab title labeling
-- Environment presets
-- Rule testing / preview mode
-
----
-
-# Tech Stack
-
-- **Frontend**: React 19 with TypeScript
-- **Build Tool**: Vite
-- **Package Manager**: Bun
-- **Linter**: ESLint
-- **Extension Type**: Chrome/Chromium Extension (Manifest V3)
-- **Compiler**: TypeScript 5.9
-
-# Get Started
-
-## To Run
-`bun run dev`
-
-## To Build 
-`bun run build`
-
+1. Run `bun run build`.
+2. Navigate to `chrome://extensions` in Chromium/Chrome.
+3. Enable **Developer mode** (toggle in upper right).
+4. Click **Load unpacked** and select the [`build/`](./build) directory.
