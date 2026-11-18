@@ -28,7 +28,7 @@ flowchart TD
 
 ### The 4-Step Pipeline Flow
 
-Every configuration defines rules structured into 4 stages with distinct cardinalities:
+Each configuration defines a mandatory user-provided name (`name: string`) and rules structured into 4 stages with distinct cardinalities:
 
 | Stage | Cardinality | Required? | Role |
 |---|---|---|---|
@@ -85,10 +85,12 @@ Zero or more actions executed using static text or variable interpolation:
 
 ### Corresponding JSON Configuration
 
+Every configuration contains a mandatory user-provided `name` along with its triggers, extractions, transformations, and actions:
+
 ```json
 {
   "version": "1.0.0",
-  "labels": [
+  "configurations": [
     {
       "id": "prod-region-guard",
       "name": "Production Region Guard",

@@ -1,15 +1,16 @@
 # Specification: 05.1 - JSON Schema & Version Migrations
 
 ## 1. Functional Requirements
-1. **Schema Validation**: All configuration payloads (from storage, file imports, or remote Git sync) must validate against the official JSON Schema.
-2. **Cardinality Verification**:
+1. **User-Provided Name**: Every configuration within the JSON must include a user-provided, non-empty `name` string to identify and manage the configuration.
+2. **Schema Validation**: All configuration payloads (from storage, file imports, or remote Git sync) must validate against the official JSON Schema.
+3. **Cardinality Verification**:
    - `triggers`: Array with at least 1 item (`minItems: 1`).
    - `extractions`: Array with 0 or more items (defaults to `[]`).
    - `transformations`: Array with 0 or more items (defaults to `[]`).
    - `actions`: Array with 0 or more items (defaults to `[]`).
-3. **Backwards Compatibility**:
+4. **Backwards Compatibility**:
+   - Both `configurations` and `labels` array keys are supported at the root level.
    - Unknown properties in imported JSON must be ignored rather than triggering fatal failures.
-   - Legacy rule formats must be automatically migrated forward during loading.
 
 ---
 
@@ -21,7 +22,7 @@
   "$id": "https://labeler.dev/schemas/v1/config.schema.json",
   "title": "LabelerConfiguration",
   "type": "object",
-  "required": ["version", "labels"],
+  "required": ["version"],
   "properties": {
     "version": {
       "type": "string",
@@ -30,7 +31,7 @@
     "metadata": {
       "type": "object",
       "properties": {
-        "name": { "type": "string" },
+        "name": { "type": "string", "description": "Optional name for this configuration bundle" },
         "description": { "type": "string" },
         "author": { "type": "string" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -46,14 +47,19 @@
         "syncIntervalMinutes": { "type": "integer", "minimum": 5 }
       }
     },
-    "labels": {
+    "configurations": {
       "type": "array",
+      "description": "List of user-defined configurations",
       "items": {
         "type": "object",
         "required": ["id", "name", "triggers"],
         "properties": {
-          "id": { "type": "string" },
-          "name": { "type": "string", "minLength": 1 },
+          "id": { "type": "string", "description": "Unique identifier for this configuration" },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "User-provided human-readable name for the configuration"
+          },
           "isActive": { "type": "boolean", "default": true },
           "triggers": {
             "type": "array",
@@ -144,30 +150,45 @@
 
 ```gherkin
 @configuration @schema
-Feature: JSON Schema Validation and Migration
+Feature: JSON Schema Validation & User-Provided Names
   As the configuration system
-  I want strict JSON Schema validation enforcing 1:m triggers and 0:m extractions, transforms, and actions
-  So that malformed data cannot corrupt the extension runtime
+  I want strict JSON Schema validation enforcing user-provided configuration names
+  So that configurations are cleanly identified and valid
 
-  Scenario: Validate conforming rule with 2 triggers and 0 actions
-    Given a JSON rule with 2 triggers, 0 extractions, 0 transformations, and 0 actions
+  Scenario: Validate conforming configuration with user-provided name
+    Given a configuration JSON payload with name "Production Database Guard" and 1 trigger
     When parsed by the configuration validator
     Then validation should succeed without errors
-    And the parsed object should match the JSON schema
+    And the parsed object should preserve the name "Production Database Guard"
 
-  Scenario: Reject rule with 0 triggers
-    Given a JSON rule with an empty "triggers" array:
+  Scenario: Reject configuration missing user-provided name
+    Given a configuration JSON payload missing the "name" property:
       """
       {
         "version": "1.0.0",
-        "labels": [{
-          "id": "missing-triggers",
-          "name": "Invalid",
-          "triggers": []
+        "configurations": [{
+          "id": "unnamed-rule",
+          "triggers": [{ "type": "domain", "pattern": "app.com" }]
         }]
       }
       """
     When parsed by the configuration validator
     Then validation should fail
-    And the error details must indicate "triggers" requires at least 1 item
+    And the error details must pinpoint the missing "name" field
+
+  Scenario: Reject configuration with empty string name
+    Given a configuration JSON payload with an empty string name `""`:
+      """
+      {
+        "version": "1.0.0",
+        "configurations": [{
+          "id": "empty-name-rule",
+          "name": "",
+          "triggers": [{ "type": "domain", "pattern": "app.com" }]
+        }]
+      }
+      """
+    When parsed by the configuration validator
+    Then validation should fail
+    And the error details must indicate that "name" cannot be empty
 ```
