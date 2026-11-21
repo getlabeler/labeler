@@ -1,0 +1,62 @@
+import { Meta } from '@storybook/blocks';
+
+<Meta title="Docs/Visual Rule Tree Engine" />
+
+# Visual Rule Tree Engine Guide
+
+The Rule Tree Engine provides users with an intuitive, transparent interface to compose boolean logic with nested groupings, automatic parentheses management, and live evaluation audits.
+
+---
+
+### Key Concepts
+
+#### 1. Automatic Parentheses Management
+Users never have to type or match raw parentheses `(` or `)`. Instead:
+* Each **Group** represents a balanced pair of parentheses: `( Condition A [OP] Condition B )`.
+* Nested groups naturally represent inner parentheses: `( A AND ( B OR C ) )`.
+* Inverting a group with `[NOT]` cleanly inverts the entire parenthesized expression: `NOT ( B OR C )`.
+
+---
+
+### Depth-Coded Visual Hierarchy
+
+To prevent visual clutter when building complex formulas, groups use depth-coded left borders and indentation:
+
+| Depth Level | Role | Border Cue | Indentation | Max Depth Limit |
+| :--- | :--- | :--- | :--- | :--- |
+| **Depth 0** | **Root Group** | `4px solid #059669` (Emerald) | `0px` | Can add child groups |
+| **Depth 1** | **Nested Group** | `4px solid #8b5cf6` (Purple) | `10px` | Can add child groups |
+| **Depth 2** | **Max Sub-Group** | `4px solid #2563eb` (Blue) | `18px` | **Sub-group addition disabled** |
+
+> [!NOTE]
+> The engine restricts visual nesting to Depth 2 (3 levels total) to guarantee that rule trees fit cleanly inside the 420px Chrome sidepanel without horizontal scrollbars.
+
+---
+
+### Boolean Operators
+
+1. **`AND` (Conjunction)**:
+   * Returns `TRUE` if **all** conditions and sub-groups evaluate to `TRUE`.
+   * Color token: `--green-text` (`#065f46`).
+
+2. **`OR` (Disjunction)**:
+   * Returns `TRUE` if **at least one** condition or sub-group evaluates to `TRUE`.
+   * Color token: `--purple-color` (`#8b5cf6`).
+
+3. **`XOR` (Exclusive Disjunction)**:
+   * Returns `TRUE` if **an odd number** (or strictly one in binary comparisons) of conditions evaluates to `TRUE`.
+   * Color token: `--indigo-color` (`#6366f1`).
+
+4. **`[NOT]` (Inversion)**:
+   * Can be toggled at the **condition row level** or the **group level**.
+   * Active state: High-voltage electric orange fill (`var(--orange-accent)`).
+
+---
+
+### Live Evaluation Status Badges
+
+In both the Rule Builder and the Details View, each condition and group displays a real-time evaluation chip based on current `$VARS`:
+* `✅ TRUE` (`.ast-eval-badge.is-true`): Condition or group satisfied.
+* `⛔ FALSE` (`.ast-eval-badge.is-false`): Condition or group failed.
+
+This guarantees complete transparency so users can debug why a banner is or is not rendering on any given page.

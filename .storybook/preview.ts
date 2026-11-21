@@ -1,4 +1,5 @@
 import type { Preview } from '@storybook/react';
+import React from 'react';
 import '../src/index.css';
 
 // Polyfill/Mock Chrome extension APIs in Storybook when running outside an extension runtime
@@ -53,6 +54,14 @@ if (typeof window !== 'undefined') {
           removeListener: () => {},
         },
       },
+      tabs: {
+        query: (_queryInfo: any, callback?: (tabs: any[]) => void) => {
+          const currentUrl = anyWindow.__MOCK_TAB_URL__ || 'https://prod-us-east-cluster.internal.k8s.io/dashboard';
+          const tabs = [{ id: 101, url: currentUrl, title: 'Kubernetes Production Cluster' }];
+          if (callback) callback(tabs);
+          return Promise.resolve(tabs);
+        },
+      },
       runtime: {
         sendMessage: (_msg: any, callback?: any) => {
           if (callback) callback({ success: true });
@@ -92,6 +101,72 @@ const customViewports = {
 };
 
 const preview: Preview = {
+  globalTypes: {
+    theme: {
+      name: 'Theme',
+      description: 'Global 60-30-10 Light/Dark theme toggle',
+      defaultValue: 'light',
+      toolbar: {
+        icon: 'mirror',
+        items: [
+          { value: 'light', title: '☀️ Light Mode' },
+          { value: 'dark', title: '🌙 Dark Mode' },
+        ],
+        showName: true,
+        dynamicTitle: true,
+      },
+    },
+    simulatedTabUrl: {
+      name: 'Active Tab URL',
+      description: 'Simulate Chrome browser tab URL for live rule evaluation',
+      defaultValue: 'https://prod-us-east-cluster.internal.k8s.io/dashboard',
+      toolbar: {
+        icon: 'browser',
+        items: [
+          {
+            value: 'https://prod-us-east-cluster.internal.k8s.io/dashboard',
+            title: '☸️ Prod K8s Cluster (Matches #1 Winning)',
+          },
+          {
+            value: 'https://staging-api.internal.net/cluster/stage-2',
+            title: '🧪 Staging Cluster (Matches #2)',
+          },
+          {
+            value: 'https://github.com/my-org/labeler',
+            title: '🐙 GitHub (No Match / Unmatched)',
+          },
+        ],
+        showName: true,
+      },
+    },
+  },
+  decorators: [
+    (Story, context) => {
+      const theme = context.globals.theme || 'light';
+      const tabUrl = context.globals.simulatedTabUrl || 'https://prod-us-east-cluster.internal.k8s.io/dashboard';
+
+      if (typeof window !== 'undefined') {
+        const anyWindow = window as any;
+        anyWindow.__MOCK_TAB_URL__ = tabUrl;
+        document.documentElement.setAttribute('data-theme', theme);
+      }
+
+      return React.createElement(
+        'div',
+        {
+          'data-theme': theme,
+          style: {
+            minHeight: '100%',
+            backgroundColor: 'var(--bg-root)',
+            color: 'var(--text-main)',
+            fontFamily: 'var(--font-sans)',
+            boxSizing: 'border-box',
+          },
+        },
+        React.createElement(Story)
+      );
+    },
+  ],
   parameters: {
     controls: {
       matchers: {

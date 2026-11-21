@@ -1,0 +1,86 @@
+import { Meta } from '@storybook/blocks';
+
+<Meta title="Docs/Pipeline Architecture" />
+
+# 4-Stage Labeler Pipeline Architecture
+
+The Labeler browser extension processes URL triggers and applies visual cues through a deterministic 4-stage pipeline.
+
+---
+
+### Pipeline Dataflow
+
+```
+   ┌─────────────────────────────────────────────────────────┐
+   │                  1. TRIGGER STAGE                       │
+   │  URL Pattern Match: Prefix, Exact, Regex, or Wildcard   │
+   └───────────────────────────┬─────────────────────────────┘
+                               │ (Evaluates TRUE)
+                               ▼
+   ┌─────────────────────────────────────────────────────────┐
+   │                 2. EXTRACTIONS STAGE                    │
+   │  Extract URL components (Domain, Path, Query, Hash)     │
+   │  into interpolation variables: $ENV, $CLUSTER, etc.     │
+   └───────────────────────────┬─────────────────────────────┘
+                               │
+                               ▼
+   ┌─────────────────────────────────────────────────────────┐
+   │                3. TRANSFORMATIONS STAGE                 │
+   │  Transform variables: Uppercase, Split-Take, JS script  │
+   │  Yields refined variables: $ENV_UPPER, $CLUSTER_CLEAN   │
+   └───────────────────────────┬─────────────────────────────┘
+                               │
+                               ▼
+   ┌─────────────────────────────────────────────────────────┐
+   │             4. ACTIONS & RULE TREE STAGE                │
+   │  Visual Actions: Top/Bottom Banner, Border, Ribbon      │
+   │  Conditional Guard: Visual AST Rule Tree (AND/OR/XOR)   │
+   └─────────────────────────────────────────────────────────┘
+```
+
+---
+
+### Pipeline Stages Breakdown
+
+#### Stage 1: Trigger
+* Defines **when** a configuration activates based on the active tab's URL.
+* Supported match types:
+  * `prefix`: Matches start of the URL (e.g. `https://prod-cluster.internal.k8s.io`).
+  * `exact`: Strict equality match against full URL.
+  * `regex`: Regular expression with capturing groups.
+  * `wildcard`: Glob syntax (e.g. `*://*.internal.net/*`).
+
+#### Stage 2: Extractions
+* Parses structured tokens out of the URL into named variables (`$VAR_NAME`).
+* Sources:
+  * **Domain**: Subdomain levels (Full domain, Subdomain 1, Subdomain 2, etc.).
+  * **Path**: Slash-separated path segments (Index 0, Index 1, Index 2).
+  * **Query**: Named query parameter values (`?tenant=acme` $\rightarrow$ `$TENANT = "acme"`).
+  * **Hash**: URL fragment identifiers.
+* Supports **fallback values** if a query parameter or segment is absent.
+
+#### Stage 3: Transformations
+* Refines extracted variables before they are injected into templates or evaluated by predicates.
+* Operations:
+  * `to-upper` / `to-lower`: Normalizes casing.
+  * `trim`: Strips leading and trailing whitespace.
+  * `split-take`: Splits on a delimiter and takes $N$ tokens from the left or right.
+  * `custom-js`: Secure sandboxed expression execution.
+
+#### Stage 4: Actions & Rule Tree Predicates
+* Injects visual modifications into the page:
+  * **Top / Bottom Banner**: Injected overlay bar with custom color, opacity, and `$VAR` text template.
+  * **Outline Border**: Full-page perimeter border with configurable thickness and color.
+  * **Corner Ribbon**: Diagonal badge in Top-Left, Top-Right, Bottom-Left, or Bottom-Right.
+  * **Tab Title**: Dynamic browser tab title prefix, suffix, or complete override.
+* **Execution Guard**:
+  * `Always Run`: Action runs unconditionally whenever the Trigger matches.
+  * `Rule Tree (Conditional)`: Evaluates a boolean AST tree. The action runs only if the predicate tree evaluates to `TRUE`.
+
+---
+
+### Precedence & First-Match-Wins
+
+Configurations execute in strict top-down order defined in the **Manage Configurations** screen:
+1. When multiple configurations match the current URL, **only the highest-priority (#1) configuration applies its actions**.
+2. Matching configurations lower in the list are marked as **`⚠️ SHADOWED`** to provide immediate transparency to users about why lower rules are not firing.
