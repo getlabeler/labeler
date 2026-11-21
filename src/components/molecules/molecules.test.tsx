@@ -1,0 +1,330 @@
+import { describe, it, expect, mock } from 'bun:test';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { SearchInput } from './SearchInput';
+import { ExtractionRow } from './ExtractionRow';
+import type { ExtractionData } from './ExtractionRow';
+import { TransformationRow } from './TransformationRow';
+import type { TransformationData } from './TransformationRow';
+import { RuleTreeConditionRow } from './RuleTreeConditionRow';
+import type { ConditionData } from './RuleTreeConditionRow';
+import { SidepanelHeader } from './SidepanelHeader';
+
+describe('Molecules', () => {
+  describe('SearchInput', () => {
+    it('renders with search icon by default (List view)', () => {
+      const onChange = mock();
+      const html = renderToStaticMarkup(
+        <SearchInput value="" onChange={onChange} placeholder="Search rules..." />
+      );
+      expect(html).toContain('search-icon');
+      expect(html).toContain('🔍');
+      expect(html).toContain('with-icon');
+      expect(html).toContain('placeholder="Search rules..."');
+    });
+
+    it('renders without search icon when showIcon=false (Manage view)', () => {
+      const onChange = mock();
+      const html = renderToStaticMarkup(
+        <SearchInput value="" onChange={onChange} showIcon={false} />
+      );
+      expect(html).not.toContain('search-icon');
+      expect(html).not.toContain('🔍');
+      expect(html).not.toContain('with-icon');
+    });
+
+    it('displays clear button when value is non-empty', () => {
+      const onChange = mock();
+      const html = renderToStaticMarkup(
+        <SearchInput value="test-filter" onChange={onChange} />
+      );
+      expect(html).toContain('search-clear-btn');
+      expect(html).toContain('✕');
+    });
+
+    it('triggers onClear callback when clear button is clicked', () => {
+      const onChange = mock();
+      const onClear = mock();
+      const rendered = SearchInput({
+        value: 'active-value',
+        onChange,
+        onClear,
+      }) as React.ReactElement<any>;
+      // Find the clear button among children of the wrap div
+      const children = React.Children.toArray(rendered.props.children);
+      const clearBtn = children.find(
+        (child: any) => child?.props?.['data-testid'] === 'search-input-clear'
+      ) as any;
+      expect(clearBtn).toBeDefined();
+      clearBtn.props.onClick();
+      expect(onClear).toHaveBeenCalled();
+    });
+  });
+
+  describe('ExtractionRow', () => {
+    const baseData: ExtractionData = {
+      source: 'domain',
+      subdomainLevel: 'subdomain1',
+      targetVariable: '$ENV',
+      defaultValue: 'production',
+    };
+
+    it('renders domain source with domain level options', () => {
+      const onChange = mock();
+      const onRemove = mock();
+      const html = renderToStaticMarkup(
+        <ExtractionRow index={0} data={baseData} onChange={onChange} onRemove={onRemove} />
+      );
+      expect(html).toContain('Extraction #1');
+      expect(html).toContain('Full Domain');
+      expect(html).toContain('Subdomain 1');
+      expect(html).toContain('value="$ENV"');
+      expect(html).toContain('value="production"');
+    });
+
+    it('renders path source with path segment options', () => {
+      const onChange = mock();
+      const onRemove = mock();
+      const pathData: ExtractionData = {
+        source: 'path',
+        pathSegment: 2,
+        targetVariable: '$CLUSTER',
+      };
+      const html = renderToStaticMarkup(
+        <ExtractionRow index={1} data={pathData} onChange={onChange} onRemove={onRemove} />
+      );
+      expect(html).toContain('Path Segment');
+      expect(html).toContain('2 (Segment 2)');
+    });
+
+    it('renders query source with queryKey input', () => {
+      const onChange = mock();
+      const onRemove = mock();
+      const queryData: ExtractionData = {
+        source: 'query',
+        queryKey: 'tenant_id',
+        targetVariable: '$TENANT',
+      };
+      const html = renderToStaticMarkup(
+        <ExtractionRow index={2} data={queryData} onChange={onChange} onRemove={onRemove} />
+      );
+      expect(html).toContain('Query Param Key');
+      expect(html).toContain('value="tenant_id"');
+    });
+
+    it('renders hash source with hashKey input', () => {
+      const onChange = mock();
+      const onRemove = mock();
+      const hashData: ExtractionData = {
+        source: 'hash',
+        hashKey: 'section',
+        targetVariable: '$HASH_VAR',
+      };
+      const html = renderToStaticMarkup(
+        <ExtractionRow index={3} data={hashData} onChange={onChange} onRemove={onRemove} />
+      );
+      expect(html).toContain('Hash Key / Fragment');
+      expect(html).toContain('value="section"');
+    });
+
+    it('renders validation error state with is-invalid and form-error-msg', () => {
+      const onChange = mock();
+      const onRemove = mock();
+      const html = renderToStaticMarkup(
+        <ExtractionRow
+          index={0}
+          data={baseData}
+          onChange={onChange}
+          onRemove={onRemove}
+          error="Assign Variable cannot be blank."
+        />
+      );
+      expect(html).toContain('is-invalid');
+      expect(html).toContain('has-error');
+      expect(html).toContain('form-error-msg');
+      expect(html).toContain('Assign Variable cannot be blank.');
+    });
+
+    it('triggers onRemove when remove button is clicked', () => {
+      const onChange = mock();
+      const onRemove = mock();
+      const rendered = ExtractionRow({
+        index: 0,
+        data: baseData,
+        onChange,
+        onRemove,
+      }) as React.ReactElement<any>;
+      const header = rendered.props.children[0];
+      const removeBtn = header.props.children[1];
+      removeBtn.props.onClick();
+      expect(onRemove).toHaveBeenCalled();
+    });
+  });
+
+  describe('TransformationRow', () => {
+    const baseTrans: TransformationData = {
+      sourceVariable: '$ENV',
+      targetVariable: '$ENV_UPPER',
+      operation: 'to-upper',
+    };
+
+    it('renders to-upper operation', () => {
+      const onChange = mock();
+      const onRemove = mock();
+      const html = renderToStaticMarkup(
+        <TransformationRow index={0} data={baseTrans} onChange={onChange} onRemove={onRemove} />
+      );
+      expect(html).toContain('Transformation #1');
+      expect(html).toContain('to-upper (Uppercase)');
+      expect(html).toContain('value="$ENV"');
+      expect(html).toContain('value="$ENV_UPPER"');
+    });
+
+    it('renders split-take operation with delimiter, side, and count inputs', () => {
+      const onChange = mock();
+      const onRemove = mock();
+      const splitData: TransformationData = {
+        sourceVariable: '$CLUSTER',
+        operation: 'split-take',
+        splitDelimiter: '/',
+        splitSide: 'right',
+        splitTake: 2,
+      };
+      const html = renderToStaticMarkup(
+        <TransformationRow index={1} data={splitData} onChange={onChange} onRemove={onRemove} />
+      );
+      expect(html).toContain('Delimiter');
+      expect(html).toContain('value="/"');
+      expect(html).toContain('Side');
+      expect(html).toContain('Take Count');
+      expect(html).toContain('value="2"');
+    });
+
+    it('renders custom-js operation with snippet input', () => {
+      const onChange = mock();
+      const onRemove = mock();
+      const jsData: TransformationData = {
+        sourceVariable: '$ROLE',
+        operation: 'custom-js',
+        customJs: 'return value.toUpperCase();',
+      };
+      const html = renderToStaticMarkup(
+        <TransformationRow index={2} data={jsData} onChange={onChange} onRemove={onRemove} />
+      );
+      expect(html).toContain('Custom JS Snippet');
+      expect(html).toContain('value="return value.toUpperCase();"');
+    });
+
+    it('renders validation error state', () => {
+      const onChange = mock();
+      const onRemove = mock();
+      const html = renderToStaticMarkup(
+        <TransformationRow
+          index={0}
+          data={baseTrans}
+          onChange={onChange}
+          onRemove={onRemove}
+          error="Input variable cannot be blank."
+        />
+      );
+      expect(html).toContain('is-invalid');
+      expect(html).toContain('has-error');
+      expect(html).toContain('Input variable cannot be blank.');
+    });
+  });
+
+  describe('RuleTreeConditionRow', () => {
+    const baseCond: ConditionData = {
+      variable: '$ROLE',
+      operator: '==',
+      value: 'admin',
+      isNot: false,
+    };
+
+    it('renders condition row components correctly', () => {
+      const onChange = mock();
+      const onRemove = mock();
+      const html = renderToStaticMarkup(
+        <RuleTreeConditionRow
+          condition={baseCond}
+          availableVariables={['$ROLE', '$ENV']}
+          onChange={onChange}
+          onRemove={onRemove}
+        />
+      );
+      expect(html).toContain('tree-cond-row');
+      expect(html).toContain('$ROLE');
+      expect(html).toContain('==');
+      expect(html).toContain('value="admin"');
+      expect(html).toContain('btn-not-toggle');
+      expect(html).toContain('btn-tree-remove');
+    });
+
+    it('renders active NOT toggle when isNot is true', () => {
+      const onChange = mock();
+      const onRemove = mock();
+      const html = renderToStaticMarkup(
+        <RuleTreeConditionRow
+          condition={{ ...baseCond, isNot: true }}
+          onChange={onChange}
+          onRemove={onRemove}
+        />
+      );
+      expect(html).toContain('btn-not-toggle active');
+    });
+
+    it('renders validation error message when error is provided', () => {
+      const onChange = mock();
+      const onRemove = mock();
+      const html = renderToStaticMarkup(
+        <RuleTreeConditionRow
+          condition={baseCond}
+          onChange={onChange}
+          onRemove={onRemove}
+          error="Comparison value cannot be empty."
+        />
+      );
+      expect(html).toContain('tree-cond-error');
+      expect(html).toContain('Comparison value cannot be empty.');
+    });
+
+    it('triggers onRemove when remove button is clicked', () => {
+      const onChange = mock();
+      const onRemove = mock();
+      const rendered = RuleTreeConditionRow({
+        condition: baseCond,
+        onChange,
+        onRemove,
+      }) as React.ReactElement<any>;
+      const row = rendered.props.children[0];
+      const removeBtn = row.props.children[4];
+      removeBtn.props.onClick();
+      expect(onRemove).toHaveBeenCalled();
+    });
+  });
+
+  describe('SidepanelHeader', () => {
+    it('renders title, manage button, and add button correctly', () => {
+      const onManage = mock();
+      const onAdd = mock();
+      const html = renderToStaticMarkup(
+        <SidepanelHeader
+          title="Labeler"
+          onManageClick={onManage}
+          onAddClick={onAdd}
+        />
+      );
+      expect(html).toContain('panel-header');
+      expect(html).toContain('Labeler');
+      expect(html).toContain('⚙ Manage');
+      expect(html).toContain('+ Add');
+    });
+
+    it('renders version badge when badge prop is provided', () => {
+      const html = renderToStaticMarkup(
+        <SidepanelHeader title="Labeler" badge="v2.4" />
+      );
+      expect(html).toContain('v2.4');
+    });
+  });
+});

@@ -1,0 +1,209 @@
+import React from 'react';
+
+export type ExtractionSource = 'domain' | 'path' | 'query' | 'hash';
+
+export interface ExtractionData {
+  id?: string;
+  source: ExtractionSource;
+  subdomainLevel?: string;
+  pathSegment?: number;
+  queryKey?: string;
+  hashKey?: string;
+  targetVariable: string;
+  defaultValue?: string;
+}
+
+export interface ExtractionRowProps {
+  index: number;
+  data: ExtractionData;
+  onChange: (updated: ExtractionData) => void;
+  onRemove: () => void;
+  error?: string;
+  disabled?: boolean;
+  className?: string;
+  testId?: string;
+}
+
+export const ExtractionRow: React.FC<ExtractionRowProps> = ({
+  index,
+  data,
+  onChange,
+  onRemove,
+  error,
+  disabled = false,
+  className = '',
+  testId = 'extraction-row',
+}) => {
+  const handleFieldChange = <K extends keyof ExtractionData>(key: K, val: ExtractionData[K]) => {
+    onChange({
+      ...data,
+      [key]: val,
+    });
+  };
+
+  const handleSourceChange = (newSource: ExtractionSource) => {
+    onChange({
+      ...data,
+      source: newSource,
+    });
+  };
+
+  return (
+    <div
+      className={`repeater-subcard ${error ? 'has-error' : ''} ${className}`.trim()}
+      data-testid={`${testId}-${index}`}
+    >
+      <div className="repeater-subcard-header">
+        <span>Extraction #{index + 1}</span>
+        <button
+          type="button"
+          className="btn-remove-subitem"
+          onClick={onRemove}
+          disabled={disabled}
+          data-testid={`${testId}-remove-${index}`}
+          aria-label={`Remove extraction ${index + 1}`}
+        >
+          Remove
+        </button>
+      </div>
+
+      <div className="grid-2">
+        <div className="form-group-block">
+          <label className="form-label-title" htmlFor={`ext-source-${index}`}>
+            Source
+          </label>
+          <select
+            id={`ext-source-${index}`}
+            className="form-text-input"
+            value={data.source}
+            onChange={(e) => handleSourceChange(e.target.value as ExtractionSource)}
+            disabled={disabled}
+            data-testid={`${testId}-source-${index}`}
+          >
+            <option value="domain">Domain</option>
+            <option value="path">Path</option>
+            <option value="query">Query Parameter</option>
+            <option value="hash">URL Hash</option>
+          </select>
+        </div>
+
+        {data.source === 'domain' && (
+          <div className="form-group-block">
+            <label className="form-label-title" htmlFor={`ext-subdomain-${index}`}>
+              Domain Level
+            </label>
+            <select
+              id={`ext-subdomain-${index}`}
+              className="form-text-input"
+              value={data.subdomainLevel || 'domain'}
+              onChange={(e) => handleFieldChange('subdomainLevel', e.target.value)}
+              disabled={disabled}
+              data-testid={`${testId}-subdomain-${index}`}
+            >
+              <option value="domain">Full Domain</option>
+              <option value="subdomain1">Subdomain 1</option>
+              <option value="subdomain2">Subdomain 2</option>
+              <option value="subdomain_n">Subdomain N</option>
+            </select>
+          </div>
+        )}
+
+        {data.source === 'path' && (
+          <div className="form-group-block">
+            <label className="form-label-title" htmlFor={`ext-path-${index}`}>
+              Path Segment
+            </label>
+            <select
+              id={`ext-path-${index}`}
+              className="form-text-input"
+              value={data.pathSegment !== undefined ? data.pathSegment : 0}
+              onChange={(e) => handleFieldChange('pathSegment', parseInt(e.target.value, 10))}
+              disabled={disabled}
+              data-testid={`${testId}-path-${index}`}
+            >
+              <option value="0">0 (Full Path)</option>
+              <option value="1">1 (Segment 1)</option>
+              <option value="2">2 (Segment 2)</option>
+              <option value="3">3 (Segment 3)</option>
+            </select>
+          </div>
+        )}
+
+        {data.source === 'query' && (
+          <div className="form-group-block">
+            <label className="form-label-title" htmlFor={`ext-query-${index}`}>
+              Query Param Key
+            </label>
+            <input
+              id={`ext-query-${index}`}
+              type="text"
+              className="form-text-input form-text-input-mono"
+              placeholder="e.g. tenant"
+              value={data.queryKey || ''}
+              onChange={(e) => handleFieldChange('queryKey', e.target.value)}
+              disabled={disabled}
+              data-testid={`${testId}-queryKey-${index}`}
+            />
+          </div>
+        )}
+
+        {data.source === 'hash' && (
+          <div className="form-group-block">
+            <label className="form-label-title" htmlFor={`ext-hash-${index}`}>
+              Hash Key / Fragment
+            </label>
+            <input
+              id={`ext-hash-${index}`}
+              type="text"
+              className="form-text-input form-text-input-mono"
+              placeholder="e.g. section"
+              value={data.hashKey || ''}
+              onChange={(e) => handleFieldChange('hashKey', e.target.value)}
+              disabled={disabled}
+              data-testid={`${testId}-hashKey-${index}`}
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="grid-2">
+        <div className="form-group-block">
+          <label className="form-label-title" htmlFor={`ext-target-${index}`}>
+            Assign Variable
+          </label>
+          <input
+            id={`ext-target-${index}`}
+            type="text"
+            className={`form-text-input form-text-input-mono ${error ? 'is-invalid' : ''}`.trim()}
+            placeholder="$VAR"
+            value={data.targetVariable}
+            onChange={(e) => handleFieldChange('targetVariable', e.target.value)}
+            disabled={disabled}
+            data-testid={`${testId}-targetVariable-${index}`}
+          />
+          {error && (
+            <span className="form-error-msg" data-testid={`${testId}-error-${index}`}>
+              {error}
+            </span>
+          )}
+        </div>
+
+        <div className="form-group-block">
+          <label className="form-label-title" htmlFor={`ext-default-${index}`}>
+            Fallback Value
+          </label>
+          <input
+            id={`ext-default-${index}`}
+            type="text"
+            className="form-text-input"
+            placeholder="default"
+            value={data.defaultValue || ''}
+            onChange={(e) => handleFieldChange('defaultValue', e.target.value)}
+            disabled={disabled}
+            data-testid={`${testId}-defaultValue-${index}`}
+          />
+        </div>
+      </div>
+    </div>
+  );
+};
