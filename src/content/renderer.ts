@@ -1,0 +1,114 @@
+import overlayStyles from "./overlay.css?inline";
+import type { ResolvedBanner } from "../engine/evaluator";
+
+const CONTAINER_ID = "__labeler_indicator_host__";
+
+/**
+ * Manages the singleton Shadow DOM host and rendering of visual indicators.
+ */
+export class IndicatorRenderer {
+  private host: HTMLElement | null = null;
+  private shadow: ShadowRoot | null = null;
+
+  constructor() {
+    this.ensureHost();
+  }
+
+  private ensureHost(): ShadowRoot {
+    if (this.shadow && this.host && document.contains(this.host)) {
+      return this.shadow;
+    }
+
+    const existing = document.getElementById(CONTAINER_ID);
+    if (existing) {
+      existing.remove();
+    }
+
+    this.host = document.createElement("div");
+    this.host.id = CONTAINER_ID;
+    this.host.setAttribute("data-testid", "labeler-indicator-root");
+    this.host.style.position = "fixed";
+    this.host.style.top = "0";
+    this.host.style.left = "0";
+    this.host.style.width = "100%";
+    this.host.style.height = "100%";
+    this.host.style.pointerEvents = "none";
+    this.host.style.zIndex = "2147483647";
+
+    this.shadow = this.host.attachShadow({ mode: "open" });
+
+    // Inject isolated CSS inside the Shadow Root
+    const styleEl = document.createElement("style");
+    styleEl.textContent = overlayStyles;
+    this.shadow.appendChild(styleEl);
+
+    document.documentElement.appendChild(this.host);
+    return this.shadow;
+  }
+
+  /**
+   * Clears any currently rendered indicators.
+   */
+  public clear(): void {
+    if (!this.shadow) return;
+    const container = this.shadow.querySelector(".labeler-container");
+    if (container) {
+      container.remove();
+    }
+  }
+
+  /**
+   * Renders the resolved active banners.
+   */
+  public render(resolvedBanners: ResolvedBanner[]): void {
+    const shadow = this.ensureHost();
+    this.clear();
+
+    if (resolvedBanners.length === 0) return;
+
+    const container = document.createElement("div");
+    container.className = "labeler-container";
+
+    for (const item of resolvedBanners) {
+      const { banner, text, labelName } = item;
+      const el = document.createElement("div");
+      el.textContent = text || labelName;
+      el.style.backgroundColor = banner.color;
+      el.style.opacity = String(banner.opacity);
+      el.style.color = "#ffffff";
+      if (banner.textSize) el.style.fontSize = banner.textSize;
+      if (banner.textFont) el.style.fontFamily = banner.textFont;
+
+      switch (banner.type) {
+        case "top_banner":
+          el.className = "labeler-banner-top";
+          el.setAttribute("data-testid", "indicator-banner-top");
+          break;
+        case "bottom_banner":
+          el.className = "labeler-banner-bottom";
+          el.setAttribute("data-testid", "indicator-banner-bottom");
+          break;
+        case "corner_banner":
+          el.className = "labeler-corner-badge";
+          el.setAttribute("data-testid", "indicator-corner-badge");
+          break;
+        case "page_border":
+          el.className = "labeler-page-border";
+          el.style.backgroundColor = "transparent";
+          el.style.borderColor = banner.color;
+          el.textContent = ""; // borders don't display text
+          el.setAttribute("data-testid", "indicator-border");
+          break;
+        case "browser_tab":
+          // Tab title updates handled separately
+          break;
+      }
+
+      container.appendChild(el);
+    }
+
+    shadow.appendChild(container);
+  }
+}
+
+export const indicatorRenderer = new IndicatorRenderer();
