@@ -133,7 +133,11 @@
                 "mode": { "type": "string", "enum": ["prefix", "suffix", "replace"] },
                 "text": { "type": "string" },
                 "width": { "type": "string" },
-                "corner": { "type": "string", "enum": ["top-left", "top-right", "bottom-left", "bottom-right"] }
+                "corner": { "type": "string", "enum": ["top-left", "top-right", "bottom-left", "bottom-right"] },
+                "predicate": {
+                  "type": "string",
+                  "description": "Optional boolean logic predicate (supports and, or, xor, not, and parentheses)"
+                }
               }
             }
           }

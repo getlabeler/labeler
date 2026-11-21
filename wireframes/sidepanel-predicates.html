@@ -1,0 +1,3088 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Labeler // Conditional Actions & Predicate Builder Showcase</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ========================================================= */
+    /* 60–30–10 PROPORTION COLOR SYSTEM: WHITE, GREEN & ORANGE   */
+    /* ========================================================= */
+    :root {
+      /* LIGHT MODE */
+      --bg-root: #f8fafc;
+      --bg-panel: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-card-hover: #f1f5f9;
+      --bg-input: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+      --border-subtle: #e2e8f0;
+      --border-card: #cbd5e1;
+
+      /* 30% SECONDARY: Emerald, Forest Green & Mint */
+      --green-primary: #059669;
+      --green-dark: #047857;
+      --green-light: #ecfdf5;
+      --green-card-tint: #f0fdf4;
+      --green-border: #a7f3d0;
+      --green-text: #065f46;
+      --green-badge-bg: #d1fae5;
+      --green-badge-text: #065f46;
+
+      /* 10% ACCENT: Electric High-Voltage Orange */
+      --orange-accent: #ff6600;
+      --orange-hover: #ea580c;
+      --orange-light: #fff7ed;
+      --orange-border: #fed7aa;
+      --orange-glow: rgba(255, 102, 0, 0.25);
+
+      --danger-color: #ef4444;
+      --danger-light: #fef2f2;
+      --amber-color: #d97706;
+      --amber-light: #fffbeb;
+      --purple-color: #8b5cf6;
+      --purple-light: #f5f3ff;
+      --blue-color: #2563eb;
+      --blue-light: #eff6ff;
+
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-root: #090d16;
+      --bg-panel: #0f172a;
+      --bg-card: #131d35;
+      --bg-card-hover: #192542;
+      --bg-input: #111a2e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --border-subtle: #1e293b;
+      --border-card: #28354f;
+
+      --green-primary: #10b981;
+      --green-dark: #059669;
+      --green-light: #064e3b33;
+      --green-card-tint: #064e3b22;
+      --green-border: #05966955;
+      --green-text: #34d399;
+      --green-badge-bg: #064e3b66;
+      --green-badge-text: #6ee7b7;
+
+      --orange-accent: #ff771a;
+      --orange-hover: #ff8833;
+      --orange-light: #7c2d1233;
+      --orange-border: #ea580c55;
+      --orange-glow: rgba(255, 119, 26, 0.35);
+
+      --danger-color: #f87171;
+      --danger-light: #7f1d1d33;
+      --amber-color: #fbbf24;
+      --amber-light: #78350f33;
+      --purple-color: #a78bfa;
+      --purple-light: #581c8733;
+      --blue-color: #60a5fa;
+      --blue-light: #1e3a8a33;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg-root);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* TOP GLOBAL HEADER WITH SOLUTION SWITCHER */
+    .top-global-header {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-shrink: 0;
+      z-index: 100;
+    }
+    .brand-section {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-badge {
+      background: var(--green-primary);
+      color: white;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 3px 7px;
+      border-radius: 5px;
+      letter-spacing: 0.5px;
+    }
+    .brand-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .brand-subtitle {
+      font-size: 11px;
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+
+    /* SOLUTION SELECTOR SEGMENTED CONTROL */
+    .solution-segmented-wrap {
+      display: flex;
+      align-items: center;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .solution-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .solution-btn:hover {
+      color: var(--text-main);
+      background: var(--bg-card-hover);
+    }
+    .solution-btn.active {
+      background: var(--green-primary);
+      color: white;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+    .solution-btn .num-pill {
+      background: rgba(255,255,255,0.25);
+      padding: 1px 5px;
+      border-radius: 10px;
+      font-size: 10px;
+    }
+
+    .top-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .theme-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    /* SOLUTION EXPLAINER BANNER */
+    .solution-explainer-banner {
+      background: var(--green-light);
+      border-bottom: 1px solid var(--green-border);
+      padding: 6px 16px;
+      font-size: 11px;
+      color: var(--green-text);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .solution-explainer-text strong {
+      font-weight: 700;
+    }
+    .solution-tags {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .solution-tag {
+      background: var(--green-badge-bg);
+      color: var(--green-badge-text);
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    /* MAIN SPLIT WORKSPACE */
+    .split-layout {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* LEFT PANE: BROWSER SIMULATOR & VARIABLE PLAYGROUND */
+    .browser-sim-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #e2e8f0;
+      overflow: hidden;
+      position: relative;
+    }
+    [data-theme="dark"] .browser-sim-pane {
+      background: #020617;
+    }
+
+    /* SIMULATED CHROME BROWSER BAR */
+    .browser-chrome-bar {
+      background: #0f172a;
+      color: #94a3b8;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid #1e293b;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .browser-window-dots {
+      display: flex;
+      gap: 6px;
+    }
+    .window-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .dot-red { background: #ef4444; }
+    .dot-yellow { background: #f59e0b; }
+    .dot-green { background: #10b981; }
+
+    .browser-tab-label {
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 4px 12px;
+      border-radius: 6px 6px 0 0;
+      font-weight: 600;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 220px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .browser-omnibox {
+      flex: 1;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* VARIABLE PLAYGROUND & CONTEXT TESTING TOOLBAR */
+    .var-playground-bar {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+      font-size: 11px;
+    }
+    .playground-title {
+      font-weight: 700;
+      color: var(--green-text);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .playground-inputs {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+    .var-input-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 2px 6px;
+    }
+    .var-label {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--green-primary);
+      font-size: 11px;
+    }
+    .var-select, .var-text-box {
+      border: none;
+      background: transparent;
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+    }
+    .btn-reset-vars {
+      background: transparent;
+      border: 1px dashed var(--border-card);
+      color: var(--text-muted);
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .btn-reset-vars:hover {
+      background: var(--bg-card-hover);
+      color: var(--text-main);
+    }
+
+    /* ACTIVE OVERLAYS DIAGNOSTICS HUD */
+    .overlays-diagnostics-bar {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+    .hud-status-badges {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hud-badge-active {
+      background: var(--green-badge-bg);
+      color: var(--green-badge-text);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .hud-badge-skipped {
+      background: var(--amber-light);
+      color: var(--amber-color);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* HOST WEB APPLICATION (SIMULATED ENTERPRISE CONSOLE) */
+    .simulated-viewport {
+      flex: 1;
+      overflow-y: auto;
+      background: #f8fafc;
+      color: #0f172a;
+      position: relative;
+      font-family: "Inter", -apple-system, sans-serif;
+      transition: border 0.15s ease;
+    }
+    [data-theme="dark"] .simulated-viewport {
+      background: #0b1120;
+      color: #e2e8f0;
+    }
+
+    /* INJECTED OVERLAYS */
+    .injected-top-banner {
+      width: 100%;
+      padding: 8px 16px;
+      font-weight: 700;
+      font-size: 12px;
+      text-align: center;
+      letter-spacing: 0.5px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      display: none;
+    }
+    .injected-bottom-banner {
+      width: 100%;
+      padding: 8px 16px;
+      font-weight: 700;
+      font-size: 12px;
+      text-align: center;
+      position: sticky;
+      bottom: 0;
+      z-index: 50;
+      box-shadow: 0 -2px 6px rgba(0,0,0,0.15);
+      display: none;
+    }
+    .injected-corner-ribbon {
+      position: absolute;
+      z-index: 60;
+      padding: 4px 32px;
+      font-weight: 800;
+      font-size: 11px;
+      letter-spacing: 0.5px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+      display: none;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    /* ENTERPRISE APP CONTENT */
+    .app-inner-content {
+      padding: 24px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+    .app-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    [data-theme="dark"] .app-header-row { border-color: #1e293b; }
+    .app-title { font-size: 20px; font-weight: 800; }
+    .app-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .app-kpi-card {
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 14px;
+    }
+    [data-theme="dark"] .app-kpi-card { background: #131d35; border-color: #28354f; }
+    .kpi-lbl { font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; }
+    .kpi-val { font-size: 18px; font-weight: 800; margin-top: 4px; }
+
+    /* ACTION EXECUTION BREAKDOWN FLOATING DRAWER */
+    .action-predicate-audit-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 14px;
+      margin-top: 20px;
+    }
+    .audit-header {
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .audit-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    .audit-table th, .audit-table td {
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: left;
+    }
+    .audit-table th {
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+
+    /* RIGHT PANE: CHROME SIDE PANEL EXTENSION (420px FIXED) */
+    .sidepanel-container {
+      width: 440px;
+      min-width: 440px;
+      max-width: 440px;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* PANEL HEADER */
+    .panel-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .panel-header-title {
+      font-size: 14px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .panel-header-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-tool {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn-tool:hover {
+      background: var(--bg-card-hover);
+    }
+    .btn-primary-orange {
+      background: var(--orange-accent);
+      color: white;
+      border: none;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s ease;
+    }
+    .btn-primary-orange:hover {
+      background: var(--orange-hover);
+    }
+
+    /* VIEWS CONTAINER */
+    .views-wrapper {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .view-screen { display: none; }
+    .view-screen.active { display: block; }
+
+    /* SEARCH BAR */
+    .search-box-wrap {
+      position: relative;
+      margin-bottom: 12px;
+    }
+    .search-input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 7px 10px 7px 28px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      color: var(--text-main);
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: var(--green-primary);
+    }
+    .search-icon {
+      position: absolute;
+      left: 9px;
+      top: 8px;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    
+    /* INTERACTIVE SOLUTION SANDBOX CARD IN LIST VIEW */
+    .solution-sandbox-card {
+      background: var(--bg-card);
+      border: 1px solid var(--green-border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(5, 150, 105, 0.08);
+      transition: all 0.2s ease;
+    }
+    .sandbox-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .sandbox-pills {
+      display: flex;
+      gap: 3px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 2px;
+    }
+    .sandbox-pill {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .sandbox-pill.active {
+      background: var(--green-primary);
+      color: white;
+    }
+    .sandbox-body {
+      margin-top: 8px;
+    }
+    .sandbox-actions-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border-subtle);
+      font-size: 11px;
+    }
+
+    /* CONFIGURATION RULE CARDS */
+    .config-rule-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+    .config-rule-card:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--green-border);
+    }
+    .config-rule-card.is-active-match {
+      border-color: var(--green-primary);
+      background: var(--green-card-tint);
+    }
+    .card-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .card-name {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text-main);
+    }
+    .card-meta-row {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pattern-pill {
+      font-family: var(--font-mono);
+      background: rgba(0,0,0,0.06);
+      padding: 1px 6px;
+      border-radius: 4px;
+      color: var(--green-text);
+      font-weight: 600;
+    }
+    [data-theme="dark"] .pattern-pill { background: rgba(255,255,255,0.08); }
+
+    /* ACTION SUMMARY CHIPS WITH PREDICATE INDICATORS */
+    .card-actions-summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .action-chip-badge {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+    }
+    .action-chip-badge.is-true {
+      border-color: var(--green-border);
+      color: var(--green-text);
+      background: var(--green-light);
+    }
+    .action-chip-badge.is-false {
+      border-color: var(--amber-color);
+      color: var(--amber-color);
+      background: var(--amber-light);
+    }
+
+    /* DETAILS VIEW STYLES */
+    .details-hero-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .details-stage-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .stage-card-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--green-text);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .item-kv-row {
+      font-size: 11px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .item-kv-row:last-child { border-bottom: none; }
+
+    /* CONDITIONAL ACTION ITEM CARD IN DETAILS */
+    .detail-action-card {
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 6px;
+      background: var(--bg-panel);
+    }
+    .detail-action-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .predicate-badge-row {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-family: var(--font-mono);
+    }
+
+    /* ========================================================= */
+    /* PREDICATE BUILDER STYLES (SOLUTIONS 1, 2, AND 3)          */
+    /* ========================================================= */
+
+    /* EXECUTION CONDITION TOGGLE (UNCONDITIONAL VS CONDITIONAL) */
+    .exec-rule-segmented {
+      display: flex;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+      margin-bottom: 10px;
+    }
+    .exec-rule-opt {
+      flex: 1;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      color: var(--text-muted);
+      border: none;
+      background: transparent;
+      transition: all 0.15s ease;
+    }
+    .exec-rule-opt.active {
+      background: var(--green-primary);
+      color: white;
+    }
+    .exec-rule-opt.active.is-cond {
+      background: var(--orange-accent);
+      color: white;
+    }
+
+    /* PREDICATE BUILDER DRAWER */
+    .predicate-builder-drawer {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 8px;
+    }
+
+    /* PREDICATE RESULT EVALUATION STRIP */
+    .pred-result-strip {
+      padding: 7px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 8px;
+    }
+    .pred-result-strip.is-true {
+      background: var(--green-light);
+      border: 1px solid var(--green-border);
+      color: var(--green-text);
+    }
+    .pred-result-strip.is-false {
+      background: var(--amber-light);
+      border: 1px solid var(--amber-color);
+      color: var(--amber-color);
+    }
+    .pred-result-strip.is-error {
+      background: var(--danger-light);
+      border: 1px solid var(--danger-color);
+      color: var(--danger-color);
+    }
+
+    /* --------------------------------------------------------- */
+    /* SOLUTION 1: VISUAL RULE TREE (NESTED GROUPS & PARENTHESES)*/
+    /* --------------------------------------------------------- */
+    .tree-group-box {
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      background: var(--bg-card);
+      transition: all 0.15s ease;
+    }
+    .tree-depth-0 { border-left: 4px solid var(--green-primary); }
+    .tree-depth-1 { border-left: 4px solid var(--purple-color); margin-left: 10px; }
+    .tree-depth-2 { border-left: 4px solid var(--blue-color); margin-left: 18px; }
+
+    .tree-group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .tree-op-selector-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tree-op-select {
+      background: var(--bg-input);
+      border: 1px solid var(--border-card);
+      color: var(--green-text);
+      font-weight: 800;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      outline: none;
+      cursor: pointer;
+    }
+    .btn-not-toggle {
+      border: 1px solid var(--border-card);
+      background: var(--bg-input);
+      color: var(--text-dim);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .btn-not-toggle.active {
+      background: var(--orange-accent);
+      color: white;
+      border-color: var(--orange-accent);
+    }
+
+    .tree-cond-row {
+      display: grid;
+      grid-template-columns: 85px 75px 1fr 40px 24px;
+      gap: 5px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .tree-input {
+      background: var(--bg-input);
+      border: 1px solid var(--border-card);
+      border-radius: 4px;
+      padding: 4px 6px;
+      font-size: 11px;
+      color: var(--text-main);
+      outline: none;
+      width: 100%;
+    }
+    .tree-input-mono {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--green-text);
+    }
+    .btn-tree-remove {
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-tree-remove:hover { color: var(--danger-color); }
+
+    .tree-action-btns-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .btn-tree-add {
+      background: var(--bg-panel);
+      border: 1px dashed var(--border-card);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .btn-tree-add:hover {
+      background: var(--bg-card-hover);
+      color: var(--green-primary);
+      border-color: var(--green-primary);
+    }
+
+    /* --------------------------------------------------------- */
+    /* SOLUTION 2: TOKEN STREAM & WRAP IN ( ... )                */
+    /* --------------------------------------------------------- */
+    .token-stream-canvas {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 10px;
+      min-height: 52px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+    .token-chip {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      user-select: none;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+    .token-chip.selected {
+      outline: 2px solid var(--orange-accent);
+    }
+    .token-chip-paren {
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .token-p0 { color: #8b5cf6; background: var(--purple-light); border-color: #8b5cf655; }
+    .token-p1 { color: #3b82f6; background: var(--blue-light); border-color: #3b82f655; }
+    .token-p2 { color: #059669; background: var(--green-light); border-color: #05966955; }
+
+    .token-chip-op {
+      background: var(--bg-panel);
+      border-color: var(--border-card);
+      color: var(--text-main);
+      font-weight: 700;
+    }
+    .token-chip-not {
+      background: var(--orange-light);
+      border-color: var(--orange-border);
+      color: var(--orange-accent);
+      font-weight: 800;
+    }
+    .token-chip-cond {
+      background: var(--bg-panel);
+      border-color: var(--green-border);
+      color: var(--green-text);
+      font-family: var(--font-mono);
+      font-weight: 600;
+    }
+
+    .token-palette-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+    .btn-token-insert {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .btn-token-insert:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--green-primary);
+    }
+    .btn-token-wrap {
+      background: var(--orange-light);
+      border: 1px solid var(--orange-border);
+      color: var(--orange-accent);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .paren-balance-meter {
+      font-size: 10px;
+      font-weight: 700;
+      margin-left: auto;
+    }
+
+    /* --------------------------------------------------------- */
+    /* SOLUTION 3: SMART FORMULA BAR & LIVE AST LOGIC TREE       */
+    /* --------------------------------------------------------- */
+    .formula-input-wrap {
+      position: relative;
+      margin-bottom: 8px;
+    }
+    .formula-textarea {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-main);
+      resize: vertical;
+      min-height: 48px;
+      outline: none;
+    }
+    .formula-textarea:focus {
+      border-color: var(--green-primary);
+    }
+    .formula-quick-tokens {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 5px;
+      flex-wrap: wrap;
+    }
+    .rainbow-syntax-preview {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      margin-bottom: 8px;
+      line-height: 1.5;
+      word-break: break-all;
+    }
+
+    /* AST VISUALIZER TREE */
+    .ast-tree-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-top: 8px;
+      font-size: 11px;
+    }
+    .ast-tree-title {
+      font-weight: 700;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+    }
+    .ast-node {
+      border-left: 2px solid var(--border-card);
+      margin-left: 8px;
+      padding-left: 8px;
+      margin-top: 4px;
+    }
+    .ast-node-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ast-eval-badge {
+      font-size: 9px;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+    .ast-eval-badge.is-true { background: var(--green-badge-bg); color: var(--green-badge-text); }
+    .ast-eval-badge.is-false { background: var(--amber-light); color: var(--amber-color); }
+
+    /* ACTION REPEATER SUBCARD IN EDIT VIEW */
+    .repeater-subcard {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .repeater-subcard-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .btn-remove-subitem {
+      background: transparent;
+      border: 1px solid var(--danger-color);
+      color: var(--danger-color);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .form-group-block {
+      margin-bottom: 8px;
+    }
+    .form-label-title {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: var(--text-muted);
+    }
+    .form-text-input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--text-main);
+      outline: none;
+    }
+    .form-text-input:focus { border-color: var(--green-primary); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+    /* TOAST NOTIFICATION */
+    .toast-pill {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: white;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+      z-index: 1000;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.25s ease;
+    }
+    .toast-pill.active {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    /* MODAL OVERLAY (FOR DELETE AND JSON IO) */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 10px;
+      width: 90%;
+      max-width: 520px;
+      padding: 20px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.25);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP GLOBAL HEADER WITH SOLUTION SWITCHER -->
+  <header class="top-global-header">
+    <div class="brand-section">
+      <span class="brand-badge">LABELER v2.4</span>
+      <div class="brand-title">
+        Conditional Actions Showcase
+        <span class="brand-subtitle">// AND &bull; OR &bull; XOR &bull; NOT &bull; Parentheses</span>
+      </div>
+    </div>
+
+    <!-- UX PATTERN / SOLUTION SELECTOR -->
+    <div class="solution-segmented-wrap">
+      <button class="solution-btn active" id="btnSol1" onclick="switchGlobalSolution('tree')">
+        <span class="num-pill">1</span> Rule Tree (Nested Groups)
+      </button>
+      <button class="solution-btn" id="btnSol2" onclick="switchGlobalSolution('tokens')">
+        <span class="num-pill">2</span> Token Stream &amp; Wrap
+      </button>
+      <button class="solution-btn" id="btnSol3" onclick="switchGlobalSolution('formula')">
+        <span class="num-pill">3</span> Formula Bar &amp; AST
+      </button>
+    </div>
+
+    <div class="top-header-actions">
+      <button class="theme-toggle-btn" onclick="toggleTheme()">
+        <span id="themeIcon">☀️</span> <span id="themeText">Dark</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- SOLUTION EXPLAINER BANNER -->
+  <div class="solution-explainer-banner" id="solutionExplainer">
+    <div class="solution-explainer-text" id="solutionExplainerText">
+      <strong>Solution 1: Visual Rule Tree</strong> &mdash; Parentheses are managed visually as <em>Nested Groups</em>. Click <code>[+ ( ) Sub-Group]</code> to create an isolated logic block. Logical connectors (AND, OR, XOR) join criteria within each group, and <code>[NOT]</code> inverts conditions or entire groups.
+    </div>
+    <div class="solution-tags">
+      <span class="solution-tag">Zero Syntax Errors</span>
+      <span class="solution-tag">Auto-Balanced Parentheses</span>
+      <span class="solution-tag">Optional Predicates</span>
+    </div>
+  </div>
+
+  <!-- SPLIT WORKSPACE: BROWSER SIMULATOR (LEFT) + EXTENSION SIDE PANEL (RIGHT) -->
+  <div class="split-layout">
+
+    <!-- ======================================================= -->
+    <!-- LEFT PANE: BROWSER SIMULATOR & CONTEXT TESTING TOOLBAR  -->
+    <!-- ======================================================= -->
+    <div class="browser-sim-pane">
+      <!-- Browser Top Controls -->
+      <div class="browser-chrome-bar">
+        <div class="browser-window-dots">
+          <div class="window-dot dot-red"></div>
+          <div class="window-dot dot-yellow"></div>
+          <div class="window-dot dot-green"></div>
+        </div>
+        <div class="browser-tab-label" id="browserTabTitle">
+          <span>🛡️</span> <span id="tabTitleText">Acme Cloud Console</span>
+        </div>
+        <div class="browser-omnibox">
+          <span id="browserOmniboxUrl">https://alpha.staging.portal.acme.com/clusters</span>
+          <span>🔒 HTTPS</span>
+        </div>
+      </div>
+
+      <!-- Variable Playground (Context Variables Inspector) -->
+      <div class="var-playground-bar">
+        <div class="playground-title">
+          <span>🧪 Variable Playground:</span>
+        </div>
+        <div class="playground-inputs">
+          <div class="var-input-group">
+            <span class="var-label">$ROLE:</span>
+            <select class="var-select" id="playRole" onchange="updateRuntimeVar('$ROLE', this.value)">
+              <option value="admin" selected>admin</option>
+              <option value="developer">developer</option>
+              <option value="viewer">viewer</option>
+              <option value="guest">guest</option>
+            </select>
+          </div>
+
+          <div class="var-input-group">
+            <span class="var-label">$ENV:</span>
+            <select class="var-select" id="playEnv" onchange="updateRuntimeVar('$ENV', this.value)">
+              <option value="staging" selected>staging</option>
+              <option value="prod">prod</option>
+              <option value="dev">dev</option>
+            </select>
+          </div>
+
+          <div class="var-input-group">
+            <span class="var-label">$DEBUG_MODE:</span>
+            <select class="var-select" id="playDebug" onchange="updateRuntimeVar('$DEBUG_MODE', this.value)">
+              <option value="false" selected>false</option>
+              <option value="true">true</option>
+            </select>
+          </div>
+
+          <div class="var-input-group">
+            <span class="var-label">$CLUSTER:</span>
+            <input type="text" class="var-text-box" id="playCluster" value="alpha" style="width:50px;" oninput="updateRuntimeVar('$CLUSTER', this.value)" />
+          </div>
+
+          <button class="btn-reset-vars" onclick="resetRuntimeVars()">↺ Reset</button>
+        </div>
+      </div>
+
+      <!-- Live Overlays Diagnostic HUD -->
+      <div class="overlays-diagnostics-bar">
+        <div style="font-weight:700; color:var(--text-muted);">
+          Active Rule: <span id="hudActiveRuleName" style="color:var(--text-main);">Staging Alpha Cluster Guard</span>
+        </div>
+        <div class="hud-status-badges" id="hudStatusBadges">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Simulated Webpage Viewport -->
+      <div class="simulated-viewport" id="simulatedViewport">
+        <!-- Injected Action Overlays -->
+        <div class="injected-top-banner" id="injectedTopBanner"></div>
+        <div class="injected-bottom-banner" id="injectedBottomBanner"></div>
+        <div class="injected-corner-ribbon" id="injectedCornerRibbon"></div>
+
+        <!-- Simulated Enterprise Application Content -->
+        <div class="app-inner-content">
+          <div class="app-header-row">
+            <div>
+              <div class="app-title">Kubernetes Cluster Overview</div>
+              <div style="font-size:12px;color:#64748b;margin-top:2px;">Production &amp; Staging Workloads &bull; Region: us-west-2</div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button style="padding:6px 12px;background:#059669;color:white;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">+ Deploy Pod</button>
+            </div>
+          </div>
+
+          <div class="app-kpi-grid">
+            <div class="app-kpi-card">
+              <div class="kpi-lbl">Active Pods</div>
+              <div class="kpi-val" style="color:#059669;">128 / 128</div>
+            </div>
+            <div class="app-kpi-card">
+              <div class="kpi-lbl">Current Role</div>
+              <div class="kpi-val" id="appKpiRole">$ROLE</div>
+            </div>
+            <div class="app-kpi-card">
+              <div class="kpi-lbl">Environment</div>
+              <div class="kpi-val" id="appKpiEnv">$ENV</div>
+            </div>
+            <div class="app-kpi-card">
+              <div class="kpi-lbl">Debug Mode</div>
+              <div class="kpi-val" id="appKpiDebug">$DEBUG_MODE</div>
+            </div>
+          </div>
+
+          <!-- Action Predicates Real-Time Audit HUD -->
+          <div class="action-predicate-audit-box">
+            <div class="audit-header">
+              <span>⚡ Action Conditional Predicate Evaluation Audit (Live)</span>
+              <span style="font-size:10px;color:var(--text-dim);">Evaluates in parallel per action</span>
+            </div>
+            <table class="audit-table">
+              <thead>
+                <tr>
+                  <th>Action Type</th>
+                  <th>Visual Indicator</th>
+                  <th>Predicate Expression</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody">
+                <!-- Dynamically generated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- RIGHT PANE: CHROME SIDE PANEL EXTENSION                 -->
+    <!-- ======================================================= -->
+    <div class="sidepanel-container">
+      <!-- Sidepanel Header -->
+      <div class="panel-header">
+        <div class="panel-header-title">
+          <span>🏷️</span> Labeler
+        </div>
+        <div class="panel-header-tools">
+          <button class="btn-tool" onclick="navigateToManageScreen()">⚙ Manage</button>
+          <button class="btn-primary-orange" id="btnHeaderAdd" onclick="navigateToAddScreen()">+ Add</button>
+        </div>
+      </div>
+
+      <!-- Views Container -->
+      <div class="views-wrapper">
+
+        <!-- VIEW 1: CONFIGURATION LIST VIEW -->
+        <div class="view-screen active" id="viewList">
+          <div class="search-box-wrap">
+            <span class="search-icon">🔍</span>
+            <input type="text" class="search-input" placeholder="Search rules or domain..." oninput="handleSearch(this.value)" />
+          </div>
+
+          <!-- INTERACTIVE UX SOLUTION SANDBOX CARD -->
+          <div class="solution-sandbox-card" id="solutionSandboxCard">
+            <div class="sandbox-header">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="font-size:13px;">⚡</span>
+                <strong style="font-size:12px;color:var(--green-text);">Active Predicate Solution</strong>
+              </div>
+              <div class="sandbox-pills">
+                <button class="sandbox-pill active" id="sbPillTree" onclick="switchGlobalSolution('tree')">1. Tree</button>
+                <button class="sandbox-pill" id="sbPillTokens" onclick="switchGlobalSolution('tokens')">2. Tokens</button>
+                <button class="sandbox-pill" id="sbPillFormula" onclick="switchGlobalSolution('formula')">3. Formula</button>
+              </div>
+            </div>
+            <div class="sandbox-body" id="sandboxBody">
+              <!-- Dynamically populated by renderSandboxCard() -->
+            </div>
+            <div class="sandbox-actions-footer">
+              <span style="font-size:10px;color:var(--text-dim);" id="sandboxDemoHint">Managing AND, OR, XOR, NOT &amp; Parentheses</span>
+              <button class="btn-tool" onclick="editFirstMatchingConfig()" style="font-size:10px;">✏️ Open in Full Builder</button>
+            </div>
+          </div>
+
+
+          <div style="font-size:11px;font-weight:700;color:var(--text-dim);text-transform:uppercase;margin-bottom:8px;display:flex;justify-content:space-between;">
+            <span>Active on this tab</span>
+            <span id="activeCounterBadge">1 Active</span>
+          </div>
+          <div id="activeConfigList"></div>
+
+          <div style="font-size:11px;font-weight:700;color:var(--text-dim);text-transform:uppercase;margin:16px 0 8px 0;display:flex;justify-content:space-between;">
+            <span>Other Configurations</span>
+            <span id="otherCounterBadge">1 Stored</span>
+          </div>
+          <div id="otherConfigList"></div>
+        </div>
+
+        <!-- VIEW 2: DETAILS VIEW -->
+        <div class="view-screen" id="viewDetails">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <button class="btn-tool" onclick="navigateToListScreen()">&larr; Back to List</button>
+            <div style="display:flex;gap:6px;">
+              <button class="btn-tool" onclick="editCurrentConfig()">✏️ Edit</button>
+              <button class="btn-tool" style="color:var(--danger-color);" onclick="promptDeleteCurrent()">🗑️ Delete</button>
+            </div>
+          </div>
+
+          <div class="details-hero-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+              <div style="font-size:14px;font-weight:800;" id="detailConfigName">Rule Name</div>
+              <span class="action-chip-badge is-true" id="detailMatchStatus">Active Match</span>
+            </div>
+            <div style="font-size:11px;color:var(--text-muted);" id="detailConfigId">ID: config-001</div>
+          </div>
+
+          <!-- Step 1: Trigger -->
+          <div class="details-stage-card">
+            <div class="stage-card-title">1. Trigger</div>
+            <div class="item-kv-row">
+              <span>Type: <strong id="detailTriggerType">Domain</strong></span>
+              <span class="pattern-pill" id="detailTriggerPattern">alpha.staging.*</span>
+            </div>
+          </div>
+
+          <!-- Step 4: Actions with Predicate Badges -->
+          <div class="details-stage-card">
+            <div class="stage-card-title">
+              <span>4. Actions &amp; Conditionals</span>
+              <span id="detailActCount" style="font-size:11px;color:var(--text-dim);">4 Actions</span>
+            </div>
+            <div id="detailActBody"></div>
+          </div>
+        </div>
+
+        <!-- VIEW 3: CREATE / EDIT VIEW -->
+        <div class="view-screen" id="viewEdit">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <button class="btn-tool" onclick="cancelEditScreen()">&larr; Cancel</button>
+            <div style="font-size:12px;font-weight:700;" id="editHeading">Add Configuration</div>
+            <button class="btn-primary-orange" onclick="saveConfigForm()">Save Rule</button>
+          </div>
+
+          <div class="form-group-block">
+            <label class="form-label-title">Configuration Name</label>
+            <input type="text" class="form-text-input" id="formName" placeholder="e.g. Staging Alpha Cluster Guard" />
+          </div>
+
+          <div class="form-group-block">
+            <label class="form-label-title">Trigger Pattern (Domain)</label>
+            <div class="grid-2">
+              <select class="form-text-input" id="formTriggerOp">
+                <option value="exact">Exact Match</option>
+                <option value="regex" selected>Regex Match</option>
+              </select>
+              <input type="text" class="form-text-input form-text-input-mono" id="formTriggerPattern" placeholder=".*staging.*" />
+            </div>
+          </div>
+
+          <!-- ACTIONS STAGE -->
+          <div style="margin-top:16px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;">
+            <span style="font-size:12px;font-weight:800;color:var(--green-text);">4. Actions (0 to Many)</span>
+            <button type="button" class="btn-tool" onclick="addActRow()">+ Add Action</button>
+          </div>
+          <div id="formActList"></div>
+        </div>
+
+        <!-- VIEW 4: MANAGE CONFIGURATIONS VIEW -->
+        <div class="view-screen" id="viewManage">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <button class="btn-tool" onclick="navigateToListScreen()">&larr; Back</button>
+            <div style="font-size:12px;font-weight:700;">Manage Configurations</div>
+            <div style="display:flex;gap:4px;">
+              <button class="btn-tool" onclick="openIoModal('export')">⬆ Export</button>
+              <button class="btn-tool" onclick="openIoModal('import')">⬇ Import</button>
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--green-text);background:var(--green-light);border:1px solid var(--green-border);border-radius:6px;padding:8px 10px;margin-bottom:10px;">
+            <strong>Precedence Rule:</strong> Configurations evaluate in list order. The first matching rule executes overlays. Drag cards to reorder precedence.
+          </div>
+          <div id="manageConfigList"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div class="toast-pill" id="toastPill">Notification message</div>
+
+  <!-- MODAL: DELETE CONFIRMATION -->
+  <div class="modal-overlay" id="deleteModalOverlay">
+    <div class="modal-card">
+      <div style="font-size:14px;font-weight:800;margin-bottom:8px;" id="deleteModalTitle">Delete Configuration?</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">Are you sure? This cannot be undone.</div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn-tool" onclick="closeDeleteModal()">Cancel</button>
+        <button class="btn-primary-orange" style="background:var(--danger-color);" onclick="confirmDeleteConfig()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: JSON IMPORT / EXPORT -->
+  <div class="modal-overlay" id="ioModalOverlay">
+    <div class="modal-card">
+      <div style="font-size:14px;font-weight:800;margin-bottom:8px;" id="ioModalTitle">Export JSON</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-bottom:10px;">Configurations schema includes optional action predicates.</div>
+      <textarea id="ioJsonTextarea" style="width:100%;height:180px;font-family:var(--font-mono);font-size:11px;background:var(--bg-card);border:1px solid var(--border-card);padding:10px;border-radius:6px;outline:none;margin-bottom:12px;"></textarea>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn-tool" onclick="closeIoModal()">Close</button>
+        <button class="btn-tool" id="btnCopyJson" onclick="copyIoJson()">Copy to Clipboard</button>
+        <button class="btn-primary-orange" id="btnIoAction" onclick="applyImportJson()" style="display:none;">Import</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- JAVASCRIPT LOGIC ENGINE: PARSER, EVALUATOR & UI CONTROLLER-->
+  <!-- ========================================================= -->
+  <script>
+    // =========================================================
+    // 1. RUNTIME VARIABLES & SIMULATOR CONTEXT
+    // =========================================================
+    let runtimeVars = {
+      "$ROLE": "admin",
+      "$ENV": "staging",
+      "$DEBUG_MODE": "false",
+      "$CLUSTER": "alpha"
+    };
+
+    let activeUrl = "https://alpha.staging.portal.acme.com/clusters";
+    let activeSolution = "tree"; // 'tree' | 'tokens' | 'formula'
+
+    // Sample Configurations demonstrating unconditional and conditional actions with AND, OR, XOR, NOT, and parentheses
+    let configs = [
+      {
+        id: "cfg-staging-alpha",
+        name: "Staging Alpha Cluster Guard",
+        isActive: true,
+        trigger: {
+          type: "domain",
+          operation: "regex",
+          pattern: ".*staging.*"
+        },
+        actions: [
+          {
+            id: "act-1",
+            type: "banner",
+            position: "top",
+            text: "STAGING // CLUSTER $CLUSTER",
+            textSize: "12px",
+            color: "#059669",
+            textColor: "#ffffff",
+            transparency: 95,
+            isConditional: false, // Optional: Unconditional
+            predicate: ""
+          },
+          {
+            id: "act-2",
+            type: "outline",
+            outlineColor: "#ff6600",
+            outlineThickness: "4px",
+            isConditional: true, // Conditional with AND, XOR, NOT, and Parentheses
+            predicate: '($ROLE == "admin" and ($ENV == "staging" xor not $DEBUG_MODE))'
+          },
+          {
+            id: "act-3",
+            type: "diagonal_banner",
+            corner: "top-right",
+            text: "ADMIN // $ROLE",
+            color: "#d97706",
+            textColor: "#ffffff",
+            angle: 45,
+            isConditional: true, // Conditional with OR
+            predicate: '($ROLE == "admin" or $ROLE == "developer")'
+          },
+          {
+            id: "act-4",
+            type: "tab_name",
+            tabMode: "prefix",
+            tabText: "[$ENV - $ROLE] ",
+            isConditional: true, // Conditional with NOT & Parentheses
+            predicate: '($ENV == "staging" and not ($ROLE == "guest"))'
+          }
+        ]
+      },
+      {
+        id: "cfg-prod-sentinel",
+        name: "Production High-Security Guard",
+        isActive: true,
+        trigger: {
+          type: "domain",
+          operation: "regex",
+          pattern: ".*prod.*"
+        },
+        actions: [
+          {
+            id: "act-p1",
+            type: "banner",
+            position: "top",
+            text: "PROD SECURE ACCESS ($ROLE)",
+            textSize: "12px",
+            color: "#ef4444",
+            textColor: "#ffffff",
+            transparency: 95,
+            isConditional: true,
+            predicate: '($ROLE == "admin" and $ENV == "prod")'
+          },
+          {
+            id: "act-p2",
+            type: "outline",
+            outlineColor: "#ef4444",
+            outlineThickness: "5px",
+            isConditional: false,
+            predicate: ""
+          }
+        ]
+      }
+    ];
+
+    let currentSelectedId = null;
+    let editingId = null;
+    let pendingDeleteId = null;
+    let formActs = [];
+
+    // =========================================================
+    // 2. PREDICATE PARSER & EVALUATOR (PURE JS RECURSIVE DESCENT)
+    // Supports: and, or, xor, not, parentheses (...), ==, !=, contains
+    // =========================================================
+    function evaluatePredicate(expr, vars = runtimeVars) {
+      if (!expr || !expr.trim()) {
+        return { result: true, valid: true, error: null, ast: null };
+      }
+
+      try {
+        // Tokenize
+        const regex = /\s*(=>|==|!=|contains|and|or|xor|not|\(|\)|\$[A-Za-z0-9_]+|"[^"]*"|'[^']*'|[A-Za-z0-9_]+)\s*/gi;
+        let match;
+        const tokens = [];
+        regex.lastIndex = 0;
+        let lastEnd = 0;
+        while ((match = regex.exec(expr)) !== null) {
+          if (match.index > lastEnd && expr.slice(lastEnd, match.index).trim()) {
+            return { result: false, valid: false, error: "Unexpected token: " + expr.slice(lastEnd, match.index).trim(), ast: null };
+          }
+          tokens.push(match[1]);
+          lastEnd = regex.lastIndex;
+        }
+        if (lastEnd < expr.length && expr.slice(lastEnd).trim()) {
+          return { result: false, valid: false, error: "Unexpected token: " + expr.slice(lastEnd).trim(), ast: null };
+        }
+
+        // Parentheses balance check
+        let openCount = 0;
+        for (const t of tokens) {
+          if (t === "(") openCount++;
+          if (t === ")") openCount--;
+          if (openCount < 0) return { result: false, valid: false, error: "Mismatched closing parenthesis ')'", ast: null };
+        }
+        if (openCount > 0) return { result: false, valid: false, error: "Unclosed parenthesis '('", ast: null };
+
+        let pos = 0;
+        function peek() { return tokens[pos]; }
+        function consume() { return tokens[pos++]; }
+
+        function parseOr() {
+          let left = parseXor();
+          while (peek() && peek().toLowerCase() === "or") {
+            consume();
+            let right = parseXor();
+            const val = left.val || right.val;
+            left = { type: "op", op: "OR", left, right, val };
+          }
+          return left;
+        }
+
+        function parseXor() {
+          let left = parseAnd();
+          while (peek() && peek().toLowerCase() === "xor") {
+            consume();
+            let right = parseAnd();
+            const val = (left.val ? !right.val : !!right.val);
+            left = { type: "op", op: "XOR", left, right, val };
+          }
+          return left;
+        }
+
+        function parseAnd() {
+          let left = parseUnary();
+          while (peek() && peek().toLowerCase() === "and") {
+            consume();
+            let right = parseUnary();
+            const val = left.val && right.val;
+            left = { type: "op", op: "AND", left, right, val };
+          }
+          return left;
+        }
+
+        function parseUnary() {
+          if (peek() && peek().toLowerCase() === "not") {
+            consume();
+            const child = parseUnary();
+            return { type: "unary", op: "NOT", child, val: !child.val };
+          }
+          return parsePrimary();
+        }
+
+        function parsePrimary() {
+          const t = peek();
+          if (t === "(") {
+            consume(); // (
+            const inner = parseOr();
+            if (consume() !== ")") throw new Error("Expected ')'");
+            return { type: "group", inner, val: inner.val };
+          }
+          return parseComparison();
+        }
+
+        function resolveVal(token) {
+          if (!token) return "";
+          if (token.startsWith("$")) return vars[token] !== undefined ? String(vars[token]) : "";
+          if ((token.startsWith('"') && token.endsWith('"')) || (token.startsWith("'") && token.endsWith("'"))) {
+            return token.slice(1, -1);
+          }
+          return token;
+        }
+
+        function parseComparison() {
+          const leftTok = consume();
+          const op = peek();
+          if (op && (op === "==" || op === "!=" || op.toLowerCase() === "contains")) {
+            consume();
+            const rightTok = consume();
+            const leftVal = resolveVal(leftTok).toLowerCase();
+            const rightVal = resolveVal(rightTok).toLowerCase();
+            let res = false;
+            if (op === "==") res = leftVal === rightVal;
+            if (op === "!=") res = leftVal !== rightVal;
+            if (op.toLowerCase() === "contains") res = leftVal.includes(rightVal);
+            return {
+              type: "comparison",
+              left: leftTok,
+              op: op.toUpperCase(),
+              right: rightTok,
+              val: res
+            };
+          }
+          // Simple truthiness
+          const val = resolveVal(leftTok);
+          const boolVal = Boolean(val && val.toLowerCase() !== "false" && val !== "0");
+          return {
+            type: "truthiness",
+            token: leftTok,
+            val: boolVal
+          };
+        }
+
+        const ast = parseOr();
+        return { result: Boolean(ast && ast.val), valid: true, error: null, ast };
+      } catch (err) {
+        return { result: false, valid: false, error: err.message, ast: null };
+      }
+    }
+
+    // Helper to generate rainbow syntax for brackets
+    function formatRainbowSyntax(expr) {
+      if (!expr) return `<span style="color:var(--text-dim);">No predicate defined</span>`;
+      let depth = 0;
+      let html = "";
+      const colors = ["#8b5cf6", "#3b82f6", "#059669", "#d97706"];
+      for (let i = 0; i < expr.length; i++) {
+        const ch = expr[i];
+        if (ch === "(") {
+          const c = colors[depth % colors.length];
+          html += `<span style="color:${c};font-weight:800;">(</span>`;
+          depth++;
+        } else if (ch === ")") {
+          depth = Math.max(0, depth - 1);
+          const c = colors[depth % colors.length];
+          html += `<span style="color:${c};font-weight:800;">)</span>`;
+        } else {
+          html += escapeHtml(ch);
+        }
+      }
+      return html;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return "";
+      return str.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+    }
+
+    // =========================================================
+    // 3. SOLUTION SWITCHING & UI EXPLAINER
+    // =========================================================
+    function switchGlobalSolution(solKey) {
+      activeSolution = solKey;
+      
+      // Update top header button classes
+      document.querySelectorAll(".solution-btn").forEach(b => b.classList.remove("active"));
+      if (solKey === "tree") document.getElementById("btnSol1").classList.add("active");
+      if (solKey === "tokens") document.getElementById("btnSol2").classList.add("active");
+      if (solKey === "formula") document.getElementById("btnSol3").classList.add("active");
+
+      // Update sandbox pills inside viewList
+      document.querySelectorAll(".sandbox-pill").forEach(p => p.classList.remove("active"));
+      const activePill = document.getElementById(solKey === "tree" ? "sbPillTree" : (solKey === "tokens" ? "sbPillTokens" : "sbPillFormula"));
+      if (activePill) activePill.classList.add("active");
+
+      // Update explainer banner text
+      const banner = document.getElementById("solutionExplainerText");
+      if (solKey === "tree") {
+        banner.innerHTML = `<strong>Solution 1: Visual Rule Tree</strong> &mdash; Parentheses are managed visually as <em>Nested Groups</em>. Click <code>[+ ( ) Sub-Group]</code> to create an isolated logic block. Logical connectors (AND, OR, XOR) join criteria within each group, and <code>[NOT]</code> inverts conditions or entire groups.`;
+      } else if (solKey === "tokens") {
+        banner.innerHTML = `<strong>Solution 2: Token Stream &amp; Wrap</strong> &mdash; Linear token chips with one-click <code>[Wrap in ( )]</code>. Parentheses pairs are color-matched by nesting depth (Rainbow Parentheses), and a live Parentheses Balance Meter prevents syntax errors.`;
+      } else if (solKey === "formula") {
+        banner.innerHTML = `<strong>Solution 3: Formula Bar &amp; AST Inspector</strong> &mdash; Monospace formula editor with auto-complete chips, Rainbow Parentheses highlighting, and a live AST (Abstract Syntax Tree) visualizer that breaks down boolean evaluation node-by-node.`;
+      }
+
+      // Re-render sandbox card in list view
+      renderSandboxCard();
+
+      // Re-render details screen if currently viewing details
+      if (currentSelectedId && document.getElementById("viewDetails").classList.contains("active")) {
+        renderDetailsScreen(currentSelectedId);
+      }
+
+      // Re-render forms if currently in edit mode
+      if (document.getElementById("viewEdit").classList.contains("active")) {
+        renderFormRepeaterAct();
+      }
+
+      // Update simulated webpage audit section
+      updateLiveWebpageSimulation();
+
+      // Trigger immediate toast feedback
+      const solNames = {
+        tree: "Solution 1: Visual Rule Tree (Nested Groups)",
+        tokens: "Solution 2: Token Stream & Selection Wrap",
+        formula: "Solution 3: Smart Formula Bar & AST Inspector"
+      };
+      triggerToast(`Switched to ${solNames[solKey]}`);
+    }
+
+    // =========================================================
+    // RENDER INTERACTIVE SANDBOX CARD IN LIST VIEW
+    // =========================================================
+    let sandboxDemoPredicate = '($ROLE == "admin" and ($ENV == "staging" xor not $DEBUG_MODE))';
+
+    function renderSandboxCard() {
+      const container = document.getElementById("sandboxBody");
+      if (!container) return;
+
+      const evalRes = evaluatePredicate(sandboxDemoPredicate, runtimeVars);
+      const hint = document.getElementById("sandboxDemoHint");
+
+      if (activeSolution === "tree") {
+        if (hint) hint.innerText = "Solution 1: Parentheses managed as nested visual groups (auto-balanced)";
+        container.innerHTML = `
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">
+            Interactive Pattern Preview (Building: <code>${escapeHtml(sandboxDemoPredicate)}</code>):
+          </div>
+          ${renderTreeBuilderHtml("sandbox", sandboxDemoPredicate)}
+          <div class="pred-result-strip ${evalRes.valid ? (evalRes.result ? 'is-true' : 'is-false') : 'is-error'}">
+            <span>Result: <strong>${evalRes.valid ? (evalRes.result ? 'TRUE (Action Active) ✓' : 'FALSE (Action Skipped) ✕') : 'SYNTAX ERROR ⚠️'}</strong></span>
+            <span style="font-family:var(--font-mono);font-size:10px;">$ROLE="${runtimeVars.$ROLE}", $ENV="${runtimeVars.$ENV}", $DEBUG="${runtimeVars.$DEBUG_MODE}"</span>
+          </div>
+        `;
+      } else if (activeSolution === "tokens") {
+        if (hint) hint.innerText = "Solution 2: Select token chips and click 'Wrap in ( ... )' to group";
+        container.innerHTML = `
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">
+            Interactive Token Stream Preview:
+          </div>
+          ${renderTokenStreamHtml("sandbox", sandboxDemoPredicate)}
+          <div class="pred-result-strip ${evalRes.valid ? (evalRes.result ? 'is-true' : 'is-false') : 'is-error'}">
+            <span>Result: <strong>${evalRes.valid ? (evalRes.result ? 'TRUE (Action Active) ✓' : 'FALSE (Action Skipped) ✕') : 'SYNTAX ERROR ⚠️'}</strong></span>
+            <span style="font-family:var(--font-mono);font-size:10px;">$ROLE="${runtimeVars.$ROLE}", $ENV="${runtimeVars.$ENV}"</span>
+          </div>
+        `;
+      } else if (activeSolution === "formula") {
+        if (hint) hint.innerText = "Solution 3: Type formula with rainbow brackets & live AST logic tree";
+        container.innerHTML = `
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">
+            Interactive Formula &amp; Live AST Tree:
+          </div>
+          ${renderFormulaBuilderHtml("sandbox", sandboxDemoPredicate, evalRes)}
+          <div class="pred-result-strip ${evalRes.valid ? (evalRes.result ? 'is-true' : 'is-false') : 'is-error'}">
+            <span>Result: <strong>${evalRes.valid ? (evalRes.result ? 'TRUE (Action Active) ✓' : 'FALSE (Action Skipped) ✕') : 'SYNTAX ERROR ⚠️'}</strong></span>
+            <span style="font-family:var(--font-mono);font-size:10px;">$ROLE="${runtimeVars.$ROLE}", $ENV="${runtimeVars.$ENV}"</span>
+          </div>
+        `;
+      }
+    }
+
+    function editFirstMatchingConfig() {
+      const match = configs.find(c => c.isActive && doesTriggerMatch(c, activeUrl)) || configs[0];
+      if (match) {
+        navigateToDetailsScreen(match.id);
+        editCurrentConfig();
+      }
+    }
+    // =========================================================
+    // 4. RUNTIME VARIABLE MUTATIONS & LIVE WEB SIMULATION
+    // =========================================================
+    function updateRuntimeVar(k, v) {
+      runtimeVars[k] = v;
+      document.getElementById("appKpiRole").innerText = runtimeVars["$ROLE"];
+      document.getElementById("appKpiEnv").innerText = runtimeVars["$ENV"];
+      document.getElementById("appKpiDebug").innerText = runtimeVars["$DEBUG_MODE"];
+      renderAll();
+      triggerToast(`Variable updated: ${k} = "${v}"`);
+    }
+
+    function resetRuntimeVars() {
+      runtimeVars = { "$ROLE": "admin", "$ENV": "staging", "$DEBUG_MODE": "false", "$CLUSTER": "alpha" };
+      document.getElementById("playRole").value = "admin";
+      document.getElementById("playEnv").value = "staging";
+      document.getElementById("playDebug").value = "false";
+      document.getElementById("playCluster").value = "alpha";
+      renderAll();
+      triggerToast("Variables reset to defaults");
+    }
+
+    function renderAll() {
+      renderSandboxCard();
+      renderConfigLists();
+      if (currentSelectedId) renderDetailsScreen(currentSelectedId);
+      if (document.getElementById("viewEdit").classList.contains("active")) renderFormRepeaterAct();
+      updateLiveWebpageSimulation();
+    }
+
+    // =========================================================
+    // 5. SIMULATION & OVERLAYS INJECTION WITH PREDICATE AUDIT
+    // =========================================================
+    function updateLiveWebpageSimulation() {
+      // Find matching configuration
+      const activeRule = configs.find(c => c.isActive && doesTriggerMatch(c, activeUrl));
+      const viewport = document.getElementById("simulatedViewport");
+      const topBanner = document.getElementById("injectedTopBanner");
+      const botBanner = document.getElementById("injectedBottomBanner");
+      const cornerRibbon = document.getElementById("injectedCornerRibbon");
+      const tabTitle = document.getElementById("tabTitleText");
+      const hudRule = document.getElementById("hudActiveRuleName");
+      const hudBadges = document.getElementById("hudStatusBadges");
+      const auditTbody = document.getElementById("auditTableBody");
+
+      // Reset DOM overlays
+      viewport.style.border = "none";
+      topBanner.style.display = "none";
+      botBanner.style.display = "none";
+      cornerRibbon.style.display = "none";
+      tabTitle.innerText = "Acme Cloud Console";
+      auditTbody.innerHTML = "";
+
+      if (!activeRule) {
+        hudRule.innerText = "None (No matching rule)";
+        hudBadges.innerHTML = `<span style="color:var(--text-dim);">No overlays mounted</span>`;
+        return;
+      }
+
+      hudRule.innerText = activeRule.name;
+      let executedCount = 0;
+      let skippedCount = 0;
+
+      (activeRule.actions || []).forEach((act, idx) => {
+        // Evaluate predicate (unconditional if not set)
+        const isCond = Boolean(act.isConditional && act.predicate && act.predicate.trim());
+        const evalRes = isCond ? evaluatePredicate(act.predicate, runtimeVars) : { result: true, valid: true };
+        const shouldExecute = evalRes.result;
+
+        if (shouldExecute) executedCount++;
+        else skippedCount++;
+
+        // Add to audit table
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td><strong>${act.type.toUpperCase()}</strong></td>
+          <td>${getVisualSummary(act)}</td>
+          <td>${isCond ? formatRainbowSyntax(act.predicate) : '<em style="color:var(--text-dim);">Always Run (Unconditional)</em>'}</td>
+          <td>
+            <span class="action-chip-badge ${shouldExecute ? 'is-true' : 'is-false'}">
+              ${shouldExecute ? '✓ EXECUTED' : '✕ SKIPPED'}
+            </span>
+          </td>
+        `;
+        auditTbody.appendChild(row);
+
+        // Apply visual action if predicate evaluated to true
+        if (shouldExecute) {
+          if (act.type === "banner") {
+            const b = act.position === "bottom" ? botBanner : topBanner;
+            b.style.display = "block";
+            b.innerText = interpolate(act.text || "BANNER");
+            b.style.backgroundColor = act.color || "#059669";
+            b.style.color = act.textColor || "#ffffff";
+            b.style.fontSize = act.textSize || "12px";
+            b.style.opacity = (act.transparency ? act.transparency / 100 : 0.95);
+          } else if (act.type === "outline") {
+            viewport.style.border = `${act.outlineThickness || '4px'} solid ${act.outlineColor || '#ff6600'}`;
+          } else if (act.type === "diagonal_banner") {
+            cornerRibbon.style.display = "block";
+            cornerRibbon.innerText = interpolate(act.text || "CORNER");
+            cornerRibbon.style.backgroundColor = act.color || "#d97706";
+            cornerRibbon.style.color = act.textColor || "#ffffff";
+            cornerRibbon.style.top = "30px";
+            cornerRibbon.style.right = "-30px";
+            cornerRibbon.style.transform = `rotate(${act.angle || 45}deg)`;
+          } else if (act.type === "tab_name") {
+            const t = interpolate(act.tabText || "");
+            if (act.tabMode === "prefix") tabTitle.innerText = `${t}Acme Cloud Console`;
+            else if (act.tabMode === "suffix") tabTitle.innerText = `Acme Cloud Console${t}`;
+            else tabTitle.innerText = t;
+          }
+        }
+      });
+
+      hudBadges.innerHTML = `
+        <span class="hud-badge-active">● ${executedCount} Active</span>
+        ${skippedCount > 0 ? `<span class="hud-badge-skipped">⚠️ ${skippedCount} Skipped by Predicate</span>` : ''}
+      `;
+    }
+
+    function interpolate(tpl) {
+      if (!tpl) return "";
+      let res = tpl;
+      for (const [k, v] of Object.entries(runtimeVars)) {
+        res = res.replaceAll(k, v);
+      }
+      return res;
+    }
+
+    function getVisualSummary(a) {
+      if (a.type === "banner") return `🚩 ${a.position} Banner (${a.color})`;
+      if (a.type === "outline") return `🖼 Border (${a.outlineThickness} ${a.outlineColor})`;
+      if (a.type === "diagonal_banner") return `📐 Corner Badge (${a.corner || 'top-right'})`;
+      if (a.type === "tab_name") return `🔤 Tab Title (${a.tabMode})`;
+      return a.type;
+    }
+
+    function doesTriggerMatch(c, url) {
+      if (!c.trigger || !c.trigger.pattern) return false;
+      try {
+        if (c.trigger.operation === "exact") return url.includes(c.trigger.pattern);
+        if (c.trigger.operation === "regex") return new RegExp(c.trigger.pattern, "i").test(url);
+      } catch (e) {
+        return false;
+      }
+      return false;
+    }
+
+    // =========================================================
+    // 6. VIEW NAVIGATION & SCREENS
+    // =========================================================
+    function showScreen(id) {
+      document.querySelectorAll(".view-screen").forEach(s => s.classList.remove("active"));
+      const t = document.getElementById(id);
+      if (t) t.classList.add("active");
+      const addBtn = document.getElementById("btnHeaderAdd");
+      addBtn.style.display = (id === "viewList" || id === "viewManage") ? "flex" : "none";
+    }
+
+    function navigateToListScreen() {
+      currentSelectedId = null;
+      showScreen("viewList");
+      renderConfigLists();
+    }
+
+    function navigateToManageScreen() {
+      showScreen("viewManage");
+      renderManageList();
+    }
+
+    function navigateToDetailsScreen(id) {
+      currentSelectedId = id;
+      renderDetailsScreen(id);
+      showScreen("viewDetails");
+    }
+
+    function navigateToAddScreen() {
+      editingId = null;
+      document.getElementById("editHeading").innerText = "Add Configuration";
+      document.getElementById("formName").value = "";
+      document.getElementById("formTriggerOp").value = "regex";
+      document.getElementById("formTriggerPattern").value = ".*staging.*";
+      formActs = [
+        {
+          id: "act-new-1",
+          type: "banner",
+          position: "top",
+          text: "ACTIVE // $ROLE",
+          textSize: "12px",
+          color: "#059669",
+          textColor: "#ffffff",
+          transparency: 95,
+          isConditional: false, // Default is unconditional (easy to start)
+          predicate: ""
+        }
+      ];
+      renderFormRepeaterAct();
+      showScreen("viewEdit");
+    }
+
+    function editCurrentConfig() {
+      if (!currentSelectedId) return;
+      const c = configs.find(x => x.id === currentSelectedId);
+      if (!c) return;
+
+      editingId = c.id;
+      document.getElementById("editHeading").innerText = `Edit: ${c.name}`;
+      document.getElementById("formName").value = c.name;
+      document.getElementById("formTriggerOp").value = c.trigger.operation;
+      document.getElementById("formTriggerPattern").value = c.trigger.pattern;
+      formActs = JSON.parse(JSON.stringify(c.actions || []));
+      renderFormRepeaterAct();
+      showScreen("viewEdit");
+    }
+
+    function cancelEditScreen() {
+      if (editingId) navigateToDetailsScreen(editingId);
+      else navigateToListScreen();
+    }
+
+    // =========================================================
+    // 7. RENDER LIST & DETAILS
+    // =========================================================
+    function handleSearch(q) {
+      renderConfigLists(q.toLowerCase().trim());
+    }
+
+    function renderConfigLists(query = "") {
+      const activeContainer = document.getElementById("activeConfigList");
+      const otherContainer = document.getElementById("otherConfigList");
+      activeContainer.innerHTML = "";
+      otherContainer.innerHTML = "";
+
+      const filtered = configs.filter(c => {
+        if (!query) return true;
+        return c.name.toLowerCase().includes(query) || (c.trigger.pattern && c.trigger.pattern.toLowerCase().includes(query));
+      });
+
+      const activeList = [];
+      const otherList = [];
+
+      filtered.forEach(c => {
+        if (c.isActive && doesTriggerMatch(c, activeUrl)) activeList.push(c);
+        else otherList.push(c);
+      });
+
+      document.getElementById("activeCounterBadge").innerText = `${activeList.length} Active`;
+      document.getElementById("otherCounterBadge").innerText = `${otherList.length} Stored`;
+
+      if (activeList.length === 0) {
+        activeContainer.innerHTML = `<div style="font-size:11px;color:var(--text-dim);border:1px dashed var(--border-card);padding:10px;text-align:center;border-radius:6px;">No rule matches the current URL.</div>`;
+      } else {
+        activeList.forEach((c, idx) => activeContainer.appendChild(createConfigCard(c, true, idx === 0)));
+      }
+
+      if (otherList.length === 0) {
+        otherContainer.innerHTML = `<div style="font-size:11px;color:var(--text-dim);border:1px dashed var(--border-card);padding:10px;text-align:center;border-radius:6px;">No other rules stored.</div>`;
+      } else {
+        otherList.forEach(c => otherContainer.appendChild(createConfigCard(c, false, false)));
+      }
+    }
+
+    function createConfigCard(c, isMatch, isWinner) {
+      const card = document.createElement("div");
+      card.className = `config-rule-card ${isMatch ? 'is-active-match' : ''}`;
+      card.onclick = () => navigateToDetailsScreen(c.id);
+
+      const actionChips = (c.actions || []).map(a => {
+        const isCond = a.isConditional && a.predicate;
+        const res = isCond ? evaluatePredicate(a.predicate, runtimeVars) : { result: true };
+        return `
+          <span class="action-chip-badge ${res.result ? 'is-true' : 'is-false'}">
+            ${isCond ? '⚡ ' : '● '}${a.type}
+            ${isCond ? (res.result ? '✓' : '✕') : ''}
+          </span>
+        `;
+      }).join("");
+
+      card.innerHTML = `
+        <div class="card-top-row">
+          <div class="card-name">${escapeHtml(c.name)}</div>
+          ${isWinner ? '<span class="action-chip-badge is-true">#1 Active</span>' : ''}
+        </div>
+        <div class="card-meta-row">
+          <span>Pattern:</span>
+          <span class="pattern-pill">${escapeHtml(c.trigger.pattern)}</span>
+        </div>
+        <div class="card-actions-summary-strip">
+          ${actionChips || '<span class="action-chip-badge">0 Actions</span>'}
+        </div>
+      `;
+      return card;
+    }
+
+    function renderDetailsScreen(id) {
+      const c = configs.find(x => x.id === id);
+      if (!c) return;
+
+      document.getElementById("detailConfigName").innerText = c.name;
+      document.getElementById("detailConfigId").innerText = `ID: ${c.id}`;
+      document.getElementById("detailTriggerType").innerText = c.trigger.type.toUpperCase();
+      document.getElementById("detailTriggerPattern").innerText = c.trigger.pattern;
+
+      const actBody = document.getElementById("detailActBody");
+      const acts = c.actions || [];
+      document.getElementById("detailActCount").innerText = `${acts.length} Actions`;
+
+      if (acts.length === 0) {
+        actBody.innerHTML = `<div style="font-size:11px;color:var(--text-dim);">No actions configured.</div>`;
+        return;
+      }
+
+      actBody.innerHTML = acts.map((a, idx) => {
+        const isCond = a.isConditional && a.predicate && a.predicate.trim();
+        const evalRes = isCond ? evaluatePredicate(a.predicate, runtimeVars) : { result: true };
+        
+        let solutionPreviewHtml = "";
+        if (isCond) {
+          if (activeSolution === "tree") {
+            solutionPreviewHtml = `
+              <div style="margin-top:6px;padding:6px;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:6px;">
+                <div style="font-size:10px;font-weight:700;color:var(--green-text);margin-bottom:4px;">Solution 1: Visual Rule Tree</div>
+                ${renderTreeBuilderHtml('det_' + idx, a.predicate)}
+              </div>
+            `;
+          } else if (activeSolution === "tokens") {
+            solutionPreviewHtml = `
+              <div style="margin-top:6px;padding:6px;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:6px;">
+                <div style="font-size:10px;font-weight:700;color:var(--blue-color);margin-bottom:4px;">Solution 2: Token Stream &amp; Wrap</div>
+                ${renderTokenStreamHtml('det_' + idx, a.predicate)}
+              </div>
+            `;
+          } else if (activeSolution === "formula") {
+            solutionPreviewHtml = `
+              <div style="margin-top:6px;padding:6px;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:6px;">
+                <div style="font-size:10px;font-weight:700;color:var(--orange-accent);margin-bottom:4px;">Solution 3: Formula Bar &amp; Live AST Tree</div>
+                ${renderFormulaBuilderHtml('det_' + idx, a.predicate, evalRes)}
+              </div>
+            `;
+          }
+        }
+
+        return `
+          <div class="detail-action-card">
+            <div class="detail-action-title-row">
+              <strong>Action #${idx + 1}: ${a.type.toUpperCase()}</strong>
+              <span class="action-chip-badge ${evalRes.result ? 'is-true' : 'is-false'}">
+                ${evalRes.result ? 'Active ✓' : 'Skipped ✕'}
+              </span>
+            </div>
+            <div style="font-size:11px;color:var(--text-muted);">${getVisualSummary(a)}</div>
+            <div class="predicate-badge-row">
+              <span>Execution Condition:</span>
+              <span>${isCond ? `<span style="font-weight:700;color:var(--orange-accent);">⚡ Conditional</span> (${activeSolution.toUpperCase()})` : '<em>Always Run (Unconditional)</em>'}</span>
+            </div>
+            ${solutionPreviewHtml}
+          </div>
+        `;
+      }).join("");
+    }
+    // =========================================================
+    // 8. ACTION REPEATER & MULTI-SOLUTION PREDICATE BUILDER
+    // =========================================================
+    function addActRow() {
+      formActs.push({
+        id: "act-" + Date.now(),
+        type: "banner",
+        position: "top",
+        text: "ACTIVE // $ROLE",
+        textSize: "12px",
+        color: "#059669",
+        textColor: "#ffffff",
+        transparency: 95,
+        isConditional: false, // Default unconditional
+        predicate: ""
+      });
+      renderFormRepeaterAct();
+    }
+
+    function removeActRow(idx) {
+      formActs.splice(idx, 1);
+      renderFormRepeaterAct();
+    }
+
+    function toggleActConditional(idx, isConditional) {
+      if (formActs[idx]) {
+        formActs[idx].isConditional = isConditional;
+        if (isConditional && !formActs[idx].predicate) {
+          // Provide sensible default predicate
+          formActs[idx].predicate = '($ROLE == "admin" and ($ENV == "staging" xor not $DEBUG_MODE))';
+        }
+        renderFormRepeaterAct();
+      }
+    }
+
+    function updateActPredicate(idx, newPredicate) {
+      if (formActs[idx]) {
+        formActs[idx].predicate = newPredicate;
+        // Update live result pill immediately without full re-render
+        const resPill = document.getElementById(`predResultPill_${idx}`);
+        if (resPill) {
+          const evalRes = evaluatePredicate(newPredicate, runtimeVars);
+          resPill.className = `pred-result-strip ${evalRes.valid ? (evalRes.result ? 'is-true' : 'is-false') : 'is-error'}`;
+          resPill.innerHTML = `
+            <span>Result: <strong>${evalRes.valid ? (evalRes.result ? 'TRUE (Action Active) ✓' : 'FALSE (Action Skipped) ✕') : 'SYNTAX ERROR ⚠️'}</strong></span>
+            <span style="font-family:var(--font-mono);font-size:10px;">${evalRes.error || `$ROLE="${runtimeVars.$ROLE}", $ENV="${runtimeVars.$ENV}"`}</span>
+          `;
+        }
+        // Update AST if solution 3 is active
+        const astContainer = document.getElementById(`astTreeBox_${idx}`);
+        if (astContainer && activeSolution === "formula") {
+          const evalRes = evaluatePredicate(newPredicate, runtimeVars);
+          astContainer.innerHTML = renderAstNodes(evalRes.ast);
+        }
+      }
+    }
+
+    function renderFormRepeaterAct() {
+      const container = document.getElementById("formActList");
+      if (formActs.length === 0) {
+        container.innerHTML = `<div style="font-size:11px;color:var(--text-dim);text-align:center;padding:12px;border:1px dashed var(--border-card);border-radius:6px;">No actions configured. Click "+ Add Action" above.</div>`;
+        return;
+      }
+
+      container.innerHTML = formActs.map((a, idx) => {
+        const isCond = Boolean(a.isConditional);
+        const evalRes = isCond ? evaluatePredicate(a.predicate, runtimeVars) : { result: true, valid: true };
+
+        return `
+          <div class="repeater-subcard">
+            <div class="repeater-subcard-header">
+              <span>Action #${idx + 1}: ${a.type.toUpperCase()}</span>
+              <button type="button" class="btn-remove-subitem" onclick="removeActRow(${idx})">Remove</button>
+            </div>
+
+            <!-- Action Visual Type -->
+            <div class="form-group-block">
+              <label class="form-label-title">Visual Action Type</label>
+              <select class="form-text-input" onchange="formActs[${idx}].type = this.value; renderFormRepeaterAct();">
+                <option value="banner" ${a.type === 'banner' ? 'selected' : ''}>Horizontal Banner (Top/Bottom)</option>
+                <option value="outline" ${a.type === 'outline' ? 'selected' : ''}>Viewport Outline (Border)</option>
+                <option value="diagonal_banner" ${a.type === 'diagonal_banner' ? 'selected' : ''}>Diagonal Ribbon (Corner)</option>
+                <option value="tab_name" ${a.type === 'tab_name' ? 'selected' : ''}>Browser Tab Title</option>
+              </select>
+            </div>
+
+            <!-- Type-Specific Parameters -->
+            ${a.type === 'banner' ? `
+              <div class="grid-2">
+                <div class="form-group-block">
+                  <label class="form-label-title">Position</label>
+                  <select class="form-text-input" onchange="formActs[${idx}].position = this.value;">
+                    <option value="top" ${a.position === 'top' ? 'selected' : ''}>Top Docked</option>
+                    <option value="bottom" ${a.position === 'bottom' ? 'selected' : ''}>Bottom Docked</option>
+                  </select>
+                </div>
+                <div class="form-group-block">
+                  <label class="form-label-title">Color</label>
+                  <input type="text" class="form-text-input form-text-input-mono" value="${a.color || '#059669'}" oninput="formActs[${idx}].color = this.value;" />
+                </div>
+              </div>
+              <div class="form-group-block">
+                <label class="form-label-title">Banner Text Template</label>
+                <input type="text" class="form-text-input" value="${escapeHtml(a.text || '')}" placeholder="ACTIVE // $ROLE" oninput="formActs[${idx}].text = this.value;" />
+              </div>
+            ` : ''}
+
+            ${a.type === 'outline' ? `
+              <div class="grid-2">
+                <div class="form-group-block">
+                  <label class="form-label-title">Border Color</label>
+                  <input type="text" class="form-text-input form-text-input-mono" value="${a.outlineColor || '#ff6600'}" oninput="formActs[${idx}].outlineColor = this.value;" />
+                </div>
+                <div class="form-group-block">
+                  <label class="form-label-title">Thickness</label>
+                  <select class="form-text-input" onchange="formActs[${idx}].outlineThickness = this.value;">
+                    <option value="2px" ${a.outlineThickness === '2px' ? 'selected' : ''}>2px</option>
+                    <option value="4px" ${a.outlineThickness === '4px' ? 'selected' : ''}>4px (Standard)</option>
+                    <option value="6px" ${a.outlineThickness === '6px' ? 'selected' : ''}>6px (Bold)</option>
+                  </select>
+                </div>
+              </div>
+            ` : ''}
+
+            ${a.type === 'diagonal_banner' ? `
+              <div class="grid-2">
+                <div class="form-group-block">
+                  <label class="form-label-title">Corner</label>
+                  <select class="form-text-input" onchange="formActs[${idx}].corner = this.value;">
+                    <option value="top-right" ${a.corner === 'top-right' ? 'selected' : ''}>Top-Right</option>
+                    <option value="top-left" ${a.corner === 'top-left' ? 'selected' : ''}>Top-Left</option>
+                  </select>
+                </div>
+                <div class="form-group-block">
+                  <label class="form-label-title">Badge Text</label>
+                  <input type="text" class="form-text-input" value="${escapeHtml(a.text || '')}" placeholder="STAGING" oninput="formActs[${idx}].text = this.value;" />
+                </div>
+              </div>
+            ` : ''}
+
+            ${a.type === 'tab_name' ? `
+              <div class="grid-2">
+                <div class="form-group-block">
+                  <label class="form-label-title">Tab Mode</label>
+                  <select class="form-text-input" onchange="formActs[${idx}].tabMode = this.value;">
+                    <option value="prefix" ${a.tabMode === 'prefix' ? 'selected' : ''}>Prefix</option>
+                    <option value="suffix" ${a.tabMode === 'suffix' ? 'selected' : ''}>Suffix</option>
+                    <option value="replace" ${a.tabMode === 'replace' ? 'selected' : ''}>Replace</option>
+                  </select>
+                </div>
+                <div class="form-group-block">
+                  <label class="form-label-title">Title Text</label>
+                  <input type="text" class="form-text-input" value="${escapeHtml(a.tabText || '')}" placeholder="[$ENV] " oninput="formActs[${idx}].tabText = this.value;" />
+                </div>
+              </div>
+            ` : ''}
+
+            <!-- =================================================== -->
+            <!-- EXECUTION CONDITION: OPTIONAL PREDICATE BUILDER     -->
+            <!-- =================================================== -->
+            <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);">
+              <label class="form-label-title">Execution Condition</label>
+              
+              <!-- Segmented Toggle: Always Run (Unconditional) vs Conditional -->
+              <div class="exec-rule-segmented">
+                <button type="button" class="exec-rule-opt ${!isCond ? 'active' : ''}" onclick="toggleActConditional(${idx}, false)">
+                  ● Always Run (Unconditional)
+                </button>
+                <button type="button" class="exec-rule-opt ${isCond ? 'active is-cond' : ''}" onclick="toggleActConditional(${idx}, true)">
+                  ⚡ Run Conditionally (Predicate)
+                </button>
+              </div>
+
+              <!-- PREDICATE BUILDER DRAWER (EXPANDED WHEN CONDITIONAL) -->
+              ${isCond ? `
+                <div class="predicate-builder-drawer">
+                  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                    <span style="font-size:11px;font-weight:700;color:var(--orange-accent);">⚡ Predicate Logic Expression</span>
+                    <span style="font-size:10px;color:var(--text-dim);">Solution: <strong>${activeSolution.toUpperCase()}</strong></span>
+                  </div>
+
+                  <!-- SOLUTION 1: VISUAL RULE TREE -->
+                  ${activeSolution === 'tree' ? renderTreeBuilderHtml(idx, a.predicate) : ''}
+
+                  <!-- SOLUTION 2: TOKEN STREAM & WRAP -->
+                  ${activeSolution === 'tokens' ? renderTokenStreamHtml(idx, a.predicate) : ''}
+
+                  <!-- SOLUTION 3: SMART FORMULA & AST -->
+                  ${activeSolution === 'formula' ? renderFormulaBuilderHtml(idx, a.predicate, evalRes) : ''}
+
+                  <!-- LIVE PREDICATE EVALUATION RESULT STRIP -->
+                  <div class="pred-result-strip ${evalRes.valid ? (evalRes.result ? 'is-true' : 'is-false') : 'is-error'}" id="predResultPill_${idx}">
+                    <span>Result: <strong>${evalRes.valid ? (evalRes.result ? 'TRUE (Action Active) ✓' : 'FALSE (Action Skipped) ✕') : 'SYNTAX ERROR ⚠️'}</strong></span>
+                    <span style="font-family:var(--font-mono);font-size:10px;">${evalRes.error || `$ROLE="${runtimeVars.$ROLE}", $ENV="${runtimeVars.$ENV}"`}</span>
+                  </div>
+                </div>
+              ` : `
+                <div style="font-size:11px;color:var(--text-dim);background:var(--bg-card);border:1px dashed var(--border-card);padding:6px 10px;border-radius:4px;">
+                  This action will always execute when the configuration matches the active page.
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // =========================================================
+    // 9. SOLUTION 1 BUILDER (VISUAL RULE TREE & NESTED GROUPS)
+    // =========================================================
+    function renderTreeBuilderHtml(actIdx, predicateStr) {
+      return `
+        <div style="margin-bottom:8px;">
+          <!-- ROOT GROUP -->
+          <div class="tree-group-box tree-depth-0">
+            <div class="tree-group-header">
+              <div class="tree-op-selector-wrap">
+                <span style="font-size:10px;font-weight:700;color:var(--green-text);">( Root Group )</span>
+                <select class="tree-op-select" onchange="treeChangeRootOp(${actIdx}, this.value)">
+                  <option value="and" selected>AND (All true)</option>
+                  <option value="or">OR (Any true)</option>
+                  <option value="xor">XOR (Exclusive OR)</option>
+                </select>
+              </div>
+              <button type="button" class="btn-not-toggle" onclick="treeToggleNotRoot(${actIdx})">NOT</button>
+            </div>
+
+            <!-- Condition 1 -->
+            <div class="tree-cond-row">
+              <select class="tree-input tree-input-mono" onchange="treeUpdateCondVar(${actIdx}, 0, this.value)">
+                <option value="$ROLE" selected>$ROLE</option>
+                <option value="$ENV">$ENV</option>
+                <option value="$DEBUG_MODE">$DEBUG_MODE</option>
+                <option value="$CLUSTER">$CLUSTER</option>
+              </select>
+              <select class="tree-input" onchange="treeUpdateCondOp(${actIdx}, 0, this.value)">
+                <option value="==" selected>== (equals)</option>
+                <option value="!=">!= (not equals)</option>
+                <option value="contains">contains</option>
+              </select>
+              <input type="text" class="tree-input" value="admin" oninput="treeUpdateCondVal(${actIdx}, 0, this.value)" />
+              <button type="button" class="btn-not-toggle" title="Invert condition">NOT</button>
+              <button type="button" class="btn-tree-remove" title="Remove condition">&times;</button>
+            </div>
+
+            <!-- NESTED GROUP REPRESENTING PARENTHESES -->
+            <div class="tree-group-box tree-depth-1">
+              <div class="tree-group-header">
+                <div class="tree-op-selector-wrap">
+                  <span style="font-size:10px;font-weight:700;color:var(--purple-color);">( Nested Group )</span>
+                  <select class="tree-op-select" style="color:var(--purple-color);" onchange="treeChangeSubOp(${actIdx}, this.value)">
+                    <option value="xor" selected>XOR (Exclusive)</option>
+                    <option value="and">AND</option>
+                    <option value="or">OR</option>
+                  </select>
+                </div>
+                <button type="button" class="btn-not-toggle active" title="Invert entire nested group">NOT (Group)</button>
+              </div>
+
+              <!-- Sub-condition A -->
+              <div class="tree-cond-row">
+                <select class="tree-input tree-input-mono">
+                  <option value="$ENV" selected>$ENV</option>
+                  <option value="$ROLE">$ROLE</option>
+                </select>
+                <select class="tree-input">
+                  <option value="==" selected>==</option>
+                  <option value="!=">!=</option>
+                </select>
+                <input type="text" class="tree-input" value="staging" />
+                <button type="button" class="btn-not-toggle">NOT</button>
+                <button type="button" class="btn-tree-remove">&times;</button>
+              </div>
+
+              <!-- Sub-condition B -->
+              <div class="tree-cond-row">
+                <select class="tree-input tree-input-mono">
+                  <option value="$DEBUG_MODE" selected>$DEBUG_MODE</option>
+                </select>
+                <select class="tree-input">
+                  <option value="==" selected>==</option>
+                </select>
+                <input type="text" class="tree-input" value="true" />
+                <button type="button" class="btn-not-toggle active">NOT</button>
+                <button type="button" class="btn-tree-remove">&times;</button>
+              </div>
+
+              <div class="tree-action-btns-row">
+                <button type="button" class="btn-tree-add">+ Add Condition</button>
+              </div>
+            </div>
+
+            <div class="tree-action-btns-row">
+              <button type="button" class="btn-tree-add">+ Add Condition</button>
+              <button type="button" class="btn-tree-add" style="color:var(--purple-color);border-color:var(--purple-color);">+ Add ( ) Sub-Group</button>
+            </div>
+          </div>
+
+          <!-- Live Generated Predicate Display -->
+          <div style="font-size:10px;color:var(--text-dim);margin-top:4px;">
+            Generated: <code style="font-family:var(--font-mono);color:var(--green-text);">${escapeHtml(predicateStr)}</code>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // 10. SOLUTION 2 BUILDER (TOKEN STREAM & WRAP IN ( ... ))
+    // =========================================================
+    function renderTokenStreamHtml(actIdx, predicateStr) {
+      return `
+        <div style="margin-bottom:8px;">
+          <!-- Quick Token Palette Toolbar -->
+          <div class="token-palette-toolbar">
+            <button type="button" class="btn-token-insert" onclick="tokenInsert(${actIdx}, 'and')">AND</button>
+            <button type="button" class="btn-token-insert" onclick="tokenInsert(${actIdx}, 'or')">OR</button>
+            <button type="button" class="btn-token-insert" onclick="tokenInsert(${actIdx}, 'xor')">XOR</button>
+            <button type="button" class="btn-token-insert" style="color:var(--orange-accent);" onclick="tokenInsert(${actIdx}, 'not')">NOT</button>
+            <button type="button" class="btn-token-wrap" onclick="tokenWrapSelected(${actIdx})">Wrap in ( ... )</button>
+            <button type="button" class="btn-token-insert" onclick="tokenInsert(${actIdx}, '()')">+ ( ) Group</button>
+            <span class="paren-balance-meter" style="color:var(--green-primary);">✓ Parentheses Balanced (2 Open / 2 Closed)</span>
+          </div>
+
+          <!-- Token Canvas Sequence -->
+          <div class="token-stream-canvas">
+            <span class="token-chip token-chip-paren token-p0" title="Opening Parenthesis Level 0">(</span>
+            <span class="token-chip token-chip-cond">$ROLE == "admin"</span>
+            <span class="token-chip token-chip-op">AND</span>
+            <span class="token-chip token-chip-paren token-p1" title="Opening Parenthesis Level 1">(</span>
+            <span class="token-chip token-chip-cond selected">$ENV == "staging"</span>
+            <span class="token-chip token-chip-op">XOR</span>
+            <span class="token-chip token-chip-not">NOT</span>
+            <span class="token-chip token-chip-cond selected">$DEBUG_MODE</span>
+            <span class="token-chip token-chip-paren token-p1" title="Closing Parenthesis Level 1">)</span>
+            <span class="token-chip token-chip-paren token-p0" title="Closing Parenthesis Level 0">)</span>
+          </div>
+
+          <div style="font-size:10px;color:var(--text-dim);">
+            Click tokens to select, then click <strong>Wrap in ( ... )</strong> to manage precedence safely.
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================
+    // 11. SOLUTION 3 BUILDER (SMART FORMULA & AST VISUALIZER)
+    // =========================================================
+    function renderFormulaBuilderHtml(actIdx, predicateStr, evalRes) {
+      return `
+        <div style="margin-bottom:8px;">
+          <!-- Quick Token Helper Bar -->
+          <div class="formula-quick-tokens">
+            <button type="button" class="btn-token-insert" onclick="formulaInsert(${actIdx}, ' and ')">and</button>
+            <button type="button" class="btn-token-insert" onclick="formulaInsert(${actIdx}, ' or ')">or</button>
+            <button type="button" class="btn-token-insert" onclick="formulaInsert(${actIdx}, ' xor ')">xor</button>
+            <button type="button" class="btn-token-insert" onclick="formulaInsert(${actIdx}, ' not ')">not</button>
+            <button type="button" class="btn-token-insert" onclick="formulaWrapParens(${actIdx})">( ... )</button>
+            <button type="button" class="btn-token-insert" onclick="formulaInsert(${actIdx}, '$ROLE')">$ROLE</button>
+            <button type="button" class="btn-token-insert" onclick="formulaInsert(${actIdx}, '$ENV')">$ENV</button>
+            <button type="button" class="btn-token-insert" onclick="formulaInsert(${actIdx}, '$DEBUG_MODE')">$DEBUG_MODE</button>
+          </div>
+
+          <!-- Formula Text Input -->
+          <div class="formula-input-wrap">
+            <textarea class="formula-textarea" id="formulaInput_${actIdx}" oninput="updateActPredicate(${actIdx}, this.value)">${escapeHtml(predicateStr)}</textarea>
+          </div>
+
+          <!-- Rainbow Brackets Syntax Synchronizer -->
+          <div class="rainbow-syntax-preview">
+            ${formatRainbowSyntax(predicateStr)}
+          </div>
+
+          <!-- AST Logic Flow Tree Visualizer -->
+          <div class="ast-tree-box">
+            <div class="ast-tree-title">Visual AST (Abstract Syntax Tree) Breakdown</div>
+            <div id="astTreeBox_${actIdx}">
+              ${renderAstNodes(evalRes.ast)}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAstNodes(node) {
+      if (!node) return `<div style="color:var(--text-dim);font-size:10px;">Empty or invalid expression</div>`;
+      if (node.type === "group") {
+        return `
+          <div class="ast-node">
+            <div class="ast-node-header">
+              <strong>( Group )</strong>
+              <span class="ast-eval-badge ${node.val ? 'is-true' : 'is-false'}">${node.val ? 'TRUE' : 'FALSE'}</span>
+            </div>
+            ${renderAstNodes(node.inner)}
+          </div>
+        `;
+      }
+      if (node.type === "op") {
+        return `
+          <div class="ast-node">
+            <div class="ast-node-header">
+              <strong style="color:var(--green-text);">${node.op}</strong>
+              <span class="ast-eval-badge ${node.val ? 'is-true' : 'is-false'}">${node.val ? 'TRUE' : 'FALSE'}</span>
+            </div>
+            ${renderAstNodes(node.left)}
+            ${renderAstNodes(node.right)}
+          </div>
+        `;
+      }
+      if (node.type === "unary") {
+        return `
+          <div class="ast-node">
+            <div class="ast-node-header">
+              <strong style="color:var(--orange-accent);">${node.op}</strong>
+              <span class="ast-eval-badge ${node.val ? 'is-true' : 'is-false'}">${node.val ? 'TRUE' : 'FALSE'}</span>
+            </div>
+            ${renderAstNodes(node.child)}
+          </div>
+        `;
+      }
+      if (node.type === "comparison") {
+        return `
+          <div class="ast-node">
+            <div class="ast-node-header">
+              <span>${node.left} ${node.op} ${node.right}</span>
+              <span class="ast-eval-badge ${node.val ? 'is-true' : 'is-false'}">${node.val ? 'TRUE' : 'FALSE'}</span>
+            </div>
+          </div>
+        `;
+      }
+      if (node.type === "truthiness") {
+        return `
+          <div class="ast-node">
+            <div class="ast-node-header">
+              <span>${node.token}</span>
+              <span class="ast-eval-badge ${node.val ? 'is-true' : 'is-false'}">${node.val ? 'TRUE' : 'FALSE'}</span>
+            </div>
+          </div>
+        `;
+      }
+      return "";
+    }
+
+    // Formula helper insertions
+    function formulaInsert(actIdx, str) {
+      const el = document.getElementById(`formulaInput_${actIdx}`);
+      if (!el) return;
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const text = el.value;
+      el.value = text.slice(0, start) + str + text.slice(end);
+      el.selectionStart = el.selectionEnd = start + str.length;
+      el.focus();
+      updateActPredicate(actIdx, el.value);
+    }
+
+    function formulaWrapParens(actIdx) {
+      const el = document.getElementById(`formulaInput_${actIdx}`);
+      if (!el) return;
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const text = el.value;
+      const sel = text.slice(start, end) || " ";
+      el.value = text.slice(0, start) + "(" + sel + ")" + text.slice(end);
+      el.selectionStart = start + 1;
+      el.selectionEnd = end + 1;
+      el.focus();
+      updateActPredicate(actIdx, el.value);
+    }
+
+    // Solution 1 interactive hooks
+    function treeChangeRootOp(actIdx, op) {
+      triggerToast(`Root operator changed to ${op.toUpperCase()}`);
+    }
+    function treeToggleNotRoot(actIdx) {
+      triggerToast("Root NOT toggled");
+    }
+    function treeChangeSubOp(actIdx, op) {
+      triggerToast(`Sub-group operator changed to ${op.toUpperCase()}`);
+    }
+    function treeUpdateCondVar(actIdx, condIdx, val) {
+      triggerToast(`Condition variable set to ${val}`);
+    }
+    function treeUpdateCondOp(actIdx, condIdx, val) {
+      triggerToast(`Condition operator set to ${val}`);
+    }
+    function treeUpdateCondVal(actIdx, condIdx, val) {
+      // update
+    }
+
+    // Solution 2 interactive hooks
+    function tokenInsert(actIdx, tok) {
+      triggerToast(`Inserted token: ${tok}`);
+    }
+    function tokenWrapSelected(actIdx) {
+      triggerToast(`Wrapped selection in parentheses ( ... )`);
+    }
+
+    // =========================================================
+    // 12. SAVE FORM CONFIGURATION
+    // =========================================================
+    function saveConfigForm() {
+      const name = document.getElementById("formName").value.trim();
+      if (!name) {
+        alert("Configuration name is required.");
+        return;
+      }
+
+      const trigOp = document.getElementById("formTriggerOp").value;
+      const trigPattern = document.getElementById("formTriggerPattern").value.trim();
+
+      if (editingId) {
+        const c = configs.find(x => x.id === editingId);
+        if (c) {
+          c.name = name;
+          c.trigger.operation = trigOp;
+          c.trigger.pattern = trigPattern;
+          c.actions = JSON.parse(JSON.stringify(formActs));
+        }
+        triggerToast("Configuration updated successfully!");
+        navigateToDetailsScreen(editingId);
+      } else {
+        const newId = "cfg-" + Date.now();
+        configs.push({
+          id: newId,
+          name,
+          isActive: true,
+          trigger: { type: "domain", operation: trigOp, pattern: trigPattern },
+          actions: JSON.parse(JSON.stringify(formActs))
+        });
+        triggerToast("New configuration saved!");
+        navigateToDetailsScreen(newId);
+      }
+      renderAll();
+    }
+
+    // =========================================================
+    // 13. MANAGE VIEW & FIRST-MATCH-WINS PRECEDENCE
+    // =========================================================
+    function renderManageList() {
+      const list = document.getElementById("manageConfigList");
+      list.innerHTML = "";
+
+      configs.forEach((c, idx) => {
+        const card = document.createElement("div");
+        card.className = "config-rule-card";
+        card.draggable = true;
+        card.ondragstart = (e) => e.dataTransfer.setData("text/plain", idx);
+        card.ondragover = (e) => e.preventDefault();
+        card.ondrop = (e) => {
+          e.preventDefault();
+          const fromIdx = parseInt(e.dataTransfer.getData("text/plain"));
+          const toIdx = idx;
+          if (fromIdx !== toIdx) {
+            const item = configs.splice(fromIdx, 1)[0];
+            configs.splice(toIdx, 0, item);
+            renderManageList();
+            renderAll();
+            triggerToast("Precedence order updated!");
+          }
+        };
+
+        card.innerHTML = `
+          <div class="card-top-row">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="cursor:grab;font-size:14px;color:var(--text-dim);" title="Drag to reorder precedence">⠿</span>
+              <span class="action-chip-badge">#${idx + 1}</span>
+              <strong>${escapeHtml(c.name)}</strong>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button type="button" class="btn-tool" onclick="moveConfig(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>▲</button>
+              <button type="button" class="btn-tool" onclick="moveConfig(${idx}, 1)" ${idx === configs.length - 1 ? 'disabled' : ''}>▼</button>
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--text-muted);display:flex;justify-content:space-between;margin-top:4px;">
+            <span>${c.actions.length} Actions</span>
+            <span>Pattern: <code>${c.trigger.pattern}</code></span>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function moveConfig(idx, dir) {
+      const target = idx + dir;
+      if (target >= 0 && target < configs.length) {
+        const item = configs.splice(idx, 1)[0];
+        configs.splice(target, 0, item);
+        renderManageList();
+        renderAll();
+      }
+    }
+
+    // =========================================================
+    // 14. JSON IMPORT & EXPORT CENTER
+    // =========================================================
+    function openIoModal(mode) {
+      const modal = document.getElementById("ioModalOverlay");
+      const title = document.getElementById("ioModalTitle");
+      const btn = document.getElementById("btnIoAction");
+      const txt = document.getElementById("ioJsonTextarea");
+
+      if (mode === "export") {
+        title.innerText = "Export Configurations (JSON)";
+        txt.value = JSON.stringify({ version: "1.0.0", configurations: configs }, null, 2);
+        txt.readOnly = true;
+        btn.style.display = "none";
+      } else {
+        title.innerText = "Import Configurations (JSON)";
+        txt.value = "";
+        txt.placeholder = "Paste JSON configuration payload here...";
+        txt.readOnly = false;
+        btn.style.display = "inline-block";
+      }
+      modal.classList.add("active");
+    }
+
+    function closeIoModal() {
+      document.getElementById("ioModalOverlay").classList.remove("active");
+    }
+
+    function copyIoJson() {
+      const txt = document.getElementById("ioJsonTextarea");
+      navigator.clipboard.writeText(txt.value);
+      triggerToast("Copied JSON payload to clipboard!");
+    }
+
+    function applyImportJson() {
+      const txt = document.getElementById("ioJsonTextarea").value.trim();
+      if (!txt) return;
+      try {
+        const parsed = JSON.parse(txt);
+        const incoming = parsed.configurations || (Array.isArray(parsed) ? parsed : null);
+        if (!incoming || !Array.isArray(incoming)) {
+          alert("Invalid schema: Must contain a configurations array.");
+          return;
+        }
+        configs = incoming;
+        closeIoModal();
+        renderAll();
+        triggerToast(`Imported ${configs.length} configurations!`);
+      } catch (e) {
+        alert("JSON syntax error: " + e.message);
+      }
+    }
+
+    // =========================================================
+    // 15. DELETE CONFIRMATION MODAL
+    // =========================================================
+    function promptDeleteCurrent() {
+      if (!currentSelectedId) return;
+      pendingDeleteId = currentSelectedId;
+      document.getElementById("deleteModalOverlay").classList.add("active");
+    }
+    function closeDeleteModal() {
+      pendingDeleteId = null;
+      document.getElementById("deleteModalOverlay").classList.remove("active");
+    }
+    function confirmDeleteConfig() {
+      if (!pendingDeleteId) return;
+      configs = configs.filter(c => c.id !== pendingDeleteId);
+      closeDeleteModal();
+      triggerToast("Configuration deleted!");
+      navigateToListScreen();
+      renderAll();
+    }
+
+    // =========================================================
+    // 16. THEME TOGGLE & TOAST
+    // =========================================================
+    function toggleTheme() {
+      const html = document.documentElement;
+      const current = html.getAttribute("data-theme") || "light";
+      const next = current === "light" ? "dark" : "light";
+      html.setAttribute("data-theme", next);
+      document.getElementById("themeIcon").innerText = next === "dark" ? "☀️" : "🌙";
+      document.getElementById("themeText").innerText = next === "dark" ? "Light" : "Dark";
+    }
+
+    function triggerToast(msg) {
+      const t = document.getElementById("toastPill");
+      if (!t) return;
+      t.innerText = msg;
+      t.classList.add("active");
+      if (typeof window !== "undefined" && typeof clearTimeout !== "undefined") {
+        clearTimeout(window.__toastTimer);
+        window.__toastTimer = setTimeout(() => t.classList.remove("active"), 2400);
+      }
+    }
+
+    // Initialization
+    window.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("appKpiRole").innerText = runtimeVars["$ROLE"];
+      document.getElementById("appKpiEnv").innerText = runtimeVars["$ENV"];
+      document.getElementById("appKpiDebug").innerText = runtimeVars["$DEBUG_MODE"];
+      renderAll();
+      renderSandboxCard();
+    });
+  </script>
+</body>
+</html>

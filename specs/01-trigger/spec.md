@@ -10,6 +10,7 @@
    - `domain`: Matches hostname exactly or with subdomain wildcards.
    - `regex`: Evaluates a regular expression against the full URL.
 5. **Case Sensitivity**: Host and domain comparisons are case-insensitive by default.
+6. **Precedence (First-Match-Wins)**: When multiple configurations have triggers that match the current page, only the first matching configuration in the array order executes. Any subsequent matching configurations are skipped.
 
 ---
 
@@ -77,4 +78,11 @@ Feature: Trigger Evaluation
     When the user navigates via client-side routing to "https://production.example.com"
     And all triggers evaluate to false
     Then all actions associated with the rule must be unmounted
+
+  Scenario: First matching configuration wins over subsequent matches
+    Given configuration "Primary Match" at index 0 matching domain "staging.corp.io"
+    And configuration "Secondary Match" at index 1 matching domain "staging.corp.io"
+    When the page URL is "https://staging.corp.io/app"
+    Then configuration "Primary Match" must be executed
+    And configuration "Secondary Match" must be ignored
 ```

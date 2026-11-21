@@ -11,6 +11,7 @@
    - `tab_title`: Dynamic prefixing, suffixing, or replacement of browser tab titles.
 3. **Execution**: Multiple actions run in parallel within an isolated Shadow DOM container.
 4. **Variable Interpolation**: Action text and content templates support variable substitution (e.g. `"$CLUSTER"`).
+5. **Conditional Actions (Predicates)**: Each action can optionally declare a `predicate` expression using logical operators (`and`, `or`, `xor`, `not`) with parentheses `(...)` for grouping. An action only executes if its predicate evaluates to `true` (unconditional if omitted).
 
 ---
 
@@ -39,7 +40,8 @@
       "type": "banner",
       "position": "top",
       "color": "#B71C1C",
-      "content": "PRODUCTION ENVIRONMENT"
+      "content": "PRODUCTION ENVIRONMENT",
+      "predicate": "($ROLE == 'admin' and not ($DEBUG == 'true'))"
     }
   ]
 }
@@ -82,4 +84,11 @@ Feature: Action Execution and Lifecycle
     When the rule becomes inactive or URL navigates away
     Then all injected action elements must be removed from the DOM
     And the tab title must revert to its original title
+
+  Scenario: Conditional action execution using predicate with boolean logic
+    Given variable "$ROLE" equals "admin"
+    And variable "$DEBUG" equals "false"
+    And a matched rule with an action having predicate "($ROLE == 'admin' and not ($DEBUG == 'true'))"
+    When the action stage executes
+    Then the action must execute because the predicate evaluates to true
 ```

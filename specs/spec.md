@@ -6,13 +6,14 @@
    - **Step 1: Trigger (`1:m`, Required)**: Evaluates page URL or domain against one or more trigger conditions. If none evaluate to `true`, the configuration halts immediately and unmounts any existing indicators for this configuration.
    - **Step 2: Extract (`0:m`, Optional)**: Reads dynamic data values from URL, web storage, or cookies, storing them in named variables (e.g., `$MY_SUBDOMAIN`).
    - **Step 3: Transform (`0:m`, Optional)**: Transforms or translates extracted variable values using dictionary lookups, string formatters, or regex replacements.
-   - **Step 4: Action (`0:m`, Optional)**: Executes visible indicators (banners, badges, borders, tab titles) using static text or variable interpolation.
+   - **Step 4: Action (`0:m`, Optional)**: Executes visible indicators (banners, badges, borders, tab titles) using static text or variable interpolation. Each action can optionally define a conditional `predicate` with boolean logic (`and`, `or`, `xor`, `not`, and parentheses).
 3. **Cardinality & Drafting Flexibility**:
    - `triggers`: **`1:m`** (at least 1 required). Multiple triggers use OR evaluation (any match succeeds).
    - `extractions`: **`0:m`** (optional).
    - `transformations`: **`0:m`** (optional).
    - `actions`: **`0:m`** (optional). While an active configuration normally has actions, allowing 0 actions enables authoring rules in drafts, performing maintenance, or disabling actions without deleting the configuration.
 4. **Backwards Compatibility**: All configurations must be backwards compatible across future versions. New schema additions must be optional with safe defaults.
+5. **Evaluation Precedence (First-Match-Wins)**: When multiple configurations have triggers that match the active webpage, the first matching configuration in the `configurations` array wins and executes. All subsequent matching configurations are skipped. Users control rule priority directly by ordering configurations in the JSON array or UI list.
 
 ---
 
@@ -78,7 +79,8 @@ Every configuration must conform to this canonical JSON structure:
           "type": "banner",
           "position": "top",
           "color": "#FF0000",
-          "content": "PROD: $CLUSTER"
+          "content": "PROD: $CLUSTER",
+          "predicate": "($ROLE == 'admin' and not ($DEBUG == 'true'))"
         }
       ]
     }
@@ -134,4 +136,23 @@ Feature: Master Pipeline Execution & Configuration Naming
     When the user navigates to "https://production.example.com"
     Then all triggers must evaluate to false
     And no extractions, transformations, or actions must be executed
+
+  Scenario: First matching configuration wins when multiple configurations match
+    Given two active configurations ordered in the configurations array:
+      | Order | Name                   | Trigger Pattern        | Banner Text           |
+      | 1     | Specific Admin Staging | staging.example.com    | ADMIN STAGING BANNER  |
+      | 2     | General Staging        | *.example.com          | GENERAL STAGING BANNER|
+    When the user navigates to "https://staging.example.com"
+    Then only the first configuration "Specific Admin Staging" must execute
+    And the top banner must display "ADMIN STAGING BANNER"
+    And the second configuration "General Staging" must not inject any actions
+
+  Scenario: Reordering configurations changes the winning configuration
+    Given two active configurations reordered in the configurations array:
+      | Order | Name                   | Trigger Pattern        | Banner Text           |
+      | 1     | General Staging        | *.example.com          | GENERAL STAGING BANNER|
+      | 2     | Specific Admin Staging | staging.example.com    | ADMIN STAGING BANNER  |
+    When the user navigates to "https://staging.example.com"
+    Then only the first configuration "General Staging" must execute
+    And the top banner must display "GENERAL STAGING BANNER"
 ```

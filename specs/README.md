@@ -73,7 +73,9 @@ specs/
 │   │   └── spec.md
 │   ├── corner-badges/                           # Viewport corner badge pins
 │   │   └── spec.md
-│   └── tab-title/                               # Browser tab renaming & prefixes
+│   ├── tab-title/                               # Browser tab renaming & prefixes
+│   │   └── spec.md
+│   └── predicates/                              # Conditional action logic (and, or, xor, not, parens)
 │       └── spec.md
 └── 05-configuration/                            # JSON Configuration & Team Sync
     ├── spec.md                                  # JSON-driven config architecture & lifecycle

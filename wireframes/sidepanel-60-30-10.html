@@ -1,0 +1,3460 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Labeler // 60-30-10 Rule Side Panel (White, Green & Orange)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ========================================================= */
+    /* 60–30–10 PROPORTION COLOR SYSTEM: WHITE, GREEN & ORANGE   */
+    /* ========================================================= */
+    :root {
+      /* LIGHT MODE */
+      /* 60% DOMINANT: Clean White & Soft Alabaster Surfaces */
+      --bg-root: #f8fafc;
+      --bg-panel: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-card-hover: #f1f5f9;
+      --bg-input: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+      --border-subtle: #e2e8f0;
+      --border-card: #cbd5e1;
+
+      /* 30% SECONDARY: Emerald, Forest Green & Mint Structural Tones */
+      --green-primary: #059669;
+      --green-dark: #047857;
+      --green-light: #ecfdf5;
+      --green-card-tint: #f0fdf4;
+      --green-border: #a7f3d0;
+      --green-text: #065f46;
+      --green-badge-bg: #d1fae5;
+      --green-badge-text: #065f46;
+
+      /* 10% ACCENT: Electric High-Voltage Orange for Critical CTAs */
+      --orange-accent: #ff6600;
+      --orange-hover: #ea580c;
+      --orange-light: #fff7ed;
+      --orange-border: #fed7aa;
+      --orange-glow: rgba(255, 102, 0, 0.25);
+
+      --danger-color: #ef4444;
+      --danger-light: #fef2f2;
+
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-panel: -4px 0 24px rgba(15, 23, 42, 0.08);
+      --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    /* DARK MODE */
+    [data-theme="dark"] {
+      /* 60% DOMINANT: Deep Charcoal & Midnight Canvas */
+      --bg-root: #090d16;
+      --bg-panel: #0f172a;
+      --bg-card: #141e33;
+      --bg-card-hover: #1a2742;
+      --bg-input: #0b1120;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --border-subtle: #1e293b;
+      --border-card: #27354a;
+
+      /* 30% SECONDARY: Emerald & Forest Green Containers */
+      --green-primary: #10b981;
+      --green-dark: #059669;
+      --green-light: #062b20;
+      --green-card-tint: #09261d;
+      --green-border: #047857;
+      --green-text: #34d399;
+      --green-badge-bg: #064e3b;
+      --green-badge-text: #6ee7b7;
+
+      /* 10% ACCENT: Vivid Electric Orange */
+      --orange-accent: #ff6600;
+      --orange-hover: #ff781f;
+      --orange-light: #331400;
+      --orange-border: #7c2d12;
+      --orange-glow: rgba(255, 102, 0, 0.35);
+
+      --danger-color: #f87171;
+      --danger-light: #3f1212;
+
+      --shadow-panel: -4px 0 30px rgba(0, 0, 0, 0.5);
+      --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-root);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      font-size: 13px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Top Studio Bar */
+    header.studio-bar {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 50;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+
+    .studio-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      background: var(--orange-accent);
+      color: #fff;
+      font-weight: 800;
+      width: 26px;
+      height: 26px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      box-shadow: 0 2px 6px var(--orange-glow);
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .proportion-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      background: var(--green-badge-bg);
+      color: var(--green-badge-text);
+      font-weight: 700;
+      border: 1px solid var(--green-border);
+    }
+
+    .nav-options-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .nav-opt-link {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border-subtle);
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      transition: all 0.15s;
+    }
+
+    .nav-opt-link:hover {
+      border-color: var(--green-primary);
+      color: var(--green-primary);
+    }
+
+    .studio-controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .sim-url-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+    }
+
+    .sim-url-wrapper label {
+      color: var(--text-dim);
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    .sim-url-wrapper select {
+      background: transparent;
+      border: none;
+      color: var(--green-primary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      outline: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .sim-url-wrapper select option {
+      background: var(--bg-panel);
+      color: var(--text-main);
+    }
+
+    /* Main Container: Split Viewport (Browser Web App + Docked Side Panel) */
+    .viewport-split-layout {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* LEFT: Host Web Browser Window */
+    .host-browser-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background: #e2e8f0;
+      border-right: 1px solid var(--border-subtle);
+      overflow: hidden;
+    }
+
+    .browser-top-strip {
+      background: #e2e8f0;
+      padding: 8px 12px 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid #cbd5e1;
+    }
+
+    .browser-tab {
+      background: #ffffff;
+      padding: 6px 14px;
+      border-radius: 8px 8px 0 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-top: 2px solid var(--orange-accent);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 260px;
+    }
+
+    .browser-omnibox-bar {
+      background: #f1f5f9;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid #cbd5e1;
+      font-size: 12px;
+    }
+
+    .browser-url-pill {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 4px 10px;
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Host Webpage Viewport */
+    .simulated-webpage-viewport {
+      flex: 1;
+      background: #f8fafc;
+      position: relative;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+      transition: border 0.15s ease;
+      color: #1e293b;
+    }
+
+    /* Injected Visual Overlays */
+    .injected-top-banner {
+      width: 100%;
+      padding: 7px 14px;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: 0.04em;
+      z-index: 100;
+      display: none;
+      font-size: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    }
+
+    .injected-bottom-banner {
+      position: sticky;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      padding: 7px 14px;
+      font-weight: 700;
+      text-align: center;
+      letter-spacing: 0.04em;
+      z-index: 100;
+      display: none;
+      font-size: 12px;
+      box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.15);
+    }
+
+    .injected-diagonal-badge {
+      position: absolute;
+      z-index: 110;
+      text-align: center;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      user-select: none;
+      display: none;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+      transform-origin: center center;
+    }
+
+    /* Host Webpage Internal Enterprise Layout */
+    .internal-app-nav {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+
+    .internal-app-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+    }
+
+    .internal-brand-icon {
+      width: 22px;
+      height: 22px;
+      background: #2563eb;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .internal-env-tag {
+      background: rgba(59, 130, 246, 0.2);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      color: #93c5fd;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .internal-app-search {
+      display: flex;
+      align-items: center;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 4px 10px;
+      width: 240px;
+      gap: 8px;
+    }
+
+    .internal-app-search input {
+      background: transparent;
+      border: none;
+      color: #f8fafc;
+      font-size: 12px;
+      outline: none;
+      width: 100%;
+    }
+
+    .internal-app-user-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .internal-avatar {
+      width: 24px;
+      height: 24px;
+      background: #3b82f6;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .internal-breadcrumb-bar {
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 8px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #64748b;
+    }
+
+    .internal-page-container {
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .internal-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .internal-cluster-title h1 {
+      font-size: 19px;
+      font-weight: 700;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .internal-cluster-title p {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 4px;
+    }
+
+    .internal-metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    .internal-metric-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+
+    .internal-metric-card .lbl {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: #64748b;
+    }
+
+    .internal-metric-card .val {
+      font-size: 20px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 4px;
+    }
+
+    .internal-table-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+
+    .internal-data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .internal-data-table th,
+    .internal-data-table td {
+      padding: 10px 16px;
+      text-align: left;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .internal-data-table th {
+      background: #f8fafc;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    /* ========================================================= */
+    /* RIGHT: CHROME SIDE PANEL EXTENSION (60–30–10 PROPORTIONS) */
+    /* ========================================================= */
+    .sidepanel-container {
+      width: 440px;
+      background: var(--bg-panel); /* 60% DOMINANT SURFACE */
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-panel);
+      height: 100%;
+      position: relative;
+      z-index: 20;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    /* Side Panel Dock Bar */
+    .sidepanel-dock-header {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      user-select: none;
+    }
+
+    .sidepanel-brand-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sidepanel-icon-circle {
+      width: 24px;
+      height: 24px;
+      background: var(--green-primary);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .sidepanel-title-text {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .sidepanel-header-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Theme Toggle Button (Light / Dark) */
+    .theme-mode-btn {
+      background: var(--green-light);
+      border: 1px solid var(--green-border);
+      color: var(--green-text);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+
+    .theme-mode-btn:hover {
+      background: var(--green-badge-bg);
+      border-color: var(--green-primary);
+    }
+
+    /* 10% ACCENT: Orange "+ Add" Button */
+    .btn-accent-add {
+      background: var(--orange-accent);
+      color: white;
+      border: none;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px var(--orange-glow);
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-accent-add:hover {
+      background: var(--orange-hover);
+      transform: translateY(-1px);
+    }
+
+    /* Sub-header Context Strip */
+    .sidepanel-context-strip {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 6px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .context-status-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+
+    .pulse-dot-green {
+      width: 7px;
+      height: 7px;
+      background: var(--green-primary);
+      border-radius: 50%;
+      box-shadow: 0 0 6px var(--green-primary);
+    }
+
+    .context-domain-code {
+      font-family: var(--font-mono);
+      color: var(--green-primary);
+      font-weight: 600;
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Scrollable Side Panel Body */
+    .sidepanel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* View Transitions */
+    .panel-view {
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+      animation: fadeIn 0.15s ease;
+    }
+
+    .panel-view.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Search Box */
+    .search-box-wrapper {
+      position: relative;
+    }
+
+    .search-input-field {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px 8px 32px;
+      color: var(--text-main);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .search-input-field:focus {
+      border-color: var(--green-primary);
+      box-shadow: 0 0 0 2px var(--green-light);
+    }
+
+    .search-box-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-dim);
+    }
+
+    /* Section Headers */
+    .section-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .section-title-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .section-counter-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 9999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+    }
+
+    .badge-green-accent {
+      background: var(--green-badge-bg);
+      color: var(--green-badge-text);
+      border: 1px solid var(--green-border);
+    }
+
+    /* 30% SECONDARY: Emerald-Bordered Configuration Cards */
+    .config-rule-card {
+      background: var(--green-card-tint);
+      border: 1px solid var(--green-border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+
+    .config-rule-card:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--green-primary);
+      box-shadow: var(--shadow-card);
+      transform: translateY(-1px);
+    }
+
+    .config-rule-card.is-active-match {
+      border-left: 4px solid var(--green-primary);
+    }
+
+    .config-rule-card.is-disabled {
+      opacity: 0.55;
+      background: var(--bg-card);
+      border-color: var(--border-subtle);
+      border-left: 4px solid var(--text-dim);
+    }
+
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .card-name-text {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .match-status-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .pill-active-green {
+      background: var(--green-badge-bg);
+      color: var(--green-badge-text);
+      border: 1px solid var(--green-border);
+    }
+
+    .pill-other-dim {
+      background: var(--bg-card);
+      color: var(--text-dim);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .card-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .pattern-code-chip {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--green-dark);
+      font-weight: 600;
+      max-width: 250px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    [data-theme="dark"] .pattern-code-chip {
+      color: #6ee7b7;
+    }
+
+    .card-actions-summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .action-summary-chip {
+      font-size: 10px;
+      padding: 2px 6px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Details View Components */
+    .details-nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 10px;
+    }
+
+    .btn-back-link {
+      background: transparent;
+      border: none;
+      color: var(--green-primary);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .btn-back-link:hover {
+      color: var(--green-dark);
+      text-decoration: underline;
+    }
+
+    /* Toggle Switch Component with 10% Orange Knob */
+    .toggle-switch-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      user-select: none;
+    }
+
+    .toggle-state-text {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .switch-ui {
+      position: relative;
+      display: inline-block;
+      width: 38px;
+      height: 22px;
+    }
+
+    .switch-ui input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .switch-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: var(--border-card);
+      transition: .2s;
+      border-radius: 22px;
+    }
+
+    .switch-slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .2s;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+
+    input:checked + .switch-slider {
+      background-color: var(--green-primary);
+    }
+
+    /* Orange Knob Accent when active */
+    input:checked + .switch-slider:before {
+      transform: translateX(16px);
+      background-color: var(--orange-accent);
+    }
+
+    /* 4-Stage Pipeline Breakdown in Details View */
+    .pipeline-stage-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    .stage-card-header {
+      background: var(--green-light);
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--green-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--green-text);
+    }
+
+    .stage-card-content {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .item-kv-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+    }
+
+    .var-token {
+      font-family: var(--font-mono);
+      background: var(--green-badge-bg);
+      color: var(--green-badge-text);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    /* Details Footer Buttons */
+    .details-footer-buttons {
+      display: flex;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    /* 10% ACCENT CTA: Primary Orange */
+    .btn-primary-orange {
+      flex: 2;
+      background: var(--orange-accent);
+      color: white;
+      border: none;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 2px 8px var(--orange-glow);
+      transition: background 0.15s;
+    }
+
+    .btn-primary-orange:hover {
+      background: var(--orange-hover);
+    }
+
+    .btn-danger-outline {
+      flex: 1;
+      background: var(--danger-light);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: var(--danger-color);
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-danger-outline:hover {
+      background: var(--danger-color);
+      color: white;
+    }
+
+    /* Manage Configurations & Drag-and-Drop Order Styles */
+    .manage-explainer-banner {
+      background: var(--green-card-tint);
+      border: 1px solid var(--green-border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--green-text);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .manage-explainer-banner strong {
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .manage-top-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-manage-util {
+      flex: 1;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+
+    .btn-manage-util:hover {
+      border-color: var(--green-primary);
+      color: var(--green-primary);
+    }
+
+    .manage-drag-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .manage-drag-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.15s ease;
+      cursor: grab;
+      user-select: none;
+      position: relative;
+    }
+
+    .manage-drag-card:active {
+      cursor: grabbing;
+    }
+
+    .manage-drag-card.is-dragging {
+      opacity: 0.35;
+      border: 2px dashed var(--orange-accent);
+      background: var(--orange-light);
+    }
+
+    .manage-drag-card.drag-target-over {
+      border-top: 3px solid var(--orange-accent);
+      transform: translateY(-2px);
+    }
+
+    .drag-grip-icon {
+      color: var(--text-dim);
+      font-size: 16px;
+      line-height: 1;
+      padding: 4px 2px;
+      cursor: grab;
+      display: flex;
+      align-items: center;
+    }
+
+    .order-rank-pill {
+      font-size: 10px;
+      font-weight: 800;
+      min-width: 26px;
+      height: 22px;
+      border-radius: 4px;
+      background: var(--green-light);
+      color: var(--green-text);
+      border: 1px solid var(--green-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+    }
+
+    .order-rank-pill.rank-first {
+      background: var(--orange-accent);
+      color: #fff;
+      border-color: var(--orange-accent);
+      box-shadow: 0 1px 4px var(--orange-glow);
+    }
+
+    .manage-card-details {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .manage-card-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .manage-card-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 170px;
+    }
+
+    .manage-controls-cluster {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-card-ctrl {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 700;
+      transition: all 0.12s;
+    }
+
+    .btn-card-ctrl:hover:not(:disabled) {
+      border-color: var(--green-primary);
+      color: var(--green-primary);
+    }
+
+    .btn-card-ctrl:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .badge-shadowed {
+      background: #fff7ed;
+      color: #ea580c;
+      border: 1px solid #fed7aa;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 3px;
+      text-transform: uppercase;
+    }
+
+    .badge-winner {
+      background: #ecfdf5;
+      color: #059669;
+      border: 1px solid #a7f3d0;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 3px;
+      text-transform: uppercase;
+    }
+
+    .json-io-textarea {
+      width: 100%;
+      height: 220px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-main);
+      resize: vertical;
+      outline: none;
+    }
+
+    /* Form Builder Controls */
+    .form-group-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .form-label-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .form-text-input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--text-main);
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .form-text-input:focus {
+      border-color: var(--green-primary);
+      box-shadow: 0 0 0 2px var(--green-light);
+    }
+
+    .form-text-input-mono {
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    select.form-text-input {
+      cursor: pointer;
+    }
+
+    select.form-text-input option {
+      background: var(--bg-panel);
+      color: var(--text-main);
+    }
+
+    .form-repeater-stage {
+      background: var(--green-card-tint);
+      border: 1px solid var(--green-border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .repeater-subcard {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .repeater-subcard-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--green-primary);
+      text-transform: uppercase;
+    }
+
+    .btn-remove-subitem {
+      background: transparent;
+      border: none;
+      color: var(--danger-color);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 30% Secondary: Green Dashed Add Button */
+    .btn-add-repeater-green {
+      background: var(--green-light);
+      border: 1px dashed var(--green-primary);
+      color: var(--green-text);
+      padding: 7px;
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+    }
+
+    .btn-add-repeater-green:hover {
+      background: var(--green-badge-bg);
+      border-color: var(--green-dark);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    /* Modal Protection */
+    .modal-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal-dialog-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      max-width: 350px;
+      width: 100%;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-align: center;
+    }
+
+    .modal-dialog-card h3 {
+      font-size: 15px;
+      color: var(--text-main);
+    }
+
+    .modal-dialog-card p {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .modal-actions-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .modal-actions-row button {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-modal-cancel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+    }
+
+    .btn-modal-confirm {
+      background: var(--danger-color);
+      color: white;
+      border: none;
+    }
+
+    /* Toast */
+    .toast-pill {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--green-dark);
+      color: white;
+      padding: 7px 16px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 200;
+    }
+
+    .toast-pill.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Studio Navigation Bar -->
+  <header class="studio-bar">
+    <div class="studio-brand">
+      <div class="brand-badge">L</div>
+      <div class="brand-title">
+        LABELER // 60–30–10 PROPORTIONS
+        <span class="proportion-badge">White 60% • Green 30% • Orange 10%</span>
+      </div>
+      <div class="nav-options-group">
+        <a href="index.html" class="nav-opt-link">&larr; Option 1 (Slate Popup)</a>
+        <a href="sidepanel-tech.html" class="nav-opt-link">&rarr; Option 2 (ChainGPT Monospace)</a>
+      </div>
+    </div>
+
+    <div class="studio-controls">
+      <div class="sim-url-wrapper">
+        <label>ACTIVE TAB URL:</label>
+        <select id="simulatedUrlSelector" onchange="changeSimulatedUrl(this.value)">
+          <option value="https://alpha.staging.portal.acme.com/app/settings?tenant=us-west-org&user=dev">
+            alpha.staging.portal.acme.com/app/settings?tenant=us-west-org
+          </option>
+          <option value="https://console.prod.aws.corp/billing/accounts?env=prod">
+            console.prod.aws.corp/billing/accounts?env=prod
+          </option>
+          <option value="https://demo.customer-portal.io/dashboard?demoId=demo-4482">
+            demo.customer-portal.io/dashboard?demoId=demo-4482
+          </option>
+          <option value="https://unmatched-host.internal/home">
+            unmatched-host.internal/home (No Active Rules)
+          </option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <!-- Viewport Split Layout: Host Webpage on Left + 60-30-10 Side Panel on Right -->
+  <div class="viewport-split-layout">
+
+    <!-- LEFT: Host Browser Window with Internal Enterprise Web App -->
+    <section class="host-browser-container">
+      <div class="browser-top-strip">
+        <div class="browser-tab active-tab" id="browserTabTitle">
+          <span>🌐</span>
+          <span id="browserTabLabel">[STAGING - US-WEST] Acme Console</span>
+        </div>
+        <div class="browser-tab" style="background:#e2e8f0;opacity:0.7;border-top:none;">
+          <span>📁</span>
+          <span>Cloud Workloads</span>
+        </div>
+      </div>
+
+      <div class="browser-omnibox-bar">
+        <div class="browser-url-pill">
+          <span>🔒</span>
+          <span id="browserOmniboxUrl">https://alpha.staging.portal.acme.com/app/settings?tenant=us-west-org&user=dev</span>
+        </div>
+      </div>
+
+      <!-- Viewport area where Labeler Overlays are injected -->
+      <div class="simulated-webpage-viewport" id="simulatedViewport">
+        <!-- Injected Top Banner -->
+        <div class="injected-top-banner" id="injectedTopBanner">
+          ACTIVE ENVIRONMENT: STAGING
+        </div>
+
+        <!-- Injected Diagonal Corner Badge -->
+        <div class="injected-diagonal-badge" id="injectedCornerBadge">
+          STAGING
+        </div>
+
+        <!-- Internal Enterprise Web App -->
+        <nav class="internal-app-nav">
+          <div class="internal-app-brand">
+            <div class="internal-brand-icon">⬢</div>
+            <span>Acme Internal Console</span>
+            <span class="internal-env-tag">INTERNAL CLOUD</span>
+          </div>
+
+          <div class="internal-app-search">
+            <span style="color:#64748b;">🔍</span>
+            <input type="text" placeholder="Search clusters, workloads, IAM..." />
+          </div>
+
+          <div class="internal-app-user-bar">
+            <span>Region: <strong>us-west-2</strong></span>
+            <span>🔔</span>
+            <div style="display:flex;align-items:center;gap:6px;color:#f8fafc;font-weight:600;">
+              <div class="internal-avatar">JD</div>
+              <span>dev@acme.corp</span>
+            </div>
+          </div>
+        </nav>
+
+        <div class="internal-breadcrumb-bar">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span>Acme Corp</span>
+            <span>/</span>
+            <span>Compute</span>
+            <span>/</span>
+            <span>Kubernetes Clusters</span>
+            <span>/</span>
+            <strong style="color:#0f172a;">alpha-staging-cluster.us-west</strong>
+          </div>
+          <span style="color:#059669;font-weight:600;">● Engine Online</span>
+        </div>
+
+        <div class="internal-page-container">
+          <div class="internal-header-row">
+            <div class="internal-cluster-title">
+              <h1>
+                <span>alpha-staging-cluster</span>
+                <span style="background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;font-size:11px;padding:3px 8px;border-radius:9999px;">● Healthy (99.98% SLO)</span>
+              </h1>
+              <p>Primary staging cluster for tenant workloads and microservice verification.</p>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button style="background:#fff;border:1px solid #cbd5e1;padding:7px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">View Logs</button>
+              <button style="background:#2563eb;color:#fff;border:none;padding:7px 14px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">+ Deploy Workload</button>
+            </div>
+          </div>
+
+          <div class="internal-metrics-grid">
+            <div class="internal-metric-card">
+              <div class="lbl">Active Workloads</div>
+              <div class="val">28 Pods</div>
+            </div>
+            <div class="internal-metric-card">
+              <div class="lbl">CPU Allocation</div>
+              <div class="val">34.8%</div>
+            </div>
+            <div class="internal-metric-card">
+              <div class="lbl">Memory Usage</div>
+              <div class="val">24.2 GB</div>
+            </div>
+            <div class="internal-metric-card">
+              <div class="lbl">Current Tenant</div>
+              <div class="val" style="color:#2563eb;font-size:16px;">us-west-org</div>
+            </div>
+          </div>
+
+          <div class="internal-table-card">
+            <div style="padding:12px 16px;border-bottom:1px solid #e2e8f0;font-weight:700;">
+              Deployed Microservices
+            </div>
+            <table class="internal-data-table">
+              <thead>
+                <tr>
+                  <th>Service</th>
+                  <th>Namespace</th>
+                  <th>Replicas</th>
+                  <th>Health Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>api-gateway-service</strong></td>
+                  <td>ingress-edge</td>
+                  <td>3 / 3</td>
+                  <td><span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:4px;font-weight:700;">Healthy</span></td>
+                </tr>
+                <tr>
+                  <td><strong>auth-identity-provider</strong></td>
+                  <td>security</td>
+                  <td>2 / 2</td>
+                  <td><span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:4px;font-weight:700;">Healthy</span></td>
+                </tr>
+                <tr>
+                  <td><strong>tenant-data-sync</strong></td>
+                  <td>data-pipelines</td>
+                  <td>4 / 4</td>
+                  <td><span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:4px;font-weight:700;">Healthy</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Injected Bottom Banner -->
+        <div class="injected-bottom-banner" id="injectedBottomBanner">
+          BOTTOM SYSTEM NOTIFICATION
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: CHROME SIDE PANEL (LABELER EXTENSION) -->
+    <aside class="sidepanel-container">
+      
+      <!-- Side Panel Header Bar -->
+      <div class="sidepanel-dock-header">
+        <div class="sidepanel-brand-box">
+          <div class="sidepanel-icon-circle">L</div>
+          <div class="sidepanel-title-text">Labeler Side Panel</div>
+        </div>
+
+        <div class="sidepanel-header-controls">
+          <!-- Light / Dark Mode Toggle Button -->
+          <button class="theme-mode-btn" id="btnThemeToggle" onclick="toggleThemeMode()" title="Toggle Light / Dark Mode">
+            <span id="themeModeIcon">🌙</span>
+            <span id="themeModeText">Dark</span>
+          </button>
+
+          <!-- Manage Configurations Button -->
+          <button class="theme-mode-btn" id="btnManageConfig" onclick="navigateToManageScreen()" title="Manage Order & Priority">
+            <span>⚙️</span>
+            <span>Manage</span>
+          </button>
+
+          <!-- 10% ACCENT: Orange "+ Add" Button -->
+          <button class="btn-accent-add" id="btnHeaderAdd" onclick="navigateToAddScreen()">
+            <span>+</span> Add
+          </button>
+        </div>
+      </div>
+
+      <!-- Context Sub-bar -->
+      <div class="sidepanel-context-strip">
+        <div class="context-status-pill">
+          <span class="pulse-dot-green"></span>
+          <span>Tab Monitored</span>
+        </div>
+        <div class="context-domain-code" id="activeDomainDisplay">alpha.staging.portal.acme.com</div>
+      </div>
+
+      <!-- Side Panel Scrollable Body -->
+      <div class="sidepanel-body">
+
+        <!-- ============================================== -->
+        <!-- VIEW 1: HOME / CONFIGURATION LIST              -->
+        <!-- ============================================== -->
+        <div class="panel-view active" id="viewList">
+          <!-- Quick Manage Configurations Action Button -->
+          <button type="button" class="btn-manage-util" style="width:100%;padding:8px 12px;" onclick="navigateToManageScreen()">
+            <span>⚙️ Manage Configurations & Priority (First-Match-Wins)</span>
+          </button>
+
+          <!-- Search Box -->
+          <div class="search-box-wrapper">
+            <svg class="search-box-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" class="search-input-field" id="searchInput" placeholder="Search rules by name or domain..." oninput="handleSearch(this.value)" />
+          </div>
+
+          <!-- Section: Active on Current Tab (Green Pill) -->
+          <div>
+            <div class="section-header-row">
+              <div class="section-title-label">
+                <span>Active On This Tab</span>
+              </div>
+              <span class="section-counter-badge badge-green-accent" id="activeCounterBadge">1 Active</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;" id="activeConfigList">
+              <!-- Dynamically Populated -->
+            </div>
+          </div>
+
+          <!-- Section: Other Stored Configurations -->
+          <div>
+            <div class="section-header-row">
+              <div class="section-title-label">
+                <span>Other Stored Configurations</span>
+              </div>
+              <span class="section-counter-badge" id="otherCounterBadge">2 Stored</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;" id="otherConfigList">
+              <!-- Dynamically Populated -->
+            </div>
+          </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- VIEW 2: CONFIGURATION DETAILS                  -->
+        <!-- ============================================== -->
+        <div class="panel-view" id="viewDetails">
+          <div class="details-nav-bar">
+            <button class="btn-back-link" onclick="navigateToListScreen()">&larr; All Configurations</button>
+            
+            <!-- Simple Toggle Switch with Orange Knob -->
+            <div class="toggle-switch-wrapper">
+              <span class="toggle-state-text" id="detailToggleStateLabel">Enabled</span>
+              <label class="switch-ui">
+                <input type="checkbox" id="detailToggleCheckbox" onchange="toggleCurrentActiveState(this.checked)" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:4px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <h2 id="detailName" style="font-size:16px;color:var(--text-main);font-weight:700;">Configuration Name</h2>
+              <span class="match-status-pill pill-active-green" id="detailActiveMatchBadge">Matches Tab</span>
+            </div>
+            <span id="detailId" style="font-size:11px;color:var(--text-dim);font-family:var(--font-mono);">id: staging-env-guard</span>
+          </div>
+
+          <!-- 4 Pipeline Stages (Green Structural Cards - 30%) -->
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            
+            <!-- 1. Trigger -->
+            <div class="pipeline-stage-card">
+              <div class="stage-card-header">
+                <span>1. Trigger (Domain Match)</span>
+                <span class="section-counter-badge" id="detailTriggerOp">Regex Match</span>
+              </div>
+              <div class="stage-card-content" id="detailTriggerBody">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <!-- 2. Extractions -->
+            <div class="pipeline-stage-card">
+              <div class="stage-card-header">
+                <span>2. Extraction(s)</span>
+                <span class="section-counter-badge" id="detailExtCount">2 Items</span>
+              </div>
+              <div class="stage-card-content" id="detailExtBody">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <!-- 3. Transformations -->
+            <div class="pipeline-stage-card">
+              <div class="stage-card-header">
+                <span>3. Transformation(s)</span>
+                <span class="section-counter-badge" id="detailTransCount">1 Item</span>
+              </div>
+              <div class="stage-card-content" id="detailTransBody">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <!-- 4. Actions -->
+            <div class="pipeline-stage-card">
+              <div class="stage-card-header">
+                <span>4. Action(s)</span>
+                <span class="section-counter-badge" id="detailActCount">3 Actions</span>
+              </div>
+              <div class="stage-card-content" id="detailActBody">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Action Buttons: Orange Accent CTA & Danger Delete -->
+          <div class="details-footer-buttons">
+            <button class="btn-primary-orange" onclick="navigateToEditScreen(currentSelectedId)">
+              Edit Configuration
+            </button>
+            <button class="btn-danger-outline" onclick="promptDeleteCurrent()">
+              Delete
+            </button>
+          </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- VIEW 3: ADD / EDIT SCREEN (SHARED UI)          -->
+        <!-- ============================================== -->
+        <div class="panel-view" id="viewEdit">
+          <div class="details-nav-bar">
+            <button class="btn-back-link" onclick="cancelEditScreen()">&larr; Cancel</button>
+            <span class="proportion-badge" id="editModeBadge">Create Mode</span>
+          </div>
+
+          <h2 id="editHeading" style="font-size:15px;color:var(--text-main);font-weight:700;">Add New Configuration</h2>
+
+          <!-- Name -->
+          <div class="form-group-block">
+            <label class="form-label-title">Configuration Name *</label>
+            <input type="text" class="form-text-input" id="formName" placeholder="e.g. Staging Cluster Guard" oninput="liveUpdatePreview()" />
+          </div>
+
+          <!-- Trigger Stage -->
+          <div class="form-repeater-stage">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span class="form-label-title" style="color:var(--green-text);">1. Trigger Stage</span>
+              <span class="section-counter-badge">1:M Required</span>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group-block">
+                <label class="form-label-title">Type</label>
+                <select class="form-text-input" disabled>
+                  <option>Domain (First Pass)</option>
+                </select>
+              </div>
+              <div class="form-group-block">
+                <label class="form-label-title">Operation</label>
+                <select class="form-text-input" id="formTriggerOp" onchange="handleTriggerOpChange(this.value)">
+                  <option value="exact">Exact Match</option>
+                  <option value="regex">Regex Match</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group-block">
+              <label class="form-label-title" id="formTriggerLabel">Domain Pattern *</label>
+              <input type="text" class="form-text-input form-text-input-mono" id="formTriggerPattern" placeholder="e.g. staging.portal.acme.com" oninput="liveUpdatePreview()" />
+            </div>
+          </div>
+
+          <!-- Extractions Stage -->
+          <div class="form-repeater-stage">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span class="form-label-title" style="color:var(--green-text);">2. Extractions</span>
+              <span class="section-counter-badge">0:M Optional</span>
+            </div>
+
+            <div id="formExtList" style="display:flex;flex-direction:column;gap:8px;">
+              <!-- Dynamic Rows -->
+            </div>
+
+            <button type="button" class="btn-add-repeater-green" onclick="addExtRow()">
+              + Add Extraction
+            </button>
+          </div>
+
+          <!-- Transformations Stage -->
+          <div class="form-repeater-stage">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span class="form-label-title" style="color:var(--green-text);">3. Transformations</span>
+              <span class="section-counter-badge">0:M Optional</span>
+            </div>
+
+            <div id="formTransList" style="display:flex;flex-direction:column;gap:8px;">
+              <!-- Dynamic Rows -->
+            </div>
+
+            <button type="button" class="btn-add-repeater-green" onclick="addTransRow()">
+              + Add Transformation
+            </button>
+          </div>
+
+          <!-- Actions Stage -->
+          <div class="form-repeater-stage">
+            <div style="display:flex;align-items:center;justify-content:space-between;">
+              <span class="form-label-title" style="color:var(--green-text);">4. Actions</span>
+              <span class="section-counter-badge">0:M Visual</span>
+            </div>
+
+            <div id="formActList" style="display:flex;flex-direction:column;gap:8px;">
+              <!-- Dynamic Rows -->
+            </div>
+
+            <button type="button" class="btn-add-repeater-green" onclick="addActRow()">
+              + Add Action
+            </button>
+          </div>
+
+          <!-- Submit Buttons -->
+          <div style="display:flex;gap:10px;margin-top:6px;">
+            <button type="button" class="btn-modal-cancel" style="flex:1;padding:9px;border-radius:var(--radius-sm);cursor:pointer;" onclick="cancelEditScreen()">Cancel</button>
+            <button type="button" class="btn-primary-orange" style="flex:2;" onclick="saveConfigForm()">Save Configuration</button>
+          </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- VIEW 4: MANAGE CONFIGURATIONS & ORDER          -->
+        <!-- ============================================== -->
+        <div class="panel-view" id="viewManage">
+          <div class="details-nav-bar">
+            <button class="btn-back-link" onclick="navigateToListScreen()">&larr; Back to List</button>
+            <button class="btn-primary-orange" style="padding:4px 12px;font-size:11px;" onclick="navigateToListScreen()">Done</button>
+          </div>
+
+          <!-- First Match Wins Explanation Banner -->
+          <div class="manage-explainer-banner">
+            <strong>
+              <span style="color:var(--orange-accent);">⚡</span>
+              First-Match-Wins Precedence
+            </strong>
+            <span>Configurations evaluate top-to-bottom. If multiple rules match the active page, only the first active configuration executes. Subsequent matches are shadowed. Drag ⠿ or use ▲ / ▼ to reorder.</span>
+          </div>
+
+          <!-- Utility Toolbar (Import / Export / Add) -->
+          <div class="manage-top-actions">
+            <button type="button" class="btn-manage-util" onclick="openImportModal()">📥 Import JSON</button>
+            <button type="button" class="btn-manage-util" onclick="openExportModal()">📤 Export JSON</button>
+            <button type="button" class="btn-manage-util" style="border-color:var(--orange-accent);color:var(--orange-accent);" onclick="navigateToAddScreen()">+ Add New</button>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;color:var(--text-muted);margin-top:2px;">
+            <span>EVALUATION ORDER (DRAG TO REORDER)</span>
+            <span id="manageRuleCountBadge" class="section-counter-badge">3 Rules</span>
+          </div>
+
+          <!-- Draggable Items Container -->
+          <div class="manage-drag-list" id="manageDragList">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+      </div> <!-- /sidepanel-body -->
+
+      <!-- Import / Export Modal -->
+      <div class="modal-overlay" id="ioModalOverlay">
+        <div class="modal-dialog-card" style="max-width:440px;text-align:left;">
+          <h3 id="ioModalTitle" style="font-size:14px;font-weight:700;color:var(--text-main);">Export Configurations (JSON)</h3>
+          <p id="ioModalDesc" style="font-size:11px;color:var(--text-muted);margin-top:-6px;">JSON representation of all configured rules conforming to the Labeler JSON schema.</p>
+          <textarea class="json-io-textarea" id="ioJsonTextarea" spellcheck="false" placeholder="Paste labeler JSON configuration here..."></textarea>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
+            <button type="button" class="btn-modal-cancel" onclick="closeIoModal()">Close</button>
+            <button type="button" class="btn-manage-util" id="btnCopyJson" onclick="copyJsonToClipboard()">📋 Copy JSON</button>
+            <button type="button" class="btn-manage-util" id="btnDownloadJson" onclick="downloadJsonFile()">💾 Download</button>
+            <button type="button" class="btn-primary-orange" id="btnIoAction" onclick="applyImportJson()" style="display:none;">Import & Save</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Delete Confirmation Modal ("Are You Sure?") -->
+      <div class="modal-overlay" id="deleteModalOverlay">
+        <div class="modal-dialog-card">
+          <div style="width:40px;height:40px;border-radius:50%;background:var(--danger-light);color:var(--danger-color);display:flex;align-items:center;justify-content:center;margin:0 auto;font-size:20px;">
+            ⚠️
+          </div>
+          <h3 id="deleteModalTitle">Delete Configuration?</h3>
+          <p id="deleteModalDesc">Are you sure you want to permanently delete this configuration? Active indicators on web pages will be removed.</p>
+          <div class="modal-actions-row">
+            <button class="btn-modal-cancel" onclick="closeDeleteModal()">Cancel</button>
+            <button class="btn-modal-confirm" onclick="confirmDeleteConfig()">Yes, Delete</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast Feedback -->
+      <div class="toast-pill" id="toastPill">Configuration Saved</div>
+
+    </aside>
+
+  </div>
+
+  <script>
+    // ==========================================
+    // DATA MODEL & STATE
+    // ==========================================
+    const DEFAULT_CONFIGS = [
+      {
+        id: "staging-cluster-guard",
+        name: "Staging Alpha Cluster Guard",
+        isActive: true,
+        trigger: {
+          type: "domain",
+          operation: "regex",
+          pattern: "^https:\\/\\/([a-z0-9-]+)\\.staging\\.portal\\.acme\\.com\\/.*"
+        },
+        extractions: [
+          {
+            id: "e1",
+            source: "domain",
+            subdomainLevel: "subdomain1",
+            targetVariable: "$CLUSTER",
+            defaultValue: "alpha"
+          },
+          {
+            id: "e2",
+            source: "query",
+            queryKey: "tenant",
+            targetVariable: "$TENANT",
+            defaultValue: "us-west-org"
+          }
+        ],
+        transformations: [
+          {
+            id: "t1",
+            sourceVariable: "$TENANT",
+            targetVariable: "$TENANT_LABEL",
+            operation: "to-upper",
+            splitDelimiter: "-",
+            splitSide: "left",
+            splitTake: 1,
+            customJs: ""
+          }
+        ],
+        actions: [
+          {
+            id: "a1",
+            type: "tab_name",
+            tabMode: "prefix",
+            tabText: "[STAGING - $TENANT_LABEL] "
+          },
+          {
+            id: "a2",
+            type: "outline",
+            outlineColor: "#ff6600",
+            outlineThickness: "4px"
+          },
+          {
+            id: "a3",
+            type: "banner",
+            position: "top",
+            text: "ACTIVE STAGING // CLUSTER: $CLUSTER ($TENANT_LABEL)",
+            textSize: "12px",
+            color: "#ff6600",
+            textColor: "#ffffff",
+            transparency: 90
+          },
+          {
+            id: "a4",
+            type: "diagonal_banner",
+            corner: "top-right",
+            text: "STAGING",
+            textSize: "11px",
+            color: "#ff6600",
+            textColor: "#ffffff",
+            transparency: 95,
+            cornerDistance: "32px",
+            angle: 45
+          }
+        ]
+      },
+      {
+        id: "portal-general-catchall",
+        name: "Acme Portal Wide Fallback",
+        isActive: true,
+        trigger: {
+          type: "domain",
+          operation: "regex",
+          pattern: ".*\\.portal\\.acme\\.com.*"
+        },
+        extractions: [],
+        transformations: [],
+        actions: [
+          {
+            id: "gen-act-1",
+            type: "tab_name",
+            tabMode: "prefix",
+            tabText: "[PORTAL CATCH-ALL] "
+          },
+          {
+            id: "gen-act-2",
+            type: "outline",
+            outlineColor: "#059669",
+            outlineThickness: "5px"
+          },
+          {
+            id: "gen-act-3",
+            type: "banner",
+            position: "top",
+            text: "PORTAL CATCH-ALL: GENERAL STAGING (RULE #2)",
+            textSize: "12px",
+            color: "#059669",
+            textColor: "#ffffff",
+            transparency: 95
+          }
+        ]
+      },
+      {
+        id: "prod-aws-critical",
+        name: "Production AWS Guard",
+        isActive: true,
+        trigger: {
+          type: "domain",
+          operation: "exact",
+          pattern: "console.prod.aws.corp"
+        },
+        extractions: [
+          {
+            id: "ep1",
+            source: "query",
+            queryKey: "env",
+            targetVariable: "$ENV_CODE",
+            defaultValue: "PROD"
+          }
+        ],
+        transformations: [],
+        actions: [
+          {
+            id: "ap1",
+            type: "tab_name",
+            tabMode: "prefix",
+            tabText: "[CRITICAL PROD] "
+          },
+          {
+            id: "ap2",
+            type: "outline",
+            outlineColor: "#ef4444",
+            outlineThickness: "5px"
+          },
+          {
+            id: "ap3",
+            type: "banner",
+            position: "top",
+            text: "CRITICAL: PRODUCTION AWS WORKLOAD - TAKE CAUTION",
+            textSize: "12px",
+            color: "#b91c1c",
+            textColor: "#ffffff",
+            transparency: 100
+          }
+        ]
+      },
+      {
+        id: "demo-customer-env",
+        name: "Customer Demo Portal",
+        isActive: false,
+        trigger: {
+          type: "domain",
+          operation: "exact",
+          pattern: "demo.customer-portal.io"
+        },
+        extractions: [
+          {
+            id: "ed1",
+            source: "path",
+            pathSegment: 1,
+            targetVariable: "$SECTION",
+            defaultValue: "dashboard"
+          }
+        ],
+        transformations: [],
+        actions: [
+          {
+            id: "ad1",
+            type: "diagonal_banner",
+            corner: "bottom-right",
+            text: "DEMO ACCOUNT",
+            textSize: "11px",
+            color: "#059669",
+            textColor: "#ffffff",
+            transparency: 90,
+            cornerDistance: "36px",
+            angle: -45
+          }
+        ]
+      }
+    ];
+
+    let configs = JSON.parse(JSON.stringify(DEFAULT_CONFIGS));
+    let activeUrl = "https://alpha.staging.portal.acme.com/app/settings?tenant=us-west-org&user=dev";
+    let currentSelectedId = null;
+    let editingId = null;
+    let pendingDeleteId = null;
+    let filterQuery = "";
+
+    // Form builder state
+    let formExts = [];
+    let formTrans = [];
+    let formActs = [];
+
+    // ==========================================
+    // INITIALIZATION & THEME TOGGLE
+    // ==========================================
+    window.addEventListener("DOMContentLoaded", () => {
+      renderAll();
+    });
+
+    function toggleThemeMode() {
+      const htmlEl = document.documentElement;
+      const currentTheme = htmlEl.getAttribute("data-theme") || "light";
+      const nextTheme = currentTheme === "light" ? "dark" : "light";
+      htmlEl.setAttribute("data-theme", nextTheme);
+
+      const icon = document.getElementById("themeModeIcon");
+      const txt = document.getElementById("themeModeText");
+      if (nextTheme === "dark") {
+        icon.innerText = "☀️";
+        txt.innerText = "Light";
+      } else {
+        icon.innerText = "🌙";
+        txt.innerText = "Dark";
+      }
+    }
+
+    function renderAll() {
+      renderUrlUI();
+      renderConfigLists();
+      if (document.getElementById("viewManage") && document.getElementById("viewManage").classList.contains("active")) {
+        renderManageList();
+      }
+      updateLiveWebpagePreview();
+    }
+
+    function renderUrlUI() {
+      try {
+        const u = new URL(activeUrl);
+        document.getElementById("activeDomainDisplay").innerText = u.hostname;
+      } catch (e) {
+        document.getElementById("activeDomainDisplay").innerText = activeUrl;
+      }
+      document.getElementById("browserOmniboxUrl").innerText = activeUrl;
+    }
+
+    function changeSimulatedUrl(url) {
+      activeUrl = url;
+      renderAll();
+    }
+
+    // ==========================================
+    // SCREEN NAVIGATION
+    // ==========================================
+    function showView(viewId) {
+      document.querySelectorAll(".panel-view").forEach(el => el.classList.remove("active"));
+      const target = document.getElementById(viewId);
+      if (target) target.classList.add("active");
+
+      const addBtn = document.getElementById("btnHeaderAdd");
+      if (viewId === "viewList" || viewId === "viewManage") {
+        addBtn.style.display = "flex";
+      } else {
+        addBtn.style.display = "none";
+      }
+    }
+
+    function navigateToListScreen() {
+      currentSelectedId = null;
+      showView("viewList");
+      renderConfigLists();
+      updateLiveWebpagePreview();
+    }
+
+    function navigateToManageScreen() {
+      currentSelectedId = null;
+      showView("viewManage");
+      renderManageList();
+    }
+
+    function navigateToDetailsScreen(id) {
+      currentSelectedId = id;
+      renderDetailsScreen(id);
+      showView("viewDetails");
+      updateLiveWebpagePreview();
+    }
+
+    function navigateToAddScreen() {
+      editingId = null;
+      document.getElementById("editModeBadge").innerText = "Create Mode";
+      document.getElementById("editHeading").innerText = "Add New Configuration";
+      document.getElementById("formName").value = "";
+      document.getElementById("formTriggerOp").value = "exact";
+      handleTriggerOpChange("exact");
+      document.getElementById("formTriggerPattern").value = "";
+
+      formExts = [];
+      formTrans = [];
+      formActs = [
+        {
+          id: genId("a"),
+          type: "banner",
+          position: "top",
+          text: "LABEL // $ENV",
+          textSize: "12px",
+          color: "#ff6600",
+          textColor: "#ffffff",
+          transparency: 90
+        }
+      ];
+
+      renderFormRepeaterExt();
+      renderFormRepeaterTrans();
+      renderFormRepeaterAct();
+      showView("viewEdit");
+      liveUpdatePreview();
+    }
+
+    function navigateToEditScreen(id) {
+      editingId = id;
+      const c = configs.find(x => x.id === id);
+      if (!c) return;
+
+      document.getElementById("editModeBadge").innerText = "Edit Mode";
+      document.getElementById("editHeading").innerText = `Edit: ${c.name}`;
+      document.getElementById("formName").value = c.name;
+      document.getElementById("formTriggerOp").value = c.trigger.operation;
+      handleTriggerOpChange(c.trigger.operation);
+      document.getElementById("formTriggerPattern").value = c.trigger.pattern;
+
+      formExts = JSON.parse(JSON.stringify(c.extractions || []));
+      formTrans = JSON.parse(JSON.stringify(c.transformations || []));
+      formActs = JSON.parse(JSON.stringify(c.actions || []));
+
+      renderFormRepeaterExt();
+      renderFormRepeaterTrans();
+      renderFormRepeaterAct();
+      showView("viewEdit");
+      liveUpdatePreview();
+    }
+
+    function cancelEditScreen() {
+      if (editingId) {
+        navigateToDetailsScreen(editingId);
+      } else {
+        navigateToListScreen();
+      }
+    }
+
+    // ==========================================
+    // MATCHING LOGIC
+    // ==========================================
+    function isConfigMatching(c, url) {
+      if (!c || !c.trigger || !c.trigger.pattern) return false;
+      const { operation, pattern } = c.trigger;
+      try {
+        const u = new URL(url);
+        if (operation === "exact") {
+          return u.hostname.toLowerCase() === pattern.toLowerCase() || url.toLowerCase().includes(pattern.toLowerCase());
+        } else if (operation === "regex") {
+          const re = new RegExp(pattern, "i");
+          return re.test(url) || re.test(u.hostname);
+        }
+      } catch (e) {
+        return false;
+      }
+      return false;
+    }
+
+    // ==========================================
+    // VIEW 1: LIST VIEW
+    // ==========================================
+    function handleSearch(q) {
+      filterQuery = q.trim().toLowerCase();
+      renderConfigLists();
+    }
+
+    function renderConfigLists() {
+      const activeContainer = document.getElementById("activeConfigList");
+      const otherContainer = document.getElementById("otherConfigList");
+
+      activeContainer.innerHTML = "";
+      otherContainer.innerHTML = "";
+
+      const filtered = configs.filter(c => {
+        if (!filterQuery) return true;
+        return c.name.toLowerCase().includes(filterQuery) ||
+               (c.trigger.pattern && c.trigger.pattern.toLowerCase().includes(filterQuery));
+      });
+
+      const activeList = [];
+      const otherList = [];
+
+      filtered.forEach(c => {
+        if (c.isActive && isConfigMatching(c, activeUrl)) {
+          activeList.push(c);
+        } else {
+          otherList.push(c);
+        }
+      });
+
+      document.getElementById("activeCounterBadge").innerText = `${activeList.length} Active`;
+      document.getElementById("otherCounterBadge").innerText = `${otherList.length} Stored`;
+
+      if (activeList.length === 0) {
+        activeContainer.innerHTML = `
+          <div style="font-size:12px;color:var(--text-dim);border:1px dashed var(--border-card);padding:14px;text-align:center;border-radius:8px;">
+            No configuration matches the active tab.
+          </div>
+        `;
+      } else {
+        if (activeList.length > 1) {
+          const bannerNotice = document.createElement("div");
+          bannerNotice.style.cssText = "font-size:11px;color:var(--green-text);background:var(--green-light);border:1px solid var(--green-border);border-radius:6px;padding:8px 10px;line-height:1.4;";
+          bannerNotice.innerHTML = `<strong>⚡ First-Match-Wins:</strong> <em>"${escapeHtml(activeList[0].name)}"</em> is #1 and executes. Subsequent matching rules are shadowed.`;
+          activeContainer.appendChild(bannerNotice);
+        }
+        activeList.forEach((c, idx) => {
+          const isWinner = (idx === 0);
+          const isShadowed = (idx > 0);
+          activeContainer.appendChild(createRuleCard(c, true, isWinner, isShadowed));
+        });
+      }
+
+      if (otherList.length === 0) {
+        otherContainer.innerHTML = `
+          <div style="font-size:12px;color:var(--text-dim);border:1px dashed var(--border-card);padding:14px;text-align:center;border-radius:8px;">
+            ${filterQuery ? "No matching configurations." : "No other stored configurations."}
+          </div>
+        `;
+      } else {
+        otherList.forEach(c => otherContainer.appendChild(createRuleCard(c, false, false, false)));
+      }
+    }
+
+    function createRuleCard(c, isMatch, isWinner = false, isShadowed = false) {
+      const card = document.createElement("div");
+      card.className = `config-rule-card ${isMatch ? "is-active-match" : ""} ${!c.isActive ? "is-disabled" : ""}`;
+      card.onclick = () => navigateToDetailsScreen(c.id);
+
+      let statusTag = "";
+      if (!c.isActive) {
+        statusTag = `<span class="match-status-pill pill-other-dim">Disabled</span>`;
+      } else if (isWinner) {
+        statusTag = `<span class="match-status-pill pill-active-green">● #1 WINNING MATCH</span>`;
+      } else if (isShadowed) {
+        statusTag = `<span class="badge-shadowed" title="Matches URL but shadowed by higher priority rule">⚠️ SHADOWED (1st Wins)</span>`;
+      } else if (isMatch) {
+        statusTag = `<span class="match-status-pill pill-active-green">● Active Now</span>`;
+      } else {
+        statusTag = `<span class="match-status-pill pill-other-dim">Enabled</span>`;
+      }
+
+      const actionTags = (c.actions || []).map(a => {
+        if (a.type === "tab_name") return `<span class="action-summary-chip">🏷️ Tab</span>`;
+        if (a.type === "outline") return `<span class="action-summary-chip" style="border-left:2px solid ${a.outlineColor}">🔲 Border</span>`;
+        if (a.type === "banner") return `<span class="action-summary-chip" style="color:${a.color}">🚩 Banner</span>`;
+        if (a.type === "diagonal_banner") return `<span class="action-summary-chip" style="color:var(--orange-accent)">📐 Corner</span>`;
+        return "";
+      }).join("");
+
+      card.innerHTML = `
+        <div class="card-title-row">
+          <div class="card-name-text">${escapeHtml(c.name)}</div>
+          <div>${statusTag}</div>
+        </div>
+        <div class="card-meta-row">
+          <span class="pattern-code-chip">${escapeHtml(c.trigger.pattern || 'empty')}</span>
+          <span>(${c.trigger.operation})</span>
+        </div>
+        <div class="card-actions-summary-strip">
+          ${actionTags || `<span class="action-summary-chip">0 Actions</span>`}
+        </div>
+      `;
+      return card;
+    }
+
+    // ==========================================
+    // VIEW 4: MANAGE CONFIGURATIONS & REORDERING
+    // ==========================================
+    function renderManageList() {
+      const container = document.getElementById("manageDragList");
+      if (!container) return;
+      container.innerHTML = "";
+
+      document.getElementById("manageRuleCountBadge").innerText = `${configs.length} Rules`;
+
+      // Find the winning configuration for activeUrl
+      let winningConfigId = null;
+      const matchingActiveIds = new Set();
+      for (const c of configs) {
+        if (c.isActive && isConfigMatching(c, activeUrl)) {
+          matchingActiveIds.add(c.id);
+          if (!winningConfigId) {
+            winningConfigId = c.id;
+          }
+        }
+      }
+
+      configs.forEach((c, idx) => {
+        const isWinner = (c.id === winningConfigId);
+        const isShadowed = (matchingActiveIds.has(c.id) && !isWinner);
+        const isMatch = isConfigMatching(c, activeUrl);
+
+        let statusBadge = "";
+        if (!c.isActive) {
+          statusBadge = `<span class="section-counter-badge">Disabled</span>`;
+        } else if (isWinner) {
+          statusBadge = `<span class="badge-winner">● #1 WINNING ACTIVE</span>`;
+        } else if (isShadowed) {
+          statusBadge = `<span class="badge-shadowed" title="Matches URL but shadowed by higher priority rule">⚠️ SHADOWED (1st Wins)</span>`;
+        } else if (isMatch) {
+          statusBadge = `<span class="section-counter-badge">Matches Tab</span>`;
+        } else {
+          statusBadge = `<span class="section-counter-badge" style="opacity:0.6;">No Match</span>`;
+        }
+
+        const card = document.createElement("div");
+        card.className = "manage-drag-card";
+        card.setAttribute("draggable", "true");
+        card.setAttribute("data-index", idx);
+
+        card.ondragstart = (e) => handleDragStart(e, idx);
+        card.ondragover = (e) => handleDragOver(e, idx);
+        card.ondrop = (e) => handleDrop(e, idx);
+        card.ondragend = (e) => handleDragEnd(e);
+
+        card.innerHTML = `
+          <div class="drag-grip-icon" title="Drag up or down to reorder priority">⠿</div>
+          <div class="order-rank-pill ${isWinner ? 'rank-first' : ''}">#${idx + 1}</div>
+          <div class="manage-card-details">
+            <div class="manage-card-name-row">
+              <span class="manage-card-name" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</span>
+              ${statusBadge}
+            </div>
+            <div style="font-size:10px;color:var(--text-dim);font-family:var(--font-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px;">
+              ${escapeHtml(c.trigger.pattern || 'no pattern')} (${c.trigger.operation})
+            </div>
+          </div>
+          <div class="manage-controls-cluster">
+            <!-- Inline Active Toggle -->
+            <label class="switch-ui" style="transform:scale(0.85);margin-right:2px;" title="${c.isActive ? 'Disable rule' : 'Enable rule'}">
+              <input type="checkbox" ${c.isActive ? 'checked' : ''} onchange="toggleManageActive(${idx}, this.checked)" />
+              <span class="switch-slider"></span>
+            </label>
+            <!-- Up / Down Reorder Arrows -->
+            <button type="button" class="btn-card-ctrl" title="Move Up" ${idx === 0 ? 'disabled' : ''} onclick="moveConfig(${idx}, -1)">▲</button>
+            <button type="button" class="btn-card-ctrl" title="Move Down" ${idx === configs.length - 1 ? 'disabled' : ''} onclick="moveConfig(${idx}, 1)">▼</button>
+            <!-- Edit Button -->
+            <button type="button" class="btn-card-ctrl" title="Edit Configuration" onclick="navigateToEditScreen('${c.id}')">✎</button>
+            <!-- Delete Button -->
+            <button type="button" class="btn-card-ctrl" title="Delete Configuration" style="color:var(--danger-color);" onclick="promptDeleteById('${c.id}')">🗑</button>
+          </div>
+        `;
+
+        container.appendChild(card);
+      });
+    }
+
+    // Drag and Drop implementation
+    let dragSrcIndex = null;
+    function handleDragStart(e, idx) {
+      dragSrcIndex = idx;
+      e.dataTransfer.effectAllowed = "move";
+      e.target.classList.add("is-dragging");
+    }
+
+    function handleDragOver(e, idx) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      document.querySelectorAll(".manage-drag-card").forEach(el => el.classList.remove("drag-target-over"));
+      const items = document.querySelectorAll(".manage-drag-card");
+      if (items[idx]) items[idx].classList.add("drag-target-over");
+    }
+
+    function handleDrop(e, targetIdx) {
+      e.stopPropagation();
+      if (dragSrcIndex !== null && dragSrcIndex !== targetIdx) {
+        const movedItem = configs.splice(dragSrcIndex, 1)[0];
+        configs.splice(targetIdx, 0, movedItem);
+        triggerToast(`Moved "${movedItem.name}" to Priority #${targetIdx + 1}`);
+        renderAll();
+        renderManageList();
+      }
+      return false;
+    }
+
+    function handleDragEnd(e) {
+      document.querySelectorAll(".manage-drag-card").forEach(el => {
+        el.classList.remove("is-dragging");
+        el.classList.remove("drag-target-over");
+      });
+      dragSrcIndex = null;
+    }
+
+    function moveConfig(fromIdx, dir) {
+      const toIdx = fromIdx + dir;
+      if (toIdx < 0 || toIdx >= configs.length) return;
+      const item = configs.splice(fromIdx, 1)[0];
+      configs.splice(toIdx, 0, item);
+      triggerToast(`Moved "${item.name}" to Priority #${toIdx + 1}`);
+      renderAll();
+      renderManageList();
+    }
+
+    function toggleManageActive(idx, isActive) {
+      if (configs[idx]) {
+        configs[idx].isActive = isActive;
+        triggerToast(isActive ? "Rule Enabled" : "Rule Disabled");
+        renderAll();
+        renderManageList();
+      }
+    }
+
+    function promptDeleteById(id) {
+      currentSelectedId = id;
+      promptDeleteCurrent();
+    }
+
+    // Import / Export JSON Logic
+    function openExportModal() {
+      const payload = {
+        "$schema": "https://labeler.dev/schemas/v1/config.schema.json",
+        "version": "1.0.0",
+        "metadata": {
+          "name": "Team Environment Rules",
+          "exportedAt": new Date().toISOString()
+        },
+        "configurations": configs
+      };
+      document.getElementById("ioModalTitle").innerText = "Export Configurations (JSON)";
+      document.getElementById("ioModalDesc").innerText = "Copy or download the portable JSON configurations for version control and team sync.";
+      document.getElementById("ioJsonTextarea").value = JSON.stringify(payload, null, 2);
+      document.getElementById("btnCopyJson").style.display = "inline-flex";
+      document.getElementById("btnDownloadJson").style.display = "inline-flex";
+      document.getElementById("btnIoAction").style.display = "none";
+      document.getElementById("ioModalOverlay").classList.add("active");
+    }
+
+    function openImportModal() {
+      document.getElementById("ioModalTitle").innerText = "Import Configurations (JSON)";
+      document.getElementById("ioModalDesc").innerText = "Paste configuration JSON below conforming to the schema (must contain 'configurations' array).";
+      document.getElementById("ioJsonTextarea").value = "";
+      document.getElementById("btnCopyJson").style.display = "none";
+      document.getElementById("btnDownloadJson").style.display = "none";
+      document.getElementById("btnIoAction").style.display = "inline-flex";
+      document.getElementById("ioModalOverlay").classList.add("active");
+    }
+
+    function closeIoModal() {
+      document.getElementById("ioModalOverlay").classList.remove("active");
+    }
+
+    function copyJsonToClipboard() {
+      const txt = document.getElementById("ioJsonTextarea").value;
+      navigator.clipboard.writeText(txt).then(() => {
+        triggerToast("JSON copied to clipboard!");
+      });
+    }
+
+    function downloadJsonFile() {
+      const txt = document.getElementById("ioJsonTextarea").value;
+      const blob = new Blob([txt], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "labeler-configurations.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      triggerToast("Downloaded labeler-configurations.json");
+    }
+
+    function applyImportJson() {
+      const txt = document.getElementById("ioJsonTextarea").value.trim();
+      if (!txt) {
+        alert("Please paste valid JSON configuration.");
+        return;
+      }
+      try {
+        const parsed = JSON.parse(txt);
+        const incoming = parsed.configurations || parsed.labels || (Array.isArray(parsed) ? parsed : null);
+        if (!Array.isArray(incoming) || incoming.length === 0) {
+          alert("Invalid JSON format: Must contain a non-empty 'configurations' array.");
+          return;
+        }
+        configs = incoming;
+        closeIoModal();
+        triggerToast(`Imported ${configs.length} configurations!`);
+        renderAll();
+        renderManageList();
+      } catch (err) {
+        alert("JSON syntax error: " + err.message);
+      }
+    }
+
+    // ==========================================
+    // VIEW 2: DETAILS VIEW
+    // ==========================================
+    function renderDetailsScreen(id) {
+      const c = configs.find(x => x.id === id);
+      if (!c) return;
+
+      document.getElementById("detailName").innerText = c.name;
+      document.getElementById("detailId").innerText = `id: ${c.id}`;
+
+      const isMatch = isConfigMatching(c, activeUrl);
+      const matchBadge = document.getElementById("detailActiveMatchBadge");
+      if (isMatch && c.isActive) {
+        matchBadge.className = "match-status-pill pill-active-green";
+        matchBadge.innerText = "● Matches Current Tab";
+      } else if (isMatch && !c.isActive) {
+        matchBadge.className = "match-status-pill pill-other-dim";
+        matchBadge.innerText = "Matches Tab (Disabled)";
+      } else {
+        matchBadge.className = "match-status-pill pill-other-dim";
+        matchBadge.innerText = "Does Not Match Tab";
+      }
+
+      // Checkbox state
+      const chk = document.getElementById("detailToggleCheckbox");
+      const lbl = document.getElementById("detailToggleStateLabel");
+      chk.checked = c.isActive;
+      lbl.innerText = c.isActive ? "Enabled" : "Disabled";
+
+      // Step 1: Trigger
+      document.getElementById("detailTriggerOp").innerText = c.trigger.operation === "exact" ? "Exact Match" : "Regex Match";
+      document.getElementById("detailTriggerBody").innerHTML = `
+        <div class="item-kv-row">
+          <span>Pattern: <strong class="var-token">${escapeHtml(c.trigger.pattern)}</strong></span>
+          <span class="section-counter-badge">Domain</span>
+        </div>
+      `;
+
+      // Step 2: Extractions
+      const exts = c.extractions || [];
+      document.getElementById("detailExtCount").innerText = `${exts.length} Items`;
+      if (exts.length === 0) {
+        document.getElementById("detailExtBody").innerHTML = `<div style="color:var(--text-dim);">No extractions configured.</div>`;
+      } else {
+        document.getElementById("detailExtBody").innerHTML = exts.map(e => `
+          <div class="item-kv-row">
+            <span>Source: <strong>${e.source}${e.subdomainLevel ? ` (${e.subdomainLevel})` : ""}${e.queryKey ? ` (key: ${e.queryKey})` : ""}</strong></span>
+            <span>Assigns: <span class="var-token">${e.targetVariable}</span></span>
+          </div>
+        `).join("");
+      }
+
+      // Step 3: Transformations
+      const trans = c.transformations || [];
+      document.getElementById("detailTransCount").innerText = `${trans.length} Items`;
+      if (trans.length === 0) {
+        document.getElementById("detailTransBody").innerHTML = `<div style="color:var(--text-dim);">No transformations configured.</div>`;
+      } else {
+        document.getElementById("detailTransBody").innerHTML = trans.map(t => `
+          <div class="item-kv-row">
+            <span><span class="var-token">${t.sourceVariable}</span> &rarr; ${t.operation}</span>
+            <span>Yields: <span class="var-token">${t.targetVariable || t.sourceVariable}</span></span>
+          </div>
+        `).join("");
+      }
+
+      // Step 4: Actions
+      const acts = c.actions || [];
+      document.getElementById("detailActCount").innerText = `${acts.length} Actions`;
+      if (acts.length === 0) {
+        document.getElementById("detailActBody").innerHTML = `<div style="color:var(--text-dim);">No actions configured.</div>`;
+      } else {
+        document.getElementById("detailActBody").innerHTML = acts.map(a => {
+          if (a.type === "tab_name") {
+            return `
+              <div class="item-kv-row">
+                <span>Tab Rename (${a.tabMode}): <strong>${escapeHtml(a.tabText)}</strong></span>
+                <span class="section-counter-badge">Tab</span>
+              </div>
+            `;
+          }
+          if (a.type === "outline") {
+            return `
+              <div class="item-kv-row">
+                <span>Viewport Outline (${a.outlineThickness}): <span style="display:inline-block;width:12px;height:12px;background:${a.outlineColor};border-radius:2px;vertical-align:middle;margin-right:4px;"></span>${a.outlineColor}</span>
+                <span class="section-counter-badge">Border</span>
+              </div>
+            `;
+          }
+          if (a.type === "banner") {
+            return `
+              <div class="item-kv-row">
+                <span>Banner (${a.position}): <strong>${escapeHtml(a.text)}</strong></span>
+                <span class="section-counter-badge" style="background:${a.color};color:${a.textColor};font-size:10px;">Preview</span>
+              </div>
+            `;
+          }
+          if (a.type === "diagonal_banner") {
+            return `
+              <div class="item-kv-row">
+                <span>Corner Badge (${a.corner}, ${a.angle}&deg;): <strong>${escapeHtml(a.text)}</strong></span>
+                <span class="section-counter-badge" style="background:${a.color};color:${a.textColor};font-size:10px;">Corner</span>
+              </div>
+            `;
+          }
+          return "";
+        }).join("");
+      }
+    }
+
+    function toggleCurrentActiveState(isActive) {
+      const c = configs.find(x => x.id === currentSelectedId);
+      if (!c) return;
+      c.isActive = isActive;
+      document.getElementById("detailToggleStateLabel").innerText = isActive ? "Enabled" : "Disabled";
+      renderDetailsScreen(currentSelectedId);
+      updateLiveWebpagePreview();
+      triggerToast(isActive ? "Configuration Enabled" : "Configuration Disabled");
+    }
+
+    // ==========================================
+    // DELETE MODAL ("Are you sure?")
+    // ==========================================
+    function promptDeleteCurrent() {
+      if (!currentSelectedId) return;
+      const c = configs.find(x => x.id === currentSelectedId);
+      if (!c) return;
+
+      pendingDeleteId = currentSelectedId;
+      document.getElementById("deleteModalTitle").innerText = `Delete "${c.name}"?`;
+      document.getElementById("deleteModalDesc").innerText = `Are you sure you want to permanently delete this configuration? All extractions, transformations, and overlays will be unmounted.`;
+      document.getElementById("deleteModalOverlay").classList.add("active");
+    }
+
+    function closeDeleteModal() {
+      pendingDeleteId = null;
+      document.getElementById("deleteModalOverlay").classList.remove("active");
+    }
+
+    function confirmDeleteConfig() {
+      if (!pendingDeleteId) return;
+      configs = configs.filter(x => x.id !== pendingDeleteId);
+      closeDeleteModal();
+      triggerToast("Configuration Deleted");
+      navigateToListScreen();
+    }
+
+    // ==========================================
+    // VIEW 3: ADD / EDIT REPEATERS & FORM LOGIC
+    // ==========================================
+    function handleTriggerOpChange(op) {
+      const inp = document.getElementById("formTriggerPattern");
+      const lbl = document.getElementById("formTriggerLabel");
+      if (op === "exact") {
+        lbl.innerText = "Exact Domain Pattern *";
+        inp.placeholder = "e.g. app.internal.net";
+      } else {
+        lbl.innerText = "Regex URL / Domain Pattern *";
+        inp.placeholder = "^https:\\/\\/([a-z0-9-]+)\\.stage\\.io\\/.*";
+      }
+      liveUpdatePreview();
+    }
+
+    // Extractions Repeater
+    function addExtRow() {
+      formExts.push({
+        id: genId("e"),
+        source: "domain",
+        subdomainLevel: "subdomain1",
+        queryKey: "tenant",
+        pathSegment: 1,
+        targetVariable: `$VAR_${formExts.length + 1}`,
+        defaultValue: "default"
+      });
+      renderFormRepeaterExt();
+      liveUpdatePreview();
+    }
+
+    function removeExtRow(idx) {
+      formExts.splice(idx, 1);
+      renderFormRepeaterExt();
+      liveUpdatePreview();
+    }
+
+    function updateExtField(idx, key, val) {
+      if (formExts[idx]) {
+        formExts[idx][key] = val;
+        renderFormRepeaterExt();
+        liveUpdatePreview();
+      }
+    }
+
+    function renderFormRepeaterExt() {
+      const c = document.getElementById("formExtList");
+      if (formExts.length === 0) {
+        c.innerHTML = `<div style="font-size:11px;color:var(--text-dim);text-align:center;padding:6px;">No extractions added.</div>`;
+        return;
+      }
+
+      c.innerHTML = formExts.map((e, idx) => `
+        <div class="repeater-subcard">
+          <div class="repeater-subcard-header">
+            <span>Extraction #${idx + 1}</span>
+            <button type="button" class="btn-remove-subitem" onclick="removeExtRow(${idx})">Remove</button>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group-block">
+              <label class="form-label-title">Source</label>
+              <select class="form-text-input" onchange="updateExtField(${idx}, 'source', this.value)">
+                <option value="domain" ${e.source === 'domain' ? 'selected' : ''}>Domain</option>
+                <option value="path" ${e.source === 'path' ? 'selected' : ''}>Path</option>
+                <option value="query" ${e.source === 'query' ? 'selected' : ''}>Query Parameter</option>
+              </select>
+            </div>
+
+            ${e.source === 'domain' ? `
+              <div class="form-group-block">
+                <label class="form-label-title">Domain Level</label>
+                <select class="form-text-input" onchange="updateExtField(${idx}, 'subdomainLevel', this.value)">
+                  <option value="domain" ${e.subdomainLevel === 'domain' ? 'selected' : ''}>Full Domain</option>
+                  <option value="subdomain1" ${e.subdomainLevel === 'subdomain1' ? 'selected' : ''}>Subdomain 1</option>
+                  <option value="subdomain2" ${e.subdomainLevel === 'subdomain2' ? 'selected' : ''}>Subdomain 2</option>
+                  <option value="subdomain_n" ${e.subdomainLevel === 'subdomain_n' ? 'selected' : ''}>Subdomain N</option>
+                </select>
+              </div>
+            ` : e.source === 'path' ? `
+              <div class="form-group-block">
+                <label class="form-label-title">Path Segment</label>
+                <select class="form-text-input" onchange="updateExtField(${idx}, 'pathSegment', parseInt(this.value))">
+                  <option value="0" ${e.pathSegment === 0 ? 'selected' : ''}>Full Path</option>
+                  <option value="1" ${e.pathSegment === 1 ? 'selected' : ''}>Segment 1 (/app)</option>
+                  <option value="2" ${e.pathSegment === 2 ? 'selected' : ''}>Segment 2 (/settings)</option>
+                </select>
+              </div>
+            ` : `
+              <div class="form-group-block">
+                <label class="form-label-title">Query Param Key</label>
+                <input type="text" class="form-text-input form-text-input-mono" value="${escapeHtml(e.queryKey || '')}" placeholder="tenant" oninput="updateExtField(${idx}, 'queryKey', this.value)" />
+              </div>
+            `}
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group-block">
+              <label class="form-label-title">Assign Variable *</label>
+              <input type="text" class="form-text-input form-text-input-mono" value="${escapeHtml(e.targetVariable || '')}" placeholder="$VAR" oninput="updateExtField(${idx}, 'targetVariable', this.value)" />
+            </div>
+            <div class="form-group-block">
+              <label class="form-label-title">Fallback Value</label>
+              <input type="text" class="form-text-input" value="${escapeHtml(e.defaultValue || '')}" placeholder="default" oninput="updateExtField(${idx}, 'defaultValue', this.value)" />
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // Transformations Repeater
+    function addTransRow() {
+      const defVar = formExts.length > 0 ? formExts[0].targetVariable : "$VAR";
+      formTrans.push({
+        id: genId("t"),
+        sourceVariable: defVar,
+        targetVariable: defVar,
+        operation: "to-upper",
+        splitDelimiter: "-",
+        splitSide: "left",
+        splitTake: 1,
+        customJs: ""
+      });
+      renderFormRepeaterTrans();
+      liveUpdatePreview();
+    }
+
+    function removeTransRow(idx) {
+      formTrans.splice(idx, 1);
+      renderFormRepeaterTrans();
+      liveUpdatePreview();
+    }
+
+    function updateTransField(idx, key, val) {
+      if (formTrans[idx]) {
+        formTrans[idx][key] = val;
+        renderFormRepeaterTrans();
+        liveUpdatePreview();
+      }
+    }
+
+    function renderFormRepeaterTrans() {
+      const c = document.getElementById("formTransList");
+      if (formTrans.length === 0) {
+        c.innerHTML = `<div style="font-size:11px;color:var(--text-dim);text-align:center;padding:6px;">No transformations added.</div>`;
+        return;
+      }
+
+      c.innerHTML = formTrans.map((t, idx) => `
+        <div class="repeater-subcard">
+          <div class="repeater-subcard-header">
+            <span>Transformation #${idx + 1}</span>
+            <button type="button" class="btn-remove-subitem" onclick="removeTransRow(${idx})">Remove</button>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group-block">
+              <label class="form-label-title">Input Variable</label>
+              <input type="text" class="form-text-input form-text-input-mono" value="${escapeHtml(t.sourceVariable || '')}" placeholder="$VAR" oninput="updateTransField(${idx}, 'sourceVariable', this.value)" />
+            </div>
+            <div class="form-group-block">
+              <label class="form-label-title">Output Variable (Optional)</label>
+              <input type="text" class="form-text-input form-text-input-mono" value="${escapeHtml(t.targetVariable || '')}" placeholder="Leave blank to overwrite" oninput="updateTransField(${idx}, 'targetVariable', this.value)" />
+            </div>
+          </div>
+
+          <div class="form-group-block">
+            <label class="form-label-title">Operation</label>
+            <select class="form-text-input" onchange="updateTransField(${idx}, 'operation', this.value)">
+              <option value="to-upper" ${t.operation === 'to-upper' ? 'selected' : ''}>to-upper</option>
+              <option value="to-lower" ${t.operation === 'to-lower' ? 'selected' : ''}>to-lower</option>
+              <option value="trim" ${t.operation === 'trim' ? 'selected' : ''}>trim</option>
+              <option value="split-on-take" ${t.operation === 'split-on-take' ? 'selected' : ''}>split-on-take-(left-right)</option>
+              <option value="user-provided-js" ${t.operation === 'user-provided-js' ? 'selected' : ''}>user provided js</option>
+            </select>
+          </div>
+
+          ${t.operation === 'split-on-take' ? `
+            <div class="grid-3">
+              <div class="form-group-block">
+                <label class="form-label-title">Delimiter</label>
+                <input type="text" class="form-text-input form-text-input-mono" value="${escapeHtml(t.splitDelimiter || '-')}" oninput="updateTransField(${idx}, 'splitDelimiter', this.value)" />
+              </div>
+              <div class="form-group-block">
+                <label class="form-label-title">Side</label>
+                <select class="form-text-input" onchange="updateTransField(${idx}, 'splitSide', this.value)">
+                  <option value="left" ${t.splitSide === 'left' ? 'selected' : ''}>Left</option>
+                  <option value="right" ${t.splitSide === 'right' ? 'selected' : ''}>Right</option>
+                </select>
+              </div>
+              <div class="form-group-block">
+                <label class="form-label-title">Take Count</label>
+                <input type="number" class="form-text-input" value="${t.splitTake || 1}" min="1" oninput="updateTransField(${idx}, 'splitTake', parseInt(this.value))" />
+              </div>
+            </div>
+          ` : t.operation === 'user-provided-js' ? `
+            <div class="form-group-block">
+              <label class="form-label-title">JS Code Snippet</label>
+              <textarea class="form-text-input form-text-input-mono" rows="2" placeholder="return value.toUpperCase();" oninput="updateTransField(${idx}, 'customJs', this.value)">${escapeHtml(t.customJs || '')}</textarea>
+            </div>
+          ` : ''}
+        </div>
+      `).join("");
+    }
+
+    // Actions Repeater
+    function addActRow() {
+      formActs.push({
+        id: genId("a"),
+        type: "banner",
+        position: "top",
+        text: "ACTIVE // $VAR",
+        textSize: "12px",
+        color: "#ff6600",
+        textColor: "#ffffff",
+        transparency: 90,
+        corner: "top-right",
+        cornerDistance: "35px",
+        angle: 45,
+        outlineColor: "#ff6600",
+        outlineThickness: "4px",
+        tabMode: "prefix",
+        tabText: "[$VAR] "
+      });
+      renderFormRepeaterAct();
+      liveUpdatePreview();
+    }
+
+    function removeActRow(idx) {
+      formActs.splice(idx, 1);
+      renderFormRepeaterAct();
+      liveUpdatePreview();
+    }
+
+    function updateActField(idx, key, val) {
+      if (formActs[idx]) {
+        formActs[idx][key] = val;
+        renderFormRepeaterAct();
+        liveUpdatePreview();
+      }
+    }
+
+    function renderFormRepeaterAct() {
+      const c = document.getElementById("formActList");
+      if (formActs.length === 0) {
+        c.innerHTML = `<div style="font-size:11px;color:var(--text-dim);text-align:center;padding:6px;">No actions added.</div>`;
+        return;
+      }
+
+      c.innerHTML = formActs.map((a, idx) => `
+        <div class="repeater-subcard">
+          <div class="repeater-subcard-header">
+            <span>Action #${idx + 1}: ${a.type.toUpperCase()}</span>
+            <button type="button" class="btn-remove-subitem" onclick="removeActRow(${idx})">Remove</button>
+          </div>
+
+          <div class="form-group-block">
+            <label class="form-label-title">Action Type</label>
+            <select class="form-text-input" onchange="updateActField(${idx}, 'type', this.value)">
+              <option value="banner" ${a.type === 'banner' ? 'selected' : ''}>Horizontal Banner (Top / Bottom)</option>
+              <option value="diagonal_banner" ${a.type === 'diagonal_banner' ? 'selected' : ''}>Diagonal Banner (Corner)</option>
+              <option value="outline" ${a.type === 'outline' ? 'selected' : ''}>Viewport Outline (Border)</option>
+              <option value="tab_name" ${a.type === 'tab_name' ? 'selected' : ''}>Browser Tab Title</option>
+            </select>
+          </div>
+
+          <!-- TAB NAME -->
+          ${a.type === 'tab_name' ? `
+            <div class="grid-2">
+              <div class="form-group-block">
+                <label class="form-label-title">Tab Mode</label>
+                <select class="form-text-input" onchange="updateActField(${idx}, 'tabMode', this.value)">
+                  <option value="prefix" ${a.tabMode === 'prefix' ? 'selected' : ''}>Prefix</option>
+                  <option value="suffix" ${a.tabMode === 'suffix' ? 'selected' : ''}>Suffix</option>
+                  <option value="replace" ${a.tabMode === 'replace' ? 'selected' : ''}>Replace</option>
+                </select>
+              </div>
+              <div class="form-group-block">
+                <label class="form-label-title">Title Template</label>
+                <input type="text" class="form-text-input" value="${escapeHtml(a.tabText || '')}" placeholder="[PROD - $ENV] " oninput="updateActField(${idx}, 'tabText', this.value)" />
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- OUTLINE -->
+          ${a.type === 'outline' ? `
+            <div class="grid-2">
+              <div class="form-group-block">
+                <label class="form-label-title">Outline Color</label>
+                <input type="text" class="form-text-input form-text-input-mono" value="${a.outlineColor || '#ff6600'}" oninput="updateActField(${idx}, 'outlineColor', this.value)" />
+              </div>
+              <div class="form-group-block">
+                <label class="form-label-title">Thickness</label>
+                <select class="form-text-input" onchange="updateActField(${idx}, 'outlineThickness', this.value)">
+                  <option value="2px" ${a.outlineThickness === '2px' ? 'selected' : ''}>2px</option>
+                  <option value="3px" ${a.outlineThickness === '3px' ? 'selected' : ''}>3px</option>
+                  <option value="4px" ${a.outlineThickness === '4px' ? 'selected' : ''}>4px (Standard)</option>
+                  <option value="6px" ${a.outlineThickness === '6px' ? 'selected' : ''}>6px (Bold)</option>
+                </select>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- HORIZONTAL BANNER -->
+          ${a.type === 'banner' ? `
+            <div class="grid-2">
+              <div class="form-group-block">
+                <label class="form-label-title">Position</label>
+                <select class="form-text-input" onchange="updateActField(${idx}, 'position', this.value)">
+                  <option value="top" ${a.position === 'top' ? 'selected' : ''}>Top</option>
+                  <option value="bottom" ${a.position === 'bottom' ? 'selected' : ''}>Bottom</option>
+                </select>
+              </div>
+              <div class="form-group-block">
+                <label class="form-label-title">Text Size</label>
+                <select class="form-text-input" onchange="updateActField(${idx}, 'textSize', this.value)">
+                  <option value="11px" ${a.textSize === '11px' ? 'selected' : ''}>11px (Compact)</option>
+                  <option value="12px" ${a.textSize === '12px' ? 'selected' : ''}>12px (Standard)</option>
+                  <option value="14px" ${a.textSize === '14px' ? 'selected' : ''}>14px (Large)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group-block">
+              <label class="form-label-title">Banner Text (Supports $VARIABLES)</label>
+              <input type="text" class="form-text-input" value="${escapeHtml(a.text || '')}" placeholder="ACTIVE // $VAR" oninput="updateActField(${idx}, 'text', this.value)" />
+            </div>
+
+            <div class="grid-3">
+              <div class="form-group-block">
+                <label class="form-label-title">BG Color</label>
+                <input type="text" class="form-text-input form-text-input-mono" value="${a.color || '#ff6600'}" oninput="updateActField(${idx}, 'color', this.value)" />
+              </div>
+              <div class="form-group-block">
+                <label class="form-label-title">Text Color</label>
+                <input type="text" class="form-text-input form-text-input-mono" value="${a.textColor || '#ffffff'}" oninput="updateActField(${idx}, 'textColor', this.value)" />
+              </div>
+              <div class="form-group-block">
+                <label class="form-label-title">Opacity (${a.transparency || 90}%)</label>
+                <input type="range" min="20" max="100" value="${a.transparency || 90}" oninput="updateActField(${idx}, 'transparency', parseInt(this.value))" />
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- DIAGONAL BANNER -->
+          ${a.type === 'diagonal_banner' ? `
+            <div class="grid-2">
+              <div class="form-group-block">
+                <label class="form-label-title">Corner Position</label>
+                <select class="form-text-input" onchange="updateActField(${idx}, 'corner', this.value)">
+                  <option value="top-left" ${a.corner === 'top-left' ? 'selected' : ''}>Top-Left</option>
+                  <option value="top-right" ${a.corner === 'top-right' ? 'selected' : ''}>Top-Right</option>
+                  <option value="bottom-left" ${a.corner === 'bottom-left' ? 'selected' : ''}>Bottom-Left</option>
+                  <option value="bottom-right" ${a.corner === 'bottom-right' ? 'selected' : ''}>Bottom-Right</option>
+                </select>
+              </div>
+              <div class="form-group-block">
+                <label class="form-label-title">Corner Distance</label>
+                <input type="text" class="form-text-input" value="${a.cornerDistance || '35px'}" oninput="updateActField(${idx}, 'cornerDistance', this.value)" />
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group-block">
+                <label class="form-label-title">Badge Text</label>
+                <input type="text" class="form-text-input" value="${escapeHtml(a.text || '')}" placeholder="STAGING" oninput="updateActField(${idx}, 'text', this.value)" />
+              </div>
+              <div class="form-group-block">
+                <label class="form-label-title">Angle (Default 45&deg;)</label>
+                <input type="number" class="form-text-input" value="${a.angle !== undefined ? a.angle : 45}" oninput="updateActField(${idx}, 'angle', parseInt(this.value))" />
+              </div>
+            </div>
+
+            <div class="grid-3">
+              <div class="form-group-block">
+                <label class="form-label-title">BG Color</label>
+                <input type="text" class="form-text-input form-text-input-mono" value="${a.color || '#ff6600'}" oninput="updateActField(${idx}, 'color', this.value)" />
+              </div>
+              <div class="form-group-block">
+                <label class="form-label-title">Text Color</label>
+                <input type="text" class="form-text-input form-text-input-mono" value="${a.textColor || '#ffffff'}" oninput="updateActField(${idx}, 'textColor', this.value)" />
+              </div>
+              <div class="form-group-block">
+                <label class="form-label-title">Opacity (${a.transparency || 95}%)</label>
+                <input type="range" min="20" max="100" value="${a.transparency || 95}" oninput="updateActField(${idx}, 'transparency', parseInt(this.value))" />
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `).join("");
+    }
+
+    // Save Form
+    function saveConfigForm() {
+      const name = document.getElementById("formName").value.trim();
+      if (!name) {
+        alert("Configuration name is required.");
+        return;
+      }
+      const pattern = document.getElementById("formTriggerPattern").value.trim();
+      if (!pattern) {
+        alert("Domain trigger pattern is required.");
+        return;
+      }
+
+      const operation = document.getElementById("formTriggerOp").value;
+
+      if (editingId) {
+        const idx = configs.findIndex(x => x.id === editingId);
+        if (idx !== -1) {
+          configs[idx].name = name;
+          configs[idx].trigger = { type: "domain", operation, pattern };
+          configs[idx].extractions = JSON.parse(JSON.stringify(formExts));
+          configs[idx].transformations = JSON.parse(JSON.stringify(formTrans));
+          configs[idx].actions = JSON.parse(JSON.stringify(formActs));
+        }
+        triggerToast("Configuration Updated");
+        navigateToDetailsScreen(editingId);
+      } else {
+        const newId = name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Math.floor(Math.random() * 1000);
+        const newCfg = {
+          id: newId,
+          name: name,
+          isActive: true,
+          trigger: { type: "domain", operation, pattern },
+          extractions: JSON.parse(JSON.stringify(formExts)),
+          transformations: JSON.parse(JSON.stringify(formTrans)),
+          actions: JSON.parse(JSON.stringify(formActs))
+        };
+        configs.unshift(newCfg);
+        triggerToast("Configuration Created");
+        navigateToDetailsScreen(newId);
+      }
+    }
+
+    // ==========================================
+    // LIVE WEBPAGE PREVIEW ENGINE
+    // ==========================================
+    function liveUpdatePreview() {
+      if (document.getElementById("viewEdit").classList.contains("active")) {
+        const mock = {
+          name: document.getElementById("formName").value || "Draft",
+          isActive: true,
+          trigger: {
+            type: "domain",
+            operation: document.getElementById("formTriggerOp").value,
+            pattern: document.getElementById("formTriggerPattern").value
+          },
+          extractions: formExts,
+          transformations: formTrans,
+          actions: formActs
+        };
+        applyConfigToPreview(mock);
+      } else {
+        updateLiveWebpagePreview();
+      }
+    }
+
+    function updateLiveWebpagePreview() {
+      if (currentSelectedId) {
+        const sel = configs.find(x => x.id === currentSelectedId);
+        if (sel && sel.isActive) {
+          applyConfigToPreview(sel);
+          return;
+        }
+      }
+
+      const matched = configs.find(x => x.isActive && isConfigMatching(x, activeUrl));
+      if (matched) {
+        applyConfigToPreview(matched);
+      } else {
+        clearPreview();
+      }
+    }
+
+    function applyConfigToPreview(c) {
+      if (!c) {
+        clearPreview();
+        return;
+      }
+
+      const vars = {
+        "$CLUSTER": "alpha",
+        "$ENV": "STAGING",
+        "$ENV_CODE": "PROD",
+        "$TENANT": "us-west-org",
+        "$TENANT_LABEL": "US-WEST",
+        "$SECTION": "dashboard"
+      };
+
+      (c.extractions || []).forEach(e => {
+        if (e.targetVariable) vars[e.targetVariable] = e.defaultValue || "val";
+      });
+
+      function interp(str) {
+        if (!str) return "";
+        let res = str;
+        for (const [k, v] of Object.entries(vars)) res = res.replaceAll(k, v);
+        return res;
+      }
+
+      const viewport = document.getElementById("simulatedViewport");
+      const topBanner = document.getElementById("injectedTopBanner");
+      const botBanner = document.getElementById("injectedBottomBanner");
+      const badge = document.getElementById("injectedCornerBadge");
+      const tabLbl = document.getElementById("browserTabLabel");
+
+      viewport.style.border = "none";
+      topBanner.style.display = "none";
+      botBanner.style.display = "none";
+      badge.style.display = "none";
+      tabLbl.innerText = "Acme Console";
+
+      (c.actions || []).forEach(a => {
+        if (a.type === "tab_name") {
+          const t = interp(a.tabText || "");
+          if (a.tabMode === "prefix") tabLbl.innerText = `${t}Acme Console`;
+          else if (a.tabMode === "suffix") tabLbl.innerText = `Acme Console${t}`;
+          else if (a.tabMode === "replace") tabLbl.innerText = t;
+        }
+
+        if (a.type === "outline") {
+          viewport.style.border = `${a.outlineThickness || '4px'} solid ${a.outlineColor || '#ff6600'}`;
+        }
+
+        if (a.type === "banner") {
+          const b = a.position === "bottom" ? botBanner : topBanner;
+          b.style.display = "block";
+          b.innerText = interp(a.text || "BANNER");
+          b.style.backgroundColor = a.color || "#ff6600";
+          b.style.color = a.textColor || "#ffffff";
+          b.style.fontSize = a.textSize || "12px";
+          b.style.opacity = (a.transparency ? a.transparency / 100 : 0.9);
+        }
+
+        if (a.type === "diagonal_banner") {
+          badge.style.display = "block";
+          badge.innerText = interp(a.text || "CORNER");
+          badge.style.backgroundColor = a.color || "#ff6600";
+          badge.style.color = a.textColor || "#ffffff";
+          badge.style.fontSize = a.textSize || "11px";
+          badge.style.opacity = (a.transparency ? a.transparency / 100 : 0.95);
+          badge.style.padding = "4px 32px";
+
+          badge.style.top = "";
+          badge.style.bottom = "";
+          badge.style.left = "";
+          badge.style.right = "";
+
+          const dist = a.cornerDistance || "32px";
+          const angle = a.angle !== undefined ? a.angle : 45;
+
+          if (a.corner === "top-left") {
+            badge.style.top = dist;
+            badge.style.left = `-${dist}`;
+            badge.style.transform = `rotate(${angle > 0 ? -angle : angle}deg)`;
+          } else if (a.corner === "top-right") {
+            badge.style.top = dist;
+            badge.style.right = `-${dist}`;
+            badge.style.transform = `rotate(${Math.abs(angle)}deg)`;
+          } else if (a.corner === "bottom-left") {
+            badge.style.bottom = dist;
+            badge.style.left = `-${dist}`;
+            badge.style.transform = `rotate(${Math.abs(angle)}deg)`;
+          } else if (a.corner === "bottom-right") {
+            badge.style.bottom = dist;
+            badge.style.right = `-${dist}`;
+            badge.style.transform = `rotate(${angle > 0 ? -angle : angle}deg)`;
+          }
+        }
+      });
+    }
+
+    function clearPreview() {
+      const viewport = document.getElementById("simulatedViewport");
+      const topBanner = document.getElementById("injectedTopBanner");
+      const botBanner = document.getElementById("injectedBottomBanner");
+      const badge = document.getElementById("injectedCornerBadge");
+      const tabLbl = document.getElementById("browserTabLabel");
+
+      viewport.style.border = "none";
+      topBanner.style.display = "none";
+      botBanner.style.display = "none";
+      badge.style.display = "none";
+      tabLbl.innerText = "Acme Console (No Active Labels)";
+    }
+
+    // ==========================================
+    // UTILS
+    // ==========================================
+    function genId(p) {
+      return `${p}-${Date.now().toString(36)}-${Math.random().toString(36).substr(2, 3)}`;
+    }
+
+    function escapeHtml(s) {
+      if (!s) return "";
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    function triggerToast(m) {
+      const t = document.getElementById("toastPill");
+      t.innerText = m;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2000);
+    }
+  </script>
+</body>
+</html>
