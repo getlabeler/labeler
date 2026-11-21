@@ -47,6 +47,8 @@ The gatekeeper. One or more trigger conditions evaluated against the current pag
 * Wildcard matching (e.g., `*.staging.example.com`)
 * Full URL regular expressions (e.g., `^https:\/\/([a-z0-9-]+)\.internal\.net\/.*$`)
 
+> **Precedence Rule (First Match Wins):** If multiple configurations contain triggers that match the current site (e.g., a specific hostname rule and a broad wildcard rule), **the first configuration in the `configurations` array wins**. All subsequent matching configurations are skipped. Users control priority by ordering configurations in the list.
+
 #### 2. Extract (`0:m`, Optional)
 Zero or more extractor definitions that extract dynamic values from the browser environment and assign them to user-defined variables (e.g., `$MY_SUBDOMAIN`, `$TENANT_ID`, `$ACCOUNT_ROLE`):
 * **URL Components**: Hostname, pathname segments, query parameters, or regex capture groups.
@@ -65,6 +67,7 @@ Zero or more actions executed using static text or variable interpolation:
 * **Top & Bottom Banners**: Fixed or floating banners with customizable color, text, font, and opacity.
 * **Corner Badges**: Compact visual flags anchored to viewport corners (e.g., `STAGING`).
 * **Colored Page Borders**: Highlight the entire viewport with a distinct perimeter color (e.g., bright red for production).
+* **Conditional Action Predicates**: Actions can define an optional `predicate` supporting `and`, `or`, `xor`, `not`, and parentheses `(...)` to execute conditionally based on runtime variables.
 * **Shadow DOM Isolation**: Injected DOM elements reside inside an isolated Shadow Root so host page styles do not interfere with labels.
 
 ---
@@ -145,7 +148,8 @@ Every configuration contains a mandatory user-provided `name` along with its tri
           "position": "top",
           "color": "#D32F2F",
           "opacity": 1.0,
-          "content": "CRITICAL: $REGION"
+          "content": "CRITICAL: $REGION",
+          "predicate": "($REGION == 'EUROPE PRODUCTION' or not ($REGION == 'UNKNOWN REGION'))"
         }
       ]
     }
@@ -200,31 +204,60 @@ Detailed functional specifications and behavior scenarios in Gherkin syntax are 
 | **Bundler** | Vite 7 |
 | **Platform** | Chromium Browser Extension (Manifest V3) |
 | **Validation** | Zod 4 |
-| **Testing & Specs** | Gherkin syntax BDD specifications |
+| **UI Component Workbench** | Storybook 8.6 (`@storybook/react-vite`) |
+| **Test Runner** | `bun:test` (unit tests) + Gherkin BDD specifications |
 
 ---
 
-## Development & Build Commands
+## Getting Started & Commands
 
-Always use **Bun**:
+Always use **Bun** for package management and script execution.
+
+### Installation
 
 ```bash
-# Install dependencies
 bun install
+```
 
-# Run Vite dev server (UI popup preview)
+### Development & UI Testing
+
+```bash
+# Run Vite dev server for popup UI preview in a regular browser window
 bun run dev
 
-# Build extension for Chrome/Chromium (outputs to build/)
+# Run Storybook component workbench on port 6006
+bun run storybook
+
+# Build static Storybook preview/documentation
+bun run build-storybook
+```
+
+### Running Tests & Linting
+
+```bash
+# Run all unit tests (schema validation, storage service, rule evaluation engine)
+bun test
+
+# Run code linter
+bun run lint
+```
+
+### Building the Extension
+
+```bash
+# Build complete extension (bundles popup UI + IIFE content script to build/)
 bun run build
 
-# Watch mode for extension building during active development
-bun run build:watch
+# Build individual targets if needed:
+bun run build:popup    # Popup UI bundle only
+bun run build:content  # Standalone content script bundle only
 ```
 
 ### Loading Extension in Chrome / Chromium
 
-1. Run `bun run build`.
-2. Navigate to `chrome://extensions` in Chromium/Chrome.
-3. Enable **Developer mode** (toggle in upper right).
-4. Click **Load unpacked** and select the [`build/`](./build) directory.
+1. Run `bun run build` to generate the [`build/`](./build) directory.
+2. Open your browser and navigate to `chrome://extensions`.
+3. Enable **Developer mode** using the toggle in the top-right corner.
+4. Click **Load unpacked** and select the `build/` folder in this repository.
+5. Inspect any webpage or click the extension puzzle piece icon in the browser toolbar to open the Labeler popup.
+

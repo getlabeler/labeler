@@ -1,6 +1,6 @@
 # Task CFG-01: Configure Multi-Entry Extension Build in Vite
 
-- **Status**: `[READY]`
+- **Status**: `[DONE]`
 - **Subsystem**: Build & Extension Manifest
 - **Related Files**:
   - `vite.config.ts`

@@ -1,6 +1,6 @@
 # Task ENG-01: Implement Core Rule Evaluation Engine
 
-- **Status**: `[READY]`
+- **Status**: `[DONE]`
 - **Subsystem**: Rule Evaluation Engine
 - **Related Files**:
   - `src/engine/evaluator.ts`

@@ -1,6 +1,6 @@
 # Task INJ-01: Build Shadow DOM Visual Indicator Renderer
 
-- **Status**: `[READY]`
+- **Status**: `[DONE]`
 - **Subsystem**: DOM Injection & Indicators
 - **Related Files**:
   - `src/content/renderer.ts`

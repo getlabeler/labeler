@@ -1,6 +1,6 @@
 # Task CFG-02: Update Manifest V3 Permissions and Declarations
 
-- **Status**: `[READY]`
+- **Status**: `[DONE]`
 - **Subsystem**: Build & Extension Manifest
 - **Related Files**:
   - `public/manifest.json`
