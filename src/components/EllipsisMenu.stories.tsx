@@ -3,7 +3,7 @@ import { fn, within, userEvent, expect } from '@storybook/test';
 import { EllipsisMenu } from './EllipsisMenu';
 
 const meta = {
-  title: 'Primitives/EllipsisMenu',
+  title: 'Molecules/EllipsisMenu',
   component: EllipsisMenu,
   tags: ['autodocs'],
   args: {
