@@ -48,6 +48,20 @@ export const accessorContentSchema = z.object({
 });
 export type AccessorContent = z.infer<typeof accessorContentSchema>;
 
+/**
+ * Safe string interpolation template (e.g. "Cluster: {{path}} - {{hostname}}")
+ * Recommended for Manifest V3 compliance to avoid CSP eval violations.
+ */
+export const templateContentSchema = z.object({
+  type: z.literal("template"),
+  template: z.string(),
+});
+export type TemplateContent = z.infer<typeof templateContentSchema>;
+
+/**
+ * @deprecated Raw JavaScript expressions violate Manifest V3 CSP unless run in sandboxed contexts.
+ * Prefer `template` or `accessor` for dynamic content.
+ */
 export const javascriptContentSchema = z.object({
   type: z.literal("javascript"),
   expression: z.string(),
@@ -57,6 +71,7 @@ export type JavascriptContent = z.infer<typeof javascriptContentSchema>;
 export const bannerContentSchema = z.discriminatedUnion("type", [
   staticContentSchema,
   accessorContentSchema,
+  templateContentSchema,
   javascriptContentSchema,
 ]);
 export type BannerContent = z.infer<typeof bannerContentSchema>;
