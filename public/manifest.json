@@ -4,11 +4,19 @@
   "version": "1.0.0",
   "description": "Visual environment, account, and system identification badges for web applications.",
   "action": {
-    "default_popup": "index.html"
+    "default_title": "Open Labeler"
+  },
+  "side_panel": {
+    "default_path": "index.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
   },
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "sidePanel"
   ],
   "host_permissions": [
     "<all_urls>"
