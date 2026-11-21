@@ -10,12 +10,14 @@ interface EllipsisMenuProps {
   className?: string;
   /** Accessible label for the trigger button (default: "Actions") */
   ariaLabel?: string;
+  testId?: string;
 }
 
 export function EllipsisMenu({
   options,
   className = '',
   ariaLabel = 'Actions',
+  testId,
 }: EllipsisMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -62,6 +64,7 @@ export function EllipsisMenu({
         aria-expanded={isOpen}
         aria-haspopup="menu"
         aria-label={ariaLabel}
+        data-testid={testId}
       >
         ⋮
       </button>
@@ -77,6 +80,7 @@ export function EllipsisMenu({
               type="button"
               className="ellipsis-menu-option"
               role="menuitem"
+              data-testid={`menu-item-${label.toLowerCase()}`}
               onClick={() => handleOptionClick(onClick)}
             >
               {label}

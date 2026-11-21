@@ -7,14 +7,14 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="header">
+    <header className="header" data-testid="header">
        <div className="header-top">
             <div className="header-left">
               <img src="/stamp.png" alt="Labeler Logo" className="header-logo" />
-              <h1 className="header-title">Labeler</h1>
+              <h1 className="header-title" data-testid="header-title">Labeler</h1>
             </div>
-            <Button text="+ New" onClick={handleNewClick} />
+            <Button text="+ New" onClick={handleNewClick} testId="btn-new-configuration" />
         </div>
     </header>
-  )}
-  
+  );
+};

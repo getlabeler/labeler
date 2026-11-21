@@ -15,11 +15,12 @@ interface LabelListProps {
 
 export const LabelList: React.FC<LabelListProps> = ({ labels, onEdit, onClone, onDelete }) => {
   return (
-    <ul className="label-list">
+    <ul className="label-list" data-testid="label-list">
       {labels.map((label) => (
-        <li key={label.id} className="label-list-item">
-          <span className="label-name">{label.name}</span>
+        <li key={label.id} className="label-list-item" data-testid={`label-item-${label.id}`}>
+          <span className="label-name" data-testid={`label-name-${label.id}`}>{label.name}</span>
           <EllipsisMenu
+            testId={`menu-trigger-${label.id}`}
             options={[
               { label: 'Edit', onClick: () => onEdit(label.id) },
               { label: 'Clone', onClick: () => onClone(label.id) },

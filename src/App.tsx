@@ -13,7 +13,7 @@ function App() {
     { id: '3', name: 'Documentation' },
   ])
 
-  const handleEdit = (id: string) => {
+  const handleEdit = (_id: string) => {
     // TODO: Implement edit logic
   }
 
