@@ -40,18 +40,18 @@ specs/
 │   └── regex/                                   # Regex URL pattern matching
 │       └── spec.md
 ├── 02-extract/                                  # Extract Stage (0:m)
-│   ├── spec.md                                  # Variable extraction engine
-│   ├── url/                                     # URL component extraction
-│   │   ├── spec.md                              # Hostname, path, and hash extraction
-│   │   ├── query-params/                        # Query string parameter parsing
-│   │   │   └── spec.md
-│   │   └── regex-capture/                       # Regex capture groups ($1, $2, named)
-│   │       └── spec.md
-│   ├── storage/                                 # Web Storage extraction
+│   ├── spec.md                                  # Variable extraction engine & type system
+│   ├── domain/                                  # Domain & Subdomain extraction (TLD, DOMAIN, SUBDOMAIN_1..N)
+│   │   └── spec.md
+│   ├── path/                                    # Whole URL path extraction
+│   │   └── spec.md
+│   ├── query-parameter/                         # Query string parameter parsing
+│   │   └── spec.md
+│   ├── storage/                                 # Web Storage extraction (Extended)
 │   │   ├── spec.md                              # LocalStorage and SessionStorage key access
 │   │   └── json-path/                           # Nested JSON structure traversal
 │   │       └── spec.md
-│   └── cookies/                                 # Cookie value extraction
+│   └── cookies/                                 # Cookie value extraction (Extended)
 │       └── spec.md
 ├── 03-transform/                                # Transform Stage (0:m)
 │   ├── spec.md                                  # Value transformation engine
