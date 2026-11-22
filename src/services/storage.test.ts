@@ -4,6 +4,8 @@ import {
   saveLabels,
   addLabel,
   deleteLabel,
+  updateConfiguration,
+  cloneConfiguration,
   exportConfig,
   importConfig,
 } from "./storage";
@@ -97,6 +99,26 @@ describe("Storage Service", () => {
     const result = await importConfig(importPayload, "merge");
     expect(result.success).toBe(true);
     expect(result.count).toBe(1);
+
+    const all = await getLabels();
+    expect(all.length).toBe(2);
+  });
+
+  it("updates an existing configuration", async () => {
+    await saveLabels([sampleLabel]);
+    await updateConfiguration("test-id-1", { name: "Renamed Staging Cluster", isActive: false });
+    const all = await getLabels();
+    expect(all.length).toBe(1);
+    expect(all[0].name).toBe("Renamed Staging Cluster");
+    expect(all[0].isActive).toBe(false);
+  });
+
+  it("clones an existing configuration with a new ID and (copy) name", async () => {
+    await saveLabels([sampleLabel]);
+    const cloned = await cloneConfiguration("test-id-1");
+    expect(cloned).not.toBeNull();
+    expect(cloned?.name).toBe("Staging Cluster (copy)");
+    expect(cloned?.id).not.toBe("test-id-1");
 
     const all = await getLabels();
     expect(all.length).toBe(2);

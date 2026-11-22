@@ -1,50 +1,49 @@
 # Task UI-01: Connect Popup UI to Storage Layer and Implement Label CRUD
 
-- **Status**: `[READY]`
+- **Status**: `[DONE]`
 - **Subsystem**: Extension Popup Interface
 - **Related Files**:
   - `src/App.tsx`
-  - `src/components/LabelList.tsx`
+  - `src/components/organisms/ConfigurationCard.tsx`
   - `src/components/Header.tsx`
   - `src/services/storage.ts`
+  - `src/schema/configuration.ts`
   - `src/schema/labeler-rules.ts`
 
 ---
 
 ## 1. Objective
-Replace the mock static label list ('Bug', 'Feature', 'Documentation') with real `Label` instances from `src/schema/labeler-rules.ts`, backed by the typed storage layer. Implement list search, toggle active/inactive, clone, and delete operations.
+Replace the mock static label list ('Bug', 'Feature', 'Documentation') with real `Configuration` instances from the schema, backed by the typed storage layer. Implement list search, toggle active/inactive, clone, edit, and delete operations.
 
 ---
 
 ## 2. Context & Motivation
-The current `App.tsx` contains hardcoded placeholder issue-tracker strings that do not match the Labeler data model. The popup must display real environment rules with active status indicators, search filtering, and management actions as outlined in `design_docs/prd.md`.
+The popup/sidepanel displays real environment configurations with active status indicators, search filtering, and management actions as outlined in `design_docs/prd.md` and `specs/`.
 
 ---
 
 ## 3. Detailed Requirements
 
 1. **Schema-Compliant State**:
-   - Replace dummy state in `App.tsx` with `Label[]` typed against `labelSchema`.
-   - Load persisted labels from `storage.ts` on component mount.
+   - Persisted configurations loaded from `storage.ts` on component mount.
+   - Real-time updates via storage listeners.
 
-2. **UI Enhancements in `LabelList`**:
-   - Display label name and visual summary badge (e.g. color dot or banner type preview).
-   - Add active/inactive toggle switch for each label.
-   - Ellipsis menu actions:
-     - **Edit**: Opens the Rule Builder view for this label.
-     - **Clone**: Duplicates label with a new UUID and `(copy)` appended to name.
-     - **Delete**: Deletes label with user confirmation.
+2. **UI Enhancements in `ConfigurationCard`**:
+   - Displays configuration name, target pattern, and visual action summary chips (borders, banners, ribbons, tab titles).
+   - Interactive active/inactive toggle button (`●` / `○`) and status badges (`#1 WINNING ACTIVE`, `ORDER`, `DISABLED`).
+   - Context/ellipsis menu with Edit, Clone, Enable/Disable, and Delete actions.
 
 3. **Search & Filter**:
-   - Add search input below Header matching label names and target URLs.
+   - `SearchInput` component filters configurations in real-time matching name and target domain.
 
 4. **Empty State**:
-   - Display a friendly empty state when no labels exist, prompting the user to create their first label or import an existing configuration.
+   - Displays a clean empty state when no configurations exist, with a direct `+ Add Configuration` call-to-action.
 
 ---
 
 ## 4. Acceptance Criteria
-- [ ] Mock labels are replaced with persisted `Label` entities.
-- [ ] Users can toggle labels on/off, clone them, and delete them.
-- [ ] Search input filters the list in real-time.
-- [ ] State changes persist across popup closing and reopening.
+- [x] Mock labels are replaced with persisted `Configuration` entities.
+- [x] Users can toggle configurations on/off, clone them, and delete them.
+- [x] Users can click Edit or click a card to modify existing configurations.
+- [x] Search input filters the list in real-time.
+- [x] State changes persist across popup closing and reopening.

@@ -1,6 +1,7 @@
 import React from 'react';
 import { StatusBadge } from '../atoms/StatusBadge';
 import { ActionChip } from '../atoms/ActionChip';
+import { EllipsisMenu } from '../EllipsisMenu';
 
 export interface ActionSummary {
   type: 'banner' | 'border' | 'ribbon' | 'tab-title';
@@ -14,12 +15,17 @@ export interface ConfigurationCardProps {
   name: string;
   pattern: string;
   order?: number;
+  isActive?: boolean;
   isMatch?: boolean;
   isWinning?: boolean;
   isShadowed?: boolean;
   shadowedBy?: number;
   actions?: ActionSummary[];
   onClick?: (id: string) => void;
+  onEdit?: (id: string) => void;
+  onClone?: (id: string) => void;
+  onDelete?: (id: string) => void;
+  onToggleActive?: (id: string) => void;
 }
 
 export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
@@ -27,20 +33,28 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
   name,
   pattern,
   order = 1,
+  isActive = true,
   isMatch = false,
   isWinning = false,
   isShadowed = false,
   shadowedBy = 1,
   actions = [],
   onClick,
+  onEdit,
+  onClone,
+  onDelete,
+  onToggleActive,
 }) => {
   const cardClassName = [
     'config-rule-card',
+    !isActive ? 'is-disabled' : '',
     isMatch ? 'is-active-match' : '',
     isShadowed ? 'is-shadowed' : '',
   ]
     .filter(Boolean)
     .join(' ');
+
+  const hasMenu = Boolean(onEdit || onClone || onDelete || onToggleActive);
 
   return (
     <div
@@ -49,9 +63,31 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
       data-testid={`config-card-${id}`}
     >
       <div className="card-top-row">
-        <div className="card-name">{name}</div>
-        <div>
-          {isWinning ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {onToggleActive && (
+            <button
+              type="button"
+              className={`btn-active-toggle ${isActive ? 'is-active' : 'is-inactive'}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleActive(id);
+              }}
+              data-testid={`toggle-active-${id}`}
+              title={isActive ? 'Active (click to disable)' : 'Disabled (click to activate)'}
+              aria-label={isActive ? `Disable configuration ${name}` : `Enable configuration ${name}`}
+            >
+              {isActive ? '●' : '○'}
+            </button>
+          )}
+          <span className="card-name" data-testid={`config-name-${id}`}>
+            {name}
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          {!isActive ? (
+            <StatusBadge variant="inactive" label="DISABLED" />
+          ) : isWinning ? (
             <StatusBadge variant="winning" label="#1 WINNING ACTIVE" />
           ) : isShadowed ? (
             <StatusBadge variant="shadowed" label={`⚠️ SHADOWED (BY #${shadowedBy})`} />
@@ -60,15 +96,41 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
           ) : (
             <StatusBadge variant="inactive" order={order} />
           )}
+
+          {hasMenu && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              data-testid={`menu-wrapper-${id}`}
+            >
+              <EllipsisMenu
+                testId={`menu-trigger-${id}`}
+                options={[
+                  ...(onEdit ? [{ label: 'Edit', onClick: () => onEdit(id) }] : []),
+                  ...(onClone ? [{ label: 'Clone', onClick: () => onClone(id) }] : []),
+                  ...(onToggleActive
+                    ? [
+                        {
+                          label: isActive ? 'Disable' : 'Enable',
+                          onClick: () => onToggleActive(id),
+                        },
+                      ]
+                    : []),
+                  ...(onDelete ? [{ label: 'Delete', onClick: () => onDelete(id) }] : []),
+                ]}
+              />
+            </div>
+          )}
         </div>
       </div>
 
       <div className="card-meta-row">
         <span>Pattern:</span>
-        <span className="pattern-pill">{pattern}</span>
+        <span className="pattern-pill" data-testid={`config-pattern-${id}`}>
+          {pattern}
+        </span>
       </div>
 
-      <div className="card-actions-summary-strip">
+      <div className="card-actions-summary-strip" data-testid={`config-actions-${id}`}>
         {actions.length > 0 ? (
           actions.map((act, index) => (
             <ActionChip

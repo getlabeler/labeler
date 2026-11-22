@@ -106,6 +106,44 @@ export async function deleteConfiguration(id: string): Promise<void> {
   await saveConfigurations(existing.filter((c) => c.id !== id));
 }
 
+/**
+ * Updates an existing configuration by ID.
+ */
+export async function updateConfiguration(
+  id: string,
+  updates: Partial<Configuration>
+): Promise<Configuration | null> {
+  const existing = await getConfigurations();
+  let updatedConfig: Configuration | null = null;
+  const updatedList = existing.map((c) => {
+    if (c.id !== id) return c;
+    updatedConfig = { ...c, ...updates };
+    return updatedConfig;
+  });
+  if (updatedConfig) {
+    await saveConfigurations(updatedList);
+  }
+  return updatedConfig;
+}
+
+/**
+ * Clones an existing configuration, creating a new unique ID with "(copy)" appended.
+ */
+export async function cloneConfiguration(id: string): Promise<Configuration | null> {
+  const existing = await getConfigurations();
+  const source = existing.find((c) => c.id === id);
+  if (!source) return null;
+
+  const clone: Configuration = {
+    ...source,
+    id: `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+    name: `${source.name} (copy)`,
+  };
+
+  await saveConfigurations([...existing, clone]);
+  return clone;
+}
+
 // =======================================================================
 // Backward-compatibility aliases for Label-based tests and consumers
 // =======================================================================

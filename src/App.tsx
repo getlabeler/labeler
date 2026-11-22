@@ -1,9 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
 import { Header } from "./components/Header";
 import { SearchInput } from "./components/molecules/SearchInput";
+import { ConfigurationCard, type ActionSummary } from "./components/organisms/ConfigurationCard";
 import {
   getConfigurations,
   addConfiguration,
+  updateConfiguration,
+  cloneConfiguration,
   deleteConfiguration,
   onStorageChange,
 } from "./services/storage";
@@ -14,6 +17,7 @@ export function App() {
   const [view, setView] = useState<"manage" | "add">("manage");
   const [configs, setConfigs] = useState<Configuration[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState("");
   const [domainInput, setDomainInput] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -31,9 +35,48 @@ export function App() {
     return () => unsubscribe();
   }, [loadData]);
 
+  const handleNewClick = () => {
+    setEditingId(null);
+    setNameInput("");
+    setDomainInput("");
+    setErrorMessage(null);
+    setView("add");
+  };
+
+  const handleEdit = (id: string) => {
+    const target = configs.find((c) => c.id === id);
+    if (!target) return;
+    setEditingId(id);
+    setNameInput(target.name);
+    setDomainInput(target.triggers?.[0]?.pattern || target.triggers?.[0]?.match || "");
+    setErrorMessage(null);
+    setView("add");
+  };
+
+  const handleClone = async (id: string) => {
+    await cloneConfiguration(id);
+    await loadData();
+  };
+
+  const handleToggleActive = async (id: string) => {
+    const target = configs.find((c) => c.id === id);
+    if (!target) return;
+    const nextActive = target.isActive === false ? true : false;
+    await updateConfiguration(id, { isActive: nextActive });
+    await loadData();
+  };
+
   const handleDelete = async (id: string) => {
     await deleteConfiguration(id);
     await loadData();
+  };
+
+  const handleCancel = () => {
+    setEditingId(null);
+    setNameInput("");
+    setDomainInput("");
+    setErrorMessage(null);
+    setView("manage");
   };
 
   const handleSave = async (e?: React.FormEvent) => {
@@ -58,29 +101,47 @@ export function App() {
       .replace(/\/.*$/, "")
       .replace(/:\d+$/, "");
 
-    const newConfig: Configuration = {
-      id: `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-      name: trimmedName,
-      isActive: true,
-      triggers: [
-        {
-          type: "domain",
-          pattern: cleanDomain,
-          matchType: "exact",
-        },
-      ],
-      extractions: [],
-      transformations: [],
-      actions: [
-        {
-          type: "page_border",
-          color: "red",
-          width: "4px",
-        },
-      ],
-    };
+    if (editingId) {
+      const existing = configs.find((c) => c.id === editingId);
+      if (existing) {
+        await updateConfiguration(editingId, {
+          name: trimmedName,
+          triggers: [
+            {
+              type: "domain",
+              pattern: cleanDomain,
+              matchType: "exact",
+            },
+            ...(existing.triggers?.slice(1) || []),
+          ],
+        });
+      }
+    } else {
+      const newConfig: Configuration = {
+        id: `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+        name: trimmedName,
+        isActive: true,
+        triggers: [
+          {
+            type: "domain",
+            pattern: cleanDomain,
+            matchType: "exact",
+          },
+        ],
+        extractions: [],
+        transformations: [],
+        actions: [
+          {
+            type: "page_border",
+            color: "red",
+            width: "4px",
+          },
+        ],
+      };
+      await addConfiguration(newConfig);
+    }
 
-    await addConfiguration(newConfig);
+    setEditingId(null);
     setNameInput("");
     setDomainInput("");
     setErrorMessage(null);
@@ -101,8 +162,11 @@ export function App() {
     <div className="labeler-app-root">
       <Header
         activeView={view}
-        onManageClick={() => setView("manage")}
-        onAddClick={() => setView("add")}
+        onManageClick={() => {
+          setEditingId(null);
+          setView("manage");
+        }}
+        onAddClick={handleNewClick}
       />
 
       <main className="labeler-main-content">
@@ -136,7 +200,7 @@ export function App() {
                   <button
                     type="button"
                     className="btn-primary-orange"
-                    onClick={() => setView("add")}
+                    onClick={handleNewClick}
                     data-testid="btn-empty-add"
                   >
                     + Add Configuration
@@ -145,76 +209,40 @@ export function App() {
               </div>
             ) : (
               <div className="config-list-wrap" data-testid="config-list">
-                {filtered.map((config) => {
+                {filtered.map((config, index) => {
                   const firstTrigger = config.triggers?.[0];
                   const domainDisplay =
                     firstTrigger?.pattern ||
                     firstTrigger?.match ||
                     "app.labeler.test";
 
+                  const actionsSummary: ActionSummary[] = (config.actions || []).map((a) => ({
+                    type: (a.type === "page_border"
+                      ? "border"
+                      : a.type === "banner"
+                      ? "banner"
+                      : a.type === "tab_title"
+                      ? "tab-title"
+                      : "ribbon") as ActionSummary["type"],
+                    isConditional: Boolean(a.predicate),
+                    label: a.type,
+                  }));
+
                   return (
-                    <article
+                    <ConfigurationCard
                       key={config.id}
-                      className="config-item-card"
-                      data-testid={`config-item-${config.id}`}
-                    >
-                      <div className="config-item-header">
-                        <div className="config-item-info">
-                          <span
-                            className="config-item-name"
-                            data-testid={`config-name-${config.id}`}
-                          >
-                            {config.name}
-                          </span>
-                          <span
-                            className="badge-red-outline"
-                            data-testid={`config-action-${config.id}`}
-                          >
-                            Red Outline
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          className="btn-delete"
-                          onClick={() => handleDelete(config.id)}
-                          data-testid={`btn-delete-${config.id}`}
-                          title={`Delete configuration ${config.name}`}
-                        >
-                          Delete
-                        </button>
-                      </div>
-
-                      <div className="config-item-domain-row">
-                        <span className="domain-label">Exact Domain:</span>
-                        <code
-                          className="domain-code"
-                          data-testid={`config-domain-${config.id}`}
-                        >
-                          {domainDisplay}
-                        </code>
-                      </div>
-
-                      <div className="config-item-pipeline-summary">
-                        <span
-                          className="summary-pill pill-extract"
-                          data-testid={`config-extractions-${config.id}`}
-                        >
-                          0 Extractions
-                        </span>
-                        <span
-                          className="summary-pill pill-transform"
-                          data-testid={`config-transformations-${config.id}`}
-                        >
-                          0 Transformations
-                        </span>
-                        <span
-                          className="summary-pill pill-action"
-                          data-testid={`config-actions-${config.id}`}
-                        >
-                          1 Action (Red Border)
-                        </span>
-                      </div>
-                    </article>
+                      id={config.id}
+                      name={config.name}
+                      pattern={domainDisplay}
+                      order={index + 1}
+                      isActive={config.isActive !== false}
+                      actions={actionsSummary}
+                      onClick={handleEdit}
+                      onEdit={handleEdit}
+                      onClone={handleClone}
+                      onDelete={handleDelete}
+                      onToggleActive={handleToggleActive}
+                    />
                   );
                 })}
               </div>
@@ -224,9 +252,13 @@ export function App() {
 
         {view === "add" && (
           <section className="view-add-wrap" data-testid="view-add-config">
-            <h2 className="view-title">Add New Configuration</h2>
+            <h2 className="view-title">
+              {editingId ? "Edit Configuration" : "Add New Configuration"}
+            </h2>
             <p className="view-subtitle">
-              Minimum Viable Delivery: 1 exact domain trigger, 0 extractions, 0 transformations, and 1 unconditional red page outline action.
+              {editingId
+                ? "Update your configuration details and targeting rules."
+                : "Minimum Viable Delivery: 1 exact domain trigger, 0 extractions, 0 transformations, and 1 unconditional red page outline action."}
             </p>
 
             <form onSubmit={handleSave} className="config-form">
@@ -343,17 +375,12 @@ export function App() {
                   className="btn-primary-orange"
                   data-testid="btn-save-config"
                 >
-                  Save Configuration
+                  {editingId ? "Update Configuration" : "Save Configuration"}
                 </button>
                 <button
                   type="button"
                   className="btn-tool"
-                  onClick={() => {
-                    setNameInput("");
-                    setDomainInput("");
-                    setErrorMessage(null);
-                    setView("manage");
-                  }}
+                  onClick={handleCancel}
                   data-testid="btn-cancel"
                 >
                   Cancel

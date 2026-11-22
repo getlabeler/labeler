@@ -755,6 +755,33 @@ body {
   background: var(--green-card-tint);
 }
 
+.config-rule-card.is-disabled {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+.btn-active-toggle {
+  background: transparent;
+  border: none;
+  font-size: 15px;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+.btn-active-toggle.is-active {
+  color: var(--green-primary);
+}
+.btn-active-toggle.is-inactive {
+  color: var(--text-dim);
+}
+.btn-active-toggle:hover {
+  transform: scale(1.2);
+}
+
 .config-rule-card.is-shadowed {
   border-color: var(--amber-color);
   background: var(--amber-light);

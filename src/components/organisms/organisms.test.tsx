@@ -3,6 +3,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { RuleTreeGroup } from './RuleTreeGroup';
 import type { RuleTreeGroupData } from './RuleTreeGroup';
+import { ConfigurationCard } from './ConfigurationCard';
 
 describe('Organisms', () => {
   describe('RuleTreeGroup', () => {
@@ -191,6 +192,67 @@ describe('Organisms', () => {
       expect(onChange).toHaveBeenCalledWith(
         expect.objectContaining({ operator: 'XOR' })
       );
+    });
+  });
+
+  describe('ConfigurationCard', () => {
+    it('renders name, pattern, and action chips', () => {
+      const html = renderToStaticMarkup(
+        <ConfigurationCard
+          id="test-card-1"
+          name="Production Cluster"
+          pattern="exact: prod.example.com"
+          order={1}
+          actions={[{ type: 'border' }, { type: 'banner' }]}
+        />
+      );
+      expect(html).toContain('Production Cluster');
+      expect(html).toContain('prod.example.com');
+      expect(html).toContain('action-chip-badge--border');
+      expect(html).toContain('action-chip-badge--banner');
+      expect(html).toContain('data-testid="config-card-test-card-1"');
+    });
+
+    it('renders winning active badge when isWinning is true', () => {
+      const html = renderToStaticMarkup(
+        <ConfigurationCard
+          id="test-card-2"
+          name="Active Match"
+          pattern="prefix: prod"
+          isWinning={true}
+        />
+      );
+      expect(html).toContain('#1 WINNING ACTIVE');
+    });
+
+    it('renders disabled status when isActive is false', () => {
+      const html = renderToStaticMarkup(
+        <ConfigurationCard
+          id="test-card-3"
+          name="Disabled Card"
+          pattern="exact: dev.local"
+          isActive={false}
+        />
+      );
+      expect(html).toContain('DISABLED');
+      expect(html).toContain('is-disabled');
+    });
+
+    it('renders toggle button and ellipsis menu when handlers are provided', () => {
+      const html = renderToStaticMarkup(
+        <ConfigurationCard
+          id="test-card-4"
+          name="Menu Card"
+          pattern="exact: test.dev"
+          isActive={true}
+          onToggleActive={() => {}}
+          onEdit={() => {}}
+          onClone={() => {}}
+          onDelete={() => {}}
+        />
+      );
+      expect(html).toContain('data-testid="toggle-active-test-card-4"');
+      expect(html).toContain('data-testid="menu-trigger-test-card-4"');
     });
   });
 });
