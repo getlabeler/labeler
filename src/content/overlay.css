@@ -85,6 +85,7 @@
 
 .labeler-page-border.is-pulsing {
   animation-name: labeler-pulse-animation;
+  animation-duration: var(--labeler-pulse-duration, 3s);
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
 }
@@ -108,5 +109,8 @@
 }
 
 .labeler-page-border.is-flashing {
-  animation: labeler-flash-animation 0.75s ease-out 1;
+  animation-name: labeler-flash-animation !important;
+  animation-duration: 0.75s !important;
+  animation-timing-function: ease-out !important;
+  animation-iteration-count: 1 !important;
 }

@@ -460,6 +460,7 @@
 
 .action-preview-frame.is-pulsing {
   animation-name: action-preview-pulse;
+  animation-duration: var(--preview-pulse-duration, 3s);
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
 }
@@ -483,5 +484,8 @@
 }
 
 .action-preview-frame.is-flashing {
-  animation: action-preview-flash 0.75s ease-out 1;
+  animation-name: action-preview-flash !important;
+  animation-duration: 0.75s !important;
+  animation-timing-function: ease-out !important;
+  animation-iteration-count: 1 !important;
 }

@@ -734,7 +734,16 @@ export function App() {
                           id="input-outline-flash"
                           type="checkbox"
                           checked={outlineFlash}
-                          onChange={(e) => setOutlineFlash(e.target.checked)}
+                          onChange={(e) => {
+                            setOutlineFlash(e.target.checked);
+                            if (e.target.checked) {
+                              setPreviewFlashing(false);
+                              setTimeout(() => {
+                                setPreviewFlashing(true);
+                                setTimeout(() => setPreviewFlashing(false), 800);
+                              }, 20);
+                            }
+                          }}
                           data-testid="toggle-outline-flash"
                         />
                         <span>Flash color change when tab becomes active</span>
@@ -749,15 +758,20 @@ export function App() {
                     previewFlashing ? "is-flashing" : ""
                   }`}
                   data-testid="preview-border"
-                  style={{
-                    borderColor: outlineColor || "#ff0000",
-                    borderWidth: `${outlineThickness || 4}px`,
-                    borderStyle: "solid",
-                    opacity: (parseFloat(outlineOpacity) || 100) / 100,
-                    animationDuration: outlinePulse
-                      ? `${parseFloat(outlinePulseDuration) || 3}s`
-                      : undefined,
+                  onAnimationEnd={(e) => {
+                    if (e.animationName.includes("flash")) {
+                      setPreviewFlashing(false);
+                    }
                   }}
+                  style={
+                    {
+                      borderColor: outlineColor || "#ff0000",
+                      borderWidth: `${outlineThickness || 4}px`,
+                      borderStyle: "solid",
+                      opacity: (parseFloat(outlineOpacity) || 100) / 100,
+                      "--preview-pulse-duration": `${parseFloat(outlinePulseDuration) || 3}s`,
+                    } as React.CSSProperties
+                  }
                 >
                   <span className="preview-label" style={{ color: outlineColor || "#ff0000" }}>
                     Page Outline ({outlineColor || "rgb(255, 0, 0)"}, {outlineThickness || 4}px,{" "}
@@ -775,8 +789,10 @@ export function App() {
                       data-testid="btn-test-flash"
                       onClick={() => {
                         setPreviewFlashing(false);
-                        setTimeout(() => setPreviewFlashing(true), 10);
-                        setTimeout(() => setPreviewFlashing(false), 800);
+                        setTimeout(() => {
+                          setPreviewFlashing(true);
+                          setTimeout(() => setPreviewFlashing(false), 800);
+                        }, 20);
                       }}
                     >
                       ⚡ Test Flash

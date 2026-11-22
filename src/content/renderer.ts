@@ -114,19 +114,46 @@ export class IndicatorRenderer {
 
           el.style.setProperty("--labeler-base-opacity", String(banner.opacity));
           el.style.setProperty("--labeler-border-color", banner.color || "red");
+          el.style.setProperty("--labeler-pulse-duration", `${banner.pulseDuration || 3}s`);
 
           if (banner.pulse) {
             el.classList.add("is-pulsing");
-            const duration = banner.pulseDuration || 3;
-            el.style.animationDuration = `${duration}s`;
           }
 
           if (banner.flash) {
+            let flashTimeout: ReturnType<typeof setTimeout> | null = null;
+
+            const removeFlash = () => {
+              if (flashTimeout) {
+                clearTimeout(flashTimeout);
+                flashTimeout = null;
+              }
+              if (el.classList.contains("is-flashing")) {
+                el.classList.remove("is-flashing");
+                // Once flash ends upfront, pulse takes over smoothly
+                if (banner.pulse) {
+                  void el.offsetWidth;
+                  el.classList.add("is-pulsing");
+                }
+              }
+            };
+
+            const onAnimationEnd = (e: AnimationEvent) => {
+              if (e.animationName.includes("flash")) {
+                removeFlash();
+              }
+            };
+            el.addEventListener("animationend", onAnimationEnd);
+
             const triggerFlash = () => {
               if (document.visibilityState === "visible") {
-                el.classList.remove("is-flashing");
+                removeFlash();
                 void el.offsetWidth;
                 el.classList.add("is-flashing");
+
+                flashTimeout = setTimeout(() => {
+                  removeFlash();
+                }, 800);
               }
             };
 
@@ -134,6 +161,8 @@ export class IndicatorRenderer {
             window.addEventListener("focus", triggerFlash);
 
             this.cleanups.push(() => {
+              removeFlash();
+              el.removeEventListener("animationend", onAnimationEnd);
               document.removeEventListener("visibilitychange", triggerFlash);
               window.removeEventListener("focus", triggerFlash);
             });
