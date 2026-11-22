@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures/extension';
+import { test, expect, BASE_PORT } from './fixtures/extension';
 
 test.describe('Minimum Viable Delivery: Configuration Management & Red Page Outline', () => {
   test('adds an exact domain configuration in popup UI, verifies management list, and asserts red page outline on target site', async ({
@@ -44,7 +44,7 @@ test.describe('Minimum Viable Delivery: Configuration Management & Red Page Outl
     await expect(configCard.locator('[data-testid^="config-transformations-"]')).toHaveText('0 Transformations');
 
     // 7. Navigate to the matching domain on mock server
-    await page.goto('http://app.labeler.test:4100/?env=production');
+    await page.goto(`http://app.labeler.test:${BASE_PORT}/?env=production`);
     await expect(page.locator('h1')).toHaveText('Acme Console (Vanilla MPA)');
 
     // 8. Assert that the red perimeter border is injected inside the Shadow DOM
@@ -56,7 +56,7 @@ test.describe('Minimum Viable Delivery: Configuration Management & Red Page Outl
     expect(borderColor).toMatch(/rgb\(255, 0, 0\)|red/i);
 
     // 9. Navigate to a non-matching domain and verify border does NOT render
-    await page.goto('http://other.domain.local:4100/');
+    await page.goto(`http://other.domain.local:${BASE_PORT}/`);
     const nonMatchingBorder = page.locator('[data-testid="indicator-border"]');
     await expect(nonMatchingBorder).toHaveCount(0);
 
@@ -71,7 +71,7 @@ test.describe('Minimum Viable Delivery: Configuration Management & Red Page Outl
 
     // 12. Refresh matching site and verify red border disappears
     await page.bringToFront();
-    await page.goto('http://app.labeler.test:4100/?env=production');
+    await page.goto(`http://app.labeler.test:${BASE_PORT}/?env=production`);
     await expect(page.locator('[data-testid="indicator-border"]')).toHaveCount(0);
 
     await popupPage.close();

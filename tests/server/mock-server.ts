@@ -15,29 +15,31 @@ interface SiteConfig {
   spaFallback?: boolean;
 }
 
+const BASE_PORT = Number(process.env.MOCK_BASE_PORT || 4100);
+
 const SITES: SiteConfig[] = [
   {
     name: 'Vanilla MPA',
-    port: 4101,
+    port: BASE_PORT + 1,
     dir: path.join(MOCK_ROOT, 'vanilla-mpa'),
     domains: ['app.labeler.test', 'mpa.labeler.test', 'acme.test', 'prod.acme.test', 'staging.acme.test'],
   },
   {
     name: 'React SPA',
-    port: 4102,
+    port: BASE_PORT + 2,
     dir: path.join(MOCK_ROOT, 'react-spa'),
     domains: ['spa.labeler.test', 'portal.labeler.test', 'cloud.labeler.test', 'cloud.test'],
     spaFallback: true,
   },
   {
     name: 'State Mutator Lab',
-    port: 4103,
+    port: BASE_PORT + 3,
     dir: path.join(MOCK_ROOT, 'state-mutator'),
     domains: ['state.labeler.test', 'mutator.labeler.test'],
   },
   {
     name: 'CSS Stress Lab',
-    port: 4104,
+    port: BASE_PORT + 4,
     dir: path.join(MOCK_ROOT, 'css-stress-test'),
     domains: ['stress.labeler.test', 'css.labeler.test'],
   },
@@ -107,7 +109,7 @@ function resolveSiteByHostname(hostname: string): SiteConfig {
   return SITES[0];
 }
 
-function startVHostServer(port = 4100): Promise<http.Server> {
+function startVHostServer(port = BASE_PORT): Promise<http.Server> {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const host = req.headers.host || 'app.labeler.test';
@@ -117,10 +119,10 @@ function startVHostServer(port = 4100): Promise<http.Server> {
 
     server.listen(port, '0.0.0.0', () => {
       console.log(`[Virtual Host Router] listening on http://0.0.0.0:${port}`);
-      console.log(`  -> app.labeler.test     => Vanilla MPA`);
-      console.log(`  -> spa.labeler.test     => React SPA`);
-      console.log(`  -> state.labeler.test   => State Mutator Lab`);
-      console.log(`  -> stress.labeler.test  => CSS Stress Lab`);
+      console.log(`  -> app.labeler.test     => Vanilla MPA (direct: :${BASE_PORT + 1})`);
+      console.log(`  -> spa.labeler.test     => React SPA (direct: :${BASE_PORT + 2})`);
+      console.log(`  -> state.labeler.test   => State Mutator Lab (direct: :${BASE_PORT + 3})`);
+      console.log(`  -> stress.labeler.test  => CSS Stress Lab (direct: :${BASE_PORT + 4})`);
       resolve(server);
     });
   });
@@ -139,9 +141,9 @@ function startPortServer(site: SiteConfig): Promise<http.Server> {
   });
 }
 
-export async function startAllMockServers() {
-  console.log('Starting Labeler Mock Sites...');
-  const vhostServer = await startVHostServer(4100);
+export async function startAllMockServers(basePort = BASE_PORT) {
+  console.log(`Starting Labeler Mock Sites with base port ${basePort}...`);
+  const vhostServer = await startVHostServer(basePort);
   const portServers = await Promise.all(SITES.map(startPortServer));
   return [vhostServer, ...portServers];
 }

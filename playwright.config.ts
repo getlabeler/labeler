@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
+const basePort = Number(process.env.MOCK_BASE_PORT || 4100);
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
@@ -14,7 +16,10 @@ export default defineConfig({
   },
   webServer: {
     command: 'bun run tests/server/mock-server.ts',
-    port: 4100,
+    port: basePort,
+    env: {
+      MOCK_BASE_PORT: String(basePort),
+    },
     reuseExistingServer: !process.env.CI,
     timeout: 10000,
   },

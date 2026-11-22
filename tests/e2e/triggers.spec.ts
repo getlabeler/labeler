@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures/extension';
+import { test, expect, BASE_PORT } from './fixtures/extension';
 
 test.describe('Pipeline Stage 1: Trigger Matching', () => {
   test('matches exact fake domain (app.labeler.test) via Chromium resolver rules', async ({ page, seedConfigurations }) => {
@@ -22,8 +22,8 @@ test.describe('Pipeline Stage 1: Trigger Matching', () => {
       }
     ]);
 
-    // 2. Navigate to the mock Vanilla MPA site via custom domain on port 4100
-    await page.goto('http://app.labeler.test:4100/?env=production');
+    // 2. Navigate to the mock Vanilla MPA site via custom domain on dynamic port
+    await page.goto(`http://app.labeler.test:${BASE_PORT}/?env=production`);
 
     // 3. Verify page loads correctly
     await expect(page.locator('h1')).toHaveText('Acme Console (Vanilla MPA)');
@@ -55,7 +55,7 @@ test.describe('Pipeline Stage 1: Trigger Matching', () => {
       }
     ]);
 
-    await page.goto('http://prod.acme.test:4100/?env=production');
+    await page.goto(`http://prod.acme.test:${BASE_PORT}/?env=production`);
     await expect(page.locator('h1')).toHaveText('Acme Console (Vanilla MPA)');
   });
 
@@ -81,7 +81,7 @@ test.describe('Pipeline Stage 1: Trigger Matching', () => {
       }
     ]);
 
-    await page.goto('http://app.labeler.test:4100/?env=staging');
+    await page.goto(`http://app.labeler.test:${BASE_PORT}/?env=staging`);
     await expect(page.locator('#query-display')).toContainText('?env=staging');
   });
 });

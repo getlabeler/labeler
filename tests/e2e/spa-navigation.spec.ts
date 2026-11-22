@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures/extension';
+import { test, expect, BASE_PORT } from './fixtures/extension';
 
 test.describe('Pipeline SPA Navigation & Client-Side Routing', () => {
   test('updates visual indicators on pushState navigation without hard reload (spa.labeler.test)', async ({ page, seedConfigurations }) => {
@@ -8,7 +8,7 @@ test.describe('Pipeline SPA Navigation & Client-Side Routing', () => {
         name: 'SPA Org Route Match',
         enabled: true,
         triggers: [
-          { type: 'regex', match: '^http:\\/\\/spa\\.labeler\\.test:4100\\/org\\/([a-z]+)\\/env\\/([a-z]+)$' }
+          { type: 'regex', match: `^http:\\/\\/spa\\.labeler\\.test:${BASE_PORT}\\/org\\/([a-z]+)\\/env\\/([a-z]+)$` }
         ],
         actions: [
           {
@@ -21,7 +21,7 @@ test.describe('Pipeline SPA Navigation & Client-Side Routing', () => {
     ]);
 
     // Navigate to SPA root
-    await page.goto('http://spa.labeler.test:4100/dashboard');
+    await page.goto(`http://spa.labeler.test:${BASE_PORT}/dashboard`);
     await expect(page.locator('#view-title')).toHaveText('Route: /dashboard');
 
     // Click client-side navigation button (triggers pushState)

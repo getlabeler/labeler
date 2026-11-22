@@ -72,4 +72,6 @@ export const test = base.extend<ExtensionTestFixtures>({
   },
 });
 
+export const BASE_PORT = process.env.MOCK_BASE_PORT || '4100';
+
 export { expect } from '@playwright/test';

@@ -319,3 +319,14 @@ The Storybook configuration (`.storybook/preview.ts`) includes custom presets:
 * **A11y addon**: Keep stories accessible according to WCAG standards using `@storybook/addon-a11y`.
 * **Play functions**: Use `@storybook/test` (`userEvent`, `within`, `expect`) in interactive stories to verify user interactions without needing a full end-to-end browser environment.
 
+---
+
+## Parallel Development with Git Worktrees
+
+When working on parallel features, experiments, or multi-agent tasks, use **Git Worktrees** in `../.worktrees/` to avoid branch-switching friction, cache invalidation, and port collision.
+
+See **[docs/git-worktrees.md](file:///mnt/c/Users/benja/Documents/development/labeler/labeler/docs/git-worktrees.md)** for complete instructions on:
+- Creating parallel worktrees (`git worktree add ../.worktrees/<name> -b <branch>`).
+- Using `MOCK_BASE_PORT` (e.g., `MOCK_BASE_PORT=4200 bun run test:e2e`) to run isolated end-to-end tests simultaneously with other worktrees.
+- Cleaning up and pruning worktrees when tasks are merged.
+
