@@ -3,7 +3,7 @@
 ## 1. Functional Requirements
 1. **Hostname Matching**: Evaluates the page hostname against a configured target domain string.
 2. **Normalization**:
-   - Hostnames must be lowercased before comparison.
+   - Hostnames must be lowercased before comparison (unless `caseSensitive: true`).
    - Standard URL protocols (`http://`, `https://`) and path slashes must be stripped automatically if entered by the user.
    - Port numbers (e.g. `:3000`) must be ignored unless explicitly included in the pattern.
 
@@ -11,14 +11,18 @@
 
 ## 2. Configuration Schema (JSON)
 
+Domain triggers are declared as items within the configuration's `triggers` array:
+
 ```json
 {
-  "trigger": {
-    "type": "domain",
-    "pattern": "console.cloud.example.com",
-    "matchType": "exact",
-    "caseSensitive": false
-  }
+  "triggers": [
+    {
+      "type": "domain",
+      "pattern": "console.cloud.example.com",
+      "matchType": "exact",
+      "caseSensitive": false
+    }
+  ]
 }
 ```
 
@@ -26,6 +30,7 @@
 - `pattern` must be a non-empty string representing a hostname.
 - `matchType` defaults to `"exact"` if omitted.
 - Missing `caseSensitive` defaults to `false`.
+- Legacy configurations declaring `"trigger": { ... }` (singular) must be accepted and normalized to `"triggers": [ ... ]`.
 
 ---
 

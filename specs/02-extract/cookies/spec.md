@@ -3,15 +3,21 @@
 ## 1. Functional Requirements
 1. **Cookie Parsing**: Queries first-party cookies for the active page domain matching a specified cookie name.
 2. **Decoding**: Cookie values with URI encoding must be decoded automatically.
-3. **Missing Cookie Handling**: If the cookie is not present or has expired, the `defaultValue` must be returned.
+3. **Missing Cookie Handling**: If the cookie is not present, expired, or blocked by privacy controls, the `defaultValue` must be returned.
+4. **Browser Store Policy & Permission Boundaries**:
+   - Content scripts extract standard non-HttpOnly cookies via `document.cookie` within the target origin under matching host permissions.
+   - HttpOnly cookies are inaccessible from client-side script contexts for security. Accessing HttpOnly cookies requires delegation to the background service worker using the `chrome.cookies` API with the `cookies` permission declared in `manifest.json`.
+   - In compliance with Chrome Web Store and Firefox Add-on Store Least-Privilege policies, the extension must avoid broad cookie permissions where `document.cookie` extraction suffices, and must gracefully fail over to `defaultValue` when cookie access is restricted by user privacy settings.
 
 ---
 
 ## 2. Configuration Schema (JSON)
 
+Cookie extractions are declared as items within the configuration's `extractions` array:
+
 ```json
 {
-  "extractors": [
+  "extractions": [
     {
       "targetVariable": "$MODE",
       "source": "cookie",
@@ -25,6 +31,7 @@
 ### JSON Compatibility Contract
 - When `source` is `"cookie"`, `key` is required and specifies the cookie name.
 - `defaultValue` is optional; if omitted, defaults to `""`.
+- Legacy configurations declaring `"extractors": [ ... ]` are normalized to `"extractions": [ ... ]`.
 
 ---
 
@@ -46,4 +53,10 @@ Feature: Cookie Value Extraction
     Given the page has no cookie named "tenant_id"
     When an extractor reads cookie "tenant_id" into "$TENANT" with defaultValue "default-tenant"
     Then the variable "$TENANT" should equal "default-tenant"
+
+  Scenario: Graceful fallback when cookie access is blocked
+    Given third-party cookie restrictions or browser privacy mode blocks cookie reads
+    When an extractor attempts to read cookie "session_env" with defaultValue "prod-fallback"
+    Then the variable should be assigned "prod-fallback"
+    And no unhandled runtime error should be thrown
 ```

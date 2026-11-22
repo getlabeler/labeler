@@ -1,11 +1,17 @@
 # Specification: 05 - Configuration & Team Sync Engine
 
 ## 1. Functional Requirements
-1. **User-Provided Configuration Name**: Each configuration must have a user-provided, human-readable name stored in the configuration (`name: string`). This allows users to identify, organize, search, and manage configurations in both the popup UI and version-controlled JSON files.
+1. **User-Provided Configuration Name**: Each configuration must have a user-provided, human-readable name stored in the configuration (`name: string`). This allows users to identify, organize, search, and manage configurations in both the side panel UI and version-controlled JSON files.
 2. **JSON Storage & Serialization**: All extension configuration state (configurations, triggers, extractions, transformations, actions, sync options) is stored as declarative, human-readable JSON.
-3. **Schema Enforcement**: All configurations must be validated before writing to extension storage or activating in memory. Malformed data must be rejected with descriptive errors.
-4. **Cross-Session Persistence**: Configurations persist across browser restarts in extension storage.
-5. **Backwards Compatibility**: The configuration engine must parse older schema versions and normalize them forward automatically without data loss.
+3. **Storage Dual-Key Compatibility**:
+   - The storage layer must read and write to both `configurations` and `labeler_rules` storage keys in `chrome.storage.local` (and dev `localStorage` fallback).
+   - This guarantees that automated test runners, remote synchronizers, and legacy consumers can read or seed either key transparently.
+4. **Live Change Broadcasting**:
+   - The storage engine subscribes to `chrome.storage.onChanged` and window storage events.
+   - Any mutation in the side panel immediately broadcasts to all active tab content scripts, triggering real-time re-evaluation without page refresh.
+5. **Schema Enforcement**: All configurations must be validated before writing to extension storage or activating in memory. Malformed data must be rejected with descriptive errors.
+6. **Cross-Session Persistence**: Configurations persist across browser restarts in extension storage.
+7. **Backwards Compatibility**: The configuration engine must parse older schema versions (`labels` key, legacy `rules`, and `uiLabels`) and normalize them forward automatically without data loss.
 
 ---
 
@@ -19,7 +25,7 @@
     "name": "Team Environment Rules",
     "description": "Standardized labels across company web applications",
     "author": "DevOps Team",
-    "updatedAt": "2026-11-15T15:00:00Z"
+    "updatedAt": "2026-11-22T15:00:00Z"
   },
   "sync": {
     "provider": "github",
@@ -36,7 +42,8 @@
       "triggers": [
         {
           "type": "domain",
-          "pattern": "app.prod.com"
+          "pattern": "app.prod.com",
+          "matchType": "exact"
         }
       ],
       "extractions": [],
@@ -60,7 +67,7 @@
 @configuration
 Feature: Configuration Storage and Lifecycle
   As an extension user
-  I want all configurations stored declaratively in JSON with user-provided names
+  I want all configurations stored declaratively in JSON with user-provided names and dual-key compatibility
   So that I can identify, persist, backup, and transfer my configurations safely
 
   Scenario: Load configuration on extension startup
@@ -69,8 +76,14 @@ Feature: Configuration Storage and Lifecycle
     Then the configuration engine must load and parse all 4 configurations
     And the configurations must be registered in the active evaluation cache with their names
 
+  Scenario: Real-time broadcast on storage modification
+    Given an active tab with an indicator running on "https://app.prod.com"
+    When a configuration is modified or deleted in the extension side panel
+    Then storage change listeners must trigger in the content script
+    And the page overlays must re-evaluate and re-render immediately
+
   Scenario: Reject corrupted storage payload
-    Given corrupted non-JSON data in storage key "labeler_config"
+    Given corrupted non-JSON data in storage key "configurations"
     When the extension attempts to load configuration
     Then the engine must catch the parsing error
     And preserve the existing in-memory fallback state

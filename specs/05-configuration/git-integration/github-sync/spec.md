@@ -4,7 +4,7 @@
 1. **Private Repository Access**: Authenticates against the GitHub REST API using Personal Access Tokens (PAT) to read rule files stored in private organizational repositories.
 2. **Repository & Branch Targeting**: Allows specifying repository owner, repository name, branch (e.g. `main`), and the specific path to the configuration file (e.g. `.github/labeler.json`).
 3. **Bi-Directional Pull Request Workflow**:
-   - Authorized users can propose rule changes directly from the extension popup.
+   - Authorized users can propose rule changes directly from the extension side panel.
    - The extension creates a feature branch via GitHub API, commits the modified JSON, and opens a Pull Request with an auto-generated diff summary.
 4. **Secure Token Storage**: Personal access tokens must be stored strictly in local browser extension storage and never leaked or transmitted to third-party services.
 
@@ -61,7 +61,7 @@ Feature: GitHub API Sync and Pull Request Creation
 
   Scenario: Propose rule update via GitHub Pull Request
     Given an authenticated GitHub connection with write permissions
-    When the user edits rule "Staging Banner" in the popup
+    When the user edits rule "Staging Banner" in the side panel
     And selects "Create GitHub Pull Request"
     Then a new branch "labeler/update-staging-banner" should be created via GitHub API
     And the updated "config/labeler.json" should be committed to the branch

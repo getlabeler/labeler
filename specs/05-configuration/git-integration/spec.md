@@ -58,5 +58,5 @@ Feature: Team Git Remote Synchronization
     Given the remote repository is temporarily unreachable (HTTP 503)
     When a sync occurs
     Then existing local rules should remain active
-    And an offline badge or sync warning icon should appear in the popup
+    And an offline badge or sync warning icon should appear in the side panel UI
 ```

@@ -6,6 +6,7 @@
 
 - **Current Status**: Early Foundation / Pre-Alpha.
 - **Repository Root**: `/mnt/c/Users/benja/Documents/development/labeler/labeler`
+- **Project Glossary**: Refer to [glossary.md](file:///mnt/c/Users/benja/Documents/development/labeler/labeler/glossary.md) for canonical project terminology, 4-stage pipeline definitions, UI screen/view names, and architectural concepts.
 
 ---
 
@@ -112,6 +113,7 @@ labeler/
 ├── tsconfig.json
 ├── vite.config.ts
 ├── README.md
+├── glossary.md                  # Canonical terms, pipeline concepts, and UI page names
 └── AGENT.md                     # This file
 ```
 

@@ -1,0 +1,111 @@
+# Labeler Project Glossary
+
+This document defines canonical terms, concepts, UI screen names, pipeline stages, and architectural components used across the **Labeler** codebase, specifications, wireframes, and test suites.
+
+---
+
+## 1. Core Architecture & Pipeline Concepts
+
+### Pipeline Stages
+Labeler evaluates and renders ambient environment indicators through a strict sequential 4-stage pipeline:
+
+$$\mathbf{Trigger\ (1:m) \longrightarrow Extract\ (0:m) \longrightarrow Transform\ (0:m) \longrightarrow Action\ (0:m)}$$
+
+* **Configuration (or Rule)**: A complete, self-contained declarative definition containing an identifier (`id`), mandatory user-provided name (`name`), activation status (`isActive`), triggers, extractions, transformations, and visual actions.
+* **User-Provided Name**: A mandatory, human-readable label string assigned to each configuration by the user (e.g. `"Production Console Guard"`). Enables searching, sorting, and identifying configurations in the UI and version-controlled JSON files.
+* **Stage 1: Trigger (`1:m`, Required)**: Gatekeeper condition evaluating the active webpage address. A configuration must define at least one trigger. Multiple triggers evaluate with **OR** logic (if any trigger matches, the configuration executes).
+  * **Domain Match**: Compares the hostname against a pattern string. Supports `exact` matching (with automatic stripping of `http://`, `https://`, paths, and ports) and `subdomain` / `wildcard` matching (`*.example.com`).
+  * **Regex Match**: Evaluates a regular expression against the full URL (`href`), pathname, or combined address.
+* **Stage 2: Extract (`0:m`, Optional)**: Extracts dynamic runtime values from the target site into named variables.
+  * **Target Variable**: A named token prefixed with `$` (e.g., `$CLUSTER`, `$ROLE`, `$TENANT`) that stores extracted runtime data.
+  * **Sources**: Supported extraction origins including `url` (hostname, pathname, hash), `query` (search params), `localStorage`, `sessionStorage`, and `cookie`.
+  * **JSON Path**: Dot-notation path (e.g., `user.organization.tier`) used to traverse serialized JSON objects in web storage.
+  * **Default Value**: Fallback string applied when an extraction source key does not exist or evaluates to null.
+* **Stage 3: Transform (`0:m`, Optional)**: Mutates, translates, or normalizes extracted variables before visual output.
+  * **Operations**: Individual transformation steps including `lookup` (dictionary key-value translation), `transform` (`uppercase`, `lowercase`, `capitalize`, `trim`), and `replace` (regex string replacement).
+* **Stage 4: Action (`0:m`, Optional)**: Produces visual indicators and browser tab modifications. Zero actions are explicitly supported to allow drafting rules and performing maintenance.
+  * **Action Types**:
+    * `page_border`: Continuous colored border framing the entire viewport perimeter with `pointer-events: none` click-through transparency.
+    * `banner`: Horizontal status bar docked to the `top` or `bottom` edge of the viewport.
+    * `corner_badge`: Compact indicator pinned to a viewport corner (`top-left`, `top-right`, `bottom-left`, `bottom-right`) styled as a pill or ribbon.
+    * `tab_title`: Dynamic modification of the browser tab title (`prefix`, `suffix`, or `replace`).
+  * **Predicate (Conditional Action)**: Boolean expression gating individual action execution using operators `and`, `or`, `xor`, `not`, and parentheses `(...)` for nested grouping (e.g. `($ROLE == 'admin' and not ($DEBUG == 'true'))`).
+* **Evaluation Precedence (First-Match-Wins)**: When multiple configurations match the active webpage, the first matching configuration in array order executes. Subsequent matching configurations are skipped.
+
+---
+
+## 2. User Interface Pages & Screen Names
+
+The extension interface runs inside the Chrome Side Panel and consists of dedicated screens and dialogs:
+
+### 1. Extension Shell & Header (`SidepanelHeader`)
+* **Role**: Persistent top chrome hosting the brand title (`🏷️ Labeler`) and primary navigation controls.
+* **Controls**:
+  * `⚙ Manage` button (`data-testid="btn-header-manage"`): Switches to the Management View.
+  * `+ Add` button (`data-testid="btn-header-add"`): Switches to the Add Configuration View.
+
+### 2. Management View (`viewManage` / `tab-manage`)
+* **Alternative Names**: *Configurations List View*, *Rules Manager Screen*, *Manage Configurations View*.
+* **Test Identifier**: `data-testid="view-manage"`
+* **Purpose**: Primary dashboard displaying all saved configurations.
+* **Key Components**:
+  * **Search Input** (`data-testid="search-input"`): Filter box querying configuration names and domain patterns.
+  * **Configurations List** (`data-testid="config-list"`): Scrollable list of configuration cards.
+  * **Configuration Item Card** (`data-testid="config-item-${id}"`): Card presenting the rule name, target domain, action badge (`Red Outline`), and pipeline count pills (`0 Extractions`, `0 Transformations`, `1 Action`).
+  * **Delete Button** (`data-testid="btn-delete-${id}"`): Immediate deletion trigger that updates persistent storage.
+  * **Empty State** (`data-testid="empty-state"`): Prompt displayed when zero configurations exist, featuring an `+ Add Configuration` CTA button (`data-testid="btn-empty-add"`).
+
+### 3. Add Configuration View (`viewAdd` / `view-add-config`)
+* **Alternative Names**: *Configuration Builder View*, *New Rule Screen*, *MVD Setup View*.
+* **Test Identifier**: `data-testid="view-add-config"`
+* **Purpose**: Step-by-step authoring form for creating new configurations.
+* **Key Components**:
+  * **Name Input** (`data-testid="input-config-name"`): Mandatory name field with inline validation.
+  * **Domain Input** (`data-testid="input-config-domain"`): Target domain field with automatic normalization (stripping `http://`, `https://`, paths, and ports).
+  * **Extractions Summary** (`data-testid="section-extractions-summary"`): Stage 2 status indicator (defaults to `0 Configured`).
+  * **Transformations Summary** (`data-testid="section-transformations-summary"`): Stage 3 status indicator (defaults to `0 Configured`).
+  * **Action Summary** (`data-testid="section-action-summary"`): Stage 4 action preview displaying the unconditional Red Page Outline box (`data-testid="preview-border"`).
+  * **Save Button** (`data-testid="btn-save-config"`): Validates and persists the configuration.
+  * **Cancel Button** (`data-testid="btn-cancel"`): Aborts creation and returns to Management View.
+
+### 4. Edit Configuration View (`viewEdit`)
+* **Alternative Names**: *Configuration Editor Screen*, *Rule Details Screen*.
+* **Purpose**: Detailed editing screen allowing full customization of triggers, variable extractions, lookup transformations, and multi-action predicate trees.
+
+### 5. Import / Export Modal (`ioModal` / `ioModalOverlay`)
+* **Alternative Names**: *Backup & Restore Dialog*, *Config Transfer Screen*.
+* **Purpose**: Modal interface enabling team synchronization and rule transfer:
+  * **Export Configuration**: Downloads stored rules as `labeler-config.json`.
+  * **Import Configuration**: File picker (`📂 Choose .json File`) and raw JSON text paste with conflict resolution strategies (`overwrite`, `merge-skip`, `merge-replace`).
+
+### 6. Visual Rule Tree Builder (`ruleTreeGroup`)
+* **Alternative Names**: *Predicate Tree Builder*, *Condition Logic Editor*.
+* **Purpose**: Component for visually authoring nested boolean predicate logic with depth-coded indentation (Root, Level 1, Level 2), logical operator selectors (`AND`, `OR`, `XOR`), and `NOT` inversion toggles.
+
+---
+
+## 3. Injected Overlay & DOM Architecture
+
+* **Host Web Application (or Target Site)**: The underlying third-party web page (e.g. AWS Console, Cloudflare, internal admin dashboard) where content scripts inject indicators.
+* **Indicator Host Container (`#__labeler_indicator_host__`)**:
+  * Top-level host element (`data-testid="labeler-indicator-root"`) injected into `document.documentElement`.
+  * Occupies full viewport dimensions (`position: fixed; width: 100%; height: 100%`) with maximum z-index (`2147483647`).
+* **Isolated Shadow DOM (`attachShadow({ mode: "open" })`)**: Encapsulates indicator styles, preventing host application CSS resets or styles from interfering with extension banners, badges, and borders.
+* **Click-Through Transparency**: Non-interactive indicators (such as `.labeler-page-border` / `data-testid="indicator-border"`) enforce `pointer-events: none` so user clicks pass unobstructed to underlying web application buttons and inputs.
+* **SPA Navigation Observer**: Content script listeners intercepting `popstate`, `pushState`, and `replaceState` to trigger real-time re-evaluation during client-side routing in single-page applications.
+
+---
+
+## 4. Storage & Persistence Contracts
+
+* **Extension Storage (`chrome.storage.local`)**: Non-volatile Chromium storage persisting configurations across browser restarts.
+* **Dual-Key Storage Contract**: Writes and reads across both `"configurations"` (modern pipeline) and `"labeler_rules"` (legacy backwards-compatibility) storage keys simultaneously.
+* **Development Storage Fallback (`localStorage`)**: Browser `window.localStorage` shim used when executing outside the Chromium extension runtime (e.g. Storybook or standalone Vite dev server).
+* **Storage Change Event (`chrome.storage.onChanged`)**: Live reactive event triggering instant re-evaluation across content scripts when rules are created, edited, or deleted in the side panel.
+
+---
+
+## 5. UI Testability Standards
+
+* **Stable Test Identifiers (`data-testid`)**: Explicit HTML attributes placed on all interactive and verified elements to ensure automated test suites (e.g. Playwright) never rely on fragile CSS class names or DOM positions.
+* **Shadow DOM Piercing Locators**: CSS selector queries used by automated test runners that transparently traverse open Shadow DOM boundaries (e.g. `page.locator('[data-testid="indicator-border"]')`).

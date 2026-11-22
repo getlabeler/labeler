@@ -13,7 +13,7 @@
 
 ```json
 {
-  "extractors": [
+  "extractions": [
     {
       "targetVariable": "$TENANT",
       "source": "query",
@@ -21,7 +21,7 @@
       "defaultValue": "General"
     }
   ],
-  "mappers": [
+  "transformations": [
     {
       "sourceVariable": "$TENANT",
       "operations": [
@@ -39,27 +39,29 @@
 ```
 
 ### JSON Compatibility Contract
-- The `default` property in mappers and `defaultValue` in extractors are optional strings ensuring safe rendering.
+- The `default` property in operations and `defaultValue` in extractions are optional strings ensuring safe rendering.
+- Legacy `"mappers"` array key is accepted as an alias for `"transformations"`.
+- Legacy `"extractors"` array key is accepted as an alias for `"extractions"`.
 
 ---
 
 ## 3. Acceptance Criteria & Validation
 
 ```gherkin
-@mapper @fallbacks
-Feature: Mapper Fallback Handling
+@transform @fallbacks
+Feature: Transformation Fallback Handling
   As a rule creator
-  I want deterministic fallbacks when variable values cannot be resolved
-  So that UI banners never display ugly artifacts like "undefined" or broken templates
+  I want predictable fallback values for missing variables
+  So that UI banners always render clean text without undefined artifacts
 
-  Scenario: Unmatched lookup value with explicit default
-    Given variable "$CLUSTER" has value "apac-south"
-    And a lookup table without an entry for "apac-south" and default "Global"
-    When the lookup mapper executes
-    Then variable "$CLUSTER" should equal "Global"
+  Scenario: Use operation default when lookup key is missing
+    Given variable "$TENANT" equals "unknown-corp"
+    And a lookup transform with map {"acme": "Acme Corp"} and default "Standard Tenant"
+    When the transform is applied
+    Then the resolved value should be "Standard Tenant"
 
-  Scenario: Unresolved variable falls back gracefully in template interpolation
-    Given variable "$MISSING_VAR" was not extracted and has no value
-    When a UI banner template references "Tenant: $MISSING_VAR" with fallback "General"
-    Then the resolved banner text should be "Tenant: General"
+  Scenario: Use extractor defaultValue when query parameter is omitted
+    Given an extractor for query parameter "tenantId" with defaultValue "General"
+    When the active URL contains no "tenantId" parameter
+    Then the extracted variable should be assigned "General"
 ```

@@ -9,9 +9,19 @@
    - `page_border`: Viewport perimeter framing.
    - `corner_badge`: Viewport corner badges (pill or ribbon).
    - `tab_title`: Dynamic prefixing, suffixing, or replacement of browser tab titles.
-3. **Execution**: Multiple actions run in parallel within an isolated Shadow DOM container.
+3. **Shadow DOM Isolation Container**:
+   - Visual indicators (banners, badges, borders) must mount within a singleton container element `#__labeler_indicator_host__` attached to `document.documentElement`.
+   - The container must host an open Shadow Root (`mode: "open"`) to guarantee full CSS encapsulation (no style leakage into or from host applications).
+   - The host container must occupy the full viewport with `z-index: 2147483647` and `pointer-events: none` by default.
+   - Non-interactive indicators (such as `page_border`) must maintain `pointer-events: none` to guarantee 100% click-through transparency for underlying web applications.
 4. **Variable Interpolation**: Action text and content templates support variable substitution (e.g. `"$CLUSTER"`).
 5. **Conditional Actions (Predicates)**: Each action can optionally declare a `predicate` expression using logical operators (`and`, `or`, `xor`, `not`) with parentheses `(...)` for grouping. An action only executes if its predicate evaluates to `true` (unconditional if omitted).
+6. **Testability Identifiers**:
+   - Host Root: `data-testid="labeler-indicator-root"`
+   - Page Border: `data-testid="indicator-border"`
+   - Top Banner: `data-testid="indicator-banner-top"`
+   - Bottom Banner: `data-testid="indicator-banner-bottom"`
+   - Corner Badge: `data-testid="indicator-corner-badge"`
 
 ---
 
@@ -48,8 +58,9 @@
 ```
 
 ### JSON Compatibility Contract
-- `actions` is an array of action objects discriminated by the `type` property.
+- `actions` is an array of action objects discriminated by the `type` property (`"page_border"`, `"banner"`, `"corner_badge"`, `"tab_title"`).
 - `actions` is optional and defaults to `[]`.
+- Legacy keys (`"border"`, `"banners"`, `"cornerBadge"`, `"tabTitle"`) are normalized to canonical action objects.
 
 ---
 
@@ -59,8 +70,8 @@
 @action
 Feature: Action Execution and Lifecycle
   As a user
-  I want actions injected into matched pages with support for 0:m multiplicity
-  So that I have flexible visual cues and can draft or maintain rules safely
+  I want actions injected into matched pages with support for 0:m multiplicity and isolated Shadow DOM
+  So that I have flexible visual cues and can draft or maintain rules safely without style conflicts
 
   Scenario: Zero actions permits drafting without error
     Given a matched rule configured with 0 actions
@@ -69,14 +80,16 @@ Feature: Action Execution and Lifecycle
     And the browser tab title should remain untouched
     And the execution should complete with status success
 
-  Scenario: Execute multiple actions simultaneously
+  Scenario: Execute multiple actions simultaneously in isolated Shadow DOM
     Given a matched rule configured with actions:
       | Type        | Config                                      |
       | banner      | position: top, color: #B71C1C, text: "PROD" |
       | page_border | width: 4px, color: #B71C1C                  |
       | tab_title   | prefix: "[PROD] "                           |
     When the action stage executes
-    Then an isolated Shadow Root must contain the top banner and page border
+    Then an isolated Shadow Root with testid "labeler-indicator-root" must contain the top banner and page border
+    And the page border must have data-testid "indicator-border"
+    And the top banner must have data-testid "indicator-banner-top"
     And the browser tab title must begin with "[PROD] "
 
   Scenario: Teardown on rule deactivation

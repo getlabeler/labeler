@@ -9,20 +9,26 @@
 
 ## 2. Configuration Schema (JSON)
 
+Subdomain triggers are declared as items within the configuration's `triggers` array:
+
 ```json
 {
-  "trigger": {
-    "type": "domain",
-    "pattern": "*.preview.myapp.com",
-    "matchType": "subdomain",
-    "includeApex": false
-  }
+  "triggers": [
+    {
+      "type": "domain",
+      "pattern": "*.preview.myapp.com",
+      "matchType": "subdomain",
+      "includeApex": false
+    }
+  ]
 }
 ```
 
 ### JSON Compatibility Contract
 - When `matchType` is `"subdomain"`, `pattern` must contain a wildcard expression `*`.
+- Configurations declaring `type: "wildcard"` are normalized to `type: "domain", matchType: "subdomain"`.
 - `includeApex` is optional and defaults to `false`.
+- Legacy configurations declaring `"trigger": { ... }` (singular) must be accepted and normalized.
 
 ---
 

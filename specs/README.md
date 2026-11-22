@@ -77,14 +77,16 @@ specs/
 │   │   └── spec.md
 │   └── predicates/                              # Conditional action logic (and, or, xor, not, parens)
 │       └── spec.md
-└── 05-configuration/                            # JSON Configuration & Team Sync
-    ├── spec.md                                  # JSON-driven config architecture & lifecycle
-    ├── json-schema/                             # Master JSON Schema & version migrations
-    │   └── spec.md
-    ├── import-export/                           # JSON export, import, & conflict resolution
-    │   └── spec.md
-    └── git-integration/                         # Team Git sync ("Labels as Code")
-        ├── spec.md                              # Remote repo subscription & polling
-        └── github-sync/                         # GitHub API, Personal Access Tokens, & PRs
-            └── spec.md
+├── 05-configuration/                            # JSON Configuration & Team Sync
+│   ├── spec.md                                  # JSON-driven config architecture & lifecycle
+│   ├── json-schema/                             # Master JSON Schema & version migrations
+│   │   └── spec.md
+│   ├── import-export/                           # JSON export, import, & conflict resolution
+│   │   └── spec.md
+│   └── git-integration/                         # Team Git sync ("Labels as Code")
+│       ├── spec.md                              # Remote repo subscription & polling
+│       └── github-sync/                         # GitHub API, Personal Access Tokens, & PRs
+│           └── spec.md
+└── 06-user-interface/                           # Side Panel UI & Management
+    └── spec.md                                  # Chrome Side Panel, Management Tab, & MVD Flow
 ```

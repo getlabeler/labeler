@@ -3,15 +3,21 @@
 ## 1. Functional Requirements
 1. **Storage Mechanism Access**: Supports extracting values from both `localStorage` and `sessionStorage`.
 2. **Dynamic Reactivity**: When client page scripts update storage keys in the active tab, the extractor must detect the change and trigger re-evaluation of dependent labels.
-3. **Sandbox & Security Restrictions**: If browser security policies block storage access (e.g. cross-origin iframe sandboxing), the extractor must fail gracefully and apply `defaultValue`.
+3. **Browser Store Policy & Permission Boundaries**:
+   - Content scripts execute within the target webpage origin context and read `window.localStorage` and `window.sessionStorage` directly under standard host permissions.
+   - Per Chrome Web Store and Firefox Add-on Store Least-Privilege policies, reading web storage does not require broad permissions (such as `webRequest` or `debugger`), but requires host permissions matching target URLs.
+4. **Sandbox & Security Restrictions**:
+   - If browser security policies block storage access (e.g. cross-origin iframe sandboxing, opaque origins, or disabled third-party cookies/storage), the extractor must catch `SecurityError` / `DOMException` gracefully and apply the configured `defaultValue` without throwing unhandled exceptions.
 
 ---
 
 ## 2. Configuration Schema (JSON)
 
+Extractions are declared as items within the configuration's `extractions` array:
+
 ```json
 {
-  "extractors": [
+  "extractions": [
     {
       "targetVariable": "$ENV",
       "source": "localStorage",
@@ -32,6 +38,7 @@
 - `source` must be either `"localStorage"` or `"sessionStorage"`.
 - `key` is required and indicates the storage key string.
 - `defaultValue` is optional; defaults to `""`.
+- Legacy configurations declaring `"extractors": [ ... ]` are normalized to `"extractions": [ ... ]`.
 
 ---
 
@@ -53,6 +60,12 @@ Feature: Web Storage Extraction
     Given the page sessionStorage has key "active_role" with value "super-admin"
     When an extractor reads sessionStorage key "active_role" into "$ROLE"
     Then the variable "$ROLE" should equal "super-admin"
+
+  Scenario: Graceful fallback on sandboxed storage exception
+    Given the active frame is sandboxed and throws SecurityError on localStorage access
+    When an extractor attempts to read key "env" with defaultValue "fallback-env"
+    Then the variable should be assigned "fallback-env"
+    And no unhandled runtime error should be thrown
 
   Scenario: Re-evaluate when storage key changes dynamically
     Given an active label using variable "$ENV" from localStorage key "current_environment"
