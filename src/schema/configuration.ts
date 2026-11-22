@@ -30,6 +30,9 @@ export const actionSchema = z.object({
   opacity: z.number().min(0).max(1).optional(),
   mode: z.enum(["prefix", "suffix", "replace"]).optional(),
   predicate: z.string().optional(),
+  pulse: z.boolean().optional(),
+  pulseDuration: z.number().positive().optional(),
+  flash: z.boolean().optional(),
 });
 export type Action = z.infer<typeof actionSchema>;
 

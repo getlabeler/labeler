@@ -9,6 +9,7 @@ const CONTAINER_ID = "__labeler_indicator_host__";
 export class IndicatorRenderer {
   private host: HTMLElement | null = null;
   private shadow: ShadowRoot | null = null;
+  private cleanups: Array<() => void> = [];
 
   constructor() {
     this.ensureHost();
@@ -50,6 +51,11 @@ export class IndicatorRenderer {
    * Clears any currently rendered indicators.
    */
   public clear(): void {
+    for (const cleanup of this.cleanups) {
+      cleanup();
+    }
+    this.cleanups = [];
+
     if (!this.shadow) return;
     const container = this.shadow.querySelector(".labeler-container");
     if (container) {
@@ -105,6 +111,37 @@ export class IndicatorRenderer {
           }
           el.textContent = ""; // borders don't display text
           el.setAttribute("data-testid", "indicator-border");
+
+          el.style.setProperty("--labeler-base-opacity", String(banner.opacity));
+          el.style.setProperty("--labeler-border-color", banner.color || "red");
+
+          if (banner.pulse) {
+            el.classList.add("is-pulsing");
+            const duration = banner.pulseDuration || 3;
+            el.style.animationDuration = `${duration}s`;
+          }
+
+          if (banner.flash) {
+            const triggerFlash = () => {
+              if (document.visibilityState === "visible") {
+                el.classList.remove("is-flashing");
+                void el.offsetWidth;
+                el.classList.add("is-flashing");
+              }
+            };
+
+            document.addEventListener("visibilitychange", triggerFlash);
+            window.addEventListener("focus", triggerFlash);
+
+            this.cleanups.push(() => {
+              document.removeEventListener("visibilitychange", triggerFlash);
+              window.removeEventListener("focus", triggerFlash);
+            });
+
+            if (document.visibilityState === "visible") {
+              triggerFlash();
+            }
+          }
           break;
         case "browser_tab":
           // Tab title updates handled separately

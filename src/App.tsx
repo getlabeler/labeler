@@ -70,6 +70,10 @@ export function App() {
   const [outlineColor, setOutlineColor] = useState<string>("rgb(255, 0, 0)");
   const [outlineColorPicker, setOutlineColorPicker] = useState<string>("#ff0000");
   const [outlineOpacity, setOutlineOpacity] = useState<string>("100");
+  const [outlinePulse, setOutlinePulse] = useState<boolean>(false);
+  const [outlinePulseDuration, setOutlinePulseDuration] = useState<string>("3");
+  const [outlineFlash, setOutlineFlash] = useState<boolean>(false);
+  const [previewFlashing, setPreviewFlashing] = useState<boolean>(false);
 
   const loadData = useCallback(async () => {
     const data = await getConfigurations();
@@ -98,6 +102,10 @@ export function App() {
     setOutlineColor("rgb(255, 0, 0)");
     setOutlineColorPicker("#ff0000");
     setOutlineOpacity("100");
+    setOutlinePulse(false);
+    setOutlinePulseDuration("3");
+    setOutlineFlash(false);
+    setPreviewFlashing(false);
     setView("add");
   };
 
@@ -125,12 +133,20 @@ export function App() {
       setOutlineColorPicker(colorToHex(col));
       const opac = act.opacity !== undefined ? String(Math.round(act.opacity * 100)) : "100";
       setOutlineOpacity(opac);
+      setOutlinePulse(Boolean(act.pulse));
+      setOutlinePulseDuration(act.pulseDuration !== undefined ? String(act.pulseDuration) : "3");
+      setOutlineFlash(Boolean(act.flash));
+      setPreviewFlashing(false);
     } else {
       setActionType("page_border");
       setOutlineThickness("4");
       setOutlineColor("rgb(255, 0, 0)");
       setOutlineColorPicker("#ff0000");
       setOutlineOpacity("100");
+      setOutlinePulse(false);
+      setOutlinePulseDuration("3");
+      setOutlineFlash(false);
+      setPreviewFlashing(false);
     }
     setView("add");
   };
@@ -165,6 +181,10 @@ export function App() {
     setOutlineColor("rgb(255, 0, 0)");
     setOutlineColorPicker("#ff0000");
     setOutlineOpacity("100");
+    setOutlinePulse(false);
+    setOutlinePulseDuration("3");
+    setOutlineFlash(false);
+    setPreviewFlashing(false);
     setView("manage");
   };
 
@@ -235,6 +255,9 @@ export function App() {
       color: outlineColor.trim() || "rgb(255, 0, 0)",
       width: thicknessVal,
       opacity: opacityNum,
+      pulse: outlinePulse,
+      pulseDuration: outlinePulse ? parseFloat(outlinePulseDuration) || 3 : undefined,
+      flash: outlineFlash,
     };
 
     const triggerItem: Trigger = {
@@ -279,6 +302,10 @@ export function App() {
     setOutlineColor("rgb(255, 0, 0)");
     setOutlineColorPicker("#ff0000");
     setOutlineOpacity("100");
+    setOutlinePulse(false);
+    setOutlinePulseDuration("3");
+    setOutlineFlash(false);
+    setPreviewFlashing(false);
     await loadData();
     setView("manage");
   };
@@ -662,24 +689,100 @@ export function App() {
                         <span className="unit-label">%</span>
                       </div>
                     </div>
+
+                    {/* Pulse Option */}
+                    <div className="form-field">
+                      <label className="checkbox-label" htmlFor="input-outline-pulse">
+                        <input
+                          id="input-outline-pulse"
+                          type="checkbox"
+                          checked={outlinePulse}
+                          onChange={(e) => setOutlinePulse(e.target.checked)}
+                          data-testid="toggle-outline-pulse"
+                        />
+                        <span>Pulse outline</span>
+                      </label>
+                    </div>
+
+                    {outlinePulse && (
+                      <div className="form-field" data-testid="outline-pulse-options">
+                        <label htmlFor="input-outline-pulse-duration" className="form-label">
+                          Pulse Duration (seconds)
+                        </label>
+                        <div className="input-with-unit">
+                          <input
+                            id="input-outline-pulse-duration"
+                            type="number"
+                            min="0.5"
+                            max="60"
+                            step="0.5"
+                            className="form-text-input"
+                            value={outlinePulseDuration}
+                            onChange={(e) => setOutlinePulseDuration(e.target.value)}
+                            data-testid="input-outline-pulse-duration"
+                            placeholder="3"
+                          />
+                          <span className="unit-label">s</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Flash Option */}
+                    <div className="form-field">
+                      <label className="checkbox-label" htmlFor="input-outline-flash">
+                        <input
+                          id="input-outline-flash"
+                          type="checkbox"
+                          checked={outlineFlash}
+                          onChange={(e) => setOutlineFlash(e.target.checked)}
+                          data-testid="toggle-outline-flash"
+                        />
+                        <span>Flash color change when tab becomes active</span>
+                      </label>
+                    </div>
                   </div>
                 )}
 
                 {/* Action Preview */}
                 <div
-                  className="action-preview-frame"
+                  className={`action-preview-frame ${outlinePulse ? "is-pulsing" : ""} ${
+                    previewFlashing ? "is-flashing" : ""
+                  }`}
                   data-testid="preview-border"
                   style={{
                     borderColor: outlineColor || "#ff0000",
                     borderWidth: `${outlineThickness || 4}px`,
                     borderStyle: "solid",
                     opacity: (parseFloat(outlineOpacity) || 100) / 100,
+                    animationDuration: outlinePulse
+                      ? `${parseFloat(outlinePulseDuration) || 3}s`
+                      : undefined,
                   }}
                 >
                   <span className="preview-label" style={{ color: outlineColor || "#ff0000" }}>
-                    Page Outline ({outlineColor || "rgb(255, 0, 0)"}, {outlineThickness || 4}px, {outlineOpacity || 100}%)
+                    Page Outline ({outlineColor || "rgb(255, 0, 0)"}, {outlineThickness || 4}px,{" "}
+                    {outlineOpacity || 100}%
+                    {outlinePulse ? `, pulse ${outlinePulseDuration || 3}s` : ""}
+                    {outlineFlash ? ", flash active" : ""})
                   </span>
                 </div>
+
+                {outlineFlash && (
+                  <div style={{ marginTop: "6px" }}>
+                    <button
+                      type="button"
+                      className="btn-tool"
+                      data-testid="btn-test-flash"
+                      onClick={() => {
+                        setPreviewFlashing(false);
+                        setTimeout(() => setPreviewFlashing(true), 10);
+                        setTimeout(() => setPreviewFlashing(false), 800);
+                      }}
+                    >
+                      ⚡ Test Flash
+                    </button>
+                  </div>
+                )}
                 <p className="stage-desc">
                   Renders a continuous perimeter border around the entire viewport without blocking mouse clicks or interactions.
                 </p>

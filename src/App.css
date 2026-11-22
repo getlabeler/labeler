@@ -429,3 +429,59 @@
   color: #2563eb;
   border: 1px solid #bfdbfe;
 }
+
+/* Checkbox & Pulse/Flash Options */
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-normal);
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkbox-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: var(--orange-accent);
+}
+
+@keyframes action-preview-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.action-preview-frame.is-pulsing {
+  animation-name: action-preview-pulse;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes action-preview-flash {
+  0% {
+    filter: brightness(2.5) drop-shadow(0 0 12px currentColor);
+  }
+  25% {
+    filter: brightness(0.6);
+  }
+  50% {
+    filter: brightness(2.2) drop-shadow(0 0 14px currentColor);
+  }
+  75% {
+    filter: brightness(0.8);
+  }
+  100% {
+    filter: brightness(1) drop-shadow(none);
+  }
+}
+
+.action-preview-frame.is-flashing {
+  animation: action-preview-flash 0.75s ease-out 1;
+}

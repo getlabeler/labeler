@@ -115,4 +115,27 @@ describe("Labeler Rules Schema", () => {
     const parsed = labelerRulesSchema.parse(config);
     expect(parsed.labels).toEqual([]);
   });
+
+  it("validates outline page_border with pulse and flash properties", () => {
+    const rawBanner = {
+      type: "page_border",
+      color: "#ff0000",
+      opacity: 0.9,
+      content: {
+        type: "static",
+        text: "",
+      },
+      bannerSize: "6px",
+      textSize: "14px",
+      textFont: "sans-serif",
+      pulse: true,
+      pulseDuration: 4.5,
+      flash: true,
+    };
+    const parsed = bannerSchema.parse(rawBanner);
+    expect(parsed.type).toBe("page_border");
+    expect(parsed.pulse).toBe(true);
+    expect(parsed.pulseDuration).toBe(4.5);
+    expect(parsed.flash).toBe(true);
+  });
 });

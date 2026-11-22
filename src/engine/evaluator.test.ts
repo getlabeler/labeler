@@ -167,4 +167,40 @@ describe("Rule Evaluation Engine", () => {
     expect(active[0].text).toBe("PRODUCTION ENVIRONMENT");
     expect(active[0].banner.color).toBe("#d32f2f");
   });
+
+  it("resolves pipeline page_border action with pulse and flash defaults and custom durations", () => {
+    const configWithOutline = {
+      id: "outline-label",
+      name: "Critical Prod",
+      isActive: true,
+      triggers: [
+        {
+          type: "domain" as const,
+          pattern: "app.prod.example.com",
+          matchType: "exact" as const,
+        },
+      ],
+      extractions: [],
+      transformations: [],
+      actions: [
+        {
+          type: "page_border" as const,
+          color: "rgb(255, 0, 0)",
+          width: "5px",
+          opacity: 0.8,
+          pulse: true,
+          pulseDuration: 3,
+          flash: true,
+        },
+      ],
+    };
+
+    const active = getActiveBanners([configWithOutline], mockContext);
+    expect(active.length).toBe(1);
+    expect(active[0].banner.type).toBe("page_border");
+    expect(active[0].banner.bannerSize).toBe("5px");
+    expect(active[0].banner.pulse).toBe(true);
+    expect(active[0].banner.pulseDuration).toBe(3);
+    expect(active[0].banner.flash).toBe(true);
+  });
 });

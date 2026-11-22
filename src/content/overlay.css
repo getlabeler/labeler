@@ -73,3 +73,40 @@
   box-sizing: border-box;
   pointer-events: none;
 }
+
+@keyframes labeler-pulse-animation {
+  0%, 100% {
+    opacity: var(--labeler-base-opacity, 1);
+  }
+  50% {
+    opacity: calc(var(--labeler-base-opacity, 1) * 0.25);
+  }
+}
+
+.labeler-page-border.is-pulsing {
+  animation-name: labeler-pulse-animation;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes labeler-flash-animation {
+  0% {
+    filter: brightness(2.5) drop-shadow(0 0 14px var(--labeler-border-color, #ff0000));
+  }
+  25% {
+    filter: brightness(0.6);
+  }
+  50% {
+    filter: brightness(2.2) drop-shadow(0 0 16px var(--labeler-border-color, #ff0000));
+  }
+  75% {
+    filter: brightness(0.8);
+  }
+  100% {
+    filter: brightness(1) drop-shadow(none);
+  }
+}
+
+.labeler-page-border.is-flashing {
+  animation: labeler-flash-animation 0.75s ease-out 1;
+}
