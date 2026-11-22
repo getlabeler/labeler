@@ -206,10 +206,9 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
 
   for (const conf of configs) {
     if (conf.isActive === false || conf.enabled === false) continue;
+    // Triggers are 1:m (specs/spec.md): a configuration without triggers never matches.
     const triggers = conf.triggers || [];
-    const isMatch =
-      triggers.length === 0 ||
-      triggers.some((t) => matchHost(t.pattern || t.match || "", hostname));
+    const isMatch = triggers.some((t) => matchHost(t.pattern || t.match || "", hostname));
 
     if (isMatch && conf.actions) {
       for (const act of conf.actions) {
