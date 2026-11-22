@@ -115,7 +115,15 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
                         },
                       ]
                     : []),
-                  ...(onDelete ? [{ label: 'Delete', onClick: () => onDelete(id) }] : []),
+                  ...(onDelete
+                    ? [
+                        {
+                          label: 'Delete',
+                          onClick: () => onDelete(id),
+                          variant: 'danger' as const,
+                        },
+                      ]
+                    : []),
                 ]}
               />
             </div>

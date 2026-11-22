@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
+import { EllipsisMenu } from '../../components/EllipsisMenu';
 
 const ElevationBoard: React.FC = () => {
   const [isDark, setIsDark] = useState(false);
@@ -108,6 +109,37 @@ const ElevationBoard: React.FC = () => {
               <div style={{ fontSize: '10px', color: 'var(--text-dim)' }}>
                 Max depth limit reached — nested group creation disabled to prevent overflow.
               </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Floating Surfaces: Action Dropdowns & Popovers */}
+      <section style={{ marginBottom: '24px' }}>
+        <h2 style={{ fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--green-text)', marginBottom: '10px' }}>
+          Floating Surfaces: Dropdown Elevation & Context Menus
+        </h2>
+        <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '12px' }}>
+          Action popover menus float above cards and list items using high elevation (<code>box-shadow</code>), panel background (<code>--bg-panel</code>), 6px dropdown radius, and 4px option radii.
+        </p>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
+          <div style={{ background: 'var(--bg-panel)', border: '1px solid var(--border-card)', borderRadius: '8px', padding: '14px', position: 'relative' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 700 }}>Management Card Action Menu</span>
+              <EllipsisMenu
+                testId="elevation-menu-demo"
+                defaultOpen={true}
+                options={[
+                  { label: 'Edit Configuration', onClick: () => {} },
+                  { label: 'Clone Configuration', onClick: () => {} },
+                  { label: 'Disable Rule', onClick: () => {} },
+                  { label: 'Delete Configuration', onClick: () => {}, variant: 'danger' },
+                ]}
+              />
+            </div>
+            <div style={{ fontSize: '11px', color: 'var(--text-muted)', height: '120px' }}>
+              Demonstrates <code>z-index: 100</code> popover with high contrast border and hover states in light and dark modes.
             </div>
           </div>
         </div>

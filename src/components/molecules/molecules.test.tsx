@@ -9,6 +9,7 @@ import type { TransformationData } from './TransformationRow';
 import { RuleTreeConditionRow } from './RuleTreeConditionRow';
 import type { ConditionData } from './RuleTreeConditionRow';
 import { SidepanelHeader } from './SidepanelHeader';
+import { EllipsisMenu } from '../EllipsisMenu';
 
 describe('Molecules', () => {
   describe('SearchInput', () => {
@@ -325,6 +326,70 @@ describe('Molecules', () => {
         <SidepanelHeader title="Labeler" badge="v2.4" />
       );
       expect(html).toContain('v2.4');
+    });
+  });
+
+  describe('EllipsisMenu', () => {
+    it('renders trigger button with aria attributes and testId', () => {
+      const html = renderToStaticMarkup(
+        <EllipsisMenu
+          testId="menu-test"
+          options={[{ label: 'Edit', onClick: () => {} }]}
+        />
+      );
+      expect(html).toContain('data-testid="menu-test"');
+      expect(html).toContain('class="ellipsis-menu-btn"');
+      expect(html).toContain('aria-haspopup="menu"');
+      expect(html).toContain('aria-expanded="false"');
+      expect(html).toContain('⋮');
+      // Dropdown should not be present when closed
+      expect(html).not.toContain('ellipsis-menu-dropdown');
+    });
+
+    it('renders open dropdown box with options and role=menu when defaultOpen=true', () => {
+      const onEdit = mock();
+      const onDelete = mock();
+      const html = renderToStaticMarkup(
+        <EllipsisMenu
+          testId="menu-open-test"
+          defaultOpen={true}
+          options={[
+            { label: 'Edit', onClick: onEdit },
+            { label: 'Delete', onClick: onDelete, variant: 'danger' },
+          ]}
+        />
+      );
+      expect(html).toContain('ellipsis-menu-dropdown');
+      expect(html).toContain('role="menu"');
+      expect(html).toContain('data-testid="menu-item-edit"');
+      expect(html).toContain('data-testid="menu-item-delete"');
+      expect(html).toContain('ellipsis-menu-option--danger');
+    });
+
+    it('renders left-aligned dropdown class when align=left', () => {
+      const html = renderToStaticMarkup(
+        <EllipsisMenu
+          defaultOpen={true}
+          align="left"
+          options={[{ label: 'Option 1', onClick: () => {} }]}
+        />
+      );
+      expect(html).toContain('ellipsis-menu-dropdown align-left');
+    });
+
+    it('renders disabled attribute on disabled options', () => {
+      const html = renderToStaticMarkup(
+        <EllipsisMenu
+          defaultOpen={true}
+          options={[
+            { label: 'Active Option', onClick: () => {} },
+            { label: 'Disabled Option', onClick: () => {}, disabled: true },
+          ]}
+        />
+      );
+      expect(html).toContain('Active Option');
+      expect(html).toContain('Disabled Option');
+      expect(html).toContain('disabled=""');
     });
   });
 });

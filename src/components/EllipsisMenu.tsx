@@ -3,14 +3,24 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 export interface EllipsisMenuOption {
   label: string;
   onClick: () => void;
+  variant?: 'default' | 'danger';
+  icon?: React.ReactNode;
+  disabled?: boolean;
+  testId?: string;
 }
 
-interface EllipsisMenuProps {
+export interface EllipsisMenuProps {
   options: EllipsisMenuOption[];
   className?: string;
   /** Accessible label for the trigger button (default: "Actions") */
   ariaLabel?: string;
   testId?: string;
+  /** Alignment of the dropdown box relative to trigger button (default: "right") */
+  align?: 'left' | 'right';
+  /** Initial open state (useful for previewing stories) */
+  defaultOpen?: boolean;
+  /** Callback fired when menu open state changes */
+  onOpenChange?: (isOpen: boolean) => void;
 }
 
 export function EllipsisMenu({
@@ -18,11 +28,22 @@ export function EllipsisMenu({
   className = '',
   ariaLabel = 'Actions',
   testId,
+  align = 'right',
+  defaultOpen = false,
+  onOpenChange,
 }: EllipsisMenuProps) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const closeMenu = useCallback(() => setIsOpen(false), []);
+  const setMenuOpen = useCallback(
+    (open: boolean) => {
+      setIsOpen(open);
+      onOpenChange?.(open);
+    },
+    [onOpenChange]
+  );
+
+  const closeMenu = useCallback(() => setMenuOpen(false), [setMenuOpen]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -43,14 +64,19 @@ export function EllipsisMenu({
     return () => document.removeEventListener('keydown', handleEscape);
   }, [isOpen, closeMenu]);
 
-  const handleOptionClick = (onClick: () => void) => {
+  const handleOptionClick = (onClick: () => void, disabled?: boolean) => {
+    if (disabled) return;
     onClick();
     closeMenu();
   };
 
-  const containerClassName = [
-    'ellipsis-menu',
-    className.trim(),
+  const containerClassName = ['ellipsis-menu', className.trim()]
+    .filter(Boolean)
+    .join(' ');
+
+  const dropdownClassName = [
+    'ellipsis-menu-dropdown',
+    align === 'left' ? 'align-left' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -60,7 +86,10 @@ export function EllipsisMenu({
       <button
         type="button"
         className="ellipsis-menu-btn"
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={(e) => {
+          e.stopPropagation();
+          setMenuOpen(!isOpen);
+        }}
         aria-expanded={isOpen}
         aria-haspopup="menu"
         aria-label={ariaLabel}
@@ -70,22 +99,35 @@ export function EllipsisMenu({
       </button>
       {isOpen && options.length > 0 && (
         <div
-          className="ellipsis-menu-dropdown"
+          className={dropdownClassName}
           role="menu"
           aria-label={ariaLabel}
+          onClick={(e) => e.stopPropagation()}
         >
-          {options.map(({ label, onClick }, index) => (
-            <button
-              key={`${label}-${index}`}
-              type="button"
-              className="ellipsis-menu-option"
-              role="menuitem"
-              data-testid={`menu-item-${label.toLowerCase()}`}
-              onClick={() => handleOptionClick(onClick)}
-            >
-              {label}
-            </button>
-          ))}
+          {options.map(({ label, onClick, variant, icon, disabled, testId: optionTestId }, index) => {
+            const isDanger = variant === 'danger' || label.toLowerCase() === 'delete';
+            const optionClassName = [
+              'ellipsis-menu-option',
+              isDanger ? 'ellipsis-menu-option--danger' : '',
+            ]
+              .filter(Boolean)
+              .join(' ');
+
+            return (
+              <button
+                key={`${label}-${index}`}
+                type="button"
+                className={optionClassName}
+                role="menuitem"
+                disabled={disabled}
+                data-testid={optionTestId || `menu-item-${label.toLowerCase()}`}
+                onClick={() => handleOptionClick(onClick, disabled)}
+              >
+                {icon && <span className="ellipsis-menu-icon">{icon}</span>}
+                {label}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
