@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Header } from "./components/Header";
 import { SearchInput } from "./components/molecules/SearchInput";
 import { ConfigurationCard, type ActionSummary } from "./components/organisms/ConfigurationCard";
+import { ActionsList } from "./components/organisms/ActionsList";
 import {
   getConfigurations,
   addConfiguration,
@@ -64,8 +65,14 @@ export function App() {
   const [domainMatchType, setDomainMatchType] = useState<"exact" | "regex">("exact");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Stage 4 Actions Management State
+  const [actionsList, setActionsList] = useState<Action[]>([]);
+  const [editingActionIndex, setEditingActionIndex] = useState<number | null>(null);
+  const [isActionEditorOpen, setIsActionEditorOpen] = useState<boolean>(false);
+  const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(null);
+
   // Stage 4 Action Configuration State
-  const [actionType, setActionType] = useState<"page_border" | "banner" | "tab">("page_border");
+  const [actionType, setActionType] = useState<"page_border" | "banner" | "tab" | "tab_title" | "corner_badge">("page_border");
   const [outlineThickness, setOutlineThickness] = useState<string>("4");
   const [outlineColor, setOutlineColor] = useState<string>("rgb(255, 0, 0)");
   const [outlineColorPicker, setOutlineColorPicker] = useState<string>("#ff0000");
@@ -93,6 +100,13 @@ export function App() {
   const [tabColorPicker, setTabColorPicker] = useState<string>("#06b6d4");
   const [groupTab, setGroupTab] = useState<boolean>(false);
 
+  // Corner Badge Configuration State
+  const [badgeCorner, setBadgeCorner] = useState<"top-right" | "top-left" | "bottom-right" | "bottom-left">("top-right");
+  const [badgeText, setBadgeText] = useState<string>("");
+  const [badgeColor, setBadgeColor] = useState<string>("#b71c1c");
+  const [badgeColorPicker, setBadgeColorPicker] = useState<string>("#b71c1c");
+  const [badgeTextColor, setBadgeTextColor] = useState<string>("#ffffff");
+
   const loadData = useCallback(async () => {
     const data = await getConfigurations();
     setConfigs(data);
@@ -108,28 +122,10 @@ export function App() {
     return () => unsubscribe();
   }, []);
 
-  const handleNewClick = () => {
-    setEditingId(null);
-    setNameInput("");
-    setDomainInput("");
-    setTargetType("domain");
-    setDomainMatchType("exact");
-    if (typeof chrome !== "undefined" && chrome.tabs?.query) {
-      chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
-        if (tab?.url) {
-          try {
-            const u = new URL(tab.url);
-            if (u.hostname && !u.protocol.startsWith("chrome")) {
-              setDomainInput(u.hostname);
-            }
-          } catch {
-            // Ignore
-          }
-        }
-      });
-    }
-    setErrorMessage(null);
-    setActionType("page_border");
+  const resetActionEditor = (
+    defaultType: "page_border" | "banner" | "tab" | "tab_title" | "corner_badge" = "page_border"
+  ) => {
+    setActionType(defaultType);
     setOutlineThickness("4");
     setOutlineColor("rgb(255, 0, 0)");
     setOutlineColorPicker("#ff0000");
@@ -152,6 +148,218 @@ export function App() {
     setTabColor("#06b6d4");
     setTabColorPicker("#06b6d4");
     setGroupTab(false);
+    setBadgeCorner("top-right");
+    setBadgeText("");
+    setBadgeColor("#b71c1c");
+    setBadgeColorPicker("#b71c1c");
+    setBadgeTextColor("#ffffff");
+    setActionErrorMessage(null);
+  };
+
+  const populateActionEditor = (act: Action) => {
+    setActionErrorMessage(null);
+    if (act.type === "banner") {
+      setActionType("banner");
+      setBannerPosition(act.position === "bottom" ? "bottom" : "top");
+      setBannerText(act.content || act.text || "");
+      setBannerHeight(act.height ? act.height.replace("px", "") : "36");
+      const bgCol = act.color || "#dc2626";
+      setBannerColor(bgCol);
+      setBannerColorPicker(colorToHex(bgCol));
+      setBannerOpacity(act.opacity !== undefined ? String(Math.round(act.opacity * 100)) : "100");
+      const txtCol = act.textColor || "#ffffff";
+      setBannerTextColor(txtCol);
+      setBannerTextColorPicker(colorToHex(txtCol));
+      setBannerFont(act.textFont || act.font || "sans-serif");
+    } else if (act.type === "tab" || act.type === "tab_title") {
+      setActionType(act.type === "tab" ? "tab" : "tab_title");
+      setTabText(act.text || act.content || "");
+      setTabMode((act.mode as "prefix" | "suffix" | "replace") || "replace");
+      const tCol = act.color || "#06b6d4";
+      setTabColor(tCol);
+      setTabColorPicker(colorToHex(tCol));
+      setGroupTab(Boolean(act.groupTab));
+    } else if (act.type === "corner_badge" || act.type === "badge") {
+      setActionType("corner_badge");
+      setBadgeCorner((act.corner || act.position || "top-right") as any);
+      setBadgeText(act.text || act.content || "");
+      const bCol = act.color || "#b71c1c";
+      setBadgeColor(bCol);
+      setBadgeColorPicker(colorToHex(bCol));
+      const btCol = act.textColor || "#ffffff";
+      setBadgeTextColor(btCol);
+    } else {
+      setActionType("page_border");
+      const thick = act.width ? act.width.replace("px", "") : "4";
+      setOutlineThickness(thick);
+      const col = act.color || "rgb(255, 0, 0)";
+      setOutlineColor(col);
+      setOutlineColorPicker(colorToHex(col));
+      const opac = act.opacity !== undefined ? String(Math.round(act.opacity * 100)) : "100";
+      setOutlineOpacity(opac);
+      setOutlinePulse(Boolean(act.pulse));
+      setOutlinePulseDuration(act.pulseDuration !== undefined ? String(act.pulseDuration) : "3");
+      setOutlineFlash(Boolean(act.flash));
+      setPreviewFlashing(false);
+    }
+  };
+
+  const buildActionFromForm = (): Action | null => {
+    if (actionType === "banner") {
+      if (!bannerText.trim()) {
+        setActionErrorMessage("Banner text is required");
+        return null;
+      }
+      const opacityNum = Math.min(1, Math.max(0, (parseFloat(bannerOpacity) || 100) / 100));
+      const heightVal = bannerHeight.trim() ? `${bannerHeight.trim().replace(/px$/, "")}px` : "36px";
+      return {
+        type: "banner",
+        position: bannerPosition,
+        text: bannerText.trim(),
+        content: bannerText.trim(),
+        height: heightVal,
+        color: bannerColor.trim() || "#dc2626",
+        opacity: opacityNum,
+        textColor: bannerTextColor.trim() || "#ffffff",
+        textFont: bannerFont || "sans-serif",
+        font: bannerFont || "sans-serif",
+      };
+    } else if (actionType === "tab" || actionType === "tab_title") {
+      if (!tabText.trim()) {
+        setActionErrorMessage("Tab text is required");
+        return null;
+      }
+      return {
+        type: actionType === "tab" ? "tab" : "tab_title",
+        text: tabText.trim(),
+        content: tabText.trim(),
+        mode: tabMode,
+        color: tabColor.trim() || "#06b6d4",
+        groupTab,
+      };
+    } else if (actionType === "corner_badge") {
+      const textVal = (bannerText || badgeText).trim();
+      return {
+        type: "corner_badge",
+        corner: badgeCorner,
+        position: badgeCorner,
+        text: textVal,
+        content: textVal,
+        color: (bannerColor || badgeColor).trim() || "#b71c1c",
+        textColor: (bannerTextColor || badgeTextColor).trim() || "#ffffff",
+      };
+    } else {
+      const opacityNum = Math.min(1, Math.max(0, (parseFloat(outlineOpacity) || 100) / 100));
+      const thicknessVal = outlineThickness.trim()
+        ? `${outlineThickness.trim().replace(/px$/, "")}px`
+        : "4px";
+      return {
+        type: "page_border",
+        color: outlineColor.trim() || "rgb(255, 0, 0)",
+        width: thicknessVal,
+        style: "solid",
+        opacity: opacityNum,
+        pulse: outlinePulse,
+        pulseDuration: outlinePulse ? parseFloat(outlinePulseDuration) || 3 : undefined,
+        flash: outlineFlash,
+      };
+    }
+  };
+
+  const handleAddActionClick = () => {
+    setEditingActionIndex(null);
+    resetActionEditor("page_border");
+    setIsActionEditorOpen(true);
+  };
+
+  const handleEditAction = (index: number) => {
+    setEditingActionIndex(index);
+    if (actionsList[index]) {
+      populateActionEditor(actionsList[index]);
+    }
+    setIsActionEditorOpen(true);
+  };
+
+  const handleDeleteAction = (index: number) => {
+    setActionsList((prev) => prev.filter((_, i) => i !== index));
+    if (editingActionIndex === index) {
+      setIsActionEditorOpen(false);
+      setEditingActionIndex(null);
+    } else if (editingActionIndex !== null && editingActionIndex > index) {
+      setEditingActionIndex(editingActionIndex - 1);
+    }
+  };
+
+  const handleMoveUpAction = (index: number) => {
+    if (index <= 0) return;
+    setActionsList((prev) => {
+      const copy = [...prev];
+      const temp = copy[index - 1];
+      copy[index - 1] = copy[index];
+      copy[index] = temp;
+      return copy;
+    });
+  };
+
+  const handleMoveDownAction = (index: number) => {
+    setActionsList((prev) => {
+      if (index >= prev.length - 1) return prev;
+      const copy = [...prev];
+      const temp = copy[index + 1];
+      copy[index + 1] = copy[index];
+      copy[index] = temp;
+      return copy;
+    });
+  };
+
+  const handleSaveAction = () => {
+    const action = buildActionFromForm();
+    if (!action) return;
+    if (editingActionIndex !== null) {
+      setActionsList((prev) => {
+        const copy = [...prev];
+        copy[editingActionIndex] = action;
+        return copy;
+      });
+    } else {
+      setActionsList((prev) => [...prev, action]);
+    }
+    setIsActionEditorOpen(false);
+    setEditingActionIndex(null);
+    setActionErrorMessage(null);
+  };
+
+  const handleCancelAction = () => {
+    setIsActionEditorOpen(false);
+    setEditingActionIndex(null);
+    setActionErrorMessage(null);
+  };
+
+  const handleNewClick = () => {
+    setEditingId(null);
+    setNameInput("");
+    setDomainInput("");
+    setTargetType("domain");
+    setDomainMatchType("exact");
+    if (typeof chrome !== "undefined" && chrome.tabs?.query) {
+      chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+        if (tab?.url) {
+          try {
+            const u = new URL(tab.url);
+            if (u.hostname && !u.protocol.startsWith("chrome")) {
+              setDomainInput(u.hostname);
+            }
+          } catch {
+            // Ignore
+          }
+        }
+      });
+    }
+    setErrorMessage(null);
+    setActionsList([]);
+    setEditingActionIndex(null);
+    setIsActionEditorOpen(true);
+    resetActionEditor("page_border");
     setView("add");
   };
 
@@ -169,67 +377,16 @@ export function App() {
         : "exact";
     setDomainMatchType(mType);
     setErrorMessage(null);
-    const act = target.actions?.[0];
-    if (act) {
-      if (act.type === "banner") {
-        setActionType("banner");
-        setBannerPosition(act.position === "bottom" ? "bottom" : "top");
-        setBannerText(act.text || act.content || "");
-        setBannerHeight(act.height ? act.height.replace("px", "") : "36");
-        const bgCol = act.color || "#dc2626";
-        setBannerColor(bgCol);
-        setBannerColorPicker(colorToHex(bgCol));
-        setBannerOpacity(act.opacity !== undefined ? String(Math.round(act.opacity * 100)) : "100");
-        const txtCol = act.textColor || "#ffffff";
-        setBannerTextColor(txtCol);
-        setBannerTextColorPicker(colorToHex(txtCol));
-        setBannerFont(act.textFont || act.font || "sans-serif");
-      } else if (act.type === "tab" || act.type === "tab_title") {
-        setActionType("tab");
-        setTabText(act.text || act.content || "");
-        setTabMode((act.mode as "prefix" | "suffix" | "replace") || "replace");
-        const tCol = act.color || "#06b6d4";
-        setTabColor(tCol);
-        setTabColorPicker(colorToHex(tCol));
-        setGroupTab(Boolean(act.groupTab));
-      } else {
-        setActionType("page_border");
-        const thick = act.width ? act.width.replace("px", "") : "4";
-        setOutlineThickness(thick);
-        const col = act.color || "rgb(255, 0, 0)";
-        setOutlineColor(col);
-        setOutlineColorPicker(colorToHex(col));
-        const opac = act.opacity !== undefined ? String(Math.round(act.opacity * 100)) : "100";
-        setOutlineOpacity(opac);
-        setOutlinePulse(Boolean(act.pulse));
-        setOutlinePulseDuration(act.pulseDuration !== undefined ? String(act.pulseDuration) : "3");
-        setOutlineFlash(Boolean(act.flash));
-        setPreviewFlashing(false);
-      }
+    const acts = target.actions || [];
+    setActionsList([...acts]);
+    if (acts.length === 1) {
+      setEditingActionIndex(0);
+      setIsActionEditorOpen(true);
+      populateActionEditor(acts[0]);
     } else {
-      setActionType("page_border");
-      setOutlineThickness("4");
-      setOutlineColor("rgb(255, 0, 0)");
-      setOutlineColorPicker("#ff0000");
-      setOutlineOpacity("100");
-      setOutlinePulse(false);
-      setOutlinePulseDuration("3");
-      setOutlineFlash(false);
-      setPreviewFlashing(false);
-      setBannerPosition("top");
-      setBannerText("");
-      setBannerHeight("36");
-      setBannerColor("#dc2626");
-      setBannerColorPicker("#dc2626");
-      setBannerOpacity("100");
-      setBannerTextColor("#ffffff");
-      setBannerTextColorPicker("#ffffff");
-      setBannerFont("sans-serif");
-      setTabText("");
-      setTabMode("replace");
-      setTabColor("#06b6d4");
-      setTabColorPicker("#06b6d4");
-      setGroupTab(false);
+      setEditingActionIndex(null);
+      setIsActionEditorOpen(false);
+      resetActionEditor("page_border");
     }
     setView("add");
   };
@@ -259,29 +416,10 @@ export function App() {
     setTargetType("domain");
     setDomainMatchType("exact");
     setErrorMessage(null);
-    setActionType("page_border");
-    setOutlineThickness("4");
-    setOutlineColor("rgb(255, 0, 0)");
-    setOutlineColorPicker("#ff0000");
-    setOutlineOpacity("100");
-    setOutlinePulse(false);
-    setOutlinePulseDuration("3");
-    setOutlineFlash(false);
-    setPreviewFlashing(false);
-    setBannerPosition("top");
-    setBannerText("");
-    setBannerHeight("36");
-    setBannerColor("#dc2626");
-    setBannerColorPicker("#dc2626");
-    setBannerOpacity("100");
-    setBannerTextColor("#ffffff");
-    setBannerTextColorPicker("#ffffff");
-    setBannerFont("sans-serif");
-    setTabText("");
-    setTabMode("replace");
-    setTabColor("#06b6d4");
-    setTabColorPicker("#06b6d4");
-    setGroupTab(false);
+    setActionsList([]);
+    setEditingActionIndex(null);
+    setIsActionEditorOpen(false);
+    resetActionEditor("page_border");
     setView("manage");
   };
 
@@ -364,16 +502,6 @@ export function App() {
       return;
     }
 
-    if (actionType === "banner" && !bannerText.trim()) {
-      setErrorMessage("Banner text is required");
-      return;
-    }
-
-    if (actionType === "tab" && !tabText.trim()) {
-      setErrorMessage("Tab text is required");
-      return;
-    }
-
     let cleanDomain = trimmedDomain;
     if (domainMatchType === "regex") {
       try {
@@ -397,43 +525,18 @@ export function App() {
         .replace(/:\d+$/, "");
     }
 
-    let actionItem: Action;
-    if (actionType === "banner") {
-      const opacityNum = Math.min(1, Math.max(0, (parseFloat(bannerOpacity) || 100) / 100));
-      const heightVal = bannerHeight.trim() ? `${bannerHeight.trim().replace(/px$/, "")}px` : "36px";
-      actionItem = {
-        type: "banner",
-        position: bannerPosition,
-        text: bannerText.trim(),
-        height: heightVal,
-        color: bannerColor.trim() || "#dc2626",
-        opacity: opacityNum,
-        textColor: bannerTextColor.trim() || "#ffffff",
-        textFont: bannerFont || "sans-serif",
-        font: bannerFont || "sans-serif",
-      };
-    } else if (actionType === "tab") {
-      actionItem = {
-        type: "tab",
-        text: tabText.trim(),
-        mode: tabMode,
-        color: tabColor.trim() || "#06b6d4",
-        groupTab,
-      };
-    } else {
-      const opacityNum = Math.min(1, Math.max(0, (parseFloat(outlineOpacity) || 100) / 100));
-      const thicknessVal = outlineThickness.trim()
-        ? `${outlineThickness.trim().replace(/px$/, "")}px`
-        : "4px";
-      actionItem = {
-        type: "page_border",
-        color: outlineColor.trim() || "rgb(255, 0, 0)",
-        width: thicknessVal,
-        opacity: opacityNum,
-        pulse: outlinePulse,
-        pulseDuration: outlinePulse ? parseFloat(outlinePulseDuration) || 3 : undefined,
-        flash: outlineFlash,
-      };
+    let finalActions = [...actionsList];
+    if (isActionEditorOpen) {
+      const pendingAction = buildActionFromForm();
+      if (pendingAction) {
+        if (editingActionIndex !== null && editingActionIndex < finalActions.length) {
+          finalActions[editingActionIndex] = pendingAction;
+        } else if (finalActions.length === 0) {
+          finalActions = [pendingAction];
+        }
+      } else if (finalActions.length === 0) {
+        return;
+      }
     }
 
     const triggerItem: Trigger = {
@@ -451,7 +554,7 @@ export function App() {
             triggerItem,
             ...(existing.triggers?.slice(1) || []),
           ],
-          actions: [actionItem, ...(existing.actions?.slice(1) || [])],
+          actions: finalActions,
         });
       }
     } else {
@@ -462,7 +565,7 @@ export function App() {
         triggers: [triggerItem],
         extractions: [],
         transformations: [],
-        actions: [actionItem],
+        actions: finalActions,
       };
       await addConfiguration(newConfig);
     }
@@ -473,29 +576,10 @@ export function App() {
     setTargetType("domain");
     setDomainMatchType("exact");
     setErrorMessage(null);
-    setActionType("page_border");
-    setOutlineThickness("4");
-    setOutlineColor("rgb(255, 0, 0)");
-    setOutlineColorPicker("#ff0000");
-    setOutlineOpacity("100");
-    setOutlinePulse(false);
-    setOutlinePulseDuration("3");
-    setOutlineFlash(false);
-    setPreviewFlashing(false);
-    setBannerPosition("top");
-    setBannerText("");
-    setBannerHeight("36");
-    setBannerColor("#dc2626");
-    setBannerColorPicker("#dc2626");
-    setBannerOpacity("100");
-    setBannerTextColor("#ffffff");
-    setBannerTextColorPicker("#ffffff");
-    setBannerFont("sans-serif");
-    setTabText("");
-    setTabMode("replace");
-    setTabColor("#06b6d4");
-    setTabColorPicker("#06b6d4");
-    setGroupTab(false);
+    setActionsList([]);
+    setEditingActionIndex(null);
+    setIsActionEditorOpen(false);
+    resetActionEditor("page_border");
     await loadData();
     setView("manage");
   };
@@ -782,644 +866,791 @@ export function App() {
                 </p>
               </div>
 
-              {/* Pipeline Step 4: Action */}
-              <div
-                className="pipeline-spec-box stage-action-box"
-                data-testid="section-action-summary"
-              >
-                <div className="pipeline-spec-header">
-                  <span className="stage-title">Stage 4: Action</span>
-                  <span
-                    className={`stage-badge ${
-                      actionType === "tab"
-                        ? "badge-cyan"
+              {/* Pipeline Step 4: Actions List */}
+              <ActionsList
+                actions={actionsList}
+                onAddActionClick={handleAddActionClick}
+                onEditAction={handleEditAction}
+                onDeleteAction={handleDeleteAction}
+                onMoveUpAction={handleMoveUpAction}
+                onMoveDownAction={handleMoveDownAction}
+              />
+
+              {/* Pipeline Step 4b: Action Editor */}
+              {isActionEditorOpen && (
+                <div
+                  className="pipeline-spec-box stage-action-box"
+                  data-testid="section-action-summary"
+                >
+                  <div className="pipeline-spec-header">
+                    <span className="stage-title">
+                      {editingActionIndex !== null
+                        ? `Edit Action #${editingActionIndex + 1}`
+                        : "Configure New Action"}
+                    </span>
+                    <span
+                      className={`stage-badge ${
+                        actionType === "tab" || actionType === "tab_title"
+                          ? "badge-cyan"
+                          : actionType === "banner"
+                          ? "badge-red"
+                          : actionType === "corner_badge"
+                          ? "badge-neutral"
+                          : "badge-blue"
+                      }`}
+                    >
+                      {actionType === "tab" || actionType === "tab_title"
+                        ? "Browser Tab"
                         : actionType === "banner"
-                        ? "badge-red"
-                        : "badge-blue"
-                    }`}
-                  >
-                    {actionType === "tab"
-                      ? "Browser Tab"
-                      : actionType === "banner"
-                      ? bannerPosition === "bottom"
-                        ? "Bottom Banner"
-                        : "Top Banner"
-                      : "Page Outline"}
-                  </span>
-                </div>
+                        ? bannerPosition === "bottom"
+                          ? "Bottom Banner"
+                          : "Top Banner"
+                        : actionType === "corner_badge"
+                        ? "Corner Badge"
+                        : "Page Outline"}
+                    </span>
+                  </div>
 
-                {/* Action Type Dropdown */}
-                <div className="form-field" style={{ marginTop: "8px" }}>
-                  <label htmlFor="select-action-type" className="form-label">
-                    Action Type
-                  </label>
-                  <select
-                    id="select-action-type"
-                    className="form-select"
-                    data-testid="select-action-type"
-                    value={actionType}
-                    onChange={(e) => {
-                      setActionType(e.target.value as "page_border" | "banner" | "tab");
-                      if (
-                        errorMessage === "Banner text is required" ||
-                        errorMessage === "Tab text is required"
-                      ) {
-                        setErrorMessage(null);
-                      }
-                    }}
-                  >
-                    <option value="page_border">Page Outline</option>
-                    <option value="banner">Banner</option>
-                    <option value="tab">Tab</option>
-                  </select>
-                </div>
+                  {/* Action Type Dropdown */}
+                  <div className="form-field" style={{ marginTop: "8px" }}>
+                    <label htmlFor="select-action-type" className="form-label">
+                      Action Type
+                    </label>
+                    <select
+                      id="select-action-type"
+                      className="form-select"
+                      data-testid="select-action-type"
+                      value={actionType}
+                      onChange={(e) => {
+                        const val = e.target.value as any;
+                        setActionType(val);
+                        if (actionErrorMessage) setActionErrorMessage(null);
+                        if (errorMessage) setErrorMessage(null);
+                      }}
+                    >
+                      <option value="page_border">Page Border</option>
+                      <option value="banner">Banner</option>
+                      <option value="tab_title">Tab Title</option>
+                      <option value="tab">Tab</option>
+                      <option value="corner_badge">Corner Badge</option>
+                    </select>
+                  </div>
 
-                {/* Outline Configuration Options */}
-                {actionType === "page_border" && (
-                  <div className="action-config-options" data-testid="outline-options">
-                    {/* Thickness */}
-                    <div className="form-field">
-                      <label htmlFor="input-outline-thickness" className="form-label">
-                        Thickness (px)
-                      </label>
-                      <div className="input-with-unit">
-                        <input
-                          id="input-outline-thickness"
-                          type="number"
-                          min="1"
-                          max="50"
-                          className="form-text-input"
-                          value={outlineThickness}
-                          onChange={(e) => setOutlineThickness(e.target.value)}
-                          data-testid="input-outline-thickness"
-                          placeholder="4"
-                        />
-                        <span className="unit-label">px</span>
-                      </div>
-                    </div>
-
-                    {/* Color */}
-                    <div className="form-field">
-                      <label htmlFor="input-outline-color" className="form-label">
-                        Outline Color (RGB)
-                      </label>
-                      <div className="color-picker-row">
-                        <input
-                          id="input-outline-color-picker"
-                          type="color"
-                          className="color-wheel-picker"
-                          value={outlineColorPicker}
-                          onChange={handleColorPickerChange}
-                          data-testid="input-outline-color-picker"
-                          title="Select RGB color from wheel"
-                        />
-                        <input
-                          id="input-outline-color"
-                          type="text"
-                          className="form-text-input color-text-input"
-                          value={outlineColor}
-                          onChange={handleColorTextChange}
-                          data-testid="input-outline-color"
-                          placeholder="rgb(255, 0, 0)"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Opacity */}
-                    <div className="form-field">
-                      <label htmlFor="input-outline-opacity" className="form-label">
-                        Opacity (%)
-                      </label>
-                      <div className="input-with-unit">
-                        <input
-                          id="input-outline-opacity"
-                          type="number"
-                          min="0"
-                          max="100"
-                          className="form-text-input"
-                          value={outlineOpacity}
-                          onChange={(e) => setOutlineOpacity(e.target.value)}
-                          data-testid="input-outline-opacity"
-                          placeholder="100"
-                        />
-                        <span className="unit-label">%</span>
-                      </div>
-                    </div>
-
-                    {/* Pulse Option */}
-                    <div className="form-field">
-                      <label className="checkbox-label" htmlFor="input-outline-pulse">
-                        <input
-                          id="input-outline-pulse"
-                          type="checkbox"
-                          checked={outlinePulse}
-                          onChange={(e) => setOutlinePulse(e.target.checked)}
-                          data-testid="toggle-outline-pulse"
-                        />
-                        <span>Pulse outline</span>
-                      </label>
-                    </div>
-
-                    {outlinePulse && (
-                      <div className="form-field" data-testid="outline-pulse-options">
-                        <label htmlFor="input-outline-pulse-duration" className="form-label">
-                          Pulse Duration (seconds)
+                  {/* Outline Configuration Options */}
+                  {(actionType === "page_border" || actionType === "border" as any) && (
+                    <div className="action-config-options" data-testid="outline-options">
+                      {/* Thickness */}
+                      <div className="form-field">
+                        <label htmlFor="input-outline-thickness" className="form-label">
+                          Thickness (px)
                         </label>
                         <div className="input-with-unit">
                           <input
-                            id="input-outline-pulse-duration"
+                            id="input-outline-thickness"
                             type="number"
-                            min="0.5"
-                            max="60"
-                            step="0.5"
+                            min="1"
+                            max="50"
                             className="form-text-input"
-                            value={outlinePulseDuration}
-                            onChange={(e) => setOutlinePulseDuration(e.target.value)}
-                            data-testid="input-outline-pulse-duration"
-                            placeholder="3"
+                            value={outlineThickness}
+                            onChange={(e) => setOutlineThickness(e.target.value)}
+                            data-testid="input-outline-thickness"
+                            placeholder="4"
                           />
-                          <span className="unit-label">s</span>
+                          <span className="unit-label">px</span>
                         </div>
                       </div>
-                    )}
 
-                    {/* Flash Option */}
-                    <div className="form-field">
-                      <label className="checkbox-label" htmlFor="input-outline-flash">
+                      {/* Color */}
+                      <div className="form-field">
+                        <label htmlFor="input-outline-color" className="form-label">
+                          Outline Color (RGB)
+                        </label>
+                        <div className="color-picker-row">
+                          <input
+                            id="input-outline-color-picker"
+                            type="color"
+                            className="color-wheel-picker"
+                            value={outlineColorPicker}
+                            onChange={handleColorPickerChange}
+                            data-testid="input-outline-color-picker"
+                            title="Select RGB color from wheel"
+                          />
+                          <input
+                            id="input-outline-color"
+                            type="text"
+                            className="form-text-input color-text-input"
+                            value={outlineColor}
+                            onChange={handleColorTextChange}
+                            data-testid="input-outline-color"
+                            placeholder="rgb(255, 0, 0)"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Opacity */}
+                      <div className="form-field">
+                        <label htmlFor="input-outline-opacity" className="form-label">
+                          Opacity (%)
+                        </label>
+                        <div className="input-with-unit">
+                          <input
+                            id="input-outline-opacity"
+                            type="number"
+                            min="0"
+                            max="100"
+                            className="form-text-input"
+                            value={outlineOpacity}
+                            onChange={(e) => setOutlineOpacity(e.target.value)}
+                            data-testid="input-outline-opacity"
+                            placeholder="100"
+                          />
+                          <span className="unit-label">%</span>
+                        </div>
+                      </div>
+
+                      {/* Pulse Option */}
+                      <div className="form-field">
+                        <label className="checkbox-label" htmlFor="input-outline-pulse">
+                          <input
+                            id="input-outline-pulse"
+                            type="checkbox"
+                            checked={outlinePulse}
+                            onChange={(e) => setOutlinePulse(e.target.checked)}
+                            data-testid="toggle-outline-pulse"
+                          />
+                          <span>Pulse outline</span>
+                        </label>
+                      </div>
+
+                      {outlinePulse && (
+                        <div className="form-field" data-testid="outline-pulse-options">
+                          <label htmlFor="input-outline-pulse-duration" className="form-label">
+                            Pulse Duration (seconds)
+                          </label>
+                          <div className="input-with-unit">
+                            <input
+                              id="input-outline-pulse-duration"
+                              type="number"
+                              min="0.5"
+                              max="60"
+                              step="0.5"
+                              className="form-text-input"
+                              value={outlinePulseDuration}
+                              onChange={(e) => setOutlinePulseDuration(e.target.value)}
+                              data-testid="input-outline-pulse-duration"
+                              placeholder="3"
+                            />
+                            <span className="unit-label">s</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Flash Option */}
+                      <div className="form-field">
+                        <label className="checkbox-label" htmlFor="input-outline-flash">
+                          <input
+                            id="input-outline-flash"
+                            type="checkbox"
+                            checked={outlineFlash}
+                            onChange={(e) => {
+                              setOutlineFlash(e.target.checked);
+                              if (e.target.checked) {
+                                setPreviewFlashing(false);
+                                setTimeout(() => {
+                                  setPreviewFlashing(true);
+                                  setTimeout(() => setPreviewFlashing(false), 800);
+                                }, 20);
+                              }
+                            }}
+                            data-testid="toggle-outline-flash"
+                          />
+                          <span>Flash color change when tab becomes active</span>
+                        </label>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Banner Configuration Options */}
+                  {actionType === "banner" && (
+                    <div className="action-config-options" data-testid="banner-options">
+                      {/* Banner Position */}
+                      <div className="form-field">
+                        <label htmlFor="select-banner-position" className="form-label">
+                          Banner Position
+                        </label>
+                        <select
+                          id="select-banner-position"
+                          className="form-select"
+                          data-testid="select-banner-position"
+                          value={bannerPosition}
+                          onChange={(e) =>
+                            setBannerPosition(e.target.value as "top" | "bottom")
+                          }
+                        >
+                          <option value="top">Top of page</option>
+                          <option value="bottom">Bottom of page</option>
+                        </select>
+                      </div>
+
+                      {/* Banner Text (Required) */}
+                      <div className="form-field">
+                        <label htmlFor="input-banner-text" className="form-label">
+                          Banner Text <span className="required-star">*</span>
+                        </label>
                         <input
-                          id="input-outline-flash"
-                          type="checkbox"
-                          checked={outlineFlash}
+                          id="input-banner-text"
+                          type="text"
+                          className={`form-text-input ${
+                            (actionErrorMessage === "Banner text is required" ||
+                              (errorMessage && !bannerText.trim()))
+                              ? "input-invalid"
+                              : ""
+                          }`}
+                          placeholder="e.g. STAGING ENVIRONMENT"
+                          value={bannerText}
                           onChange={(e) => {
-                            setOutlineFlash(e.target.checked);
-                            if (e.target.checked) {
+                            setBannerText(e.target.value);
+                            if (actionErrorMessage) setActionErrorMessage(null);
+                            if (errorMessage) setErrorMessage(null);
+                          }}
+                          data-testid="input-banner-text"
+                        />
+                        {(actionErrorMessage === "Banner text is required" ||
+                          (errorMessage && !bannerText.trim())) && (
+                          <span className="form-field-error" data-testid="error-banner-text">
+                            Banner text is required
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Banner Height */}
+                      <div className="form-field">
+                        <label htmlFor="input-banner-height" className="form-label">
+                          Height (px)
+                        </label>
+                        <div className="input-with-unit">
+                          <input
+                            id="input-banner-height"
+                            type="number"
+                            min="16"
+                            max="200"
+                            className="form-text-input"
+                            value={bannerHeight}
+                            onChange={(e) => setBannerHeight(e.target.value)}
+                            data-testid="input-banner-height"
+                            placeholder="36"
+                          />
+                          <span className="unit-label">px</span>
+                        </div>
+                      </div>
+
+                      {/* Banner Background Color */}
+                      <div className="form-field">
+                        <label htmlFor="input-banner-color" className="form-label">
+                          Background Color
+                        </label>
+                        <div className="color-picker-row">
+                          <input
+                            id="input-banner-color-picker"
+                            type="color"
+                            className="color-wheel-picker"
+                            value={bannerColorPicker}
+                            onChange={handleBannerColorPickerChange}
+                            data-testid="input-banner-color-picker"
+                            title="Pick background color"
+                          />
+                          <input
+                            id="input-banner-color"
+                            type="text"
+                            className="form-text-input color-text-input"
+                            value={bannerColor}
+                            onChange={handleBannerColorTextChange}
+                            data-testid="input-banner-color"
+                            placeholder="#dc2626"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Banner Opacity */}
+                      <div className="form-field">
+                        <label htmlFor="input-banner-opacity" className="form-label">
+                          Opacity (%)
+                        </label>
+                        <div className="input-with-unit">
+                          <input
+                            id="input-banner-opacity"
+                            type="number"
+                            min="0"
+                            max="100"
+                            className="form-text-input"
+                            value={bannerOpacity}
+                            onChange={(e) => setBannerOpacity(e.target.value)}
+                            data-testid="input-banner-opacity"
+                            placeholder="100"
+                          />
+                          <span className="unit-label">%</span>
+                        </div>
+                      </div>
+
+                      {/* Banner Text Color */}
+                      <div className="form-field">
+                        <label htmlFor="input-banner-text-color" className="form-label">
+                          Text Color
+                        </label>
+                        <div className="color-picker-row">
+                          <input
+                            id="input-banner-text-color-picker"
+                            type="color"
+                            className="color-wheel-picker"
+                            value={bannerTextColorPicker}
+                            onChange={handleBannerTextColorPickerChange}
+                            data-testid="input-banner-text-color-picker"
+                            title="Pick text color"
+                          />
+                          <input
+                            id="input-banner-text-color"
+                            type="text"
+                            className="form-text-input color-text-input"
+                            value={bannerTextColor}
+                            onChange={handleBannerTextColorTextChange}
+                            data-testid="input-banner-text-color"
+                            placeholder="#ffffff"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Banner Font */}
+                      <div className="form-field">
+                        <label htmlFor="select-banner-font" className="form-label">
+                          Text Font
+                        </label>
+                        <select
+                          id="select-banner-font"
+                          className="form-select"
+                          data-testid="select-banner-font"
+                          value={bannerFont}
+                          onChange={(e) => setBannerFont(e.target.value)}
+                        >
+                          <option value="sans-serif">Sans-serif</option>
+                          <option value="serif">Serif</option>
+                          <option value="monospace">Monospace</option>
+                          <option value="system-ui">System UI</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Tab Configuration Options */}
+                  {(actionType === "tab" || actionType === "tab_title") && (
+                    <div className="action-config-options" data-testid="tab-options">
+                      {/* Tab Text (Required) */}
+                      <div className="form-field">
+                        <label htmlFor="input-tab-text" className="form-label">
+                          Tab Text / Name <span className="required-star">*</span>
+                        </label>
+                        <input
+                          id="input-tab-text"
+                          type="text"
+                          className={`form-text-input ${
+                            (actionErrorMessage === "Tab text is required" ||
+                              errorMessage === "Tab text is required")
+                              ? "input-invalid"
+                              : ""
+                          }`}
+                          placeholder="e.g. [PROD] Acme Console"
+                          value={tabText}
+                          onChange={(e) => {
+                            setTabText(e.target.value);
+                            if (actionErrorMessage) setActionErrorMessage(null);
+                            if (errorMessage === "Tab text is required") setErrorMessage(null);
+                          }}
+                          data-testid="input-tab-text"
+                        />
+                        {(actionErrorMessage === "Tab text is required" ||
+                          errorMessage === "Tab text is required") && (
+                          <span className="error-hint" data-testid="error-tab-text">
+                            Tab text is required
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Tab Title Mode */}
+                      <div className="form-field">
+                        <label htmlFor="select-tab-mode" className="form-label">
+                          Title Modification Mode
+                        </label>
+                        <select
+                          id="select-tab-mode"
+                          className="form-select"
+                          data-testid="select-tab-mode"
+                          value={tabMode}
+                          onChange={(e) =>
+                            setTabMode(e.target.value as "prefix" | "suffix" | "replace")
+                          }
+                        >
+                          <option value="replace">Replace Title</option>
+                          <option value="prefix">Prefix (Prepend to Title)</option>
+                          <option value="suffix">Suffix (Append to Title)</option>
+                        </select>
+                      </div>
+
+                      {/* Tab Color */}
+                      <div className="form-field">
+                        <label htmlFor="input-tab-color" className="form-label">
+                          Tab Color (Chrome Tab Group & Favicon)
+                        </label>
+                        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "8px" }}>
+                          {[
+                            { name: "Cyan", hex: "#06b6d4" },
+                            { name: "Blue", hex: "#3b82f6" },
+                            { name: "Red", hex: "#ef4444" },
+                            { name: "Green", hex: "#10b981" },
+                            { name: "Yellow", hex: "#eab308" },
+                            { name: "Orange", hex: "#f97316" },
+                            { name: "Purple", hex: "#a855f7" },
+                            { name: "Pink", hex: "#ec4899" },
+                            { name: "Grey", hex: "#6b7280" },
+                          ].map((preset) => (
+                            <button
+                              key={preset.name}
+                              type="button"
+                              style={{
+                                backgroundColor: preset.hex,
+                                width: "22px",
+                                height: "22px",
+                                borderRadius: "50%",
+                                border: (tabColorPicker || "").toLowerCase() === preset.hex.toLowerCase()
+                                  ? "2px solid #ffffff"
+                                  : "1px solid rgba(0,0,0,0.2)",
+                                boxShadow: (tabColorPicker || "").toLowerCase() === preset.hex.toLowerCase()
+                                  ? "0 0 0 2px #0891b2"
+                                  : "none",
+                                cursor: "pointer",
+                                padding: 0,
+                              }}
+                              title={`Chrome ${preset.name}`}
+                              onClick={() => {
+                                setTabColor(preset.hex);
+                                setTabColorPicker(preset.hex);
+                              }}
+                            />
+                          ))}
+                        </div>
+                        <div className="color-picker-row">
+                          <input
+                            id="input-tab-color-picker"
+                            type="color"
+                            className="color-wheel-picker"
+                            value={tabColorPicker}
+                            onChange={handleTabColorPickerChange}
+                            data-testid="input-tab-color-picker"
+                            title="Select tab color from wheel"
+                          />
+                          <input
+                            id="input-tab-color"
+                            type="text"
+                            className="form-text-input color-text-input"
+                            value={tabColor}
+                            onChange={handleTabColorTextChange}
+                            data-testid="input-tab-color"
+                            placeholder="#06b6d4"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Optional Chrome Tab Group Toggle */}
+                      <div
+                        className="form-field"
+                        style={{
+                          marginTop: "10px",
+                          padding: "8px 10px",
+                          background: "var(--bg-root, #f8fafc)",
+                          borderRadius: "6px",
+                          border: "1px solid var(--border-subtle, #e2e8f0)",
+                        }}
+                      >
+                        <label
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "8px",
+                            cursor: "pointer",
+                            fontSize: "12px",
+                            fontWeight: 600,
+                            color: "var(--text-main, #0f172a)",
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={groupTab}
+                            onChange={(e) => setGroupTab(e.target.checked)}
+                            data-testid="checkbox-group-tab"
+                            style={{
+                              width: "16px",
+                              height: "16px",
+                              cursor: "pointer",
+                              accentColor: "#0891b2",
+                            }}
+                          />
+                          <span>Group tab in Chrome tab strip</span>
+                        </label>
+                        <small
+                          className="field-hint"
+                          style={{ display: "block", marginLeft: "24px", marginTop: "2px" }}
+                        >
+                          {groupTab
+                            ? "Enabled: Creates a native colored Chrome Tab Group around matching tabs."
+                            : "Disabled: Only updates the page title and paints the tab icon; leaves the tab ungrouped."}
+                        </small>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Corner Badge Configuration Options */}
+                  {actionType === "corner_badge" && (
+                    <div className="action-config-options" data-testid="corner-badge-options">
+                      {/* Corner Position */}
+                      <div className="form-field">
+                        <label htmlFor="select-badge-corner" className="form-label">
+                          Corner Position
+                        </label>
+                        <select
+                          id="select-badge-corner"
+                          className="form-select"
+                          data-testid="select-badge-corner"
+                          value={badgeCorner}
+                          onChange={(e) =>
+                            setBadgeCorner(e.target.value as any)
+                          }
+                        >
+                          <option value="top-right">Top Right</option>
+                          <option value="top-left">Top Left</option>
+                          <option value="bottom-right">Bottom Right</option>
+                          <option value="bottom-left">Bottom Left</option>
+                        </select>
+                      </div>
+
+                      {/* Badge Text */}
+                      <div className="form-field">
+                        <label htmlFor="input-badge-text" className="form-label">
+                          Badge Text <span className="required-star">*</span>
+                        </label>
+                        <input
+                          id="input-badge-text"
+                          type="text"
+                          className="form-text-input"
+                          placeholder="e.g. LIVE DB"
+                          value={bannerText || badgeText}
+                          onChange={(e) => {
+                            setBannerText(e.target.value);
+                            setBadgeText(e.target.value);
+                            if (actionErrorMessage) setActionErrorMessage(null);
+                          }}
+                          data-testid="input-banner-text"
+                        />
+                      </div>
+
+                      {/* Badge Color */}
+                      <div className="form-field">
+                        <label htmlFor="input-badge-color" className="form-label">
+                          Badge Background Color
+                        </label>
+                        <div className="color-picker-row">
+                          <input
+                            id="input-badge-color-picker"
+                            type="color"
+                            className="color-wheel-picker"
+                            value={bannerColorPicker || badgeColorPicker}
+                            onChange={(e) => {
+                              handleBannerColorPickerChange(e);
+                              setBadgeColorPicker(e.target.value);
+                              setBadgeColor(e.target.value);
+                            }}
+                            data-testid="input-banner-color-picker"
+                          />
+                          <input
+                            id="input-badge-color"
+                            type="text"
+                            className="form-text-input color-text-input"
+                            value={bannerColor || badgeColor}
+                            onChange={(e) => {
+                              handleBannerColorTextChange(e);
+                              setBadgeColor(e.target.value);
+                            }}
+                            data-testid="input-banner-color"
+                            placeholder="#b71c1c"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Action Preview */}
+                  {actionType === "tab" || actionType === "tab_title" ? (
+                    <div className="tab-preview-frame" data-testid="preview-tab">
+                      {groupTab && (
+                        <div
+                          className="simulated-tab-group-pill"
+                          data-testid="preview-tab-group-pill"
+                          style={{
+                            backgroundColor: tabColor || "#06b6d4",
+                            color: "#ffffff",
+                            fontSize: "11px",
+                            fontWeight: 700,
+                            padding: "2px 8px",
+                            borderRadius: "4px",
+                            marginRight: "6px",
+                            letterSpacing: "0.4px",
+                            textTransform: "uppercase",
+                          }}
+                        >
+                          {tabText || "Group"}
+                        </div>
+                      )}
+                      <div
+                        className="simulated-browser-tab"
+                        style={{ borderTopColor: tabColor || "#06b6d4" }}
+                      >
+                        <span
+                          className="tab-color-dot"
+                          data-testid="preview-tab-color-dot"
+                          style={{ backgroundColor: tabColor || "#06b6d4" }}
+                        />
+                        <span className="preview-tab-title" data-testid="preview-tab-title">
+                          {tabMode === "prefix"
+                            ? `${tabText || "[ENV] "}Acme Console`
+                            : tabMode === "suffix"
+                            ? `Acme Console ${tabText || "[ENV]"}`
+                            : tabText || "(Enter tab name...)"}
+                        </span>
+                      </div>
+                    </div>
+                  ) : actionType === "banner" ? (
+                    <div
+                      className="banner-preview-frame"
+                      data-testid="preview-banner"
+                      style={{
+                        backgroundColor: bannerColor || "#dc2626",
+                        color: bannerTextColor || "#ffffff",
+                        fontFamily: bannerFont || "sans-serif",
+                        opacity: (parseFloat(bannerOpacity) || 100) / 100,
+                        minHeight: `${bannerHeight || 36}px`,
+                        height: `${bannerHeight || 36}px`,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        fontWeight: 700,
+                        letterSpacing: "0.5px",
+                        borderRadius: "4px",
+                        margin: "8px 0",
+                        padding: "0 12px",
+                        boxSizing: "border-box",
+                        boxShadow: "0 2px 6px rgba(0, 0, 0, 0.25)",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      <span>{bannerText || "(Enter banner text...)"}</span>
+                    </div>
+                  ) : actionType === "corner_badge" ? (
+                    <div
+                      className="corner-badge-preview-frame"
+                      data-testid="preview-corner-badge"
+                      style={{
+                        display: "inline-block",
+                        backgroundColor: bannerColor || badgeColor || "#b71c1c",
+                        color: bannerTextColor || badgeTextColor || "#ffffff",
+                        padding: "4px 10px",
+                        borderRadius: "4px",
+                        fontWeight: 700,
+                        fontSize: "12px",
+                        margin: "8px 0",
+                      }}
+                    >
+                      <span>{bannerText || badgeText || "LIVE DB"}</span>
+                    </div>
+                  ) : (
+                    <>
+                      <div
+                        className={`action-preview-frame ${outlinePulse ? "is-pulsing" : ""} ${
+                          previewFlashing ? "is-flashing" : ""
+                        }`}
+                        data-testid="preview-border"
+                        onAnimationEnd={(e) => {
+                          if (e.animationName.includes("flash")) {
+                            setPreviewFlashing(false);
+                          }
+                        }}
+                        style={
+                          {
+                            borderColor: outlineColor || "#ff0000",
+                            borderWidth: `${outlineThickness || 4}px`,
+                            borderStyle: "solid",
+                            opacity: (parseFloat(outlineOpacity) || 100) / 100,
+                            "--preview-pulse-duration": `${parseFloat(outlinePulseDuration) || 3}s`,
+                          } as React.CSSProperties
+                        }
+                      >
+                        <span className="preview-label" style={{ color: outlineColor || "#ff0000" }}>
+                          Page Outline ({outlineColor || "rgb(255, 0, 0)"}, {outlineThickness || 4}px,{" "}
+                          {outlineOpacity || 100}%
+                          {outlinePulse ? `, pulse ${outlinePulseDuration || 3}s` : ""}
+                          {outlineFlash ? ", flash active" : ""})
+                        </span>
+                      </div>
+
+                      {outlineFlash && (
+                        <div style={{ marginTop: "6px" }}>
+                          <button
+                            type="button"
+                            className="btn-tool"
+                            data-testid="btn-test-flash"
+                            onClick={() => {
                               setPreviewFlashing(false);
                               setTimeout(() => {
                                 setPreviewFlashing(true);
                                 setTimeout(() => setPreviewFlashing(false), 800);
                               }, 20);
-                            }
-                          }}
-                          data-testid="toggle-outline-flash"
-                        />
-                        <span>Flash color change when tab becomes active</span>
-                      </label>
-                    </div>
-                  </div>
-                )}
-
-                {/* Banner Configuration Options */}
-                {actionType === "banner" && (
-                  <div className="action-config-options" data-testid="banner-options">
-                    {/* Banner Position */}
-                    <div className="form-field">
-                      <label htmlFor="select-banner-position" className="form-label">
-                        Banner Position
-                      </label>
-                      <select
-                        id="select-banner-position"
-                        className="form-select"
-                        data-testid="select-banner-position"
-                        value={bannerPosition}
-                        onChange={(e) =>
-                          setBannerPosition(e.target.value as "top" | "bottom")
-                        }
-                      >
-                        <option value="top">Top of page</option>
-                        <option value="bottom">Bottom of page</option>
-                      </select>
-                    </div>
-
-                    {/* Banner Text (Required) */}
-                    <div className="form-field">
-                      <label htmlFor="input-banner-text" className="form-label">
-                        Banner Text <span className="required-star">*</span>
-                      </label>
-                      <input
-                        id="input-banner-text"
-                        type="text"
-                        className={`form-text-input ${
-                          errorMessage && !bannerText.trim() ? "input-invalid" : ""
-                        }`}
-                        placeholder="e.g. STAGING ENVIRONMENT"
-                        value={bannerText}
-                        onChange={(e) => {
-                          setBannerText(e.target.value);
-                          if (errorMessage) setErrorMessage(null);
-                        }}
-                        data-testid="input-banner-text"
-                      />
-                      {errorMessage && !bannerText.trim() && (
-                        <span className="form-field-error" data-testid="error-banner-text">
-                          Banner text is required
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Banner Height */}
-                    <div className="form-field">
-                      <label htmlFor="input-banner-height" className="form-label">
-                        Height (px)
-                      </label>
-                      <div className="input-with-unit">
-                        <input
-                          id="input-banner-height"
-                          type="number"
-                          min="16"
-                          max="200"
-                          className="form-text-input"
-                          value={bannerHeight}
-                          onChange={(e) => setBannerHeight(e.target.value)}
-                          data-testid="input-banner-height"
-                          placeholder="36"
-                        />
-                        <span className="unit-label">px</span>
-                      </div>
-                    </div>
-
-                    {/* Banner Background Color */}
-                    <div className="form-field">
-                      <label htmlFor="input-banner-color" className="form-label">
-                        Background Color
-                      </label>
-                      <div className="color-picker-row">
-                        <input
-                          id="input-banner-color-picker"
-                          type="color"
-                          className="color-wheel-picker"
-                          value={bannerColorPicker}
-                          onChange={handleBannerColorPickerChange}
-                          data-testid="input-banner-color-picker"
-                          title="Pick background color"
-                        />
-                        <input
-                          id="input-banner-color"
-                          type="text"
-                          className="form-text-input color-text-input"
-                          value={bannerColor}
-                          onChange={handleBannerColorTextChange}
-                          data-testid="input-banner-color"
-                          placeholder="#dc2626"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Banner Opacity */}
-                    <div className="form-field">
-                      <label htmlFor="input-banner-opacity" className="form-label">
-                        Opacity (%)
-                      </label>
-                      <div className="input-with-unit">
-                        <input
-                          id="input-banner-opacity"
-                          type="number"
-                          min="0"
-                          max="100"
-                          className="form-text-input"
-                          value={bannerOpacity}
-                          onChange={(e) => setBannerOpacity(e.target.value)}
-                          data-testid="input-banner-opacity"
-                          placeholder="100"
-                        />
-                        <span className="unit-label">%</span>
-                      </div>
-                    </div>
-
-                    {/* Banner Text Color */}
-                    <div className="form-field">
-                      <label htmlFor="input-banner-text-color" className="form-label">
-                        Text Color
-                      </label>
-                      <div className="color-picker-row">
-                        <input
-                          id="input-banner-text-color-picker"
-                          type="color"
-                          className="color-wheel-picker"
-                          value={bannerTextColorPicker}
-                          onChange={handleBannerTextColorPickerChange}
-                          data-testid="input-banner-text-color-picker"
-                          title="Pick text color"
-                        />
-                        <input
-                          id="input-banner-text-color"
-                          type="text"
-                          className="form-text-input color-text-input"
-                          value={bannerTextColor}
-                          onChange={handleBannerTextColorTextChange}
-                          data-testid="input-banner-text-color"
-                          placeholder="#ffffff"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Banner Font */}
-                    <div className="form-field">
-                      <label htmlFor="select-banner-font" className="form-label">
-                        Text Font
-                      </label>
-                      <select
-                        id="select-banner-font"
-                        className="form-select"
-                        data-testid="select-banner-font"
-                        value={bannerFont}
-                        onChange={(e) => setBannerFont(e.target.value)}
-                      >
-                        <option value="sans-serif">Sans-serif</option>
-                        <option value="serif">Serif</option>
-                        <option value="monospace">Monospace</option>
-                        <option value="system-ui">System UI</option>
-                      </select>
-                    </div>
-                  </div>
-                )}
-
-                {/* Tab Configuration Options */}
-                {actionType === "tab" && (
-                  <div className="action-config-options" data-testid="tab-options">
-                    {/* Tab Text (Required) */}
-                    <div className="form-field">
-                      <label htmlFor="input-tab-text" className="form-label">
-                        Tab Text / Name <span className="required-star">*</span>
-                      </label>
-                      <input
-                        id="input-tab-text"
-                        type="text"
-                        className={`form-text-input ${
-                          errorMessage && !tabText.trim() ? "input-invalid" : ""
-                        }`}
-                        placeholder="e.g. [PROD] Acme Console"
-                        value={tabText}
-                        onChange={(e) => {
-                          setTabText(e.target.value);
-                          if (errorMessage === "Tab text is required") setErrorMessage(null);
-                        }}
-                        data-testid="input-tab-text"
-                      />
-                      {errorMessage === "Tab text is required" && (
-                        <span className="error-hint" data-testid="error-tab-text">
-                          Tab text is required
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Tab Title Mode */}
-                    <div className="form-field">
-                      <label htmlFor="select-tab-mode" className="form-label">
-                        Title Modification Mode
-                      </label>
-                      <select
-                        id="select-tab-mode"
-                        className="form-select"
-                        data-testid="select-tab-mode"
-                        value={tabMode}
-                        onChange={(e) =>
-                          setTabMode(e.target.value as "prefix" | "suffix" | "replace")
-                        }
-                      >
-                        <option value="replace">Replace Title</option>
-                        <option value="prefix">Prefix (Prepend to Title)</option>
-                        <option value="suffix">Suffix (Append to Title)</option>
-                      </select>
-                    </div>
-
-                    {/* Tab Color */}
-                    <div className="form-field">
-                      <label htmlFor="input-tab-color" className="form-label">
-                        Tab Color (Chrome Tab Group & Favicon)
-                      </label>
-                      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "8px" }}>
-                        {[
-                          { name: "Cyan", hex: "#06b6d4" },
-                          { name: "Blue", hex: "#3b82f6" },
-                          { name: "Red", hex: "#ef4444" },
-                          { name: "Green", hex: "#10b981" },
-                          { name: "Yellow", hex: "#eab308" },
-                          { name: "Orange", hex: "#f97316" },
-                          { name: "Purple", hex: "#a855f7" },
-                          { name: "Pink", hex: "#ec4899" },
-                          { name: "Grey", hex: "#6b7280" },
-                        ].map((preset) => (
-                          <button
-                            key={preset.name}
-                            type="button"
-                            style={{
-                              backgroundColor: preset.hex,
-                              width: "22px",
-                              height: "22px",
-                              borderRadius: "50%",
-                              border: (tabColorPicker || "").toLowerCase() === preset.hex.toLowerCase()
-                                ? "2px solid #ffffff"
-                                : "1px solid rgba(0,0,0,0.2)",
-                              boxShadow: (tabColorPicker || "").toLowerCase() === preset.hex.toLowerCase()
-                                ? "0 0 0 2px #0891b2"
-                                : "none",
-                              cursor: "pointer",
-                              padding: 0,
                             }}
-                            title={`Chrome ${preset.name}`}
-                            onClick={() => {
-                              setTabColor(preset.hex);
-                              setTabColorPicker(preset.hex);
-                            }}
-                          />
-                        ))}
-                      </div>
-                      <div className="color-picker-row">
-                        <input
-                          id="input-tab-color-picker"
-                          type="color"
-                          className="color-wheel-picker"
-                          value={tabColorPicker}
-                          onChange={handleTabColorPickerChange}
-                          data-testid="input-tab-color-picker"
-                          title="Select tab color from wheel"
-                        />
-                        <input
-                          id="input-tab-color"
-                          type="text"
-                          className="form-text-input color-text-input"
-                          value={tabColor}
-                          onChange={handleTabColorTextChange}
-                          data-testid="input-tab-color"
-                          placeholder="#06b6d4"
-                        />
-                      </div>
-                    </div>
+                          >
+                            ⚡ Test Flash
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  <p className="stage-desc">
+                    {actionType === "tab" || actionType === "tab_title"
+                      ? "Customizes the browser tab name and favicon indicator color when this configuration matches."
+                      : actionType === "banner"
+                      ? `Renders a ${bannerPosition} banner across the viewport displaying the specified label.`
+                      : actionType === "corner_badge"
+                      ? "Renders a compact badge pinned to the selected corner of the viewport."
+                      : "Renders a continuous perimeter border around the entire viewport without blocking mouse clicks or interactions."}
+                  </p>
 
-                    {/* Optional Chrome Tab Group Toggle */}
-                    <div
-                      className="form-field"
-                      style={{
-                        marginTop: "10px",
-                        padding: "8px 10px",
-                        background: "var(--bg-root, #f8fafc)",
-                        borderRadius: "6px",
-                        border: "1px solid var(--border-subtle, #e2e8f0)",
-                      }}
+                  {/* Action Form Save and Cancel Controls */}
+                  <div className="action-editor-actions-row">
+                    <button
+                      type="button"
+                      className="btn-primary-orange"
+                      data-testid="btn-save-action"
+                      onClick={handleSaveAction}
                     >
-                      <label
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "8px",
-                          cursor: "pointer",
-                          fontSize: "12px",
-                          fontWeight: 600,
-                          color: "var(--text-main, #0f172a)",
-                        }}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={groupTab}
-                          onChange={(e) => setGroupTab(e.target.checked)}
-                          data-testid="checkbox-group-tab"
-                          style={{
-                            width: "16px",
-                            height: "16px",
-                            cursor: "pointer",
-                            accentColor: "#0891b2",
-                          }}
-                        />
-                        <span>Group tab in Chrome tab strip</span>
-                      </label>
-                      <small
-                        className="field-hint"
-                        style={{ display: "block", marginLeft: "24px", marginTop: "2px" }}
-                      >
-                        {groupTab
-                          ? "Enabled: Creates a native colored Chrome Tab Group around matching tabs."
-                          : "Disabled: Only updates the page title and paints the tab icon; leaves the tab ungrouped."}
-                      </small>
-                    </div>
-                  </div>
-                )}
-
-                {/* Action Preview */}
-                {actionType === "tab" ? (
-                  <div className="tab-preview-frame" data-testid="preview-tab">
-                    {groupTab && (
-                      <div
-                        className="simulated-tab-group-pill"
-                        data-testid="preview-tab-group-pill"
-                        style={{
-                          backgroundColor: tabColor || "#06b6d4",
-                          color: "#ffffff",
-                          fontSize: "11px",
-                          fontWeight: 700,
-                          padding: "2px 8px",
-                          borderRadius: "4px",
-                          marginRight: "6px",
-                          letterSpacing: "0.4px",
-                          textTransform: "uppercase",
-                        }}
-                      >
-                        {tabText || "Group"}
-                      </div>
-                    )}
-                    <div
-                      className="simulated-browser-tab"
-                      style={{ borderTopColor: tabColor || "#06b6d4" }}
+                      {editingActionIndex !== null ? "Save Action" : "Add Action"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-tool"
+                      data-testid="btn-cancel-action"
+                      onClick={handleCancelAction}
                     >
-                      <span
-                        className="tab-color-dot"
-                        data-testid="preview-tab-color-dot"
-                        style={{ backgroundColor: tabColor || "#06b6d4" }}
-                      />
-                      <span className="preview-tab-title" data-testid="preview-tab-title">
-                        {tabMode === "prefix"
-                          ? `${tabText || "[ENV] "}Acme Console`
-                          : tabMode === "suffix"
-                          ? `Acme Console ${tabText || "[ENV]"}`
-                          : tabText || "(Enter tab name...)"}
-                      </span>
-                    </div>
+                      Cancel
+                    </button>
                   </div>
-                ) : actionType === "banner" ? (
-                  <div
-                    className="banner-preview-frame"
-                    data-testid="preview-banner"
-                    style={{
-                      backgroundColor: bannerColor || "#dc2626",
-                      color: bannerTextColor || "#ffffff",
-                      fontFamily: bannerFont || "sans-serif",
-                      opacity: (parseFloat(bannerOpacity) || 100) / 100,
-                      minHeight: `${bannerHeight || 36}px`,
-                      height: `${bannerHeight || 36}px`,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      fontWeight: 700,
-                      letterSpacing: "0.5px",
-                      borderRadius: "4px",
-                      margin: "8px 0",
-                      padding: "0 12px",
-                      boxSizing: "border-box",
-                      boxShadow: "0 2px 6px rgba(0, 0, 0, 0.25)",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    <span>{bannerText || "(Enter banner text...)"}</span>
-                  </div>
-                ) : (
-                  <>
-                    <div
-                      className={`action-preview-frame ${outlinePulse ? "is-pulsing" : ""} ${
-                        previewFlashing ? "is-flashing" : ""
-                      }`}
-                      data-testid="preview-border"
-                      onAnimationEnd={(e) => {
-                        if (e.animationName.includes("flash")) {
-                          setPreviewFlashing(false);
-                        }
-                      }}
-                      style={
-                        {
-                          borderColor: outlineColor || "#ff0000",
-                          borderWidth: `${outlineThickness || 4}px`,
-                          borderStyle: "solid",
-                          opacity: (parseFloat(outlineOpacity) || 100) / 100,
-                          "--preview-pulse-duration": `${parseFloat(outlinePulseDuration) || 3}s`,
-                        } as React.CSSProperties
-                      }
-                    >
-                      <span className="preview-label" style={{ color: outlineColor || "#ff0000" }}>
-                        Page Outline ({outlineColor || "rgb(255, 0, 0)"}, {outlineThickness || 4}px,{" "}
-                        {outlineOpacity || 100}%
-                        {outlinePulse ? `, pulse ${outlinePulseDuration || 3}s` : ""}
-                        {outlineFlash ? ", flash active" : ""})
-                      </span>
-                    </div>
-
-                    {outlineFlash && (
-                      <div style={{ marginTop: "6px" }}>
-                        <button
-                          type="button"
-                          className="btn-tool"
-                          data-testid="btn-test-flash"
-                          onClick={() => {
-                            setPreviewFlashing(false);
-                            setTimeout(() => {
-                              setPreviewFlashing(true);
-                              setTimeout(() => setPreviewFlashing(false), 800);
-                            }, 20);
-                          }}
-                        >
-                          ⚡ Test Flash
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
-                <p className="stage-desc">
-                  {actionType === "tab"
-                    ? "Customizes the browser tab name and favicon indicator color when this configuration matches."
-                    : actionType === "banner"
-                    ? `Renders a ${bannerPosition} banner across the viewport displaying the specified label.`
-                    : "Renders a continuous perimeter border around the entire viewport without blocking mouse clicks or interactions."}
-                </p>
-              </div>
+                </div>
+              )}
 
               {/* Buttons */}
               <div className="form-actions-row">

@@ -12,6 +12,25 @@ interface SavedFavicon {
   sizes?: string;
 }
 
+export function computeSequentialTitle(originalTitle: string, configs: TabActionOptions[]): string {
+  let targetTitle = originalTitle;
+  for (const config of configs) {
+    const mode = config.mode || "replace";
+    const text = config.text || "";
+
+    if (mode === "replace") {
+      targetTitle = text;
+    } else if (mode === "prefix") {
+      targetTitle = text.endsWith(" ") ? `${text}${targetTitle}` : `${text} ${targetTitle}`;
+    } else if (mode === "suffix") {
+      targetTitle = text.startsWith(" ") ? `${targetTitle}${text}` : `${targetTitle} ${text}`;
+    } else {
+      targetTitle = text;
+    }
+  }
+  return targetTitle;
+}
+
 /**
  * Manages browser tab title and tab favicon/theme color labeling.
  */
@@ -23,7 +42,7 @@ export class TabIndicatorManager {
   private currentAppliedColor: string | null = null;
   private titleObserver: MutationObserver | null = null;
   private isUpdating: boolean = false;
-  private activeConfig: TabActionOptions | null = null;
+  private activeConfigs: TabActionOptions[] = [];
 
   constructor() {
     if (typeof document !== "undefined") {
@@ -37,16 +56,26 @@ export class TabIndicatorManager {
 
     // Observe title mutations to preserve custom titles across client-side SPA routing
     this.titleObserver = new MutationObserver(() => {
-      if (this.isUpdating || !this.activeConfig) return;
+      if (this.isUpdating || this.activeConfigs.length === 0) return;
 
       const current = document.title;
-      if (current && current !== this.currentAppliedTitle) {
-        // Only update originalTitle if it is not already our customized text
-        if (!this.currentAppliedTitle || !current.includes(this.currentAppliedTitle)) {
-          this.originalTitle = current;
+      if (!current) return;
+
+      // Check if current title matches what we already applied or sequential title from our original
+      let isOurTitle = this.currentAppliedTitle !== null && current === this.currentAppliedTitle;
+      if (!isOurTitle && this.activeConfigs.length > 0 && this.originalTitle) {
+        const expected = computeSequentialTitle(this.originalTitle, this.activeConfigs);
+        if (current === expected) {
+          isOurTitle = true;
+          this.currentAppliedTitle = expected;
         }
-        this.reapply();
       }
+
+      if (isOurTitle) return;
+
+      // Only update originalTitle when page genuinely navigates/mutates to a new title
+      this.originalTitle = current;
+      this.reapply();
     });
 
     const targetEl = document.querySelector("title") || document.head || document.documentElement;
@@ -59,29 +88,31 @@ export class TabIndicatorManager {
     }
   }
 
-  public apply(config: TabActionOptions): void {
-    this.activeConfig = config;
+  public apply(configOrConfigs: TabActionOptions | TabActionOptions[]): void {
+    const configs = Array.isArray(configOrConfigs) ? configOrConfigs : [configOrConfigs];
+    this.activeConfigs = configs;
+    if (configs.length === 0) {
+      this.clear();
+      return;
+    }
+
     if (!this.originalTitle && document.title) {
       this.originalTitle = document.title;
     }
 
-    // 1. Format document.title
-    const mode = config.mode || "replace";
-    const text = config.text || "";
-    let targetTitle = "";
+    // 1. Format document.title sequentially across configured tab actions
+    let targetTitle = computeSequentialTitle(this.originalTitle, configs);
+    let appliedColor: string | undefined;
 
-    if (mode === "replace") {
-      targetTitle = text;
-    } else if (mode === "prefix") {
-      targetTitle = text.endsWith(" ") ? `${text}${this.originalTitle}` : `${text} ${this.originalTitle}`;
-    } else if (mode === "suffix") {
-      targetTitle = text.startsWith(" ") ? `${this.originalTitle}${text}` : `${this.originalTitle} ${text}`;
-    } else {
-      targetTitle = text;
+    for (const config of configs) {
+      if (config.color) {
+        appliedColor = config.color;
+      }
     }
 
     this.isUpdating = true;
     try {
+      this.currentAppliedTitle = targetTitle;
       document.title = targetTitle;
       let titleTag = document.querySelector("title");
       if (!titleTag) {
@@ -89,7 +120,6 @@ export class TabIndicatorManager {
         document.head?.appendChild(titleTag);
       }
       titleTag.textContent = targetTitle;
-      this.currentAppliedTitle = targetTitle;
     } finally {
       // Keep isUpdating true across microtask boundary so MutationObserver ignores our update
       setTimeout(() => {
@@ -97,15 +127,15 @@ export class TabIndicatorManager {
       }, 100);
     }
 
-    // 2. Color tab (Favicon + Theme-Color meta)
-    if (config.color) {
-      this.applyColor(config.color);
+    // 2. Color tab (Favicon + Theme-Color meta) using the configured color
+    if (appliedColor) {
+      this.applyColor(appliedColor);
     }
   }
 
   private reapply(): void {
-    if (this.activeConfig) {
-      this.apply(this.activeConfig);
+    if (this.activeConfigs.length > 0) {
+      this.apply(this.activeConfigs);
     }
   }
 
@@ -184,7 +214,8 @@ export class TabIndicatorManager {
   }
 
   public clear(): void {
-    this.activeConfig = null;
+    this.activeConfigs = [];
+    if (typeof document === "undefined") return;
 
     // Restore title
     if (this.currentAppliedTitle !== null && this.originalTitle) {
@@ -198,8 +229,8 @@ export class TabIndicatorManager {
       } finally {
         setTimeout(() => {
           this.isUpdating = false;
-        }, 50);
-        this.currentAppliedTitle = null;
+          this.currentAppliedTitle = null;
+        }, 100);
       }
     }
 
