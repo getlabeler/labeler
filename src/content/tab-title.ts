@@ -282,4 +282,15 @@ export class TabIndicatorManager {
   }
 }
 
-export const tabIndicatorManager = new TabIndicatorManager();
+let tabIndicatorManagerInstance: TabIndicatorManager | null = null;
+
+/**
+ * Returns the tab manager singleton, created on first use. Lazy creation keeps a repeated run of
+ * the content bundle from capturing an already-labeled title or adding another title observer.
+ */
+export function getTabIndicatorManager(): TabIndicatorManager {
+  if (!tabIndicatorManagerInstance) {
+    tabIndicatorManagerInstance = new TabIndicatorManager();
+  }
+  return tabIndicatorManagerInstance;
+}

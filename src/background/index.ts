@@ -195,10 +195,17 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
     // 2. Ensure content script is running in tabs that were opened before extension load
     if (typeof chrome !== "undefined" && chrome.scripting && tab.id) {
       try {
-        await chrome.scripting.executeScript({
+        // Skip when the manifest (or an earlier sync) already loaded content.js in this tab.
+        const [probe] = await chrome.scripting.executeScript({
           target: { tabId: tab.id },
-          files: ["content.js"],
+          func: () => (globalThis as { __labelerContentLoaded?: boolean }).__labelerContentLoaded === true,
         });
+        if (probe?.result !== true) {
+          await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            files: ["content.js"],
+          });
+        }
       } catch {
         // Tab may already have content script or restricted
       }
