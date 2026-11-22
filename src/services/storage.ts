@@ -168,9 +168,20 @@ function entriesToItems(entries: StoredEntry[]): unknown[] {
   return entries.map((e) => e.config ?? e.raw);
 }
 
-/** Runs one read-modify-write storage mutation. */
+/**
+ * Serializes all storage mutations in this JS context. Each mutation reads,
+ * modifies and writes the whole array, so overlapping calls would otherwise
+ * lose updates. A failed mutation does not block the queue.
+ */
+let mutationQueue: Promise<void> = Promise.resolve();
+
 function enqueueMutation<T>(task: () => Promise<T>): Promise<T> {
-  return task();
+  const result = mutationQueue.then(task);
+  mutationQueue = result.then(
+    () => undefined,
+    () => undefined
+  );
+  return result;
 }
 
 async function writeItems(items: unknown[]): Promise<void> {
