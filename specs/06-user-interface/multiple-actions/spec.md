@@ -1,0 +1,234 @@
+# Specification: 06.1 - Multiple Actions Configuration & Ordering
+
+## 1. Functional Requirements
+
+1. **Multi-Action Configuration Support (`0:m`)**:
+   - When creating a new configuration or editing an existing configuration in the side panel UI, users are not restricted to a single action. Each configuration supports zero, one, or multiple actions (`actions: Action[]`).
+   - Every active configuration that matches an evaluated webpage executes all of its configured actions concurrently.
+   - Configurations with 0 actions are explicitly permitted to support drafting, templating, and troubleshooting without visual output.
+
+2. **Sequential Application Order in JSON**:
+   - Actions must be executed and applied strictly in the sequential order in which they are configured in the JSON `actions` array (`actions[0]`, `actions[1]`, ..., `actions[n-1]`).
+   - **DOM Indicator Rendering & Stacking**:
+     - Visual DOM elements (banners, page borders, corner badges) mount inside the isolated Shadow DOM host (`#__labeler_indicator_host__`) in configured array order.
+     - Later actions in the array stack or render after earlier actions in DOM tree sequence, ensuring predictable visual precedence and styling layering.
+   - **Tab Title Mutations**:
+     - When multiple `tab_title` actions are present, they are applied sequentially to the document title in their configured array order (e.g. Action 1 adds a prefix `"[PROD] "`, Action 2 appends a suffix `" - US-EAST"`).
+
+3. **Action Management UI Workflows**:
+   - **Action List Presentation**:
+     - The configuration form (both Add and Edit views) displays an ordered list of all currently configured actions for that configuration.
+     - Each item in the action list displays:
+       - An index indicator representing its execution sequence (e.g. `#1`, `#2`, `#3`).
+       - An action type badge (e.g. `Page Border`, `Top Banner`, `Bottom Banner`, `Tab Title`, `Corner Badge`).
+       - A visual color chip / swatch reflecting the action's chosen color.
+       - A concise summary of parameters (e.g. `"4px solid, pulse: 3s"`, `"Top banner: 'PROD - SENSITIVE'"`, `"Prefix: '[PROD] '"`).
+   - **Adding New Actions**:
+     - The UI provides an explicit `+ Add Action` button (`btn-add-action`).
+     - Clicking `+ Add Action` presents an action type selector (`select-action-type`) allowing the user to select from available types (`page_border`, `banner`, `tab_title`, `corner_badge`).
+     - Upon selection, the corresponding parameter configuration controls are presented (color picker, size/thickness, text template, position, opacity, animation options).
+     - Confirming adds the new action to the end of the configuration's `actions` array.
+     - Users can configure multiple actions of different types, or multiple actions of the same type (e.g. both a top banner and a bottom banner).
+   - **Editing Existing Actions**:
+     - Each action card in the list provides an `Edit` control (`btn-edit-action-${index}`).
+     - Triggering edit opens or expands inline editing controls for that specific action.
+     - Modifying parameters immediately updates the visual preview and form state.
+     - Changes are committed to the configuration form upon saving the edit.
+   - **Reordering Actions**:
+     - The UI provides intuitive controls to reorder actions in the list:
+       - Dedicated `Move Up` (`btn-move-up-action-${index}`) and `Move Down` (`btn-move-down-action-${index}`) buttons.
+       - Optional drag-and-drop handles for quick reordering.
+     - Moving an action up or down swaps its position with the adjacent action in the `actions` array.
+     - Boundary conditions are strictly enforced:
+       - The first action (`index == 0`) has its `Move Up` control disabled.
+       - The last action (`index == actions.length - 1`) has its `Move Down` control disabled.
+     - Reordering actions immediately updates the JSON serialization order, directly controlling runtime evaluation order and visual stacking.
+   - **Deleting Actions**:
+     - Each action card provides a `Delete` button (`btn-delete-action-${index}`).
+     - Triggering delete removes that specific action from the array and re-indexes all subsequent actions.
+     - Deleting an action does not discard unsaved edits on other actions or fields.
+
+4. **Persistence & Lifecycle**:
+   - Saving the configuration persists the updated, ordered `actions` array to `chrome.storage.local`.
+   - Modifying actions broadcasts changes immediately via `chrome.storage.onChanged` to all open tabs, triggering real-time re-evaluation in active content scripts.
+   - Reloading or re-opening the extension faithfully reconstructs the exact action list and ordering.
+
+5. **UI Testability Identifiers (Stable Contract)**:
+   - Actions List Container: `data-testid="section-actions-list"`
+   - Add Action Button: `data-testid="btn-add-action"`
+   - Action Type Selector: `data-testid="select-action-type"`
+   - Action Card Item: `data-testid="action-item-${index}"`
+   - Action Index Badge: `data-testid="action-index-${index}"`
+   - Action Type Badge: `data-testid="action-type-badge-${index}"`
+   - Action Summary Text: `data-testid="action-summary-${index}"`
+   - Action Edit Button: `data-testid="btn-edit-action-${index}"`
+   - Action Delete Button: `data-testid="btn-delete-action-${index}"`
+   - Action Move Up Button: `data-testid="btn-move-up-action-${index}"`
+   - Action Move Down Button: `data-testid="btn-move-down-action-${index}"`
+   - Action Form Save Button: `data-testid="btn-save-action"`
+   - Action Form Cancel Button: `data-testid="btn-cancel-action"`
+
+---
+
+## 2. Configuration Schema (JSON)
+
+An example configuration exhibiting multiple ordered actions:
+
+```json
+{
+  "$schema": "https://labeler.dev/schemas/v1/config.schema.json",
+  "version": "1.0.0",
+  "configurations": [
+    {
+      "id": "config-prod-multi-action",
+      "name": "Production Database Admin",
+      "isActive": true,
+      "triggers": [
+        {
+          "type": "domain",
+          "pattern": "db-admin.prod.corp.net",
+          "matchType": "exact"
+        }
+      ],
+      "extractions": [],
+      "transformations": [],
+      "actions": [
+        {
+          "type": "page_border",
+          "color": "#D32F2F",
+          "width": "4px",
+          "style": "solid",
+          "pulse": true,
+          "pulseDuration": 3
+        },
+        {
+          "type": "banner",
+          "position": "top",
+          "color": "#D32F2F",
+          "textColor": "#FFFFFF",
+          "content": "CRITICAL: PRODUCTION DATABASE ACCESS"
+        },
+        {
+          "type": "tab_title",
+          "mode": "prefix",
+          "text": "[PROD] "
+        },
+        {
+          "type": "corner_badge",
+          "corner": "top-right",
+          "text": "LIVE DB",
+          "color": "#B71C1C"
+        }
+      ]
+    }
+  ]
+}
+```
+
+### JSON Compatibility Contract
+- `actions` is an ordered array of action definitions (`Action[]`).
+- The index in the `actions` array defines the execution and DOM rendering order:
+  - `actions[0]` executes first, followed by `actions[1]`, `actions[2]`, etc.
+- Legacy configurations with single action properties (e.g. `border`, `banners`, `cornerBadge`, `tabTitle`) or a single item in `actions` continue to parse and normalize into the canonical `actions` array without data loss.
+- An empty array (`"actions": []`) is valid and indicates zero actions.
+- Action properties must conform to their respective action type schemas (`page_border`, `banner`, `tab_title`, `corner_badge`).
+
+---
+
+## 3. Acceptance Criteria & Validation
+
+```gherkin
+@ui @actions @ordering
+Feature: Multiple Actions Configuration and Sequential Ordering
+  As an extension user
+  I want to add, edit, and reorder multiple actions on a configuration
+  So that all configured actions execute predictably in JSON order on matched web environments
+
+  Scenario: Add multiple actions when creating a new configuration
+    Given the user is on the "view-add-config" form
+    When the user enters name "Staging Environment" and domain "staging.app.net"
+    And clicks the "btn-add-action" button
+    And selects action type "page_border" with color "#FF0000" and width "4px"
+    And clicks "btn-save-action"
+    And clicks the "btn-add-action" button again
+    And selects action type "banner" with position "top" and content "STAGING"
+    And clicks "btn-save-action"
+    Then the action list "section-actions-list" must display 2 actions
+    And "action-item-0" must display type badge "page_border"
+    And "action-item-1" must display type badge "banner"
+    When the user clicks "btn-save-config"
+    Then the saved configuration must contain an "actions" array with 2 items in that order
+
+  Scenario: Edit an existing action in a configuration
+    Given an existing configuration "Prod Guard" with actions:
+      | Index | Type        | Color   | Content  |
+      | 0     | page_border | #FF0000 |          |
+      | 1     | banner      | #FF0000 | OLD TEXT |
+    When the user edits the configuration in the UI
+    And clicks "btn-edit-action-1"
+    And updates the banner content to "NEW PRODUCTION TEXT"
+    And clicks "btn-save-action"
+    And clicks "btn-save-config"
+    Then the stored configuration must retain 2 actions
+    And action 1 must have content "NEW PRODUCTION TEXT"
+    And action 0 must remain unchanged with type "page_border"
+
+  Scenario: Reorder actions shifts JSON array order
+    Given an existing configuration with actions in order:
+      | Index | Type        | Color   |
+      | 0     | page_border | #FF0000 |
+      | 1     | banner      | #0000FF |
+      | 2     | tab_title   | #00FF00 |
+    When the user edits the configuration in the UI
+    And clicks "btn-move-down-action-0"
+    Then "action-item-0" must now display type "banner"
+    And "action-item-1" must now display type "page_border"
+    And "action-item-2" must remain type "tab_title"
+    When the user clicks "btn-save-config"
+    Then the stored JSON "actions" array must have items in order:
+      | Index | Type        |
+      | 0     | banner      |
+      | 1     | page_border |
+      | 2     | tab_title   |
+
+  Scenario: Disabled reorder controls at list boundaries
+    Given a configuration with 2 actions in the action list
+    Then "btn-move-up-action-0" must be disabled
+    And "btn-move-down-action-0" must be enabled
+    And "btn-move-up-action-1" must be enabled
+    And "btn-move-down-action-1" must be disabled
+
+  Scenario: Delete a single action from multiple configured actions
+    Given a configuration with actions:
+      | Index | Type        |
+      | 0     | page_border |
+      | 1     | banner      |
+      | 2     | tab_title   |
+    When the user clicks "btn-delete-action-1"
+    Then the action list must display 2 actions
+    And "action-item-0" must be type "page_border"
+    And "action-item-1" must be type "tab_title"
+    When the user clicks "btn-save-config"
+    Then the stored configuration "actions" array must contain 2 items
+
+  Scenario: Multiple actions execute concurrently on matched page in configured order
+    Given a matched configuration with actions configured in order:
+      | Index | Type        | Config                                      |
+      | 0     | page_border | color: #D32F2F, width: 4px                  |
+      | 1     | banner      | position: top, content: "PRODUCTION LIVE"   |
+      | 2     | tab_title   | mode: prefix, text: "[PROD] "               |
+    When the page content script evaluates the configuration
+    Then all 3 actions must execute on the page
+    And the Shadow DOM host must contain the page border element with testid "indicator-border"
+    And the Shadow DOM host must contain the banner element with testid "indicator-banner-top"
+    And the browser tab title must begin with "[PROD] "
+
+  Scenario: Sequential application of multiple tab title actions
+    Given a matched configuration with tab title actions in order:
+      | Index | Type      | Mode   | Text       |
+      | 0     | tab_title | prefix | [PROD]     |
+      | 1     | tab_title | suffix |  - CLUSTER |
+    And the original document title is "Dashboard"
+    When the actions are applied in order
+    Then the final document title must be "[PROD] Dashboard - CLUSTER"
+```

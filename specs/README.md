@@ -88,5 +88,7 @@ specs/
 │       └── github-sync/                         # GitHub API, Personal Access Tokens, & PRs
 │           └── spec.md
 └── 06-user-interface/                           # Side Panel UI & Management
-    └── spec.md                                  # Chrome Side Panel, Management Tab, & MVD Flow
+    ├── spec.md                                  # Chrome Side Panel, Management Tab, & MVD Flow
+    └── multiple-actions/                        # Multiple Actions Configuration & Ordering
+        └── spec.md
 ```
