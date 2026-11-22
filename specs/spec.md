@@ -13,7 +13,7 @@
    - `transformations`: **`0:m`** (optional).
    - `actions`: **`0:m`** (optional). While an active configuration normally has actions, allowing 0 actions enables authoring rules in drafts, performing maintenance, or disabling actions without deleting the configuration.
 4. **Backwards Compatibility**: All configurations must be backwards compatible across future versions. New schema additions must be optional with safe defaults.
-5. **Evaluation Precedence (First-Match-Wins)**: When multiple configurations have triggers that match the active webpage, the first matching configuration in the `configurations` array wins and executes. All subsequent matching configurations are skipped. Users control rule priority directly by ordering configurations in the JSON array or UI list.
+5. **Evaluation Precedence (First-Match-Wins)**: When multiple configurations have triggers that match the active webpage, the first matching configuration in the `configurations` array wins and executes. All subsequent matching configurations are skipped. Users control rule priority directly by ordering configurations in the JSON array or by reordering them in the Management View (`06-user-interface/configuration-management/reordering/spec.md`). The side panel shows the result for the current tab: the applied configuration (the first match) and every shadowed configuration (a later match that does not run), see `06-user-interface/current-tab-view/spec.md`.
 
 ---
 

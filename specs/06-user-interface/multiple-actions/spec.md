@@ -35,14 +35,10 @@
      - Modifying parameters immediately updates the visual preview and form state.
      - Changes are committed to the configuration form upon saving the edit.
    - **Reordering Actions**:
-     - The UI provides intuitive controls to reorder actions in the list:
-       - Dedicated `Move Up` (`btn-move-up-action-${index}`) and `Move Down` (`btn-move-down-action-${index}`) buttons.
-       - Optional drag-and-drop handles for quick reordering.
-     - Moving an action up or down swaps its position with the adjacent action in the `actions` array.
-     - Boundary conditions are strictly enforced:
-       - The first action (`index == 0`) has its `Move Up` control disabled.
-       - The last action (`index == actions.length - 1`) has its `Move Down` control disabled.
-     - Reordering actions immediately updates the JSON serialization order, directly controlling runtime evaluation order and visual stacking.
+     - The actions list is a **Reorderable List** (`specs/06-user-interface/design-system/reorderable-list/spec.md`). Entity: `action`. Key: array index. Row label: `"Action #N <type badge>"`.
+     - All interaction (grip drag, lift to move with ↑/↓, Home/End, drop, cancel), boundaries and announcements follow that spec. A row at rest shows only the grip; the up/down chevrons exist only while the row is lifted.
+     - A drop moves the action to its new position in the form's `actions` array and re-indexes the list. It does not write to storage; the order is saved with `Save Configuration`.
+     - Reordering immediately updates the form's JSON order, which controls runtime evaluation order and visual stacking once saved.
    - **Deleting Actions**:
      - Each action card provides a `Delete` button (`btn-delete-action-${index}`).
      - Triggering delete removes that specific action from the array and re-indexes all subsequent actions.
@@ -63,8 +59,10 @@
    - Action Summary Text: `data-testid="action-summary-${index}"`
    - Action Edit Button: `data-testid="btn-edit-action-${index}"`
    - Action Delete Button: `data-testid="btn-delete-action-${index}"`
-   - Action Move Up Button: `data-testid="btn-move-up-action-${index}"`
-   - Action Move Down Button: `data-testid="btn-move-down-action-${index}"`
+   - Action Drag Handle (grip): `data-testid="action-drag-handle-${index}"`
+   - Action Move Up Chevron (only while lifted): `data-testid="btn-move-up-action-${index}"`
+   - Action Move Down Chevron (only while lifted): `data-testid="btn-move-down-action-${index}"`
+   - Action Reorder Live Region: `data-testid="action-reorder-status"`
    - Action Form Save Button: `data-testid="btn-save-action"`
    - Action Form Cancel Button: `data-testid="btn-cancel-action"`
 
@@ -180,7 +178,9 @@ Feature: Multiple Actions Configuration and Sequential Ordering
       | 1     | banner      | #0000FF |
       | 2     | tab_title   | #00FF00 |
     When the user edits the configuration in the UI
+    And clicks "action-drag-handle-0" to lift the first action
     And clicks "btn-move-down-action-0"
+    And presses Enter to drop it
     Then "action-item-0" must now display type "banner"
     And "action-item-1" must now display type "page_border"
     And "action-item-2" must remain type "tab_title"
@@ -191,12 +191,23 @@ Feature: Multiple Actions Configuration and Sequential Ordering
       | 1     | page_border |
       | 2     | tab_title   |
 
-  Scenario: Disabled reorder controls at list boundaries
+  Scenario: Reorder controls follow the Reorderable List pattern
     Given a configuration with 2 actions in the action list
+    Then "action-drag-handle-0" and "action-drag-handle-1" must be visible
+    And no "btn-move-up-action-0" element must exist
+    When the user lifts action 0 with "action-drag-handle-0"
     Then "btn-move-up-action-0" must be disabled
     And "btn-move-down-action-0" must be enabled
-    And "btn-move-up-action-1" must be enabled
+    When the user presses Escape and lifts action 1 with "action-drag-handle-1"
+    Then "btn-move-up-action-1" must be enabled
     And "btn-move-down-action-1" must be disabled
+
+  Scenario: Reordering actions does not save until the configuration is saved
+    Given an existing configuration with 2 actions
+    When the user lifts action 0, presses ArrowDown and presses Enter
+    Then storage must still hold the original action order
+    When the user clicks "btn-save-config"
+    Then storage must hold the new action order
 
   Scenario: Delete a single action from multiple configured actions
     Given a configuration with actions:

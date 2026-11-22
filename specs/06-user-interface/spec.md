@@ -6,22 +6,17 @@
    - The primary extension user interface renders within Chrome's native **Side Panel** (`chrome.sidePanel` API with `openPanelOnActionClick: true`), docking persistently beside the active tab.
    - The side panel automatically tracks the active browser tab and adapts reactively to viewport width adjustments.
 
-2. **Primary Navigation**:
-   - The side panel header provides top-level primary navigation buttons:
-     - `⚙ Manage`: Displays the Configuration Management list view.
+2. **Views and Primary Navigation**:
+   - The side panel always opens on the **Current Tab View** (`specs/06-user-interface/current-tab-view/spec.md`). It does not remember the last view.
+   - The side panel header provides top-level navigation:
+     - `🏷️ Labeler` brand title button: Displays the Current Tab View.
+     - `⚙ Manage`: Displays the Configuration Management View.
      - `+ Add`: Displays the Add Configuration workflow view.
    - Header controls sit flush above content without unnecessary dividing lines or duplicate tab bars.
 
 3. **Configuration Management View (`Manage`)**:
-   - **List Display**: Displays all saved configurations in defined array order.
-   - **Configuration Item Card**:
-     - User-provided configuration `name`.
-     - Exact target `domain` or pattern.
-     - Visual badge indicating configured actions (e.g. `Red Outline`).
-     - Pipeline summary pills indicating stage counts (e.g., `0 Extractions`, `0 Transformations`, `1 Action`).
-   - **Delete Action**: Each configuration card includes a `Delete` button that removes the configuration from persistent storage immediately and updates the view in real time.
-   - **Empty State**: When no configurations are stored, displays a descriptive empty state message with a call-to-action button to create a new configuration.
-   - **Search Filtering**: Real-time search input filtering configurations by name or target domain.
+   - Specified in `specs/06-user-interface/configuration-management/spec.md` (list, edit, delete, enable toggle, search, status pills) and `specs/06-user-interface/configuration-management/reordering/spec.md` (evaluation order).
+   - Every list whose order matters uses the Reorderable List pattern (`specs/06-user-interface/design-system/reorderable-list/spec.md`).
 
 4. **Add Configuration Workflow (`Add`)**:
    - **Minimum Viable Delivery (MVD) Flow**: Provides an intuitive form to create a baseline domain indicator:
@@ -31,13 +26,15 @@
      - **Stage 3: Transformations Summary**: Displays static summary confirming 0 transformations configured.
      - **Stage 4: Action Summary**: Displays static summary and visual preview confirming 1 unconditional Red Page Outline action (`type: "page_border"`, `color: "red"` / `#FF0000`, `width: "4px"`).
    - **Form Actions**:
-     - `Save Configuration`: Validates input, builds the canonical configuration object, persists it to storage, and navigates back to the Management view.
-     - `Cancel`: Discards form input and returns to the Management view without saving.
+     - `Save Configuration`: Validates input, builds the canonical configuration object, persists it to storage, and returns to the view that opened the form (Current Tab View or Management View).
+     - `Cancel`: Discards form input and returns to the view that opened the form without saving.
 
 5. **UI Testability Contract (Stable Identifiers)**:
    - All interactive controls, inputs, cards, and feedback elements must declare stable `data-testid` attributes to support automated browser regression testing (e.g. Playwright):
-     - Navigation: `btn-header-manage`, `btn-header-add`
-     - Management View: `view-manage`, `config-list`, `config-item-${id}`, `config-name-${id}`, `config-domain-${id}`, `config-action-${id}`, `btn-delete-${id}`, `empty-state`, `btn-empty-add`
+     - Navigation: `sidepanel-header`, `btn-header-home`, `btn-header-manage`, `btn-header-add`
+     - Current Tab View: see `current-tab-view/spec.md`
+     - Management View: see `configuration-management/spec.md` and `configuration-management/reordering/spec.md`
+     - Reorder controls: see `design-system/reorderable-list/spec.md`
      - Add View: `view-add-config`, `input-config-name`, `input-config-domain`, `error-config-name`, `error-config-domain`, `section-extractions-summary`, `section-transformations-summary`, `section-action-summary`, `preview-border`, `btn-save-config`, `btn-cancel`
 
 ---
@@ -86,8 +83,12 @@ Feature: Configuration Management & Add Workflow in Side Panel
   I want a side panel interface to manage and create configurations
   So that I can quickly label web environments and verify active rules
 
+  Scenario: Side panel opens on the Current Tab View
+    When the user opens the extension side panel
+    Then "view-current-tab" must be displayed
+
   Scenario: Create a new exact domain configuration with red outline action
-    Given the extension side panel is open
+    Given the extension side panel is open on the Management view
     When the user clicks "+ Add" in the header
     Then the "view-add-config" form must be displayed
     And the Extractions summary must indicate 0 configured
@@ -106,16 +107,6 @@ Feature: Configuration Management & Add Workflow in Side Panel
     When the user clicks "Save Configuration" with an empty name
     Then an error message "Configuration name is required" must be displayed
     And the configuration must not be saved
-
-  Scenario: Delete an existing configuration
-    Given a configuration with ID "test-config-1" exists in the management list
-    When the user clicks the "Delete" button for "test-config-1"
-    Then the configuration must be removed from persistent storage
-    And the configuration card must disappear from the management list immediately
-
-  Scenario: Display empty state when no configurations exist
-    Given there are no configurations stored
-    When the user opens the Management view
-    Then the empty state container must be visible
-    And an "+ Add Configuration" button must be available
 ```
+
+Delete and empty-state scenarios for the Management View are in `configuration-management/spec.md`.
