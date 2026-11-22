@@ -50,6 +50,7 @@
 }
 
 /* --- Corner Badge --- */
+/* Non-interactive: clicks pass through to the page control under the badge. */
 .labeler-corner-badge {
   position: fixed;
   top: 12px;
@@ -59,8 +60,36 @@
   font-weight: 700;
   letter-spacing: 0.5px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  pointer-events: auto;
+  pointer-events: none;
   user-select: none;
+}
+
+.labeler-corner-badge[data-corner="top-left"] {
+  top: 12px;
+  right: auto;
+  bottom: auto;
+  left: 12px;
+}
+
+.labeler-corner-badge[data-corner="top-right"] {
+  top: 12px;
+  right: 12px;
+  bottom: auto;
+  left: auto;
+}
+
+.labeler-corner-badge[data-corner="bottom-left"] {
+  top: auto;
+  right: auto;
+  bottom: 12px;
+  left: 12px;
+}
+
+.labeler-corner-badge[data-corner="bottom-right"] {
+  top: auto;
+  right: 12px;
+  bottom: 12px;
+  left: auto;
 }
 
 /* --- Full Page Border --- */
