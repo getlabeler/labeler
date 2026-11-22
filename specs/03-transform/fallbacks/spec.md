@@ -1,11 +1,24 @@
-# Specification: 03.3 - Fallbacks & Default Values
+# Specification: 03.5 - Optional Semantics, Error Handling & Fallbacks
 
 ## 1. Functional Requirements
-1. **Fallback Resolution Hierarchy**: When an extracted variable evaluates to `null`, `undefined`, or `""`, the system resolves the value using this deterministic priority:
-   - Operation default (e.g. lookup table `default`).
-   - Extractor `defaultValue`.
-   - Empty string `""` as absolute fallback.
-2. **Template Safety**: An unresolved variable must never produce raw keywords like `"undefined"` or `"null"` in UI banners or tab titles.
+
+1. **Internal Optional Storage Standard**:
+   - Variables within the execution environment are typed as `string | undefined`.
+   - Distinct differentiation between:
+     - **Set / Defined string** (e.g. `"prod"`).
+     - **Set / Empty string** (e.g. `""`). An empty string is a valid user output.
+     - **Unset / Cleared optional** (`undefined`). Indicates an extraction was not found or a transformation failed.
+2. **Failure Propagation Across Chained Steps**:
+   - If a step operates on a variable whose value is `undefined`, the step skips computation and its target variable remains `undefined`.
+   - If a step fails during computation (regex compilation error, decoding error), its target variable optional is cleared (`undefined`).
+3. **Stage 4 Action Resolution**:
+   - In template interpolations (e.g. `{{$VAR}}`), a cleared optional (`undefined`) resolves to an empty string `""` without producing `"undefined"` or `"null"` literals on screen.
+   - In action predicates (e.g. `($VAR == "prod")`), an `undefined` variable evaluates to `false` in string comparisons.
+4. **Editor Debug Feedback**:
+   - The UI Configuration Editor must display live previews of each step with explicit state badges:
+     - `✓ Defined`: Displays string value with quotes.
+     - `✓ Empty String`: Displays `[Empty String]` pill.
+     - `⚠️ Cleared (undefined)`: Displays reason (e.g. "Decoding failed" or "Input variable undefined").
 
 ---
 
@@ -13,55 +26,44 @@
 
 ```json
 {
-  "extractions": [
-    {
-      "targetVariable": "$TENANT",
-      "source": "query",
-      "key": "tenantId",
-      "defaultValue": "General"
-    }
-  ],
-  "transformations": [
-    {
-      "sourceVariable": "$TENANT",
-      "operations": [
-        {
-          "type": "lookup",
-          "map": {
-            "acme": "Acme Corp"
-          },
-          "default": "Standard Tenant"
-        }
-      ]
-    }
-  ]
+  "sourceVariable": "$ENV",
+  "targetVariable": "$ENV_SAFE",
+  "operation": "to-upper"
 }
 ```
-
-### JSON Compatibility Contract
-- The `default` property in operations and `defaultValue` in extractions are optional strings ensuring safe rendering.
-- Legacy `"mappers"` array key is accepted as an alias for `"transformations"`.
-- Legacy `"extractors"` array key is accepted as an alias for `"extractions"`.
 
 ---
 
 ## 3. Acceptance Criteria & Validation
 
 ```gherkin
-@transform @fallbacks
-Feature: Transformation Fallback Handling
+@transform @fallbacks @optionals
+Feature: Optional Variable Semantics and Error Resilience
   As a rule creator
-  I want predictable fallback values for missing variables
-  So that UI banners always render clean text without undefined artifacts
+  I want clean differentiation between empty strings and missing data
+  So that failed operations gracefully degrade without leaking undefined strings
 
-  Scenario: Use operation default when lookup key is missing
-    Given variable "$TENANT" equals "unknown-corp"
-    And a lookup transform with map {"acme": "Acme Corp"} and default "Standard Tenant"
-    When the transform is applied
-    Then the resolved value should be "Standard Tenant"
+  Scenario: Chained transformation skips execution when input is undefined
+    Given a variable "$DATA" that is undefined
+    And a transformation step:
+      | sourceVariable | operation | targetVariable |
+      | $DATA          | to-upper  | $RESULT        |
+    When the transformation step executes
+    Then variable "$RESULT" should not be defined
 
-  Scenario: Use extractor defaultValue when query parameter is omitted
-    Given an extractor for query parameter "tenantId" with defaultValue "General"
-    When the active URL contains no "tenantId" parameter
-    Then the extracted variable should be assigned "General"
+  Scenario: Empty string is preserved through transformations
+    Given a variable "$DATA" with value ""
+    And a transformation step:
+      | sourceVariable | operation | targetVariable |
+      | $DATA          | to-upper  | $RESULT        |
+    When the transformation step executes
+    Then variable "$RESULT" should equal ""
+    And variable "$RESULT" should be defined
+
+  Scenario: Stage 4 template handles cleared optional without rendering keyword
+    Given a variable "$MISSING" that is undefined
+    And a top banner action with text "Cluster: [{{$MISSING}}]"
+    When the banner action resolves
+    Then the rendered banner text should equal "Cluster: []"
+    And the rendered text must not contain "undefined" or "null"
 ```
