@@ -45,7 +45,8 @@ export function matchDomainTrigger(
     return (
       currentHost === target ||
       currentHost === `www.${target}` ||
-      target === `www.${currentHost}`
+      target === `www.${currentHost}` ||
+      currentHost.endsWith("." + target)
     );
   }
   if (matchType === "subdomain") {

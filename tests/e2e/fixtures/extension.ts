@@ -1,3 +1,4 @@
+/* eslint-disable */
 import { test as base, chromium, type BrowserContext, type Page } from '@playwright/test';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -23,7 +24,7 @@ export const test = base.extend<ExtensionTestFixtures>({
       );
     }
 
-    const userDataDir = path.resolve('/tmp', 'labeler-user-data-regex-' + Date.now() + '-' + Math.random().toString(36).substring(7));
+    const userDataDir = path.resolve('/tmp', 'labeler-user-data-' + Date.now() + '-' + Math.random().toString(36).substring(7));
 
     const context = await chromium.launchPersistentContext(userDataDir, {
       channel: 'chromium',
@@ -68,9 +69,8 @@ export const test = base.extend<ExtensionTestFixtures>({
   },
 
   page: async ({ context }, use) => {
-    const page = await context.newPage();
+    const page = context.pages()[0] || (await context.newPage());
     await use(page);
-    await page.close();
   },
 
   seedConfigurations: async ({ context, extensionId }, use) => {

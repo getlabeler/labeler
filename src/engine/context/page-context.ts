@@ -15,27 +15,39 @@ export interface PageEvaluationContext {
  */
 export function getCurrentPageContext(): PageEvaluationContext {
   const cookies: Record<string, string> = {};
-  if (typeof document !== "undefined" && document.cookie) {
-    document.cookie.split(";").forEach((pair) => {
-      const [key, ...rest] = pair.trim().split("=");
-      if (key) cookies[key] = rest.join("=");
-    });
+  try {
+    if (typeof document !== "undefined" && document.cookie) {
+      document.cookie.split(";").forEach((pair) => {
+        const [key, ...rest] = pair.trim().split("=");
+        if (key) cookies[key] = rest.join("=");
+      });
+    }
+  } catch {
+    // Ignore restricted cookie access
   }
 
   const local: Record<string, string> = {};
-  if (typeof window !== "undefined" && window.localStorage) {
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const k = window.localStorage.key(i);
-      if (k) local[k] = window.localStorage.getItem(k) ?? "";
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (k) local[k] = window.localStorage.getItem(k) ?? "";
+      }
     }
+  } catch {
+    // Ignore restricted localStorage access
   }
 
   const session: Record<string, string> = {};
-  if (typeof window !== "undefined" && window.sessionStorage) {
-    for (let i = 0; i < window.sessionStorage.length; i++) {
-      const k = window.sessionStorage.key(i);
-      if (k) session[k] = window.sessionStorage.getItem(k) ?? "";
+  try {
+    if (typeof window !== "undefined" && window.sessionStorage) {
+      for (let i = 0; i < window.sessionStorage.length; i++) {
+        const k = window.sessionStorage.key(i);
+        if (k) session[k] = window.sessionStorage.getItem(k) ?? "";
+      }
     }
+  } catch {
+    // Ignore restricted sessionStorage access
   }
 
   return {

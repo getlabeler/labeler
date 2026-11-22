@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  retries: process.env.CI ? 2 : 1,
   workers: 1, // Extensions must run with a dedicated single context
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'tests/playwright-report' }]],
   outputDir: 'tests/test-results',

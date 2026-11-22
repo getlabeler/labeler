@@ -81,9 +81,13 @@ export class IndicatorRenderer {
       el.textContent = text || labelName;
       el.style.backgroundColor = banner.color;
       el.style.opacity = String(banner.opacity);
-      el.style.color = "#ffffff";
+      el.style.color = banner.textColor || "#ffffff";
       if (banner.textSize) el.style.fontSize = banner.textSize;
       if (banner.textFont) el.style.fontFamily = banner.textFont;
+      if (banner.height) {
+        el.style.height = banner.height.endsWith("px") ? banner.height : `${banner.height}px`;
+        el.style.boxSizing = "border-box";
+      }
 
       switch (banner.type) {
         case "top_banner":
