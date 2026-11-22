@@ -144,8 +144,17 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await popupPage.click('[data-testid^="config-card-"]');
     await expect(popupPage.locator('[data-testid="view-add-config"]')).toBeVisible();
 
-    // Move down action 0
-    await popupPage.click('[data-testid="btn-move-down-action-0"]');
+    // Reorder action 0 to action 1 via drag and drop
+    await popupPage.evaluate(() => {
+      const src = document.querySelector('[data-testid="action-item-0"]');
+      const tgt = document.querySelector('[data-testid="action-item-1"]');
+      if (!src || !tgt) throw new Error('Elements not found');
+      const dt = new DataTransfer();
+      src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      tgt.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      tgt.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      src.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    });
 
     // Verify items in UI
     await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('banner');
@@ -234,7 +243,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     expect(stored[0].actions[2].type).toBe('tab_title');
   });
 
-  test('Scenario 4: Disabled reorder controls at list boundaries', async ({
+  test('Scenario 4: Drag handle is present and up/down arrows are removed', async ({
     context,
     extensionId,
     seedConfigurations,
@@ -259,11 +268,15 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await popupPage.click('[data-testid^="config-card-"]');
     await expect(popupPage.locator('[data-testid="view-add-config"]')).toBeVisible();
 
-    // Assert boundaries
-    await expect(popupPage.locator('[data-testid="btn-move-up-action-0"]')).toBeDisabled();
-    await expect(popupPage.locator('[data-testid="btn-move-down-action-0"]')).toBeEnabled();
-    await expect(popupPage.locator('[data-testid="btn-move-up-action-1"]')).toBeEnabled();
-    await expect(popupPage.locator('[data-testid="btn-move-down-action-1"]')).toBeDisabled();
+    // Verify drag handles exist on each action item
+    await expect(popupPage.locator('[data-testid="action-drag-handle-0"]')).toBeVisible();
+    await expect(popupPage.locator('[data-testid="action-drag-handle-1"]')).toBeVisible();
+
+    // Verify up/down buttons are removed
+    await expect(popupPage.locator('[data-testid="btn-move-up-action-0"]')).toHaveCount(0);
+    await expect(popupPage.locator('[data-testid="btn-move-down-action-0"]')).toHaveCount(0);
+    await expect(popupPage.locator('[data-testid="btn-move-up-action-1"]')).toHaveCount(0);
+    await expect(popupPage.locator('[data-testid="btn-move-down-action-1"]')).toHaveCount(0);
   });
 
   test('Scenario 5: Delete a single action from multiple configured actions', async ({

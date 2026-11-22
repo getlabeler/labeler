@@ -423,17 +423,16 @@ describe('Molecules', () => {
       expect(html).toContain('page_border');
       expect(html).toContain('data-testid="action-summary-0"');
       expect(html).toContain('4px solid, pulse: 3s');
-      expect(html).toContain('data-testid="btn-move-up-action-0"');
-      expect(html).toContain('disabled=""');
-      expect(html).toContain('data-testid="btn-move-down-action-0"');
-      expect(html).not.toContain('id="disabled-down"');
+      expect(html).toContain('data-testid="action-drag-handle-0"');
+      expect(html).not.toContain('data-testid="btn-move-up-action-0"');
+      expect(html).not.toContain('data-testid="btn-move-down-action-0"');
       expect(html).toContain('icon-gear-wrench');
       expect(html).toContain('icon-trash');
       expect(html).toContain('data-testid="btn-edit-action-0"');
       expect(html).toContain('data-testid="btn-delete-action-0"');
     });
 
-    it('enforces boundary disabled states correctly on last item', () => {
+    it('renders drag handle and does not render arrow buttons', () => {
       const html = renderToStaticMarkup(
         <ActionListItem
           action={{
@@ -446,8 +445,6 @@ describe('Molecules', () => {
           isLast={true}
           onEdit={() => {}}
           onDelete={() => {}}
-          onMoveUp={() => {}}
-          onMoveDown={() => {}}
         />
       );
       expect(html).toContain('data-testid="action-item-1"');
@@ -456,23 +453,18 @@ describe('Molecules', () => {
       expect(html).toContain('data-testid="action-type-badge-1"');
       expect(html).toContain('banner');
       expect(html).toContain("Top banner: &#x27;CRITICAL&#x27;");
-      expect(html).toContain('data-testid="btn-move-down-action-1"');
-      expect(html).toContain('disabled=""');
+      expect(html).toContain('data-testid="action-drag-handle-1"');
+      expect(html).not.toContain('data-testid="btn-move-down-action-1"');
+      expect(html).not.toContain('data-testid="btn-move-up-action-1"');
     });
 
-    it('triggers move up, move down, edit, and delete handlers', () => {
-      const onMoveUp = mock();
-      const onMoveDown = mock();
+    it('triggers edit and delete handlers', () => {
       const onEdit = mock();
       const onDelete = mock();
 
       const rendered = ActionListItem({
         action: { type: 'tab_title', text: '[PROD] ', mode: 'prefix' },
         index: 1,
-        isFirst: false,
-        isLast: false,
-        onMoveUp,
-        onMoveDown,
         onEdit,
         onDelete,
       }) as React.ReactElement<any>;
@@ -481,16 +473,8 @@ describe('Molecules', () => {
       const controls = children.find((c) => c?.props?.className?.includes('action-item-controls'));
       const buttons = React.Children.toArray(controls.props.children) as any[];
 
-      const upBtn = buttons.find((b) => b?.props?.['data-testid'] === 'btn-move-up-action-1');
-      const downBtn = buttons.find((b) => b?.props?.['data-testid'] === 'btn-move-down-action-1');
       const editBtn = buttons.find((b) => b?.props?.['data-testid'] === 'btn-edit-action-1');
       const deleteBtn = buttons.find((b) => b?.props?.['data-testid'] === 'btn-delete-action-1');
-
-      upBtn.props.onClick();
-      expect(onMoveUp).toHaveBeenCalledWith(1);
-
-      downBtn.props.onClick();
-      expect(onMoveDown).toHaveBeenCalledWith(1);
 
       editBtn.props.onClick();
       expect(onEdit).toHaveBeenCalledWith(1);

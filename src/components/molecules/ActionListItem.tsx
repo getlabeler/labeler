@@ -6,16 +6,16 @@ import { GearWrenchIcon, TrashIcon } from '../atoms/Icons';
 export interface ActionListItemProps {
   action: Action;
   index: number;
-  isFirst: boolean;
-  isLast: boolean;
+  isFirst?: boolean;
+  isLast?: boolean;
   isExpanded?: boolean;
   isDragging?: boolean;
   isDragOver?: boolean;
   children?: React.ReactNode;
   onEdit: (index: number) => void;
   onDelete: (index: number) => void;
-  onMoveUp: (index: number) => void;
-  onMoveDown: (index: number) => void;
+  onMoveUp?: (index: number) => void;
+  onMoveDown?: (index: number) => void;
   onDragStart?: (e: React.DragEvent<HTMLDivElement>, index: number) => void;
   onDragOver?: (e: React.DragEvent<HTMLDivElement>, index: number) => void;
   onDragLeave?: (e: React.DragEvent<HTMLDivElement>, index: number) => void;
@@ -73,16 +73,12 @@ export function getActionSummary(action: Action): string {
 export const ActionListItem: React.FC<ActionListItemProps> = ({
   action,
   index,
-  isFirst,
-  isLast,
   isExpanded = false,
   isDragging = false,
   isDragOver = false,
   children,
   onEdit,
   onDelete,
-  onMoveUp,
-  onMoveDown,
   onDragStart,
   onDragOver,
   onDragLeave,
@@ -165,28 +161,6 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
       </div>
 
       <div className="action-item-controls">
-        <button
-          type="button"
-          className="btn-action-tool btn-action-move"
-          data-testid={`btn-move-up-action-${index}`}
-          disabled={isFirst}
-          onClick={() => onMoveUp(index)}
-          title="Move Up"
-          aria-label="Move Up"
-        >
-          ▲
-        </button>
-        <button
-          type="button"
-          className="btn-action-tool btn-action-move"
-          data-testid={`btn-move-down-action-${index}`}
-          disabled={isLast}
-          onClick={() => onMoveDown(index)}
-          title="Move Down"
-          aria-label="Move Down"
-        >
-          ▼
-        </button>
         <button
           type="button"
           className="btn-action-tool btn-action-edit"
