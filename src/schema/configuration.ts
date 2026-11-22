@@ -69,6 +69,7 @@ export const domainExtractionSchema = z
     variable: z.string().optional(),
     paramKey: z.string().optional(),
     key: z.string().optional(),
+    subdomainLevel: z.string().optional(),
   })
   .refine(
     (data) => {
@@ -97,6 +98,7 @@ export const genericExtractionSchema = z.object({
   jsonPath: z.string().optional(),
   defaultValue: z.string().optional(),
   id: z.string().optional(),
+  subdomainLevel: z.string().optional(),
 });
 
 export const extractionSchema = z.union([domainExtractionSchema, genericExtractionSchema]);
