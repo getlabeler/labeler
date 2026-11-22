@@ -1,3 +1,10 @@
+import { getConfigurations } from "../services/storage";
+import {
+  findWinningConfiguration,
+  resolveTabActions,
+  urlContextFromUrl,
+} from "../engine/pipeline/pipeline-evaluator";
+
 /**
  * Background Service Worker for Labeler
  * Configures the Chrome Extension side panel behavior, native Chrome Tab Groups,
@@ -52,58 +59,74 @@ export function mapToChromeTabGroupColor(colorStr: string): ChromeTabGroupColor 
   return "cyan";
 }
 
-interface RawConfig {
-  id?: string;
-  name?: string;
-  isActive?: boolean;
-  enabled?: boolean;
-  triggers?: Array<{ type?: string; pattern?: string; match?: string; matchType?: string }>;
-  actions?: Array<{
-    type?: string;
-    text?: string;
-    content?: string;
-    color?: string;
-    mode?: string;
-    groupTab?: boolean;
-  }>;
+/**
+ * Tracks the native tab groups that Labeler created with `chrome.tabs.group`.
+ * Labeler only restyles or ungroups these groups and never touches groups the user made.
+ * The IDs persist in `chrome.storage.session` because the MV3 service worker can be
+ * suspended at any time and lose its in-memory state. Tab group IDs are valid only for
+ * the browser session, which matches the lifetime of session storage.
+ */
+const OWNED_GROUPS_KEY = "labeler_owned_tab_groups";
+const memoryOwnedGroups = new Set<number>();
+let ownedGroupsWrite: Promise<void> = Promise.resolve();
+
+function sessionStore(): chrome.storage.StorageArea | undefined {
+  return typeof chrome !== "undefined" ? chrome.storage?.session : undefined;
 }
 
-async function getStoredConfigs(): Promise<RawConfig[]> {
-  if (typeof chrome === "undefined" || !chrome.storage?.local) return [];
+async function readOwnedGroups(): Promise<Set<number>> {
+  const store = sessionStore();
+  if (!store) return new Set(memoryOwnedGroups);
   try {
-    const data = (await chrome.storage.local.get(["configurations", "labeler_rules"])) as Record<
-      string,
-      unknown
-    >;
-    const raw = data.configurations || data.labeler_rules;
-    if (Array.isArray(raw)) return raw as RawConfig[];
-    if (raw && typeof raw === "object") {
-      const obj = raw as Record<string, unknown>;
-      const list = obj.configurations || obj.labels;
-      if (Array.isArray(list)) return list as RawConfig[];
+    const data = (await store.get(OWNED_GROUPS_KEY)) as Record<string, unknown>;
+    const list = data[OWNED_GROUPS_KEY];
+    return new Set(Array.isArray(list) ? list.filter((id): id is number => typeof id === "number") : []);
+  } catch {
+    return new Set(memoryOwnedGroups);
+  }
+}
+
+/** Serializes read-modify-write updates so concurrent syncs do not lose group IDs. */
+function updateOwnedGroups(mutate: (ids: Set<number>) => void): Promise<void> {
+  ownedGroupsWrite = ownedGroupsWrite.then(async () => {
+    const ids = await readOwnedGroups();
+    mutate(ids);
+    memoryOwnedGroups.clear();
+    ids.forEach((id) => memoryOwnedGroups.add(id));
+    const store = sessionStore();
+    if (!store) return;
+    try {
+      await store.set({ [OWNED_GROUPS_KEY]: [...ids] });
+    } catch (err) {
+      console.warn("[Labeler] Persist owned tab groups:", err);
+    }
+  });
+  return ownedGroupsWrite;
+}
+
+async function isOwnedGroup(groupId: number): Promise<boolean> {
+  await ownedGroupsWrite;
+  return (await readOwnedGroups()).has(groupId);
+}
+
+function isInGroup(groupId: number | undefined): groupId is number {
+  return (
+    typeof groupId === "number" &&
+    groupId !== -1 &&
+    groupId !== (chrome.tabGroups?.TAB_GROUP_ID_NONE ?? -1)
+  );
+}
+
+/** Removes the tab from its group, but only when Labeler created that group. */
+async function ungroupIfOwned(tab: chrome.tabs.Tab): Promise<void> {
+  if (typeof chrome === "undefined" || !chrome.tabs || !tab.id) return;
+  try {
+    if (isInGroup(tab.groupId) && (await isOwnedGroup(tab.groupId))) {
+      await chrome.tabs.ungroup(tab.id);
     }
   } catch {
-    // Ignore
+    // Ignore ungroup failure
   }
-  return [];
-}
-
-function matchHost(pattern: string, host: string): boolean {
-  let target = (pattern || "").toLowerCase().trim();
-  target = target.replace(/^https?:\/\//i, "").replace(/\/.*$/, "").replace(/:\d+$/, "");
-  const current = (host || "").toLowerCase().trim().replace(/:\d+$/, "");
-
-  if (target === "*" || target === "") return true;
-  if (target.includes("*")) {
-    const escaped = target.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
-    return new RegExp(`^${escaped}$`, "i").test(current);
-  }
-  return (
-    current === target ||
-    current === `www.${target}` ||
-    target === `www.${current}` ||
-    current.endsWith("." + target)
-  );
 }
 
 /**
@@ -124,37 +147,23 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
     return;
   }
 
-  let hostname = "";
-  try {
-    hostname = new URL(url).hostname;
-  } catch {
-    return;
-  }
+  // Same First-Match-Wins winner as the content script (src/engine). The background
+  // has only the tab URL, so cookies and web storage are empty in this context.
+  const ctx = urlContextFromUrl(url);
+  if (!ctx) return;
 
-  const configs = await getStoredConfigs();
-  let matchingTabAction: { text: string; color: string; groupTab: boolean } | null = null;
-
-  for (const conf of configs) {
-    if (conf.isActive === false || conf.enabled === false) continue;
-    const triggers = conf.triggers || [];
-    const isMatch =
-      triggers.length === 0 ||
-      triggers.some((t) => matchHost(t.pattern || t.match || "", hostname));
-
-    if (isMatch && conf.actions) {
-      for (const act of conf.actions) {
-        if (act.type === "tab" || act.type === "tab_title") {
-          matchingTabAction = {
-            text: act.text || act.content || conf.name || "Tab",
-            color: act.color || "cyan",
-            groupTab: Boolean(act.groupTab),
-          };
-          break;
-        }
+  const configs = await getConfigurations();
+  const winner = findWinningConfiguration(configs, ctx);
+  // The tab action comes only from the winning configuration. When the winner has no
+  // tab action, a lower configuration must not group or label the tab.
+  const winningTabAction = winner ? resolveTabActions(winner, ctx)[0] : undefined;
+  const matchingTabAction = winningTabAction
+    ? {
+        text: winningTabAction.text || "Tab",
+        color: winningTabAction.color || "cyan",
+        groupTab: Boolean(winningTabAction.groupTab),
       }
-      if (matchingTabAction) break;
-    }
-  }
+    : null;
 
   if (matchingTabAction) {
     // 1. Native Chrome Tab Grouping & Coloring (ONLY if user enabled groupTab)
@@ -162,62 +171,50 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
       try {
         const tabId = tab.id;
         const groupColor = mapToChromeTabGroupColor(matchingTabAction.color);
-        let groupId = tab.groupId;
-        if (
-          !groupId ||
-          groupId === -1 ||
-          groupId === chrome.tabGroups.TAB_GROUP_ID_NONE
-        ) {
+        let groupId: number | null = null;
+        if (!isInGroup(tab.groupId)) {
           groupId = await chrome.tabs.group({ tabIds: [tabId] });
+          const createdId = groupId;
+          await updateOwnedGroups((ids) => ids.add(createdId));
+        } else if (await isOwnedGroup(tab.groupId)) {
+          groupId = tab.groupId;
         }
-        await chrome.tabGroups.update(groupId, {
-          title: matchingTabAction.text,
-          color: groupColor,
-        });
+        // A tab in a group the user created stays there, and that group is left as is.
+        if (groupId !== null) {
+          await chrome.tabGroups.update(groupId, {
+            title: matchingTabAction.text,
+            color: groupColor,
+          });
+        }
       } catch (err) {
         console.warn("[Labeler] Tab group update:", err);
       }
-    } else if (!matchingTabAction.groupTab && typeof chrome !== "undefined" && chrome.tabs && tab.id) {
-      // If groupTab is disabled, ensure tab is not in a group
-      try {
-        if (
-          tab.groupId &&
-          tab.groupId !== -1 &&
-          tab.groupId !== (chrome.tabGroups?.TAB_GROUP_ID_NONE ?? -1)
-        ) {
-          await chrome.tabs.ungroup(tab.id);
-        }
-      } catch {
-        // Ignore
-      }
+    } else if (!matchingTabAction.groupTab) {
+      // If groupTab is disabled, take the tab out of Labeler's own group
+      await ungroupIfOwned(tab);
     }
 
     // 2. Ensure content script is running in tabs that were opened before extension load
     if (typeof chrome !== "undefined" && chrome.scripting && tab.id) {
       try {
-        await chrome.scripting.executeScript({
+        // Skip when the manifest (or an earlier sync) already loaded content.js in this tab.
+        const [probe] = await chrome.scripting.executeScript({
           target: { tabId: tab.id },
-          files: ["content.js"],
+          func: () => (globalThis as { __labelerContentLoaded?: boolean }).__labelerContentLoaded === true,
         });
+        if (probe?.result !== true) {
+          await chrome.scripting.executeScript({
+            target: { tabId: tab.id },
+            files: ["content.js"],
+          });
+        }
       } catch {
         // Tab may already have content script or restricted
       }
     }
   } else {
-    // If no tab action is active, ungroup tab if it's currently grouped
-    if (typeof chrome !== "undefined" && chrome.tabs && tab.id) {
-      try {
-        if (
-          tab.groupId &&
-          tab.groupId !== -1 &&
-          tab.groupId !== (chrome.tabGroups?.TAB_GROUP_ID_NONE ?? -1)
-        ) {
-          await chrome.tabs.ungroup(tab.id);
-        }
-      } catch {
-        // Ignore ungroup failure
-      }
-    }
+    // If no tab action is active, take the tab out of Labeler's own group
+    await ungroupIfOwned(tab);
   }
 }
 
@@ -250,6 +247,13 @@ if (typeof chrome !== "undefined") {
     } catch {
       // Ignore
     }
+  });
+
+  // Forget groups that no longer exist (closed by the user or emptied)
+  chrome.tabGroups?.onRemoved?.addListener((group) => {
+    void updateOwnedGroups((ids) => {
+      ids.delete(group.id);
+    });
   });
 
   // Re-evaluate tabs when rules are updated in storage

@@ -77,6 +77,74 @@ function matchesConfigOrLabel(
 }
 
 /**
+ * The URL data that is enough to decide which configuration wins. The background
+ * worker has only the tab URL, so cookies and web storage are optional here.
+ */
+export type UrlEvaluationContext = Pick<PageEvaluationContext, "hostname" | "pathname" | "search"> &
+  Partial<PageEvaluationContext>;
+
+/** Fills the page-only fields (cookies, localStorage, sessionStorage) with empty values. */
+function toPageContext(ctx: UrlEvaluationContext): PageEvaluationContext {
+  return {
+    ...ctx,
+    cookies: ctx.cookies ?? {},
+    localStorage: ctx.localStorage ?? {},
+    sessionStorage: ctx.sessionStorage ?? {},
+  };
+}
+
+/**
+ * Builds a page context from a URL only (no cookies or web storage).
+ * Returns null when the URL cannot be parsed.
+ */
+export function urlContextFromUrl(url: string): PageEvaluationContext | null {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  return toPageContext({
+    href: u.href,
+    hostname: u.hostname,
+    port: u.port,
+    pathname: u.pathname,
+    search: u.search,
+  });
+}
+
+/**
+ * Returns the configuration that wins under First-Match-Wins (specs/spec.md
+ * "Evaluation Precedence"): the first configuration in array order that is active
+ * and whose triggers match (OR), or null when none matches. Legacy `rules`-based
+ * labels are evaluated as before. This is the only place that selects the winner;
+ * the content script and the background worker both use it.
+ */
+export function findWinningConfiguration<T extends Configuration | Label>(
+  configs: readonly T[],
+  ctx: UrlEvaluationContext
+): T | null {
+  const pageCtx = toPageContext(ctx);
+  for (const config of configs) {
+    if (matchesConfigOrLabel(config, pageCtx)) return config;
+  }
+  return null;
+}
+
+/** Adds the configuration's extracted variables to the context. */
+function withExtractions(conf: Configuration, ctx: PageEvaluationContext): PageEvaluationContext {
+  if (!conf.extractions || conf.extractions.length === 0) return ctx;
+  const extracted = executeExtractions(conf.extractions, ctx);
+  return {
+    ...ctx,
+    variables: {
+      ...(ctx.variables || {}),
+      ...extracted,
+    },
+  };
+}
+
+/**
  * Evaluates a list of configurations/labels against a context.
  * Enforces First-Match-Wins precedence: the first matching configuration in the list
  * executes its actions and stops further evaluation.
@@ -85,49 +153,28 @@ export function getActiveBanners(
   configs: (Configuration | Label)[],
   ctx: PageEvaluationContext
 ): ResolvedBanner[] {
+  const winner = findWinningConfiguration(configs, ctx);
+  if (!winner) return [];
+
+  const conf = winner as Configuration;
+  const evalCtx = withExtractions(conf, ctx);
   const activeBanners: ResolvedBanner[] = [];
 
-  for (const config of configs) {
-    const isMatch = matchesConfigOrLabel(config, ctx);
-
-    if (isMatch) {
-      const conf = config as Configuration;
-      let evalCtx = ctx;
-      if (conf.extractions && conf.extractions.length > 0) {
-        const extracted = executeExtractions(conf.extractions, ctx);
-        evalCtx = {
-          ...ctx,
-          variables: {
-            ...(ctx.variables || {}),
-            ...extracted,
-          },
-        };
-      }
-
-      // 1. Process modern Configuration actions
-      if (conf.actions && conf.actions.length > 0) {
-        for (const action of conf.actions) {
-          const resolved = resolveActionToBanner(action, conf, evalCtx);
-          if (resolved) {
-            activeBanners.push(resolved);
-          }
-        }
-      }
-
-      // 2. Process legacy uiLabels banners
-      if ((config as Label).uiLabels?.banners) {
-        for (const banner of (config as Label).uiLabels.banners) {
-          activeBanners.push({
-            banner,
-            text: resolveBannerText(banner.content, evalCtx),
-            labelName: config.name,
-          });
-        }
-      }
-
-      // Evaluation Precedence: First Match Wins! Stop processing lower priority configs.
-      break;
+  // 1. Process modern Configuration actions
+  for (const action of conf.actions ?? []) {
+    const resolved = resolveActionToBanner(action, conf, evalCtx);
+    if (resolved) {
+      activeBanners.push(resolved);
     }
+  }
+
+  // 2. Process legacy uiLabels banners
+  for (const banner of (winner as Label).uiLabels?.banners ?? []) {
+    activeBanners.push({
+      banner,
+      text: resolveBannerText(banner.content, evalCtx),
+      labelName: winner.name,
+    });
   }
 
   return activeBanners;
@@ -141,58 +188,45 @@ export function getActiveTabActions(
   configs: (Configuration | Label)[],
   ctx: PageEvaluationContext
 ): ResolvedTabAction[] {
+  const winner = findWinningConfiguration(configs, ctx);
+  return winner ? resolveTabActions(winner, ctx) : [];
+}
+
+/**
+ * Resolves the tab actions of one configuration (normally the winner from
+ * findWinningConfiguration), in action order.
+ */
+export function resolveTabActions(
+  config: Configuration | Label,
+  ctx: UrlEvaluationContext
+): ResolvedTabAction[] {
+  const conf = config as Configuration;
+  const evalCtx = withExtractions(conf, toPageContext(ctx));
   const activeTabActions: ResolvedTabAction[] = [];
 
-  for (const config of configs) {
-    const isMatch = matchesConfigOrLabel(config, ctx);
+  // 1. Check modern configuration actions
+  for (const action of conf.actions ?? []) {
+    if (action.type === "tab" || action.type === "tab_title") {
+      const rawText = action.text || action.content || conf.name;
+      activeTabActions.push({
+        text: interpolateString(rawText, evalCtx),
+        color: action.color,
+        mode: (action.mode as "prefix" | "suffix" | "replace") || "replace",
+        groupTab: Boolean(action.groupTab),
+        labelName: conf.name,
+      });
+    }
+  }
 
-    if (isMatch) {
-      const conf = config as Configuration;
-      let evalCtx = ctx;
-      if (conf.extractions && conf.extractions.length > 0) {
-        const extracted = executeExtractions(conf.extractions, ctx);
-        evalCtx = {
-          ...ctx,
-          variables: {
-            ...(ctx.variables || {}),
-            ...extracted,
-          },
-        };
-      }
-
-      // 1. Check modern configuration actions
-      if (conf.actions && conf.actions.length > 0) {
-        for (const action of conf.actions) {
-          if (action.type === "tab" || action.type === "tab_title") {
-            const rawText = action.text || action.content || conf.name;
-            const resolvedText = interpolateString(rawText, evalCtx);
-            activeTabActions.push({
-              text: resolvedText,
-              color: action.color,
-              mode: (action.mode as "prefix" | "suffix" | "replace") || "replace",
-              groupTab: Boolean(action.groupTab),
-              labelName: conf.name,
-            });
-          }
-        }
-      }
-
-      // 2. Check legacy uiLabels browser_tab
-      if ((config as Label).uiLabels?.banners) {
-        for (const banner of (config as Label).uiLabels.banners) {
-          if (banner.type === "browser_tab") {
-            activeTabActions.push({
-              text: resolveBannerText(banner.content, evalCtx),
-              color: banner.color,
-              mode: "prefix",
-              labelName: config.name,
-            });
-          }
-        }
-      }
-
-      // First matching configuration wins
-      break;
+  // 2. Check legacy uiLabels browser_tab
+  for (const banner of (config as Label).uiLabels?.banners ?? []) {
+    if (banner.type === "browser_tab") {
+      activeTabActions.push({
+        text: resolveBannerText(banner.content, evalCtx),
+        color: banner.color,
+        mode: "prefix",
+        labelName: config.name,
+      });
     }
   }
 

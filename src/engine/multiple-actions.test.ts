@@ -6,7 +6,7 @@ import {
   evaluateConfiguration,
   type PageEvaluationContext,
 } from "./evaluator";
-import { tabIndicatorManager, computeSequentialTitle } from "../content/tab-title";
+import { getTabIndicatorManager, computeSequentialTitle } from "../content/tab-title";
 import { configurationSchema } from "../schema/configuration";
 import type { Configuration } from "../schema/configuration";
 
@@ -28,7 +28,7 @@ describe("Multiple Actions Configuration & Ordering Engine", () => {
 
   afterEach(() => {
     if (typeof document !== "undefined") {
-      tabIndicatorManager.clear();
+      getTabIndicatorManager().clear();
     }
   });
 

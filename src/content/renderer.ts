@@ -188,4 +188,15 @@ export class IndicatorRenderer {
   }
 }
 
-export const indicatorRenderer = new IndicatorRenderer();
+let indicatorRendererInstance: IndicatorRenderer | null = null;
+
+/**
+ * Returns the renderer singleton, created on first use. Lazy creation keeps a repeated run of
+ * the content bundle from replacing the live Shadow DOM host at import time.
+ */
+export function getIndicatorRenderer(): IndicatorRenderer {
+  if (!indicatorRendererInstance) {
+    indicatorRendererInstance = new IndicatorRenderer();
+  }
+  return indicatorRendererInstance;
+}
