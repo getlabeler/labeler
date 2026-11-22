@@ -85,6 +85,7 @@ export function App() {
   const [tabMode, setTabMode] = useState<"prefix" | "suffix" | "replace">("replace");
   const [tabColor, setTabColor] = useState<string>("#06b6d4");
   const [tabColorPicker, setTabColorPicker] = useState<string>("#06b6d4");
+  const [groupTab, setGroupTab] = useState<boolean>(false);
 
   const loadData = useCallback(async () => {
     const data = await getConfigurations();
@@ -138,6 +139,7 @@ export function App() {
     setTabMode("replace");
     setTabColor("#06b6d4");
     setTabColorPicker("#06b6d4");
+    setGroupTab(false);
     setView("add");
   };
 
@@ -170,6 +172,7 @@ export function App() {
         const tCol = act.color || "#06b6d4";
         setTabColor(tCol);
         setTabColorPicker(colorToHex(tCol));
+        setGroupTab(Boolean(act.groupTab));
       } else {
         setActionType("page_border");
         const thick = act.width ? act.width.replace("px", "") : "4";
@@ -199,6 +202,7 @@ export function App() {
       setTabMode("replace");
       setTabColor("#06b6d4");
       setTabColorPicker("#06b6d4");
+      setGroupTab(false);
     }
     setView("add");
   };
@@ -244,6 +248,7 @@ export function App() {
     setTabMode("replace");
     setTabColor("#06b6d4");
     setTabColorPicker("#06b6d4");
+    setGroupTab(false);
     setView("manage");
   };
 
@@ -360,6 +365,7 @@ export function App() {
         text: tabText.trim(),
         mode: tabMode,
         color: tabColor.trim() || "#06b6d4",
+        groupTab,
       };
     } else {
       const opacityNum = Math.min(1, Math.max(0, (parseFloat(outlineOpacity) || 100) / 100));
@@ -1067,12 +1073,77 @@ export function App() {
                         />
                       </div>
                     </div>
+
+                    {/* Optional Chrome Tab Group Toggle */}
+                    <div
+                      className="form-field"
+                      style={{
+                        marginTop: "10px",
+                        padding: "8px 10px",
+                        background: "var(--bg-root, #f8fafc)",
+                        borderRadius: "6px",
+                        border: "1px solid var(--border-subtle, #e2e8f0)",
+                      }}
+                    >
+                      <label
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "8px",
+                          cursor: "pointer",
+                          fontSize: "12px",
+                          fontWeight: 600,
+                          color: "var(--text-main, #0f172a)",
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={groupTab}
+                          onChange={(e) => setGroupTab(e.target.checked)}
+                          data-testid="checkbox-group-tab"
+                          style={{
+                            width: "16px",
+                            height: "16px",
+                            cursor: "pointer",
+                            accentColor: "#0891b2",
+                          }}
+                        />
+                        <span>Group tab in Chrome tab strip</span>
+                      </label>
+                      <small
+                        className="field-hint"
+                        style={{ display: "block", marginLeft: "24px", marginTop: "2px" }}
+                      >
+                        {groupTab
+                          ? "Enabled: Creates a native colored Chrome Tab Group around matching tabs."
+                          : "Disabled: Only updates the page title and paints the tab icon; leaves the tab ungrouped."}
+                      </small>
+                    </div>
                   </div>
                 )}
 
                 {/* Action Preview */}
                 {actionType === "tab" ? (
                   <div className="tab-preview-frame" data-testid="preview-tab">
+                    {groupTab && (
+                      <div
+                        className="simulated-tab-group-pill"
+                        data-testid="preview-tab-group-pill"
+                        style={{
+                          backgroundColor: tabColor || "#06b6d4",
+                          color: "#ffffff",
+                          fontSize: "11px",
+                          fontWeight: 700,
+                          padding: "2px 8px",
+                          borderRadius: "4px",
+                          marginRight: "6px",
+                          letterSpacing: "0.4px",
+                          textTransform: "uppercase",
+                        }}
+                      >
+                        {tabText || "Group"}
+                      </div>
+                    )}
                     <div
                       className="simulated-browser-tab"
                       style={{ borderTopColor: tabColor || "#06b6d4" }}

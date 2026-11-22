@@ -34,6 +34,7 @@ export const actionSchema = z.object({
   width: z.string().optional(),
   opacity: z.number().min(0).max(1).optional(),
   mode: z.enum(["prefix", "suffix", "replace"]).optional(),
+  groupTab: z.boolean().optional(),
   predicate: z.string().optional(),
 });
 export type Action = z.infer<typeof actionSchema>;

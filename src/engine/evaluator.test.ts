@@ -258,6 +258,13 @@ describe("Rule Evaluation Engine", () => {
     expect(tabAction?.color).toBe("#06b6d4");
     expect(tabAction?.mode).toBe("prefix");
     expect(tabAction?.labelName).toBe("Tab Guard Config");
+    expect(tabAction?.groupTab).toBe(false);
+
+    const configTabWithGroup: Configuration = {
+      ...configTab,
+      actions: [{ ...configTab.actions![0], groupTab: true }],
+    };
+    expect(getActiveTabAction([configTabWithGroup], mockContext)?.groupTab).toBe(true);
 
     const configTabReplace: Configuration = {
       id: "conf-tab-replace",

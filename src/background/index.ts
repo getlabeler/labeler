@@ -58,7 +58,14 @@ interface RawConfig {
   isActive?: boolean;
   enabled?: boolean;
   triggers?: Array<{ type?: string; pattern?: string; match?: string; matchType?: string }>;
-  actions?: Array<{ type?: string; text?: string; content?: string; color?: string; mode?: string }>;
+  actions?: Array<{
+    type?: string;
+    text?: string;
+    content?: string;
+    color?: string;
+    mode?: string;
+    groupTab?: boolean;
+  }>;
 }
 
 async function getStoredConfigs(): Promise<RawConfig[]> {
@@ -125,7 +132,7 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
   }
 
   const configs = await getStoredConfigs();
-  let matchingTabAction: { text: string; color: string } | null = null;
+  let matchingTabAction: { text: string; color: string; groupTab: boolean } | null = null;
 
   for (const conf of configs) {
     if (conf.isActive === false || conf.enabled === false) continue;
@@ -140,6 +147,7 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
           matchingTabAction = {
             text: act.text || act.content || conf.name || "Tab",
             color: act.color || "cyan",
+            groupTab: Boolean(act.groupTab),
           };
           break;
         }
@@ -149,8 +157,8 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
   }
 
   if (matchingTabAction) {
-    // 1. Native Chrome Tab Grouping & Coloring
-    if (typeof chrome !== "undefined" && chrome.tabGroups && chrome.tabs) {
+    // 1. Native Chrome Tab Grouping & Coloring (ONLY if user enabled groupTab)
+    if (matchingTabAction.groupTab && typeof chrome !== "undefined" && chrome.tabGroups && chrome.tabs) {
       try {
         const tabId = tab.id;
         const groupColor = mapToChromeTabGroupColor(matchingTabAction.color);
@@ -168,6 +176,19 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
         });
       } catch (err) {
         console.warn("[Labeler] Tab group update:", err);
+      }
+    } else if (!matchingTabAction.groupTab && typeof chrome !== "undefined" && chrome.tabs && tab.id) {
+      // If groupTab is disabled, ensure tab is not in a group
+      try {
+        if (
+          tab.groupId &&
+          tab.groupId !== -1 &&
+          tab.groupId !== (chrome.tabGroups?.TAB_GROUP_ID_NONE ?? -1)
+        ) {
+          await chrome.tabs.ungroup(tab.id);
+        }
+      } catch {
+        // Ignore
       }
     }
 

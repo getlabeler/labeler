@@ -14,6 +14,7 @@ export interface ResolvedTabAction {
   text: string;
   color?: string;
   mode?: "prefix" | "suffix" | "replace";
+  groupTab?: boolean;
   labelName: string;
 }
 
@@ -115,6 +116,7 @@ export function getActiveTabAction(
               text: resolvedText,
               color: action.color,
               mode: (action.mode as "prefix" | "suffix" | "replace") || "replace",
+              groupTab: Boolean(action.groupTab),
               labelName: conf.name,
             };
           }

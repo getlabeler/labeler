@@ -36,6 +36,10 @@ test.describe('Tab Action: Browser Tab Renaming & Tab Color Customizer', () => {
     const colorInput = popupPage.locator('[data-testid="input-tab-color"]');
     await expect(colorInput).toHaveValue('#06b6d4');
 
+    const groupTabCheckbox = popupPage.locator('[data-testid="checkbox-group-tab"]');
+    await expect(groupTabCheckbox).toBeVisible();
+    await expect(groupTabCheckbox).not.toBeChecked();
+
     // 5. Validation check: attempt to save without tab text
     await popupPage.fill('[data-testid="input-config-name"]', 'Staging Tab Configuration');
     await popupPage.fill('[data-testid="input-config-domain"]', 'app.labeler.test');
@@ -94,10 +98,12 @@ test.describe('Tab Action: Browser Tab Renaming & Tab Color Customizer', () => {
     await expect(popupPage.locator('[data-testid="select-tab-mode"]')).toHaveValue('prefix');
     await expect(popupPage.locator('[data-testid="input-tab-color"]')).toHaveValue('rgb(16, 185, 129)');
 
-    // Change to 'replace' mode and red color
+    // Change to 'replace' mode and red color, enable tab group
     await popupPage.fill('[data-testid="input-tab-text"]', 'PRODUCTION PORTAL (RESTRICTED)');
     await popupPage.locator('[data-testid="select-tab-mode"]').selectOption('replace');
     await popupPage.fill('[data-testid="input-tab-color"]', '#ef4444');
+    await popupPage.locator('[data-testid="checkbox-group-tab"]').check();
+    await expect(popupPage.locator('[data-testid="preview-tab-group-pill"]')).toBeVisible();
 
     // Update configuration
     await popupPage.click('[data-testid="btn-save-config"]');
