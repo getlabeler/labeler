@@ -8,6 +8,7 @@ export interface PageEvaluationContext {
   cookies: Record<string, string>;
   localStorage: Record<string, string>;
   sessionStorage: Record<string, string>;
+  variables?: Record<string, string | undefined>;
 }
 
 /**

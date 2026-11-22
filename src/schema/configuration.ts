@@ -43,15 +43,61 @@ export const actionSchema = z.object({
 export type Action = z.infer<typeof actionSchema>;
 
 // --- Extraction ---
-export const extractionSchema = z.object({
+export const domainSourceVariableEnum = z.enum([
+  "TLD",
+  "DOMAIN",
+  "SUBDOMAIN_1",
+  "SUBDOMAIN_2",
+  "SUBDOMAIN_3",
+  "SUBDOMAIN_N",
+]);
+export type DomainSourceVariable = z.infer<typeof domainSourceVariableEnum>;
+
+export const domainExtractionSchema = z
+  .object({
+    type: z.literal("domain"),
+    sourceVariable: domainSourceVariableEnum,
+    subdomainIndex: z.number().int().min(1).optional(),
+    targetVariable: z
+      .string()
+      .regex(/^[a-zA-Z][a-zA-Z0-9_]*$/, "targetVariable must match ^[a-zA-Z][a-zA-Z0-9_]*$"),
+    defaultValue: z.string().optional(),
+    id: z.string().optional(),
+    source: z.string().optional(),
+    variable: z.string().optional(),
+    paramKey: z.string().optional(),
+    key: z.string().optional(),
+  })
+  .refine(
+    (data) => {
+      if (data.sourceVariable === "SUBDOMAIN_N") {
+        return typeof data.subdomainIndex === "number" && data.subdomainIndex >= 1;
+      }
+      return true;
+    },
+    {
+      message: "subdomainIndex is required and must be an integer >= 1 when sourceVariable is SUBDOMAIN_N",
+      path: ["subdomainIndex"],
+    }
+  );
+export type DomainExtraction = z.infer<typeof domainExtractionSchema>;
+
+export const genericExtractionSchema = z.object({
+  type: z.string().optional(),
+  sourceVariable: z.string().optional(),
+  subdomainIndex: z.number().int().min(1).optional(),
   targetVariable: z.string().optional(),
   variable: z.string().optional(),
   source: z.string().optional(),
+  paramKey: z.string().optional(),
   key: z.string().optional(),
   pattern: z.string().optional(),
   jsonPath: z.string().optional(),
   defaultValue: z.string().optional(),
+  id: z.string().optional(),
 });
+
+export const extractionSchema = z.union([domainExtractionSchema, genericExtractionSchema]);
 export type Extraction = z.infer<typeof extractionSchema>;
 
 // --- Transformation ---

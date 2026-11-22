@@ -30,6 +30,16 @@ export {
 
 // Pipeline Execution
 export {
+  executeExtractions,
+  extractDomainVariable,
+  deconstructDomain,
+  extractHostname,
+  type DomainComponents,
+  type DomainSourceVariable,
+  type DomainExtractionConfig,
+} from "./extractions";
+
+export {
   evaluateConfiguration,
   getActiveBanners,
 } from "./pipeline";

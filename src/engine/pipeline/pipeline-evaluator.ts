@@ -9,6 +9,7 @@ import {
   interpolateString,
   type ResolvedBanner,
 } from "../actions/banner-resolver";
+import { executeExtractions } from "../extractions";
 
 export interface ResolvedTabAction {
   text: string;
@@ -60,11 +61,23 @@ export function getActiveBanners(
       : evaluateLabel(config as Label, ctx);
 
     if (isMatch) {
-      // 1. Process modern Configuration actions
       const conf = config as Configuration;
+      let evalCtx = ctx;
+      if (conf.extractions && conf.extractions.length > 0) {
+        const extracted = executeExtractions(conf.extractions, ctx);
+        evalCtx = {
+          ...ctx,
+          variables: {
+            ...(ctx.variables || {}),
+            ...extracted,
+          },
+        };
+      }
+
+      // 1. Process modern Configuration actions
       if (conf.actions && conf.actions.length > 0) {
         for (const action of conf.actions) {
-          const resolved = resolveActionToBanner(action, conf, ctx);
+          const resolved = resolveActionToBanner(action, conf, evalCtx);
           if (resolved) {
             activeBanners.push(resolved);
           }
@@ -76,7 +89,7 @@ export function getActiveBanners(
         for (const banner of (config as Label).uiLabels.banners) {
           activeBanners.push({
             banner,
-            text: resolveBannerText(banner.content, ctx),
+            text: resolveBannerText(banner.content, evalCtx),
             labelName: config.name,
           });
         }
@@ -105,13 +118,25 @@ export function getActiveTabAction(
       : evaluateLabel(config as Label, ctx);
 
     if (isMatch) {
-      // 1. Check modern configuration actions
       const conf = config as Configuration;
+      let evalCtx = ctx;
+      if (conf.extractions && conf.extractions.length > 0) {
+        const extracted = executeExtractions(conf.extractions, ctx);
+        evalCtx = {
+          ...ctx,
+          variables: {
+            ...(ctx.variables || {}),
+            ...extracted,
+          },
+        };
+      }
+
+      // 1. Check modern configuration actions
       if (conf.actions && conf.actions.length > 0) {
         for (const action of conf.actions) {
           if (action.type === "tab" || action.type === "tab_title") {
             const rawText = action.text || action.content || conf.name;
-            const resolvedText = interpolateString(rawText, ctx);
+            const resolvedText = interpolateString(rawText, evalCtx);
             return {
               text: resolvedText,
               color: action.color,
@@ -128,7 +153,7 @@ export function getActiveTabAction(
         for (const banner of (config as Label).uiLabels.banners) {
           if (banner.type === "browser_tab") {
             return {
-              text: resolveBannerText(banner.content, ctx),
+              text: resolveBannerText(banner.content, evalCtx),
               color: banner.color,
               mode: "prefix",
               labelName: config.name,

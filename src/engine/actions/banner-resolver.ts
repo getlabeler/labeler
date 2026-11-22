@@ -25,7 +25,14 @@ export function resolveBannerText(
       return extractValue(source as DataSource, key, ctx) ?? "";
     }
     case "template": {
-      return content.template.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (_, match) => {
+      return content.template.replace(/\{\{\s*([$a-zA-Z0-9_.-]+)\s*\}\}/g, (_, match) => {
+        if (ctx.variables) {
+          if (ctx.variables[match] !== undefined) return ctx.variables[match] ?? "";
+          const stripped = match.startsWith("$") ? match.slice(1) : match;
+          if (ctx.variables[stripped] !== undefined) return ctx.variables[stripped] ?? "";
+          const prepended = `$${match}`;
+          if (ctx.variables[prepended] !== undefined) return ctx.variables[prepended] ?? "";
+        }
         if (match === "hostname") return ctx.hostname;
         if (match === "path") return ctx.pathname;
         const [src, ...restKey] = match.split(".");
@@ -48,7 +55,15 @@ export function interpolateString(
   ctx: PageEvaluationContext
 ): string {
   const params = new URLSearchParams(ctx.search);
-  return str.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (_, match) => {
+  return str.replace(/\{\{\s*([$a-zA-Z0-9_.-]+)\s*\}\}/g, (_, match) => {
+    // Check extracted variables
+    if (ctx.variables) {
+      if (ctx.variables[match] !== undefined) return ctx.variables[match] ?? "";
+      const stripped = match.startsWith("$") ? match.slice(1) : match;
+      if (ctx.variables[stripped] !== undefined) return ctx.variables[stripped] ?? "";
+      const prepended = `$${match}`;
+      if (ctx.variables[prepended] !== undefined) return ctx.variables[prepended] ?? "";
+    }
     // Check URL query parameters
     if (params.has(match)) return params.get(match) || "";
     if (match === "environment" && params.has("env")) return params.get("env") || "";

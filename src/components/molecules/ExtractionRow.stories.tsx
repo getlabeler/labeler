@@ -33,6 +33,44 @@ export const DomainSource: Story = {
   },
 };
 
+export const DomainTLDExtraction: Story = {
+  args: {
+    index: 0,
+    data: {
+      type: 'domain',
+      source: 'domain',
+      sourceVariable: 'TLD',
+      targetVariable: 'SITE_TLD',
+    },
+  },
+};
+
+export const DomainPrimaryExtraction: Story = {
+  args: {
+    index: 1,
+    data: {
+      type: 'domain',
+      source: 'domain',
+      sourceVariable: 'DOMAIN',
+      targetVariable: 'COMPANY_DOMAIN',
+    },
+  },
+};
+
+export const DomainSubdomainNExtraction: Story = {
+  args: {
+    index: 2,
+    data: {
+      type: 'domain',
+      source: 'domain',
+      sourceVariable: 'SUBDOMAIN_N',
+      subdomainIndex: 4,
+      targetVariable: 'SHARD_ID',
+      defaultValue: 'shard-0',
+    },
+  },
+};
+
 export const PathSource: Story = {
   args: {
     index: 1,
