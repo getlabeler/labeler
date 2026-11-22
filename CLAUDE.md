@@ -2,6 +2,8 @@
 
 Labeler is a Chromium extension (Manifest V3, React 19 + TypeScript + Vite, Bun) that puts banners, borders, corner badges and tab-title changes on web pages so users can tell which environment, account or system they are in.
 
+**Replies:** Write all replies in ASD-STE100 Simplified Technical English (short sentences, active voice, one instruction per sentence, approved words only).
+
 This file covers only what you need for every task. Everything else is in the documents listed under **Where to look**. Open them when the task calls for them, not up front.
 
 ## Commands (Bun only: never npm/yarn, never create lockfiles other than `bun.lock`)
