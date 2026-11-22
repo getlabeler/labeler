@@ -47,6 +47,7 @@ export const ConfirmInteraction: Story = {
     message: 'Are you sure?',
   },
   play: async ({ canvasElement, args }) => {
+    // Modal is rendered in document body or canvas
     const canvas = within(canvasElement.ownerDocument.body);
     const confirmBtn = canvas.getByTestId('btn-confirm-delete');
     await expect(confirmBtn).toBeVisible();

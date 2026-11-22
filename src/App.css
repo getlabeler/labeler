@@ -534,3 +534,205 @@
   animation-timing-function: ease-out !important;
   animation-iteration-count: 1 !important;
 }
+
+/* --- Multiple Actions & Action List Styles --- */
+.stage-actions-list-box {
+  margin-top: 14px;
+}
+
+.btn-add-action-pill {
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 6px;
+  height: 28px;
+}
+
+.actions-list-empty-box {
+  background: var(--bg-card);
+  border: 1px dashed var(--border-card);
+  border-radius: 6px;
+  padding: 16px;
+  text-align: center;
+  margin-top: 8px;
+}
+
+.actions-list-empty-text {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+.action-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* Action List Item Card */
+.action-list-item-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: 6px;
+  transition: all 0.15s ease;
+}
+
+.action-list-item-card:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-subtle);
+}
+
+.action-list-item-card.action-item-expanded {
+  display: block;
+  padding: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-left: 3px solid #f97316;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.action-list-item-card.action-item-expanded .pipeline-spec-box {
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Drag and Drop Handle & States */
+.action-drag-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  cursor: -webkit-grab;
+  padding: 4px 2px;
+  color: var(--text-muted);
+  border-radius: 4px;
+  transition: all 0.15s ease;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.action-drag-handle:hover {
+  color: var(--text-main);
+  background: var(--bg-card-hover);
+}
+
+.action-drag-handle:active {
+  cursor: grabbing;
+  cursor: -webkit-grabbing;
+}
+
+.drag-handle-dots {
+  display: block;
+}
+
+.action-list-item-card.is-dragging {
+  opacity: 0.45;
+  border: 1px dashed #f97316;
+  background: #fff7ed;
+  cursor: grabbing;
+  cursor: -webkit-grabbing;
+}
+
+.action-list-item-card.is-drag-over {
+  border-color: #f97316;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.35);
+  transform: translateY(2px);
+  background: var(--bg-card-hover);
+}
+
+.action-item-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.action-index-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 2px 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.action-color-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.action-summary-text {
+  font-size: 12px;
+  color: var(--text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+
+.action-item-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.btn-action-tool {
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-card);
+  border-radius: 4px;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.btn-action-tool:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  border-color: var(--orange-accent);
+  color: var(--orange-accent);
+}
+
+.btn-action-tool:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.btn-action-move {
+  font-size: 10px;
+  padding: 3px 6px;
+}
+
+.btn-action-delete:hover:not(:disabled) {
+  border-color: var(--danger-color);
+  color: var(--danger-color);
+}
+
+/* Action Editor Container */
+.action-editor-actions-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}

@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { RuleTreeGroup } from './RuleTreeGroup';
 import type { RuleTreeGroupData } from './RuleTreeGroup';
 import { ConfigurationCard } from './ConfigurationCard';
+import { ActionsList } from './ActionsList';
 
 describe('Organisms', () => {
   describe('RuleTreeGroup', () => {
@@ -253,6 +254,137 @@ describe('Organisms', () => {
       );
       expect(html).toContain('data-testid="toggle-active-test-card-4"');
       expect(html).toContain('data-testid="menu-trigger-test-card-4"');
+    });
+  });
+
+  describe('ActionsList', () => {
+    it('renders empty state when actions array is empty', () => {
+      const html = renderToStaticMarkup(
+        <ActionsList
+          actions={[]}
+          onAddActionClick={() => {}}
+          onEditAction={() => {}}
+          onDeleteAction={() => {}}
+          onMoveUpAction={() => {}}
+          onMoveDownAction={() => {}}
+        />
+      );
+      expect(html).toContain('data-testid="section-actions-list"');
+      expect(html).toContain('data-testid="btn-add-action"');
+      expect(html).toContain('data-testid="actions-list-empty"');
+      expect(html).toContain('0 Actions');
+    });
+
+    it('renders list of multiple actions in ordered sequence', () => {
+      const html = renderToStaticMarkup(
+        <ActionsList
+          actions={[
+            { type: 'page_border', color: '#ff0000', width: '4px' },
+            { type: 'banner', position: 'top', content: 'STAGING' },
+            { type: 'tab_title', mode: 'prefix', text: '[PROD] ' },
+          ]}
+          onAddActionClick={() => {}}
+          onEditAction={() => {}}
+          onDeleteAction={() => {}}
+          onMoveUpAction={() => {}}
+          onMoveDownAction={() => {}}
+        />
+      );
+      expect(html).toContain('data-testid="section-actions-list"');
+      expect(html).toContain('3 Actions');
+      expect(html).toContain('data-testid="action-item-0"');
+      expect(html).toContain('data-testid="action-item-1"');
+      expect(html).toContain('data-testid="action-item-2"');
+    });
+
+    it('triggers onAddActionClick when add action button is clicked', () => {
+      const onAddActionClick = mock();
+      const rendered = ActionsList({
+        actions: [],
+        onAddActionClick,
+        onEditAction: () => {},
+        onDeleteAction: () => {},
+        onMoveUpAction: () => {},
+        onMoveDownAction: () => {},
+      }) as React.ReactElement<any>;
+
+      const children = React.Children.toArray(rendered.props.children) as any[];
+      const header = children.find((c) => c?.props?.className?.includes('pipeline-spec-header'));
+      const addBtn = header.props.children[1];
+      addBtn.props.onClick();
+      expect(onAddActionClick).toHaveBeenCalled();
+    });
+
+    it('renders expanded editor inside the edited action item when editingIndex matches', () => {
+      const html = renderToStaticMarkup(
+        <ActionsList
+          actions={[
+            { type: 'page_border', color: '#ff0000', width: '4px' },
+            { type: 'banner', position: 'top', content: 'STAGING' },
+          ]}
+          editingIndex={1}
+          editorContent={<div data-testid="inline-editing-tile">Inline Tile Editor</div>}
+          onAddActionClick={() => {}}
+          onEditAction={() => {}}
+          onDeleteAction={() => {}}
+          onMoveUpAction={() => {}}
+          onMoveDownAction={() => {}}
+        />
+      );
+      expect(html).toContain('data-testid="action-item-0"');
+      expect(html).toContain('data-testid="action-item-1"');
+      expect(html).toContain('action-item-expanded');
+      expect(html).toContain('data-testid="inline-editing-tile"');
+      expect(html).toContain('Inline Tile Editor');
+    });
+
+    it('renders new action editor tile when editingIndex is null and editorContent is provided', () => {
+      const html = renderToStaticMarkup(
+        <ActionsList
+          actions={[]}
+          editingIndex={null}
+          editorContent={<div data-testid="new-action-editor">New Action Editor</div>}
+          onAddActionClick={() => {}}
+          onEditAction={() => {}}
+          onDeleteAction={() => {}}
+          onMoveUpAction={() => {}}
+          onMoveDownAction={() => {}}
+        />
+      );
+      expect(html).toContain('data-testid="action-item-new"');
+      expect(html).toContain('data-testid="new-action-editor"');
+      expect(html).not.toContain('data-testid="actions-list-empty"');
+    });
+
+    it('triggers onReorderActions callback when an action item receives drop event', () => {
+      const onReorderActions = mock();
+      const rendered = ActionsList({
+        actions: [
+          { type: 'page_border', color: '#ff0000', width: '4px' },
+          { type: 'banner', position: 'top', content: 'TEST' },
+        ],
+        onAddActionClick: () => {},
+        onEditAction: () => {},
+        onDeleteAction: () => {},
+        onMoveUpAction: () => {},
+        onMoveDownAction: () => {},
+        onReorderActions,
+      }) as React.ReactElement<any>;
+
+      const children = React.Children.toArray(rendered.props.children) as any[];
+      const listContainer = children.find((c) => c?.props?.className === 'action-items-list');
+      const items = React.Children.toArray(listContainer.props.children) as any[];
+      const secondItem = items[1];
+
+      // Simulate drop of item 0 onto item 1
+      const mockEvent = {
+        preventDefault: mock(),
+        dataTransfer: {
+          getData: () => '0',
+        },
+      };
+      secondItem.props.onDrop(mockEvent, 1);
+      expect(onReorderActions).toHaveBeenCalledWith(0, 1);
     });
   });
 });

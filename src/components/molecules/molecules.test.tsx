@@ -9,6 +9,7 @@ import type { TransformationData } from './TransformationRow';
 import { RuleTreeConditionRow } from './RuleTreeConditionRow';
 import type { ConditionData } from './RuleTreeConditionRow';
 import { SidepanelHeader } from './SidepanelHeader';
+import { ActionListItem } from './ActionListItem';
 import { ConfirmDialog } from './ConfirmDialog';
 import { EllipsisMenu } from '../EllipsisMenu';
 
@@ -391,6 +392,154 @@ describe('Molecules', () => {
       expect(html).toContain('Active Option');
       expect(html).toContain('Disabled Option');
       expect(html).toContain('disabled=""');
+    });
+  });
+
+  describe('ActionListItem', () => {
+    it('renders action item with index, type badge, swatch, and summary', () => {
+      const html = renderToStaticMarkup(
+        <ActionListItem
+          action={{
+            type: 'page_border',
+            color: '#D32F2F',
+            width: '4px',
+            style: 'solid',
+            pulse: true,
+            pulseDuration: 3,
+          }}
+          index={0}
+          isFirst={true}
+          isLast={false}
+          onEdit={() => {}}
+          onDelete={() => {}}
+          onMoveUp={() => {}}
+          onMoveDown={() => {}}
+        />
+      );
+      expect(html).toContain('data-testid="action-item-0"');
+      expect(html).toContain('data-testid="action-index-0"');
+      expect(html).toContain('#1');
+      expect(html).toContain('data-testid="action-type-badge-0"');
+      expect(html).toContain('page_border');
+      expect(html).toContain('data-testid="action-summary-0"');
+      expect(html).toContain('4px solid, pulse: 3s');
+      expect(html).toContain('data-testid="action-drag-handle-0"');
+      expect(html).not.toContain('data-testid="btn-move-up-action-0"');
+      expect(html).not.toContain('data-testid="btn-move-down-action-0"');
+      expect(html).toContain('icon-gear-wrench');
+      expect(html).toContain('icon-trash');
+      expect(html).toContain('data-testid="btn-edit-action-0"');
+      expect(html).toContain('data-testid="btn-delete-action-0"');
+    });
+
+    it('renders drag handle and does not render arrow buttons', () => {
+      const html = renderToStaticMarkup(
+        <ActionListItem
+          action={{
+            type: 'banner',
+            position: 'top',
+            content: 'CRITICAL',
+          }}
+          index={1}
+          isFirst={false}
+          isLast={true}
+          onEdit={() => {}}
+          onDelete={() => {}}
+        />
+      );
+      expect(html).toContain('data-testid="action-item-1"');
+      expect(html).toContain('data-testid="action-index-1"');
+      expect(html).toContain('#2');
+      expect(html).toContain('data-testid="action-type-badge-1"');
+      expect(html).toContain('banner');
+      expect(html).toContain("Top banner: &#x27;CRITICAL&#x27;");
+      expect(html).toContain('data-testid="action-drag-handle-1"');
+      expect(html).not.toContain('data-testid="btn-move-down-action-1"');
+      expect(html).not.toContain('data-testid="btn-move-up-action-1"');
+    });
+
+    it('triggers edit and delete handlers', () => {
+      const onEdit = mock();
+      const onDelete = mock();
+
+      const rendered = ActionListItem({
+        action: { type: 'tab_title', text: '[PROD] ', mode: 'prefix' },
+        index: 1,
+        onEdit,
+        onDelete,
+      }) as React.ReactElement<any>;
+
+      const children = React.Children.toArray(rendered.props.children) as any[];
+      const controls = children.find((c) => c?.props?.className?.includes('action-item-controls'));
+      const buttons = React.Children.toArray(controls.props.children) as any[];
+
+      const editBtn = buttons.find((b) => b?.props?.['data-testid'] === 'btn-edit-action-1');
+      const deleteBtn = buttons.find((b) => b?.props?.['data-testid'] === 'btn-delete-action-1');
+
+      editBtn.props.onClick();
+      expect(onEdit).toHaveBeenCalledWith(1);
+
+      deleteBtn.props.onClick();
+      expect(onDelete).toHaveBeenCalledWith(1);
+    });
+
+    it('renders expanded tile view with children when isExpanded is true', () => {
+      const html = renderToStaticMarkup(
+        <ActionListItem
+          action={{ type: 'banner', content: 'TEST' }}
+          index={0}
+          isFirst={true}
+          isLast={false}
+          isExpanded={true}
+          onEdit={() => {}}
+          onDelete={() => {}}
+          onMoveUp={() => {}}
+          onMoveDown={() => {}}
+        >
+          <div data-testid="custom-expanded-editor">Inline Editor Content</div>
+        </ActionListItem>
+      );
+      expect(html).toContain('action-item-expanded');
+      expect(html).toContain('data-testid="action-item-0"');
+      expect(html).toContain('data-testid="custom-expanded-editor"');
+      expect(html).toContain('Inline Editor Content');
+      expect(html).not.toContain('action-item-controls');
+    });
+
+    it('renders drag handle with grip dots icon and drag states', () => {
+      const htmlNormal = renderToStaticMarkup(
+        <ActionListItem
+          action={{ type: 'page_border', color: '#ff0000', width: '4px' }}
+          index={0}
+          isFirst={true}
+          isLast={false}
+          onEdit={() => {}}
+          onDelete={() => {}}
+          onMoveUp={() => {}}
+          onMoveDown={() => {}}
+        />
+      );
+      expect(htmlNormal).toContain('data-testid="action-drag-handle-0"');
+      expect(htmlNormal).toContain('action-drag-handle');
+      expect(htmlNormal).toContain('drag-handle-dots');
+      expect(htmlNormal).toContain('title="Drag to reorder"');
+
+      const htmlDragging = renderToStaticMarkup(
+        <ActionListItem
+          action={{ type: 'banner', content: 'TEST' }}
+          index={1}
+          isFirst={false}
+          isLast={true}
+          isDragging={true}
+          isDragOver={true}
+          onEdit={() => {}}
+          onDelete={() => {}}
+          onMoveUp={() => {}}
+          onMoveDown={() => {}}
+        />
+      );
+      expect(htmlDragging).toContain('is-dragging');
+      expect(htmlDragging).toContain('is-drag-over');
     });
   });
 

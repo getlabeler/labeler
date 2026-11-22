@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import React from 'react';
 import { fn, within, userEvent, expect } from '@storybook/test';
 import { Button } from './Button';
 import { GearWrenchIcon, TrashIcon } from './atoms/Icons';
