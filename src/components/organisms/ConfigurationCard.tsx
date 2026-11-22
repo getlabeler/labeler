@@ -1,6 +1,7 @@
 import React from 'react';
 import { StatusBadge } from '../atoms/StatusBadge';
 import { ActionChip } from '../atoms/ActionChip';
+import { GearWrenchIcon, TrashIcon } from '../atoms/Icons';
 import { EllipsisMenu } from '../EllipsisMenu';
 
 export interface ActionSummary {
@@ -105,7 +106,7 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
               <EllipsisMenu
                 testId={`menu-trigger-${id}`}
                 options={[
-                  ...(onEdit ? [{ label: 'Edit', onClick: () => onEdit(id) }] : []),
+                  ...(onEdit ? [{ label: 'Edit', icon: <GearWrenchIcon size={14} />, onClick: () => onEdit(id) }] : []),
                   ...(onClone ? [{ label: 'Clone', onClick: () => onClone(id) }] : []),
                   ...(onToggleActive
                     ? [
@@ -119,6 +120,7 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
                     ? [
                         {
                           label: 'Delete',
+                          icon: <TrashIcon size={14} />,
                           onClick: () => onDelete(id),
                           variant: 'danger' as const,
                         },

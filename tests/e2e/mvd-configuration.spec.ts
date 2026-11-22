@@ -138,6 +138,11 @@ test.describe('Minimum Viable Delivery: Configuration Management & Page Outline 
       await deleteMenuItem.click();
     }
 
+    const confirmBtn = popupPage.locator('[data-testid="btn-confirm-delete"]');
+    if ((await confirmBtn.count()) > 0 && (await confirmBtn.first().isVisible())) {
+      await confirmBtn.first().click();
+    }
+
     // 11. Assert empty state
     await expect(
       popupPage.locator('[data-testid^="config-card-"], [data-testid^="config-item-"]')

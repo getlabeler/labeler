@@ -169,6 +169,71 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     expect(stored[0].actions[2].type).toBe('tab_title');
   });
 
+  test('Scenario 3b: Drag handle is rendered on actions and reorders via drag and drop', async ({
+    context,
+    extensionId,
+    seedConfigurations,
+  }) => {
+    await seedConfigurations([
+      {
+        id: 'config-drag-drop',
+        name: 'Drag Drop Reorder Test',
+        isActive: true,
+        triggers: [{ type: 'domain', pattern: 'staging.app.net', matchType: 'exact' }],
+        extractions: [],
+        transformations: [],
+        actions: [
+          { type: 'page_border', color: '#FF0000' },
+          { type: 'banner', position: 'top', color: '#0000FF', content: 'BANNER' },
+          { type: 'tab_title', mode: 'prefix', text: '[PROD] ' },
+        ],
+      },
+    ]);
+
+    const popupPage = await context.newPage();
+    await popupPage.goto(`chrome-extension://${extensionId}/index.html`);
+
+    await popupPage.click('[data-testid^="config-card-"]');
+    await expect(popupPage.locator('[data-testid="view-add-config"]')).toBeVisible();
+
+    // Verify drag handles exist on each action item
+    await expect(popupPage.locator('[data-testid="action-drag-handle-0"]')).toBeVisible();
+    await expect(popupPage.locator('[data-testid="action-drag-handle-1"]')).toBeVisible();
+    await expect(popupPage.locator('[data-testid="action-drag-handle-2"]')).toBeVisible();
+
+    // Drag item 0 to item 1 via drag handle
+    await popupPage.evaluate(() => {
+      const src = document.querySelector('[data-testid="action-item-0"]');
+      const tgt = document.querySelector('[data-testid="action-item-1"]');
+      if (!src || !tgt) throw new Error('Elements not found');
+      const dt = new DataTransfer();
+      src.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      tgt.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      tgt.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+      src.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    });
+
+    // Verify reordered in UI
+    await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('banner');
+    await expect(popupPage.locator('[data-testid="action-type-badge-1"]')).toContainText('page_border');
+
+    // Save
+    await popupPage.click('[data-testid="btn-save-config"]');
+    await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
+
+    const stored = await popupPage.evaluate(() => {
+      return new Promise<any[]>((resolve) => {
+        chrome.storage.local.get('configurations', (res) => {
+          resolve(res.configurations || []);
+        });
+      });
+    });
+
+    expect(stored[0].actions[0].type).toBe('banner');
+    expect(stored[0].actions[1].type).toBe('page_border');
+    expect(stored[0].actions[2].type).toBe('tab_title');
+  });
+
   test('Scenario 4: Disabled reorder controls at list boundaries', async ({
     context,
     extensionId,

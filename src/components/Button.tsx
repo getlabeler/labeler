@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type ButtonVariant = 'primary' | 'orange' | 'tool' | 'dashed' | 'danger';
+export type ButtonVariant = 'primary' | 'orange' | 'tool' | 'dashed' | 'danger' | 'icon';
 
 export interface ButtonProps {
   text?: string;
@@ -10,6 +10,8 @@ export interface ButtonProps {
   disabled?: boolean;
   testId?: string;
   style?: React.CSSProperties;
+  title?: string;
+  ariaLabel?: string;
 }
 
 export const Button: React.FC<ButtonProps> = ({
@@ -20,6 +22,8 @@ export const Button: React.FC<ButtonProps> = ({
   disabled = false,
   testId,
   style,
+  title,
+  ariaLabel,
 }) => {
   const variantClassMap: Record<ButtonVariant, string> = {
     primary: 'btn-primary-orange',
@@ -27,6 +31,7 @@ export const Button: React.FC<ButtonProps> = ({
     tool: 'btn-tool',
     dashed: 'btn-tree-add',
     danger: 'btn-remove-subitem',
+    icon: 'btn-action-tool',
   };
 
   const className = variantClassMap[variant] || 'btn-primary-orange';
@@ -39,6 +44,8 @@ export const Button: React.FC<ButtonProps> = ({
       disabled={disabled}
       data-testid={testId}
       style={style}
+      title={title}
+      aria-label={ariaLabel || title}
     >
       {children || text}
     </button>

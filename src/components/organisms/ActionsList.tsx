@@ -11,7 +11,10 @@ export interface ActionsListProps {
   onDeleteAction: (index: number) => void;
   onMoveUpAction: (index: number) => void;
   onMoveDownAction: (index: number) => void;
+  onReorderActions?: (sourceIndex: number, targetIndex: number) => void;
 }
+
+let activeDragIndex: number | null = null;
 
 export const ActionsList: React.FC<ActionsListProps> = ({
   actions,
@@ -22,8 +25,69 @@ export const ActionsList: React.FC<ActionsListProps> = ({
   onDeleteAction,
   onMoveUpAction,
   onMoveDownAction,
+  onReorderActions,
 }) => {
   const isEditingNew = editorContent && (editingIndex === null || editingIndex === undefined);
+
+  const handleDragStart = (e: React.DragEvent<HTMLDivElement>, index: number) => {
+    activeDragIndex = index;
+    try {
+      e.dataTransfer?.setData?.('text/plain', String(index));
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+      }
+    } catch {
+      // Ignore if dataTransfer is restricted
+    }
+    (e.currentTarget as HTMLElement)?.classList?.add('is-dragging');
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault?.();
+    try {
+      if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = 'move';
+      }
+    } catch {
+      // Ignore
+    }
+    (e.currentTarget as HTMLElement)?.classList?.add('is-drag-over');
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    (e.currentTarget as HTMLElement)?.classList?.remove('is-drag-over');
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>, targetIndex: number) => {
+    e.preventDefault?.();
+    (e.currentTarget as HTMLElement)?.classList?.remove('is-drag-over');
+    let sourceIndex = NaN;
+    try {
+      const sourceStr = e.dataTransfer?.getData?.('text/plain');
+      if (sourceStr !== '' && sourceStr !== undefined && sourceStr !== null) {
+        sourceIndex = parseInt(sourceStr, 10);
+      }
+    } catch {
+      // Fallback
+    }
+
+    if (isNaN(sourceIndex) && activeDragIndex !== null) {
+      sourceIndex = activeDragIndex;
+    }
+    activeDragIndex = null;
+
+    if (
+      !isNaN(sourceIndex) &&
+      sourceIndex !== targetIndex
+    ) {
+      onReorderActions?.(sourceIndex, targetIndex);
+    }
+  };
+
+  const handleDragEnd = (e: React.DragEvent<HTMLDivElement>) => {
+    activeDragIndex = null;
+    (e.currentTarget as HTMLElement)?.classList?.remove('is-dragging');
+  };
 
   return (
     <div
@@ -67,6 +131,11 @@ export const ActionsList: React.FC<ActionsListProps> = ({
               onDelete={onDeleteAction}
               onMoveUp={onMoveUpAction}
               onMoveDown={onMoveDownAction}
+              onDragStart={handleDragStart}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onDragEnd={handleDragEnd}
             >
               {editingIndex === index ? editorContent : null}
             </ActionListItem>

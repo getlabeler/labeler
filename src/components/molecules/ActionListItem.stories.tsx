@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { fn } from '@storybook/test';
+import { fn, within, userEvent, expect } from '@storybook/test';
 import { ActionListItem } from './ActionListItem';
 
 const meta: Meta<typeof ActionListItem> = {
@@ -103,5 +103,72 @@ export const ExpandedAction: Story = {
         </p>
       </div>
     ),
+  },
+};
+
+export const DeleteWithAreYouSurePrompt: Story = {
+  args: {
+    action: {
+      type: 'page_border',
+      color: '#D32F2F',
+      width: '4px',
+      style: 'solid',
+    },
+    index: 0,
+    isFirst: true,
+    isLast: false,
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    // Find delete button with trash can icon
+    const deleteBtn = canvas.getByTestId('btn-delete-action-0');
+    await expect(deleteBtn).toBeVisible();
+
+    // Click trash can delete button
+    await userEvent.click(deleteBtn);
+
+    // Verify "Are you sure?" pop-up appears in the DOM
+    const body = within(canvasElement.ownerDocument.body);
+    const dialog = body.getByTestId('dialog-confirm-delete-0');
+    await expect(dialog).toBeVisible();
+    await expect(body.getByText('Are you sure?')).toBeVisible();
+
+    // Confirm the delete action in the pop-up
+    const confirmBtn = body.getByTestId('btn-confirm-delete');
+    await userEvent.click(confirmBtn);
+
+    // Assert that the onDelete callback was executed with index 0
+    await expect(args.onDelete).toHaveBeenCalledWith(0);
+  },
+};
+
+
+export const DraggingState: Story = {
+  args: {
+    action: {
+      type: 'page_border',
+      color: '#D32F2F',
+      width: '4px',
+      style: 'solid',
+    },
+    index: 0,
+    isFirst: true,
+    isLast: false,
+    isDragging: true,
+  },
+};
+
+export const DragOverTargetState: Story = {
+  args: {
+    action: {
+      type: 'tab_title',
+      mode: 'prefix',
+      text: '[PROD] ',
+      color: '#06b6d4',
+    },
+    index: 1,
+    isFirst: false,
+    isLast: false,
+    isDragOver: true,
   },
 };

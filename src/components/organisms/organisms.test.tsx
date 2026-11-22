@@ -355,5 +355,36 @@ describe('Organisms', () => {
       expect(html).toContain('data-testid="new-action-editor"');
       expect(html).not.toContain('data-testid="actions-list-empty"');
     });
+
+    it('triggers onReorderActions callback when an action item receives drop event', () => {
+      const onReorderActions = mock();
+      const rendered = ActionsList({
+        actions: [
+          { type: 'page_border', color: '#ff0000', width: '4px' },
+          { type: 'banner', position: 'top', content: 'TEST' },
+        ],
+        onAddActionClick: () => {},
+        onEditAction: () => {},
+        onDeleteAction: () => {},
+        onMoveUpAction: () => {},
+        onMoveDownAction: () => {},
+        onReorderActions,
+      }) as React.ReactElement<any>;
+
+      const children = React.Children.toArray(rendered.props.children) as any[];
+      const listContainer = children.find((c) => c?.props?.className === 'action-items-list');
+      const items = React.Children.toArray(listContainer.props.children) as any[];
+      const secondItem = items[1];
+
+      // Simulate drop of item 0 onto item 1
+      const mockEvent = {
+        preventDefault: mock(),
+        dataTransfer: {
+          getData: () => '0',
+        },
+      };
+      secondItem.props.onDrop(mockEvent, 1);
+      expect(onReorderActions).toHaveBeenCalledWith(0, 1);
+    });
   });
 });

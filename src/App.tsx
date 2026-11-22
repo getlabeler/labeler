@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Header } from "./components/Header";
 import { SearchInput } from "./components/molecules/SearchInput";
+import { ConfirmDialog } from "./components/molecules/ConfirmDialog";
 import { ConfigurationCard, type ActionSummary } from "./components/organisms/ConfigurationCard";
 import { ActionsList } from "./components/organisms/ActionsList";
 import {
@@ -64,6 +65,7 @@ export function App() {
   const [targetType, setTargetType] = useState<"domain">("domain");
   const [domainMatchType, setDomainMatchType] = useState<"exact" | "regex">("exact");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [pendingDeleteConfigId, setPendingDeleteConfigId] = useState<string | null>(null);
 
   // Stage 4 Actions Management State
   const [actionsList, setActionsList] = useState<Action[]>([]);
@@ -312,6 +314,16 @@ export function App() {
     });
   };
 
+  const handleReorderActions = (sourceIndex: number, targetIndex: number) => {
+    if (sourceIndex === targetIndex) return;
+    setActionsList((prev) => {
+      const copy = [...prev];
+      const [moved] = copy.splice(sourceIndex, 1);
+      copy.splice(targetIndex, 0, moved);
+      return copy;
+    });
+  };
+
   const handleSaveAction = () => {
     const action = buildActionFromForm();
     if (!action) return;
@@ -404,9 +416,19 @@ export function App() {
     await loadData();
   };
 
-  const handleDelete = async (id: string) => {
-    await deleteConfiguration(id);
+  const handleDelete = (id: string) => {
+    setPendingDeleteConfigId(id);
+  };
+
+  const confirmDeleteConfig = async () => {
+    if (!pendingDeleteConfigId) return;
+    await deleteConfiguration(pendingDeleteConfigId);
+    setPendingDeleteConfigId(null);
     await loadData();
+  };
+
+  const cancelDeleteConfig = () => {
+    setPendingDeleteConfigId(null);
   };
 
   const handleCancel = () => {
@@ -1651,6 +1673,7 @@ export function App() {
                 onDeleteAction={handleDeleteAction}
                 onMoveUpAction={handleMoveUpAction}
                 onMoveDownAction={handleMoveDownAction}
+                onReorderActions={handleReorderActions}
               />
 
               {/* Buttons */}
@@ -1674,6 +1697,17 @@ export function App() {
             </form>
           </section>
         )}
+
+        <ConfirmDialog
+          isOpen={Boolean(pendingDeleteConfigId)}
+          title="Delete Configuration"
+          message="Are you sure? This cannot be undone."
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
+          onConfirm={confirmDeleteConfig}
+          onCancel={cancelDeleteConfig}
+          testId="dialog-confirm-delete-config"
+        />
       </main>
     </div>
   );

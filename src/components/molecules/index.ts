@@ -4,4 +4,6 @@ export * from './TransformationRow';
 export * from './RuleTreeConditionRow';
 export * from './SidepanelHeader';
 export * from './ActionListItem';
+export * from './ConfirmDialog';
 export * from '../EllipsisMenu';
+

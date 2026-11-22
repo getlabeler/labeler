@@ -3,3 +3,5 @@ export * from './ActionChip';
 export * from './OperatorSelect';
 export * from './NotToggle';
 export * from './ToggleSwitch';
+export * from './Icons';
+

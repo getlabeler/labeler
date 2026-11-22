@@ -10,6 +10,7 @@ import { RuleTreeConditionRow } from './RuleTreeConditionRow';
 import type { ConditionData } from './RuleTreeConditionRow';
 import { SidepanelHeader } from './SidepanelHeader';
 import { ActionListItem } from './ActionListItem';
+import { ConfirmDialog } from './ConfirmDialog';
 import { EllipsisMenu } from '../EllipsisMenu';
 
 describe('Molecules', () => {
@@ -426,6 +427,10 @@ describe('Molecules', () => {
       expect(html).toContain('disabled=""');
       expect(html).toContain('data-testid="btn-move-down-action-0"');
       expect(html).not.toContain('id="disabled-down"');
+      expect(html).toContain('icon-gear-wrench');
+      expect(html).toContain('icon-trash');
+      expect(html).toContain('data-testid="btn-edit-action-0"');
+      expect(html).toContain('data-testid="btn-delete-action-0"');
     });
 
     it('enforces boundary disabled states correctly on last item', () => {
@@ -515,6 +520,96 @@ describe('Molecules', () => {
       expect(html).toContain('data-testid="custom-expanded-editor"');
       expect(html).toContain('Inline Editor Content');
       expect(html).not.toContain('action-item-controls');
+    });
+
+    it('renders drag handle with grip dots icon and drag states', () => {
+      const htmlNormal = renderToStaticMarkup(
+        <ActionListItem
+          action={{ type: 'page_border', color: '#ff0000', width: '4px' }}
+          index={0}
+          isFirst={true}
+          isLast={false}
+          onEdit={() => {}}
+          onDelete={() => {}}
+          onMoveUp={() => {}}
+          onMoveDown={() => {}}
+        />
+      );
+      expect(htmlNormal).toContain('data-testid="action-drag-handle-0"');
+      expect(htmlNormal).toContain('action-drag-handle');
+      expect(htmlNormal).toContain('drag-handle-dots');
+      expect(htmlNormal).toContain('title="Drag to reorder"');
+
+      const htmlDragging = renderToStaticMarkup(
+        <ActionListItem
+          action={{ type: 'banner', content: 'TEST' }}
+          index={1}
+          isFirst={false}
+          isLast={true}
+          isDragging={true}
+          isDragOver={true}
+          onEdit={() => {}}
+          onDelete={() => {}}
+          onMoveUp={() => {}}
+          onMoveDown={() => {}}
+        />
+      );
+      expect(htmlDragging).toContain('is-dragging');
+      expect(htmlDragging).toContain('is-drag-over');
+    });
+  });
+
+  describe('ConfirmDialog', () => {
+    it('renders with title, "Are you sure?" message, and action buttons when open', () => {
+      const html = renderToStaticMarkup(
+        <ConfirmDialog
+          isOpen={true}
+          title="Delete Action"
+          message="Are you sure?"
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
+          onConfirm={() => {}}
+          onCancel={() => {}}
+          testId="dialog-confirm-delete"
+        />
+      );
+      expect(html).toContain('data-testid="dialog-confirm-delete"');
+      expect(html).toContain('Delete Action');
+      expect(html).toContain('Are you sure?');
+      expect(html).toContain('data-testid="btn-confirm-delete"');
+      expect(html).toContain('data-testid="btn-cancel-delete"');
+      expect(html).toContain('modal-overlay active');
+    });
+
+    it('does not render markup when isOpen is false', () => {
+      const html = renderToStaticMarkup(
+        <ConfirmDialog
+          isOpen={false}
+          onConfirm={() => {}}
+          onCancel={() => {}}
+        />
+      );
+      expect(html).toBe('');
+    });
+
+    it('renders custom labels and classes correctly', () => {
+      const html = renderToStaticMarkup(
+        <ConfirmDialog
+          isOpen={true}
+          title="Custom Delete"
+          message="Are you sure you want to remove this?"
+          confirmLabel="Yes, Remove"
+          cancelLabel="No, Keep"
+          onConfirm={() => {}}
+          onCancel={() => {}}
+          testId="dialog-custom-confirm"
+        />
+      );
+      expect(html).toContain('data-testid="dialog-custom-confirm"');
+      expect(html).toContain('Custom Delete');
+      expect(html).toContain('Are you sure you want to remove this?');
+      expect(html).toContain('Yes, Remove');
+      expect(html).toContain('No, Keep');
     });
   });
 });

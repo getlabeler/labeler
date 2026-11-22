@@ -6,6 +6,7 @@ import { ActionChip } from './ActionChip';
 import { OperatorSelect } from './OperatorSelect';
 import { NotToggle } from './NotToggle';
 import { ToggleSwitch } from './ToggleSwitch';
+import { GearWrenchIcon, TrashIcon } from './Icons';
 
 describe('Atoms', () => {
   describe('StatusBadge', () => {
@@ -163,6 +164,26 @@ describe('Atoms', () => {
       const onChange = mock();
       const html = renderToStaticMarkup(<ToggleSwitch isConditional={true} onChange={onChange} />);
       expect(html).toContain('exec-rule-opt active is-cond');
+    });
+  });
+
+  describe('Icons', () => {
+    it('renders GearWrenchIcon with icon-gear-wrench class, gear paths, and wrench paths', () => {
+      const html = renderToStaticMarkup(<GearWrenchIcon size={16} title="Edit Item" />);
+      expect(html).toContain('icon-gear-wrench');
+      expect(html).toContain('width="16"');
+      expect(html).toContain('height="16"');
+      expect(html).toContain('<title>Edit Item</title>');
+      expect(html).toContain('role="img"');
+    });
+
+    it('renders TrashIcon with icon-trash class and trash can elements', () => {
+      const html = renderToStaticMarkup(<TrashIcon size={18} title="Delete Item" />);
+      expect(html).toContain('icon-trash');
+      expect(html).toContain('width="18"');
+      expect(html).toContain('height="18"');
+      expect(html).toContain('<title>Delete Item</title>');
+      expect(html).toContain('polyline');
     });
   });
 });
