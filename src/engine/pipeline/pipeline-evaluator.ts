@@ -40,7 +40,40 @@ export function evaluateConfiguration(
     return evaluateLabel(config as unknown as Label, ctx);
   }
 
-  return true;
+  // Triggers are 1:m (specs/spec.md, specs/01-trigger/spec.md): a configuration
+  // with no triggers has nothing that can evaluate to true, so it never matches.
+  return false;
+}
+
+/**
+ * Decides whether an item is a legacy `labeler_rules` Label rather than a pipeline
+ * Configuration. Items normalized through `configurationSchema` get `triggers: []`
+ * by default, so the presence of a `triggers` key cannot tell the two apart.
+ * A legacy Label has `rules`/`uiLabels` and none of the pipeline-only content
+ * (non-empty triggers/actions/extractions/transformations, or an `enabled` flag).
+ */
+export function isLegacyLabel(item: Configuration | Label): boolean {
+  const c = item as Partial<Configuration>;
+  const hasItems = (arr: unknown) => Array.isArray(arr) && arr.length > 0;
+  if (
+    hasItems(c.triggers) ||
+    hasItems(c.actions) ||
+    hasItems(c.extractions) ||
+    hasItems(c.transformations) ||
+    c.enabled !== undefined
+  ) {
+    return false;
+  }
+  return Array.isArray(c.rules) || c.uiLabels !== undefined;
+}
+
+function matchesConfigOrLabel(
+  config: Configuration | Label,
+  ctx: PageEvaluationContext
+): boolean {
+  return isLegacyLabel(config)
+    ? evaluateLabel(config as Label, ctx)
+    : evaluateConfiguration(config as Configuration, ctx);
 }
 
 /**
@@ -55,10 +88,7 @@ export function getActiveBanners(
   const activeBanners: ResolvedBanner[] = [];
 
   for (const config of configs) {
-    const isConfig = (config as Configuration).triggers !== undefined;
-    const isMatch = isConfig
-      ? evaluateConfiguration(config as Configuration, ctx)
-      : evaluateLabel(config as Label, ctx);
+    const isMatch = matchesConfigOrLabel(config, ctx);
 
     if (isMatch) {
       const conf = config as Configuration;
@@ -114,10 +144,7 @@ export function getActiveTabActions(
   const activeTabActions: ResolvedTabAction[] = [];
 
   for (const config of configs) {
-    const isConfig = (config as Configuration).triggers !== undefined;
-    const isMatch = isConfig
-      ? evaluateConfiguration(config as Configuration, ctx)
-      : evaluateLabel(config as Label, ctx);
+    const isMatch = matchesConfigOrLabel(config, ctx);
 
     if (isMatch) {
       const conf = config as Configuration;
