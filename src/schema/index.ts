@@ -36,6 +36,7 @@ export {
   actionSchema,
   extractionSchema,
   domainSourceVariableEnum,
+  normaliseDomainSourceVariable,
   domainExtractionSchema,
   transformationSchema,
 } from "./configuration";

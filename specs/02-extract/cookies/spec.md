@@ -30,7 +30,7 @@ Cookie extractions are declared as items within the configuration's `extractions
 
 ### JSON Compatibility Contract
 - When `source` is `"cookie"`, `key` is required and specifies the cookie name.
-- `defaultValue` is optional; if omitted, defaults to `""`.
+- `defaultValue` is optional. If it is omitted and the value is missing, the variable stays `undefined` (not set). A missing value is never changed to `""`. A value that exists but is empty is `""`. See rule 5 in `specs/02-extract/spec.md`.
 - Legacy configurations declaring `"extractors": [ ... ]` are normalized to `"extractions": [ ... ]`.
 
 ---

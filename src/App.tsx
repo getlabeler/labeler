@@ -14,6 +14,7 @@ import {
   onStorageChange,
 } from "./services/storage";
 import type { Configuration, Action, Trigger, Extraction, DomainSourceVariable } from "./schema";
+import { normaliseDomainSourceVariable } from "./schema";
 import "./App.css";
 
 function hexToRgb(hex: string): string {
@@ -625,7 +626,11 @@ export function App() {
       .filter((e) => Boolean(e.targetVariable && e.targetVariable.trim()))
       .map((e) => {
         if (e.source === "domain" || e.type === "domain") {
-          const srcVar = (e.sourceVariable || e.subdomainLevel || "DOMAIN") as DomainSourceVariable;
+          // Same normaliser and default as ExtractionRow, so the saved value matches the option the user sees.
+          const srcVar: DomainSourceVariable =
+            normaliseDomainSourceVariable(e.sourceVariable) ??
+            normaliseDomainSourceVariable(e.subdomainLevel) ??
+            "HOSTNAME";
           const res: {
             type: "domain";
             sourceVariable: DomainSourceVariable;

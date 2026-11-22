@@ -1,4 +1,5 @@
 import React from 'react';
+import { normaliseDomainSourceVariable } from '../../schema/configuration';
 
 export type ExtractionSource = 'domain' | 'path' | 'query' | 'hash';
 
@@ -43,6 +44,12 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
       [key]: val,
     });
   };
+
+  // Legacy configurations store values such as 'domain' or 'subdomain1'. Show them as the matching spec option.
+  const domainLevel =
+    normaliseDomainSourceVariable(data.sourceVariable) ??
+    normaliseDomainSourceVariable(data.subdomainLevel) ??
+    'HOSTNAME';
 
   const handleSourceChange = (newSource: ExtractionSource) => {
     onChange({
@@ -99,7 +106,7 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
               <select
                 id={`ext-subdomain-${index}`}
                 className="form-text-input"
-                value={data.sourceVariable || data.subdomainLevel || 'domain'}
+                value={domainLevel}
                 onChange={(e) => {
                   const val = e.target.value;
                   onChange({
@@ -111,20 +118,17 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
                 disabled={disabled}
                 data-testid={`${testId}-subdomain-${index}`}
               >
+                <option value="HOSTNAME">HOSTNAME (Full Domain or IP)</option>
                 <option value="TLD">TLD (Effective Public Suffix)</option>
                 <option value="DOMAIN">DOMAIN (Primary Domain)</option>
                 <option value="SUBDOMAIN_1">SUBDOMAIN_1</option>
                 <option value="SUBDOMAIN_2">SUBDOMAIN_2</option>
                 <option value="SUBDOMAIN_3">SUBDOMAIN_3</option>
                 <option value="SUBDOMAIN_N">SUBDOMAIN_N</option>
-                <option value="domain">Full Domain</option>
-                <option value="subdomain1">Subdomain 1</option>
-                <option value="subdomain2">Subdomain 2</option>
-                <option value="subdomain_n">Subdomain N</option>
               </select>
             </div>
 
-            {(data.sourceVariable === 'SUBDOMAIN_N' || data.subdomainLevel === 'subdomain_n') && (
+            {domainLevel === 'SUBDOMAIN_N' && (
               <div className="form-group-block">
                 <label className="form-label-title" htmlFor={`ext-subdomain-index-${index}`}>
                   Subdomain Index (N &ge; 1)

@@ -8,7 +8,9 @@ import {
 import {
   domainExtractionSchema,
   configurationSchema,
+  normaliseDomainSourceVariable,
   type Configuration,
+  type DomainSourceVariable,
 } from "../../schema/configuration";
 import { getActiveBanners } from "../pipeline";
 import type { PageEvaluationContext } from "../context/page-context";
@@ -391,6 +393,45 @@ describe("Domain Extraction: 'Full Domain' UI option (finding 2)", () => {
 
   it("keeps spec 'DOMAIN' as the registrable name", () => {
     expect(extractDomainVariable(url, { sourceVariable: "DOMAIN", targetVariable: "D" })).toBe("example");
+  });
+});
+
+describe("Domain Extraction: HOSTNAME source variable", () => {
+  it("HOSTNAME is the full hostname without the port", () => {
+    expect(
+      extractDomainVariable("https://app.staging.example.com:8443/x", { sourceVariable: "HOSTNAME", targetVariable: "H" })
+    ).toBe("app.staging.example.com");
+  });
+
+  it("HOSTNAME on an IP host is the IP address", () => {
+    expect(extractDomainVariable("http://10.0.0.5:8080/", { sourceVariable: "HOSTNAME", targetVariable: "H" })).toBe("10.0.0.5");
+    expect(extractDomainVariable("http://[::1]:3000/", { sourceVariable: "HOSTNAME", targetVariable: "H" })).toBe("::1");
+  });
+
+  it("the schema accepts HOSTNAME", () => {
+    const parsed = domainExtractionSchema.parse({ type: "domain", sourceVariable: "HOSTNAME", targetVariable: "HOST" });
+    expect(parsed.sourceVariable).toBe("HOSTNAME");
+  });
+});
+
+describe("normaliseDomainSourceVariable", () => {
+  it.each([
+    ["domain", "HOSTNAME"],
+    ["hostname", "HOSTNAME"],
+    ["HOSTNAME", "HOSTNAME"],
+    ["DOMAIN", "DOMAIN"],
+    ["tld", "TLD"],
+    ["subdomain1", "SUBDOMAIN_1"],
+    ["subdomain2", "SUBDOMAIN_2"],
+    ["subdomain_n", "SUBDOMAIN_N"],
+    ["SUBDOMAIN_3", "SUBDOMAIN_3"],
+    [" subdomain1 ", "SUBDOMAIN_1"],
+  ])("maps %s to %s", (raw, expected) => {
+    expect(normaliseDomainSourceVariable(raw)).toBe(expected as DomainSourceVariable);
+  });
+
+  it.each([[undefined], [""], ["   "], ["subdomain9"], ["nonsense"]])("returns undefined for %p", (raw) => {
+    expect(normaliseDomainSourceVariable(raw)).toBeUndefined();
   });
 });
 

@@ -37,7 +37,7 @@ Extractions are declared as items within the configuration's `extractions` array
 ### JSON Compatibility Contract
 - `source` must be either `"localStorage"` or `"sessionStorage"`.
 - `key` is required and indicates the storage key string.
-- `defaultValue` is optional; defaults to `""`.
+- `defaultValue` is optional. If it is omitted and the value is missing, the variable stays `undefined` (not set). A missing value is never changed to `""`. A value that exists but is empty is `""`. See rule 5 in `specs/02-extract/spec.md`.
 - Legacy configurations declaring `"extractors": [ ... ]` are normalized to `"extractions": [ ... ]`.
 
 ---

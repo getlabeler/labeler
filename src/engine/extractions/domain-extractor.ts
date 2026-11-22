@@ -1,4 +1,8 @@
 import psl from "psl";
+import { normaliseDomainSourceVariable } from "../../schema/configuration";
+import type { DomainSourceVariable } from "../../schema/configuration";
+
+export type { DomainSourceVariable };
 
 export interface DomainComponents {
   hostname: string;
@@ -6,14 +10,6 @@ export interface DomainComponents {
   domain?: string;
   subdomains: string[]; // 0-indexed right-to-left: [0] = SUBDOMAIN_1, [1] = SUBDOMAIN_2, etc.
 }
-
-export type DomainSourceVariable =
-  | "TLD"
-  | "DOMAIN"
-  | "SUBDOMAIN_1"
-  | "SUBDOMAIN_2"
-  | "SUBDOMAIN_3"
-  | "SUBDOMAIN_N";
 
 export interface DomainExtractionConfig {
   type?: string;
@@ -76,23 +72,6 @@ export function isIpAddress(host: string): boolean {
   return host.includes(":") && /^[0-9a-f:.]+$/.test(host);
 }
 
-/**
- * Maps any accepted spelling of a domain source variable to its canonical name.
- * Applied to both `sourceVariable` and legacy `subdomainLevel`. Accepts the spec
- * values (TLD, DOMAIN, SUBDOMAIN_1..3, SUBDOMAIN_N) and the legacy UI values
- * (subdomain1, subdomain2, subdomain3, subdomain_n). The legacy lowercase
- * "domain" is the UI's "Full Domain" option and maps to HOSTNAME (the full
- * hostname, port stripped), distinct from the spec's uppercase DOMAIN.
- */
-function normaliseSourceVariable(raw: string | undefined): string | undefined {
-  const value = raw?.trim();
-  if (!value) return undefined;
-  if (value === "domain") return "HOSTNAME";
-  const upper = value.toUpperCase();
-  const legacy = /^SUBDOMAIN_?([123N])$/.exec(upper);
-  if (legacy) return `SUBDOMAIN_${legacy[1]}`;
-  return upper;
-}
 
 /**
  * Deconstructs a site hostname into hierarchical components using the Public Suffix List (PSL).
@@ -176,8 +155,8 @@ export function extractDomainVariable(
 
   // Normalize source variable from either sourceVariable or legacy subdomainLevel
   const sourceVar =
-    normaliseSourceVariable(extraction.sourceVariable) ??
-    normaliseSourceVariable(extraction.subdomainLevel);
+    normaliseDomainSourceVariable(extraction.sourceVariable) ??
+    normaliseDomainSourceVariable(extraction.subdomainLevel);
 
   let value: string | undefined;
 

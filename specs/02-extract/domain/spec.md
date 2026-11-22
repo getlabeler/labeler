@@ -12,6 +12,7 @@
 3. **Port Isolation**: Any port number in the address (e.g., `:8080`, `:3000`) is stripped prior to domain evaluation.
 4. **Predefined Source Variables**:
    Users map predefined structural domain variables into their own user-defined variable names:
+   - `HOSTNAME`: The full hostname without the port (e.g., `app.staging.example.com`, or `10.0.0.5` on an IP host). The side panel shows this option as "Full Domain".
    - `TLD`: The effective top-level domain suffix based on PSL (e.g., `com`, `org`, `co.uk`, `com.au`).
    - `DOMAIN`: The primary second-level domain name immediately preceding the TLD (e.g., `example` in `sub2.sub1.example.com`).
    - `SUBDOMAIN_1`: The first subdomain label immediately preceding `DOMAIN` (e.g., `sub1` in `sub2.sub1.example.com`).
@@ -34,6 +35,12 @@
    - If a requested subdomain level does not exist (e.g., requesting `SUBDOMAIN_2` on `sub1.example.com`):
      - If `defaultValue` is configured, it is assigned.
      - If `defaultValue` is omitted, the variable remains **`undefined`** (not set).
+9. **IP Address and `localhost` Hosts**:
+   - Many systems have only an IP address and no DNS name. IPv4 (`10.0.0.5`), IPv6 (`2001:db8::1`) and bracketed IPv6 with a port (`[::1]:8080`) are supported.
+   - An IP address has no domain hierarchy. It is never split into `TLD`, `DOMAIN` or `SUBDOMAIN_*` parts. These variables get `defaultValue`, or stay `undefined`.
+   - `HOSTNAME` is the IP address without brackets and without the port (e.g., `::1`).
+   - `localhost` follows the same rule: it has no `TLD`, `DOMAIN` or subdomains.
+10. **Legacy Source Values**: Older configurations store `"domain"` (the "Full Domain" option), `"subdomain1"`, `"subdomain2"`, `"subdomain3"` or `"subdomain_n"`, in `sourceVariable` or `subdomainLevel`. These are normalized: `"domain"` becomes `HOSTNAME`, and `"subdomainN"` becomes `SUBDOMAIN_N`. Spec values are accepted in any letter case.
 
 ---
 
@@ -76,7 +83,7 @@
 
 ### JSON Compatibility Contract
 - `type` must be `"domain"`.
-- `sourceVariable` must be one of `"TLD"`, `"DOMAIN"`, `"SUBDOMAIN_1"`, `"SUBDOMAIN_2"`, `"SUBDOMAIN_3"`, `"SUBDOMAIN_N"`.
+- `sourceVariable` must be one of `"HOSTNAME"`, `"TLD"`, `"DOMAIN"`, `"SUBDOMAIN_1"`, `"SUBDOMAIN_2"`, `"SUBDOMAIN_3"`, `"SUBDOMAIN_N"`.
 - `subdomainIndex` is required when `sourceVariable` is `"SUBDOMAIN_N"`, and must be an integer $\ge 1$.
 - `targetVariable` is required and must match `^[a-zA-Z][a-zA-Z0-9_]*$`.
 - `defaultValue` is optional.
@@ -135,4 +142,31 @@ Feature: Domain Extraction Engine
     And an extraction targets "SUBDOMAIN_1" into "MY_SUB"
     Then the variable "MY_DOMAIN" should equal "acme"
     And the variable "MY_SUB" should equal "staging"
+
+  Scenario: HOSTNAME extracts the full hostname without the port
+    Given the page URL is "https://app.staging.example.com:8443/x"
+    When an extraction targets "HOSTNAME" into "HOST"
+    Then the variable "HOST" should equal "app.staging.example.com"
+
+  Scenario Outline: IP address hosts are not split into domain parts
+    Given the page URL is "<url>"
+    When an extraction targets "HOSTNAME" into "HOST"
+    And an extraction targets "DOMAIN" into "MY_DOMAIN" with defaultValue "internal"
+    And an extraction targets "TLD" into "MY_TLD" without defaultValue
+    Then the variable "HOST" should equal "<host>"
+    And the variable "MY_DOMAIN" should equal "internal"
+    And the variable "MY_TLD" should not be defined
+
+    Examples:
+      | url                         | host        |
+      | http://10.0.0.5/            | 10.0.0.5    |
+      | http://10.0.0.5:8080/admin  | 10.0.0.5    |
+      | http://[2001:db8::1]/       | 2001:db8::1 |
+      | http://[::1]:8080/          | ::1         |
+      | http://localhost:3000/app   | localhost   |
+
+  Scenario: Legacy "Full Domain" value maps to HOSTNAME
+    Given the page URL is "https://app.staging.example.com/x"
+    When a legacy extraction has sourceVariable "domain" into "HOST"
+    Then the variable "HOST" should equal "app.staging.example.com"
 ```

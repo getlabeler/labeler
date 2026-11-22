@@ -80,12 +80,59 @@ describe('Molecules', () => {
       );
       expect(html).toContain('Extraction #1');
       expect(html).toContain('Full Domain');
-      expect(html).toContain('Subdomain 1');
+      expect(html).toContain('HOSTNAME');
       expect(html).toContain('TLD');
       expect(html).toContain('DOMAIN');
       expect(html).toContain('SUBDOMAIN_N');
       expect(html).toContain('value="$ENV"');
       expect(html).toContain('value="production"');
+    });
+
+    it('shows each domain level option once (no duplicate legacy options)', () => {
+      const html = renderToStaticMarkup(
+        <ExtractionRow index={0} data={baseData} onChange={mock()} onRemove={mock()} />
+      );
+      expect(html).not.toContain('value="subdomain1"');
+      expect(html).not.toContain('value="subdomain_n"');
+      expect(html).not.toContain('Subdomain 1');
+      expect(html.match(/<option value="SUBDOMAIN_1"/g)?.length).toBe(1);
+    });
+
+    it.each([
+      ['subdomain1', 'SUBDOMAIN_1'],
+      ['subdomain2', 'SUBDOMAIN_2'],
+      ['domain', 'HOSTNAME'],
+      ['SUBDOMAIN_1', 'SUBDOMAIN_1'],
+    ])('selects the spec option for legacy stored value %s', (legacy, expected) => {
+      const html = renderToStaticMarkup(
+        <ExtractionRow
+          index={0}
+          data={{ source: 'domain', subdomainLevel: legacy, targetVariable: 'ENV' }}
+          onChange={mock()}
+          onRemove={mock()}
+        />
+      );
+      expect(html).toContain(`<option value="${expected}" selected="">`);
+    });
+
+    it('selects HOSTNAME when no domain level is stored', () => {
+      const html = renderToStaticMarkup(
+        <ExtractionRow index={0} data={{ source: 'domain', targetVariable: 'ENV' }} onChange={mock()} onRemove={mock()} />
+      );
+      expect(html).toContain('<option value="HOSTNAME" selected="">');
+    });
+
+    it('renders subdomainIndex input for legacy stored value subdomain_n', () => {
+      const html = renderToStaticMarkup(
+        <ExtractionRow
+          index={0}
+          data={{ source: 'domain', subdomainLevel: 'subdomain_n', subdomainIndex: 3, targetVariable: 'ENV' }}
+          onChange={mock()}
+          onRemove={mock()}
+        />
+      );
+      expect(html).toContain('Subdomain Index (N');
+      expect(html).toContain('value="3"');
     });
 
     it('renders subdomainIndex input when SUBDOMAIN_N is selected', () => {

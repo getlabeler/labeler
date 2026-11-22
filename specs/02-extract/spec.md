@@ -20,6 +20,7 @@
      - If no `defaultValue` is provided, the variable is **`undefined`** (not defined/not set).
    - If an extraction target exists but contains no value (such as a valueless query parameter `?debug`), the variable is assigned `""` (empty string).
    - This ensures downstream transforms and action predicates can differentiate between **not set** (`undefined`) and **empty** (`""`).
+   - A missing value is never stored as `""`. Only display output (banner text, tab title) shows an `undefined` variable as empty text. The stored variable stays `undefined`, so a later check can tell **not set** from **empty**.
 
 ---
 
