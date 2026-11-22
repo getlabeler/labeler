@@ -24,7 +24,11 @@ export function matchDomainTrigger(
   }
 
   if (matchType === "exact") {
-    return currentHost === target;
+    return (
+      currentHost === target ||
+      currentHost === `www.${target}` ||
+      target === `www.${currentHost}`
+    );
   }
   if (matchType === "subdomain") {
     return currentHost === target || currentHost.endsWith("." + target);
@@ -81,6 +85,9 @@ export function evaluateTrigger(
 
   switch (trigger.type) {
     case "domain": {
+      if (rawPattern.includes("*")) {
+        return matchWildcardTrigger(rawPattern, ctx, caseSensitive);
+      }
       const matchType = trigger.matchType || "exact";
       return matchDomainTrigger(rawPattern, ctx, matchType, caseSensitive);
     }
