@@ -314,6 +314,10 @@
   border-left: 3px solid #dc2626;
 }
 
+.stage-target-box {
+  border-left: 3px solid #2563eb;
+}
+
 .action-preview-frame {
   margin: 6px 0;
   padding: 12px;

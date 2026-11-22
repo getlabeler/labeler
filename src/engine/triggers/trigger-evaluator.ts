@@ -11,6 +11,24 @@ export function matchDomainTrigger(
   matchType: "exact" | "subdomain" | "regex" = "exact",
   caseSensitive = false
 ): boolean {
+  if (matchType === "regex") {
+    try {
+      let regex: RegExp;
+      const regexMatch = pattern.match(/^\/(.+)\/([gimsuy]*)$/);
+      if (regexMatch) {
+        regex = new RegExp(regexMatch[1], regexMatch[2] || (caseSensitive ? "" : "i"));
+      } else {
+        regex = new RegExp(pattern, caseSensitive ? "" : "i");
+      }
+      const host = ctx.hostname;
+      const hostWithoutWww = host.startsWith("www.") ? host.replace(/^www\./, "") : host;
+      const hostWithWww = host.startsWith("www.") ? host : `www.${host}`;
+      return regex.test(host) || regex.test(hostWithoutWww) || regex.test(hostWithWww);
+    } catch {
+      return false;
+    }
+  }
+
   const currentHost = caseSensitive ? ctx.hostname : ctx.hostname.toLowerCase();
   let target = caseSensitive ? pattern : pattern.toLowerCase();
 
@@ -85,10 +103,10 @@ export function evaluateTrigger(
 
   switch (trigger.type) {
     case "domain": {
-      if (rawPattern.includes("*")) {
+      const matchType = trigger.matchType || "exact";
+      if (matchType !== "regex" && rawPattern.includes("*")) {
         return matchWildcardTrigger(rawPattern, ctx, caseSensitive);
       }
-      const matchType = trigger.matchType || "exact";
       return matchDomainTrigger(rawPattern, ctx, matchType, caseSensitive);
     }
     case "wildcard":

@@ -23,29 +23,46 @@ export const test = base.extend<ExtensionTestFixtures>({
       );
     }
 
-    const userDataDir = path.resolve(__dirname, '../../tmp/user-data-' + Math.random().toString(36).substring(7));
+    const userDataDir = path.resolve('/tmp', 'labeler-user-data-regex-' + Date.now() + '-' + Math.random().toString(36).substring(7));
 
     const context = await chromium.launchPersistentContext(userDataDir, {
       channel: 'chromium',
       args: [
+        '--headless=new',
         `--disable-extensions-except=${pathToExtension}`,
         `--load-extension=${pathToExtension}`,
         '--no-sandbox',
+        '--remote-debugging-port=0',
         '--host-resolver-rules=MAP *.test 127.0.0.1, MAP *.internal 127.0.0.1, MAP *.local 127.0.0.1',
       ],
     });
 
     await use(context);
     await context.close();
+    await new Promise((resolve) => setTimeout(resolve, 200));
     fs.rmSync(userDataDir, { recursive: true, force: true });
   },
 
   extensionId: async ({ context }, use) => {
     // For MV3 background service workers
-    let [background] = context.serviceWorkers();
+    let background = context.serviceWorkers()[0];
     if (!background) {
-      background = await context.waitForEvent('serviceworker');
+      const startTime = Date.now();
+      while (!background && Date.now() - startTime < 5000) {
+        background = context.serviceWorkers()[0];
+        if (background) break;
+        await Promise.race([
+          context.waitForEvent('serviceworker', { timeout: 200 }).catch(() => undefined),
+          new Promise((resolve) => setTimeout(resolve, 100)),
+        ]);
+        background = context.serviceWorkers()[0];
+      }
     }
+
+    if (!background) {
+      throw new Error('Service worker failed to initialize within 5s');
+    }
+
     const extensionId = background.url().split('/')[2];
     await use(extensionId);
   },

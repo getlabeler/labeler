@@ -10,7 +10,7 @@ import {
   deleteConfiguration,
   onStorageChange,
 } from "./services/storage";
-import type { Configuration, Action } from "./schema";
+import type { Configuration, Action, Trigger } from "./schema";
 import "./App.css";
 
 function hexToRgb(hex: string): string {
@@ -60,6 +60,8 @@ export function App() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState("");
   const [domainInput, setDomainInput] = useState("");
+  const [targetType, setTargetType] = useState<"domain">("domain");
+  const [domainMatchType, setDomainMatchType] = useState<"exact" | "regex">("exact");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Stage 4 Action Configuration State
@@ -88,6 +90,8 @@ export function App() {
     setEditingId(null);
     setNameInput("");
     setDomainInput("");
+    setTargetType("domain");
+    setDomainMatchType("exact");
     setErrorMessage(null);
     setActionType("page_border");
     setOutlineThickness("4");
@@ -102,7 +106,14 @@ export function App() {
     if (!target) return;
     setEditingId(id);
     setNameInput(target.name);
-    setDomainInput(target.triggers?.[0]?.pattern || target.triggers?.[0]?.match || "");
+    const firstTrigger = target.triggers?.[0];
+    setDomainInput(firstTrigger?.pattern || firstTrigger?.match || "");
+    setTargetType((firstTrigger?.type as "domain") || "domain");
+    const mType =
+      firstTrigger?.matchType === "regex" || firstTrigger?.type === "regex"
+        ? "regex"
+        : "exact";
+    setDomainMatchType(mType);
     setErrorMessage(null);
     const act = target.actions?.[0];
     if (act) {
@@ -146,6 +157,8 @@ export function App() {
     setEditingId(null);
     setNameInput("");
     setDomainInput("");
+    setTargetType("domain");
+    setDomainMatchType("exact");
     setErrorMessage(null);
     setActionType("page_border");
     setOutlineThickness("4");
@@ -181,16 +194,36 @@ export function App() {
 
     const trimmedDomain = domainInput.trim();
     if (!trimmedDomain) {
-      setErrorMessage("Target domain is required");
+      setErrorMessage(
+        domainMatchType === "regex"
+          ? "Regular expression is required"
+          : "Target domain is required"
+      );
       return;
     }
 
-    // Normalize domain: strip protocol, paths, and trailing slashes
-    const cleanDomain = trimmedDomain
-      .toLowerCase()
-      .replace(/^https?:\/\//i, "")
-      .replace(/\/.*$/, "")
-      .replace(/:\d+$/, "");
+    let cleanDomain = trimmedDomain;
+    if (domainMatchType === "regex") {
+      try {
+        const regexMatch = cleanDomain.match(/^\/(.+)\/([gimsuy]*)$/);
+        if (regexMatch) {
+          new RegExp(regexMatch[1], regexMatch[2]);
+        } else {
+          new RegExp(cleanDomain);
+        }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : "Syntax error";
+        setErrorMessage(`Invalid regular expression: ${msg}`);
+        return;
+      }
+    } else {
+      // Normalize domain: strip protocol, paths, and trailing slashes
+      cleanDomain = trimmedDomain
+        .toLowerCase()
+        .replace(/^https?:\/\//i, "")
+        .replace(/\/.*$/, "")
+        .replace(/:\d+$/, "");
+    }
 
     const opacityNum = Math.min(1, Math.max(0, (parseFloat(outlineOpacity) || 100) / 100));
     const thicknessVal = outlineThickness.trim()
@@ -204,17 +237,19 @@ export function App() {
       opacity: opacityNum,
     };
 
+    const triggerItem: Trigger = {
+      type: "domain",
+      pattern: cleanDomain,
+      matchType: domainMatchType,
+    };
+
     if (editingId) {
       const existing = configs.find((c) => c.id === editingId);
       if (existing) {
         await updateConfiguration(editingId, {
           name: trimmedName,
           triggers: [
-            {
-              type: "domain",
-              pattern: cleanDomain,
-              matchType: "exact",
-            },
+            triggerItem,
             ...(existing.triggers?.slice(1) || []),
           ],
           actions: [actionItem, ...(existing.actions?.slice(1) || [])],
@@ -225,13 +260,7 @@ export function App() {
         id: `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
         name: trimmedName,
         isActive: true,
-        triggers: [
-          {
-            type: "domain",
-            pattern: cleanDomain,
-            matchType: "exact",
-          },
-        ],
+        triggers: [triggerItem],
         extractions: [],
         transformations: [],
         actions: [actionItem],
@@ -242,6 +271,8 @@ export function App() {
     setEditingId(null);
     setNameInput("");
     setDomainInput("");
+    setTargetType("domain");
+    setDomainMatchType("exact");
     setErrorMessage(null);
     setActionType("page_border");
     setOutlineThickness("4");
@@ -394,36 +425,116 @@ export function App() {
                 )}
               </div>
 
-              {/* Field 2: Target Domain */}
-              <div className="form-field">
-                <label htmlFor="config-domain-input" className="form-label">
-                  Target Domain (Exact Match) <span className="required-star">*</span>
-                </label>
-                <input
-                  id="config-domain-input"
-                  type="text"
-                  className={`form-text-input ${
-                    errorMessage && !domainInput.trim() ? "input-invalid" : ""
-                  }`}
-                  placeholder="e.g. app.labeler.test"
-                  value={domainInput}
-                  onChange={(e) => {
-                    setDomainInput(e.target.value);
-                    if (errorMessage) setErrorMessage(null);
-                  }}
-                  data-testid="input-config-domain"
-                />
-                {errorMessage && !domainInput.trim() && (
-                  <span
-                    className="form-field-error"
-                    data-testid="error-config-domain"
-                  >
-                    Target domain is required
+              {/* Pipeline Step 1: Target */}
+              <div
+                className="pipeline-spec-box stage-target-box"
+                data-testid="section-target-summary"
+              >
+                <div className="pipeline-spec-header">
+                  <span className="stage-title">Stage 1: Target</span>
+                  <span className="stage-badge badge-blue">
+                    {targetType === "domain"
+                      ? domainMatchType === "regex"
+                        ? "Domain (Regex)"
+                        : "Domain (Exact)"
+                      : "Domain"}
                   </span>
+                </div>
+
+                {/* Target Type Dropdown */}
+                <div className="form-field" style={{ marginTop: "8px" }}>
+                  <label htmlFor="select-target-type" className="form-label">
+                    Target Type
+                  </label>
+                  <select
+                    id="select-target-type"
+                    className="form-select"
+                    data-testid="select-target-type"
+                    value={targetType}
+                    onChange={(e) => setTargetType(e.target.value as "domain")}
+                  >
+                    <option value="domain">Domain</option>
+                  </select>
+                </div>
+
+                {/* Match Type Dropdown (when domain is selected) */}
+                {targetType === "domain" && (
+                  <div className="form-field">
+                    <label htmlFor="select-match-type" className="form-label">
+                      Match Type
+                    </label>
+                    <select
+                      id="select-match-type"
+                      className="form-select"
+                      data-testid="select-match-type"
+                      value={domainMatchType}
+                      onChange={(e) => {
+                        setDomainMatchType(e.target.value as "exact" | "regex");
+                        if (errorMessage) setErrorMessage(null);
+                      }}
+                    >
+                      <option value="exact">Exact Match</option>
+                      <option value="regex">Regular Expression</option>
+                    </select>
+                  </div>
                 )}
-                <small className="field-hint">
-                  Matches exact hostname. Protocols (http://, https://) and paths are stripped automatically.
-                </small>
+
+                {/* Target Domain Input */}
+                <div className="form-field">
+                  <label htmlFor="config-domain-input" className="form-label">
+                    {domainMatchType === "regex"
+                      ? "Target Domain (Regular Expression)"
+                      : "Target Domain (Exact Match)"}{" "}
+                    <span className="required-star">*</span>
+                  </label>
+                  <input
+                    id="config-domain-input"
+                    type="text"
+                    className={`form-text-input ${
+                      errorMessage &&
+                      (!domainInput.trim() ||
+                        errorMessage.toLowerCase().includes("regular expression"))
+                        ? "input-invalid"
+                        : ""
+                    }`}
+                    placeholder={
+                      domainMatchType === "regex"
+                        ? "e.g. ^.*\\.labeler\\.test$ or .*\\.internal\\.net"
+                        : "e.g. app.labeler.test"
+                    }
+                    value={domainInput}
+                    onChange={(e) => {
+                      setDomainInput(e.target.value);
+                      if (errorMessage) setErrorMessage(null);
+                    }}
+                    data-testid="input-config-domain"
+                  />
+                  {errorMessage && !domainInput.trim() && (
+                    <span
+                      className="form-field-error"
+                      data-testid="error-config-domain"
+                    >
+                      {domainMatchType === "regex"
+                        ? "Regular expression is required"
+                        : "Target domain is required"}
+                    </span>
+                  )}
+                  {errorMessage &&
+                    domainInput.trim() &&
+                    errorMessage.toLowerCase().includes("regular expression") && (
+                      <span
+                        className="form-field-error"
+                        data-testid="error-config-domain-regex"
+                      >
+                        {errorMessage}
+                      </span>
+                    )}
+                  <small className="field-hint">
+                    {domainMatchType === "regex"
+                      ? "Evaluates a regular expression against the page domain/hostname."
+                      : "Matches exact hostname. Protocols (http://, https://) and paths are stripped automatically."}
+                  </small>
+                </div>
               </div>
 
               {/* Pipeline Step 2: Extractions (0) */}
