@@ -107,6 +107,76 @@ function matchHost(pattern: string, host: string): boolean {
 }
 
 /**
+ * Tracks the native tab groups that Labeler created with `chrome.tabs.group`.
+ * Labeler only restyles or ungroups these groups and never touches groups the user made.
+ * The IDs persist in `chrome.storage.session` because the MV3 service worker can be
+ * suspended at any time and lose its in-memory state. Tab group IDs are valid only for
+ * the browser session, which matches the lifetime of session storage.
+ */
+const OWNED_GROUPS_KEY = "labeler_owned_tab_groups";
+const memoryOwnedGroups = new Set<number>();
+let ownedGroupsWrite: Promise<void> = Promise.resolve();
+
+function sessionStore(): chrome.storage.StorageArea | undefined {
+  return typeof chrome !== "undefined" ? chrome.storage?.session : undefined;
+}
+
+async function readOwnedGroups(): Promise<Set<number>> {
+  const store = sessionStore();
+  if (!store) return new Set(memoryOwnedGroups);
+  try {
+    const data = (await store.get(OWNED_GROUPS_KEY)) as Record<string, unknown>;
+    const list = data[OWNED_GROUPS_KEY];
+    return new Set(Array.isArray(list) ? list.filter((id): id is number => typeof id === "number") : []);
+  } catch {
+    return new Set(memoryOwnedGroups);
+  }
+}
+
+/** Serializes read-modify-write updates so concurrent syncs do not lose group IDs. */
+function updateOwnedGroups(mutate: (ids: Set<number>) => void): Promise<void> {
+  ownedGroupsWrite = ownedGroupsWrite.then(async () => {
+    const ids = await readOwnedGroups();
+    mutate(ids);
+    memoryOwnedGroups.clear();
+    ids.forEach((id) => memoryOwnedGroups.add(id));
+    const store = sessionStore();
+    if (!store) return;
+    try {
+      await store.set({ [OWNED_GROUPS_KEY]: [...ids] });
+    } catch (err) {
+      console.warn("[Labeler] Persist owned tab groups:", err);
+    }
+  });
+  return ownedGroupsWrite;
+}
+
+async function isOwnedGroup(groupId: number): Promise<boolean> {
+  await ownedGroupsWrite;
+  return (await readOwnedGroups()).has(groupId);
+}
+
+function isInGroup(groupId: number | undefined): groupId is number {
+  return (
+    typeof groupId === "number" &&
+    groupId !== -1 &&
+    groupId !== (chrome.tabGroups?.TAB_GROUP_ID_NONE ?? -1)
+  );
+}
+
+/** Removes the tab from its group, but only when Labeler created that group. */
+async function ungroupIfOwned(tab: chrome.tabs.Tab): Promise<void> {
+  if (typeof chrome === "undefined" || !chrome.tabs || !tab.id) return;
+  try {
+    if (isInGroup(tab.groupId) && (await isOwnedGroup(tab.groupId))) {
+      await chrome.tabs.ungroup(tab.id);
+    }
+  } catch {
+    // Ignore ungroup failure
+  }
+}
+
+/**
  * Evaluates tab URL and synchronizes native Chrome Tab Groups and content scripts.
  */
 async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
@@ -162,34 +232,27 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
       try {
         const tabId = tab.id;
         const groupColor = mapToChromeTabGroupColor(matchingTabAction.color);
-        let groupId = tab.groupId;
-        if (
-          !groupId ||
-          groupId === -1 ||
-          groupId === chrome.tabGroups.TAB_GROUP_ID_NONE
-        ) {
+        let groupId: number | null = null;
+        if (!isInGroup(tab.groupId)) {
           groupId = await chrome.tabs.group({ tabIds: [tabId] });
+          const createdId = groupId;
+          await updateOwnedGroups((ids) => ids.add(createdId));
+        } else if (await isOwnedGroup(tab.groupId)) {
+          groupId = tab.groupId;
         }
-        await chrome.tabGroups.update(groupId, {
-          title: matchingTabAction.text,
-          color: groupColor,
-        });
+        // A tab in a group the user created stays there, and that group is left as is.
+        if (groupId !== null) {
+          await chrome.tabGroups.update(groupId, {
+            title: matchingTabAction.text,
+            color: groupColor,
+          });
+        }
       } catch (err) {
         console.warn("[Labeler] Tab group update:", err);
       }
-    } else if (!matchingTabAction.groupTab && typeof chrome !== "undefined" && chrome.tabs && tab.id) {
-      // If groupTab is disabled, ensure tab is not in a group
-      try {
-        if (
-          tab.groupId &&
-          tab.groupId !== -1 &&
-          tab.groupId !== (chrome.tabGroups?.TAB_GROUP_ID_NONE ?? -1)
-        ) {
-          await chrome.tabs.ungroup(tab.id);
-        }
-      } catch {
-        // Ignore
-      }
+    } else if (!matchingTabAction.groupTab) {
+      // If groupTab is disabled, take the tab out of Labeler's own group
+      await ungroupIfOwned(tab);
     }
 
     // 2. Ensure content script is running in tabs that were opened before extension load
@@ -204,20 +267,8 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
       }
     }
   } else {
-    // If no tab action is active, ungroup tab if it's currently grouped
-    if (typeof chrome !== "undefined" && chrome.tabs && tab.id) {
-      try {
-        if (
-          tab.groupId &&
-          tab.groupId !== -1 &&
-          tab.groupId !== (chrome.tabGroups?.TAB_GROUP_ID_NONE ?? -1)
-        ) {
-          await chrome.tabs.ungroup(tab.id);
-        }
-      } catch {
-        // Ignore ungroup failure
-      }
-    }
+    // If no tab action is active, take the tab out of Labeler's own group
+    await ungroupIfOwned(tab);
   }
 }
 
@@ -250,6 +301,13 @@ if (typeof chrome !== "undefined") {
     } catch {
       // Ignore
     }
+  });
+
+  // Forget groups that no longer exist (closed by the user or emptied)
+  chrome.tabGroups?.onRemoved?.addListener((group) => {
+    void updateOwnedGroups((ids) => {
+      ids.delete(group.id);
+    });
   });
 
   // Re-evaluate tabs when rules are updated in storage
