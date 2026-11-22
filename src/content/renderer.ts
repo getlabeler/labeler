@@ -103,6 +103,7 @@ export class IndicatorRenderer {
         case "corner_banner":
           el.className = "labeler-corner-badge";
           el.setAttribute("data-testid", "indicator-corner-badge");
+          el.setAttribute("data-corner", banner.corner || "top-right");
           break;
         case "page_border":
           el.className = "labeler-page-border";
