@@ -2,6 +2,8 @@ import type { DataSource } from "../../schema/labeler-rules";
 
 export interface PageEvaluationContext {
   hostname: string;
+  /** Page port as exposed by window.location.port ("" = protocol default). Optional for backwards compatibility. */
+  port?: string;
   pathname: string;
   search: string;
   href?: string;
@@ -53,6 +55,7 @@ export function getCurrentPageContext(): PageEvaluationContext {
 
   return {
     hostname: typeof window !== "undefined" ? window.location.hostname : "",
+    port: typeof window !== "undefined" ? window.location.port : "",
     pathname: typeof window !== "undefined" ? window.location.pathname : "",
     search: typeof window !== "undefined" ? window.location.search : "",
     href: typeof window !== "undefined" ? window.location.href : "",
