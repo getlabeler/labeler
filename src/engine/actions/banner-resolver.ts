@@ -10,6 +10,27 @@ export interface ResolvedBanner {
 }
 
 /**
+ * Looks up a template token among the extracted variables, accepting `name`,
+ * `$name` and bare `name` spellings. A variable counts as declared when its key
+ * is present, even if its value is `undefined` (spec 02-extract §5: "not set"
+ * is distinct from ""). Declared-but-unset variables resolve to "" and must not
+ * fall through to other sources such as same-named query parameters.
+ * Returns `null` only when the token is not a declared variable.
+ */
+function lookupDeclaredVariable(
+  token: string,
+  ctx: PageEvaluationContext
+): string | null {
+  const vars = ctx.variables;
+  if (!vars) return null;
+  const stripped = token.startsWith("$") ? token.slice(1) : token;
+  for (const name of [token, stripped, `$${stripped}`]) {
+    if (Object.prototype.hasOwnProperty.call(vars, name)) return vars[name] ?? "";
+  }
+  return null;
+}
+
+/**
  * Resolves dynamic banner text using safe template interpolation.
  */
 export function resolveBannerText(
@@ -26,13 +47,8 @@ export function resolveBannerText(
     }
     case "template": {
       return content.template.replace(/\{\{\s*([$a-zA-Z0-9_.-]+)\s*\}\}/g, (_, match) => {
-        if (ctx.variables) {
-          if (ctx.variables[match] !== undefined) return ctx.variables[match] ?? "";
-          const stripped = match.startsWith("$") ? match.slice(1) : match;
-          if (ctx.variables[stripped] !== undefined) return ctx.variables[stripped] ?? "";
-          const prepended = `$${match}`;
-          if (ctx.variables[prepended] !== undefined) return ctx.variables[prepended] ?? "";
-        }
+        const declared = lookupDeclaredVariable(match, ctx);
+        if (declared !== null) return declared;
         if (match === "hostname") return ctx.hostname;
         if (match === "path") return ctx.pathname;
         const [src, ...restKey] = match.split(".");
@@ -56,15 +72,11 @@ export function interpolateString(
 ): string {
   const params = new URLSearchParams(ctx.search);
   return str.replace(/\{\{\s*([$a-zA-Z0-9_.-]+)\s*\}\}/g, (_, match) => {
-    // Check extracted variables
-    if (ctx.variables) {
-      if (ctx.variables[match] !== undefined) return ctx.variables[match] ?? "";
-      const stripped = match.startsWith("$") ? match.slice(1) : match;
-      if (ctx.variables[stripped] !== undefined) return ctx.variables[stripped] ?? "";
-      const prepended = `$${match}`;
-      if (ctx.variables[prepended] !== undefined) return ctx.variables[prepended] ?? "";
-    }
-    // Check URL query parameters
+    // Extracted variables take precedence; a declared-but-undefined variable
+    // renders "" and never falls back to a same-named query parameter.
+    const declared = lookupDeclaredVariable(match, ctx);
+    if (declared !== null) return declared;
+    // Undeclared tokens: legacy fallback to URL query parameters
     if (params.has(match)) return params.get(match) || "";
     if (match === "environment" && params.has("env")) return params.get("env") || "";
     if (match === "hostname") return ctx.hostname;
