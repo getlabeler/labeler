@@ -96,7 +96,9 @@ export class TabIndicatorManager {
       return;
     }
 
-    if (!this.originalTitle && document.title) {
+    // A title other than the one Labeler applied is the page's own title (for example set by
+    // SPA routing, possibly while the observer ignored mutations). Use it as the base.
+    if (document.title && document.title !== this.currentAppliedTitle) {
       this.originalTitle = document.title;
     }
 
@@ -217,7 +219,11 @@ export class TabIndicatorManager {
     this.activeConfigs = [];
     if (typeof document === "undefined") return;
 
-    // Restore title
+    // Restore title. When the page changed the title after Labeler applied it (SPA routing),
+    // keep the page's title instead of restoring an older one.
+    if (this.currentAppliedTitle !== null && document.title && document.title !== this.currentAppliedTitle) {
+      this.originalTitle = document.title;
+    }
     if (this.currentAppliedTitle !== null && this.originalTitle) {
       this.isUpdating = true;
       try {
