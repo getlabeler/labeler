@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Cloud Portal - SPA</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; background: #0f172a; color: #f8fafc; }
+    header { background: #1e293b; padding: 1rem 2rem; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
+    nav button { background: #3b82f6; border: none; color: white; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; margin-right: 0.5rem; }
+    nav button:hover { background: #2563eb; }
+    main { padding: 2rem; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 1.5rem; max-width: 700px; }
+    code { background: #0f172a; padding: 0.2rem 0.4rem; border-radius: 4px; color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <header>
+    <h2>Cloud Portal (Client-Side Routed SPA)</h2>
+    <nav>
+      <button onclick="navigate('/dashboard')">Dashboard</button>
+      <button onclick="navigate('/org/alpha/env/prod')">Org Alpha (Prod)</button>
+      <button onclick="navigate('/org/beta/env/staging')">Org Beta (Staging)</button>
+      <button onclick="navigate('/org/gamma/env/dev')">Org Gamma (Dev)</button>
+    </nav>
+  </header>
+  <main>
+    <div class="card">
+      <h3 id="view-title">Active Route</h3>
+      <p>Current Path: <code id="current-path">/</code></p>
+      <p id="route-description">Testing whether Labeler's content script reacts to client-side history (pushState) transitions.</p>
+    </div>
+  </main>
+  <script>
+    function renderRoute() {
+      const path = window.location.pathname;
+      document.getElementById('current-path').textContent = path;
+      document.getElementById('view-title').textContent = "Route: " + path;
+      document.title = "Cloud Portal - " + path;
+    }
+
+    function navigate(path) {
+      window.history.pushState({}, "", path);
+      renderRoute();
+      // Dispatch custom event to notify any listeners (and test hooks)
+      window.dispatchEvent(new Event('locationchange'));
+    }
+
+    window.addEventListener('popstate', renderRoute);
+    window.addEventListener('DOMContentLoaded', renderRoute);
+  </script>
+</body>
+</html>

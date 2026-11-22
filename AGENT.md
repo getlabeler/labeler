@@ -50,6 +50,15 @@ bun run build:watch
 # Run fast unit tests
 bun test
 
+# Run mock target sites for manual or automated testing
+bun run test:mocks
+
+# Run automated Playwright end-to-end tests against mock sites
+bun run test:e2e
+
+# Run Playwright tests with UI debugger
+bun run test:e2e:ui
+
 # Lint code
 bun run lint
 ```

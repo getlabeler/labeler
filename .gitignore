@@ -14,6 +14,13 @@ build
 storybook-static
 *.local
 
+# Test artifacts
+tests/test-results
+tests/playwright-report
+tests/tmp
+blob-report
+playwright/.cache
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

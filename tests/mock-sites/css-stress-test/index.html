@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CSS Stress & Layout Lab</title>
+  <style>
+    body { margin: 0; padding-top: 60px; font-family: sans-serif; background: #111; color: #eee; }
+    /* Aggressive fixed header with max z-index */
+    .fixed-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 50px;
+      background: #dc2626;
+      color: white;
+      display: flex;
+      align-items: center;
+      padding: 0 1rem;
+      z-index: 9999999;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    }
+    .overflow-container {
+      overflow: hidden;
+      max-width: 600px;
+      margin: 2rem;
+      border: 2px dashed #666;
+      padding: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="fixed-header">
+    <strong>CRITICAL APP HEADER (z-index: 9999999)</strong>
+  </div>
+  <div class="overflow-container">
+    <h3>Layout Constraint Container</h3>
+    <p>This page tests if Labeler indicators (top banners, badges, viewport borders) properly overlay or avoid collision with high z-index sticky headers and overflow:hidden containers.</p>
+  </div>
+</body>
+</html>

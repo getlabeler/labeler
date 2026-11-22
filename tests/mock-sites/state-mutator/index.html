@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>State & Storage Mutator Lab</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 2rem; background: #fafafa; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
+    .panel { background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 1.5rem; }
+    button { background: #4f46e5; color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; margin-top: 0.5rem; }
+    button:hover { background: #4338ca; }
+    pre { background: #f3f4f6; padding: 0.75rem; border-radius: 4px; overflow-x: auto; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <h1>State & Storage Mutator Lab</h1>
+  <p>Test dynamic extraction of cookies, local storage, and session storage variables.</p>
+  <div class="grid">
+    <div class="panel">
+      <h3>Cookie Store</h3>
+      <button onclick="setCookie('account_type', 'enterprise')">Set Cookie: account_type=enterprise</button><br/>
+      <button onclick="setCookie('account_type', 'sandbox')">Set Cookie: account_type=sandbox</button><br/>
+      <button onclick="clearCookie('account_type')">Clear account_type Cookie</button>
+      <pre id="cookie-dump"></pre>
+    </div>
+    <div class="panel">
+      <h3>Local Storage</h3>
+      <button onclick="setLocalStorage('active_workspace', 'ws-prod-99')">Set workspace: ws-prod-99</button><br/>
+      <button onclick="setLocalStorage('active_workspace', 'ws-dev-01')">Set workspace: ws-dev-01</button><br/>
+      <button onclick="clearLocalStorage()">Clear Local Storage</button>
+      <pre id="storage-dump"></pre>
+    </div>
+  </div>
+  <script>
+    function updateDumps() {
+      document.getElementById('cookie-dump').textContent = document.cookie || '(empty)';
+      document.getElementById('storage-dump').textContent = JSON.stringify(localStorage, null, 2);
+    }
+    function setCookie(k, v) {
+      document.cookie = `${k}=${v}; path=/; SameSite=Lax`;
+      updateDumps();
+    }
+    function clearCookie(k) {
+      document.cookie = `${k}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+      updateDumps();
+    }
+    function setLocalStorage(k, v) {
+      localStorage.setItem(k, v);
+      updateDumps();
+    }
+    function clearLocalStorage() {
+      localStorage.clear();
+      updateDumps();
+    }
+    window.addEventListener('DOMContentLoaded', updateDumps);
+  </script>
+</body>
+</html>
