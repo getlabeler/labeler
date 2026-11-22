@@ -23,52 +23,180 @@ function getFallbackStorage(): Storage | null {
 }
 
 /**
- * Normalizes any raw item into a valid Configuration or Label.
+ * An item that failed validation and was excluded from the result.
+ * `index` is the item's position in the source array.
  */
-function parseConfigItem(item: unknown): Configuration | null {
+export interface RejectedConfiguration {
+  index: number;
+  id?: string;
+  error: string;
+}
+
+export interface ImportResult {
+  success: boolean;
+  count: number;
+  rejected: RejectedConfiguration[];
+  error?: string;
+}
+
+type ParseResult = { ok: true; config: Configuration } | { ok: false; error: string };
+
+function formatIssues(issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }>): string {
+  return issues
+    .map((issue) => {
+      const path = issue.path.map(String).join(".");
+      return path ? `${path}: ${issue.message}` : issue.message;
+    })
+    .join("; ");
+}
+
+/**
+ * Validates one raw item against the configuration schema, then the legacy Label schema.
+ * Items that match neither are rejected. Legacy aliases (enabled, match, content, labels,
+ * rules/uiLabels) are accepted through the schemas themselves.
+ */
+function parseConfigItem(item: unknown): ParseResult {
   const confResult = configurationSchema.safeParse(item);
   if (confResult.success) {
-    return confResult.data as Configuration;
+    return { ok: true, config: confResult.data as Configuration };
   }
   const labelResult = labelSchema.safeParse(item);
   if (labelResult.success) {
-    return labelResult.data as unknown as Configuration;
+    return { ok: true, config: labelResult.data as unknown as Configuration };
   }
-  // If item is an object with id and name, keep it as Configuration
-  if (item && typeof item === "object" && "id" in item && "name" in item) {
-    return item as Configuration;
+  return { ok: false, error: formatIssues(confResult.error.issues) };
+}
+
+function rawItemId(item: unknown): string | undefined {
+  if (item && typeof item === "object" && "id" in item) {
+    const id = (item as { id: unknown }).id;
+    if (typeof id === "string") return id;
   }
-  return null;
+  return undefined;
+}
+
+function validateItems(items: unknown[]): { configs: Configuration[]; rejected: RejectedConfiguration[] } {
+  const configs: Configuration[] = [];
+  const rejected: RejectedConfiguration[] = [];
+  items.forEach((item, index) => {
+    const result = parseConfigItem(item);
+    if (result.ok) {
+      configs.push(result.config);
+    } else {
+      rejected.push({ index, id: rawItemId(item), error: result.error });
+    }
+  });
+  return { configs, rejected };
+}
+
+function warnRejected(source: string, rejected: RejectedConfiguration[]): void {
+  for (const r of rejected) {
+    console.warn(
+      `[Labeler] Skipped invalid configuration from ${source} (index ${r.index}, id ${r.id ?? "<none>"}): ${r.error}`
+    );
+  }
+}
+
+/** Extracts the configuration array from a stored or imported payload. */
+function extractItems(raw: unknown): unknown[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw !== "object") return [];
+  const obj = raw as Record<string, unknown>;
+  const items = obj.labels || obj.configurations || [];
+  return Array.isArray(items) ? items : [];
+}
+
+/**
+ * Reads the raw stored items without validation. Invalid items are kept so that
+ * writes can preserve them untouched in storage.
+ */
+async function readStoredItems(): Promise<unknown[]> {
+  if (isChromeStorageAvailable()) {
+    const data = (await chrome.storage.local.get([CONFIGURATIONS_KEY, STORAGE_KEY])) as Record<string, unknown>;
+    return extractItems(data[CONFIGURATIONS_KEY] || data[STORAGE_KEY]);
+  }
+  const fallback = getFallbackStorage();
+  if (fallback) {
+    const rawStr = fallback.getItem(CONFIGURATIONS_KEY) || fallback.getItem(STORAGE_KEY);
+    if (!rawStr) return [];
+    return extractItems(JSON.parse(rawStr));
+  }
+  return [];
 }
 
 /**
  * Reads all configurations from chrome.storage.local (or localStorage in dev/test).
  * Supports both "configurations" and legacy "labeler_rules" storage keys.
+ * Invalid items are excluded and logged; storage is not modified.
  */
 export async function getConfigurations(): Promise<Configuration[]> {
   try {
-    if (isChromeStorageAvailable()) {
-      const data = (await chrome.storage.local.get([CONFIGURATIONS_KEY, STORAGE_KEY])) as Record<string, unknown>;
-      const raw = data[CONFIGURATIONS_KEY] || data[STORAGE_KEY];
-      if (!raw) return [];
-      const items = Array.isArray(raw) ? raw : ((raw as Record<string, unknown>).labels || (raw as Record<string, unknown>).configurations || []);
-      if (!Array.isArray(items)) return [];
-      return items.map(parseConfigItem).filter((c): c is Configuration => c !== null);
-    }
-
-    const fallback = getFallbackStorage();
-    if (fallback) {
-      const rawStr = fallback.getItem(CONFIGURATIONS_KEY) || fallback.getItem(STORAGE_KEY);
-      if (!rawStr) return [];
-      const parsed = JSON.parse(rawStr);
-      const items = Array.isArray(parsed) ? parsed : (parsed.labels || parsed.configurations || []);
-      if (!Array.isArray(items)) return [];
-      return items.map(parseConfigItem).filter((c): c is Configuration => c !== null);
-    }
+    const { configs, rejected } = validateItems(await readStoredItems());
+    warnRejected("storage", rejected);
+    return configs;
   } catch (err) {
     console.warn("[Labeler] Failed to read configurations from storage:", err);
   }
   return [];
+}
+
+/** A stored item: the validated configuration, or null when the raw item is invalid. */
+interface StoredEntry {
+  raw: unknown;
+  config: Configuration | null;
+}
+
+/**
+ * Reads stored items for a read-modify-write. Mirrors getConfigurations: an unreadable
+ * payload counts as empty. Invalid items stay in the list so the write keeps them.
+ */
+async function readEntriesForWrite(): Promise<StoredEntry[]> {
+  let items: unknown[] = [];
+  try {
+    items = await readStoredItems();
+  } catch (err) {
+    console.warn("[Labeler] Failed to read configurations from storage:", err);
+  }
+  return items.map((raw) => {
+    const result = parseConfigItem(raw);
+    return { raw, config: result.ok ? result.config : null };
+  });
+}
+
+function entriesToItems(entries: StoredEntry[]): unknown[] {
+  return entries.map((e) => e.config ?? e.raw);
+}
+
+/**
+ * Serializes all storage mutations in this JS context. Each mutation reads,
+ * modifies and writes the whole array, so overlapping calls would otherwise
+ * lose updates. A failed mutation does not block the queue.
+ */
+let mutationQueue: Promise<void> = Promise.resolve();
+
+function enqueueMutation<T>(task: () => Promise<T>): Promise<T> {
+  const result = mutationQueue.then(task);
+  mutationQueue = result.then(
+    () => undefined,
+    () => undefined
+  );
+  return result;
+}
+
+async function writeItems(items: unknown[]): Promise<void> {
+  if (isChromeStorageAvailable()) {
+    await chrome.storage.local.set({
+      [CONFIGURATIONS_KEY]: items,
+      [STORAGE_KEY]: items,
+    });
+  } else {
+    const fallback = getFallbackStorage();
+    if (fallback) {
+      fallback.setItem(CONFIGURATIONS_KEY, JSON.stringify(items));
+      fallback.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+  }
 }
 
 /**
@@ -76,34 +204,27 @@ export async function getConfigurations(): Promise<Configuration[]> {
  * Saves to both "configurations" and "labeler_rules" to guarantee cross-compatibility.
  */
 export async function saveConfigurations(configs: Configuration[]): Promise<void> {
-  if (isChromeStorageAvailable()) {
-    await chrome.storage.local.set({
-      [CONFIGURATIONS_KEY]: configs,
-      [STORAGE_KEY]: configs,
-    });
-  } else {
-    const fallback = getFallbackStorage();
-    if (fallback) {
-      fallback.setItem(CONFIGURATIONS_KEY, JSON.stringify(configs));
-      fallback.setItem(STORAGE_KEY, JSON.stringify(configs));
-    }
-  }
+  await enqueueMutation(() => writeItems(configs));
 }
 
 /**
  * Adds a new configuration to storage.
  */
 export async function addConfiguration(config: Configuration): Promise<void> {
-  const existing = await getConfigurations();
-  await saveConfigurations([...existing, config]);
+  await enqueueMutation(async () => {
+    const entries = await readEntriesForWrite();
+    await writeItems([...entriesToItems(entries), config]);
+  });
 }
 
 /**
  * Deletes a configuration by ID.
  */
 export async function deleteConfiguration(id: string): Promise<void> {
-  const existing = await getConfigurations();
-  await saveConfigurations(existing.filter((c) => c.id !== id));
+  await enqueueMutation(async () => {
+    const entries = await readEntriesForWrite();
+    await writeItems(entriesToItems(entries.filter((e) => (e.config ? e.config.id : rawItemId(e.raw)) !== id)));
+  });
 }
 
 /**
@@ -113,35 +234,39 @@ export async function updateConfiguration(
   id: string,
   updates: Partial<Configuration>
 ): Promise<Configuration | null> {
-  const existing = await getConfigurations();
-  let updatedConfig: Configuration | null = null;
-  const updatedList = existing.map((c) => {
-    if (c.id !== id) return c;
-    updatedConfig = { ...c, ...updates };
+  return enqueueMutation(async () => {
+    const entries = await readEntriesForWrite();
+    let updatedConfig: Configuration | null = null;
+    for (const entry of entries) {
+      if (entry.config?.id !== id) continue;
+      updatedConfig = { ...entry.config, ...updates };
+      entry.config = updatedConfig;
+    }
+    if (updatedConfig) {
+      await writeItems(entriesToItems(entries));
+    }
     return updatedConfig;
   });
-  if (updatedConfig) {
-    await saveConfigurations(updatedList);
-  }
-  return updatedConfig;
 }
 
 /**
  * Clones an existing configuration, creating a new unique ID with "(copy)" appended.
  */
 export async function cloneConfiguration(id: string): Promise<Configuration | null> {
-  const existing = await getConfigurations();
-  const source = existing.find((c) => c.id === id);
-  if (!source) return null;
+  return enqueueMutation(async () => {
+    const entries = await readEntriesForWrite();
+    const source = entries.find((e) => e.config?.id === id)?.config;
+    if (!source) return null;
 
-  const clone: Configuration = {
-    ...source,
-    id: `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-    name: `${source.name} (copy)`,
-  };
+    const clone: Configuration = {
+      ...source,
+      id: `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      name: `${source.name} (copy)`,
+    };
 
-  await saveConfigurations([...existing, clone]);
-  return clone;
+    await writeItems([...entriesToItems(entries), clone]);
+    return clone;
+  });
 }
 
 // =======================================================================
@@ -162,12 +287,14 @@ export async function addLabel(label: Label): Promise<void> {
 }
 
 export async function updateLabel(id: string, updates: Partial<Label>): Promise<void> {
-  const existing = await getConfigurations();
-  const updated = existing.map((item) => {
-    if (item.id !== id) return item;
-    return { ...item, ...updates };
+  await enqueueMutation(async () => {
+    const entries = await readEntriesForWrite();
+    for (const entry of entries) {
+      if (entry.config?.id !== id) continue;
+      entry.config = { ...entry.config, ...updates } as unknown as Configuration;
+    }
+    await writeItems(entriesToItems(entries));
   });
-  await saveConfigurations(updated);
 }
 
 export async function deleteLabel(id: string): Promise<void> {
@@ -189,40 +316,70 @@ export async function exportConfig(): Promise<string> {
 
 /**
  * Imports a JSON configuration string with validation.
+ * Invalid items are skipped and listed in `rejected`; valid items are imported.
+ * If the payload has items but none are valid, storage is not changed and
+ * `success` is false.
  */
 export async function importConfig(
   jsonString: string,
   mergeStrategy: "merge" | "replace" = "merge"
-): Promise<{ success: boolean; count: number; error?: string }> {
+): Promise<ImportResult> {
+  let items: unknown[];
   try {
-    const raw = JSON.parse(jsonString);
-    const items = raw.configurations || raw.labels || (Array.isArray(raw) ? raw : []);
-    const validConfigs = items
-      .map(parseConfigItem)
-      .filter((c: Configuration | null): c is Configuration => c !== null);
-
-    if (mergeStrategy === "replace") {
-      await saveConfigurations(validConfigs);
-      return { success: true, count: validConfigs.length };
+    const raw: unknown = JSON.parse(jsonString);
+    const obj = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
+    const collection = obj ? obj.configurations || obj.labels : raw;
+    if (!Array.isArray(collection)) {
+      return {
+        success: false,
+        count: 0,
+        rejected: [],
+        error: "No configurations array found (expected \"configurations\" or \"labels\")",
+      };
     }
-
-    const current = await getConfigurations();
-    const existingIds = new Set(current.map((c) => c.id));
-    const merged = [...current];
-
-    for (const item of validConfigs) {
-      if (existingIds.has(item.id)) {
-        merged.push({ ...item, id: crypto.randomUUID ? crypto.randomUUID() : `item-${Date.now()}` });
-      } else {
-        merged.push(item);
-      }
-    }
-
-    await saveConfigurations(merged);
-    return { success: true, count: validConfigs.length };
+    items = collection;
   } catch (err) {
     const message = err instanceof Error ? err.message : "Invalid JSON format";
-    return { success: false, count: 0, error: message };
+    return { success: false, count: 0, rejected: [], error: message };
+  }
+
+  const { configs: validConfigs, rejected } = validateItems(items);
+  warnRejected("import", rejected);
+
+  if (items.length > 0 && validConfigs.length === 0) {
+    return {
+      success: false,
+      count: 0,
+      rejected,
+      error: `No valid configurations to import (${rejected.length} rejected)`,
+    };
+  }
+
+  try {
+    if (mergeStrategy === "replace") {
+      await enqueueMutation(() => writeItems(validConfigs));
+      return { success: true, count: validConfigs.length, rejected };
+    }
+
+    await enqueueMutation(async () => {
+      const entries = await readEntriesForWrite();
+      const existingIds = new Set(entries.map((e) => e.config?.id ?? rawItemId(e.raw)));
+      const merged = entriesToItems(entries);
+
+      for (const item of validConfigs) {
+        if (existingIds.has(item.id)) {
+          merged.push({ ...item, id: crypto.randomUUID ? crypto.randomUUID() : `item-${Date.now()}` });
+        } else {
+          merged.push(item);
+        }
+      }
+
+      await writeItems(merged);
+    });
+    return { success: true, count: validConfigs.length, rejected };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to save configurations";
+    return { success: false, count: 0, rejected, error: message };
   }
 }
 
@@ -241,10 +398,9 @@ export function onStorageChange(
         const change = changes[CONFIGURATIONS_KEY] || changes[STORAGE_KEY];
         const newValues = change?.newValue;
         if (Array.isArray(newValues)) {
-          const valid = newValues
-            .map(parseConfigItem)
-            .filter((c): c is Configuration => c !== null);
-          callback(valid);
+          const { configs, rejected } = validateItems(newValues);
+          warnRejected("storage change", rejected);
+          callback(configs);
         }
       }
     };
@@ -260,10 +416,9 @@ export function onStorageChange(
           const parsed = JSON.parse(e.newValue);
           const items = Array.isArray(parsed) ? parsed : (parsed.configurations || parsed.labels || []);
           if (Array.isArray(items)) {
-            const valid = items
-              .map(parseConfigItem)
-              .filter((c): c is Configuration => c !== null);
-            callback(valid);
+            const { configs, rejected } = validateItems(items);
+            warnRejected("storage change", rejected);
+            callback(configs);
           }
         } catch {
           // ignore parsing error
