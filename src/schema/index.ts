@@ -29,3 +29,19 @@ export type {
   Combinator,
   BannerType,
 } from "./labeler-rules";
+
+export {
+  configurationSchema,
+  triggerSchema,
+  actionSchema,
+  extractionSchema,
+  transformationSchema,
+} from "./configuration";
+
+export type {
+  Configuration,
+  Trigger,
+  Action,
+  Extraction,
+  Transformation,
+} from "./configuration";

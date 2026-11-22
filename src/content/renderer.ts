@@ -83,10 +83,12 @@ export class IndicatorRenderer {
         case "top_banner":
           el.className = "labeler-banner-top";
           el.setAttribute("data-testid", "indicator-banner-top");
+          el.setAttribute("data-labeler-banner", "top");
           break;
         case "bottom_banner":
           el.className = "labeler-banner-bottom";
           el.setAttribute("data-testid", "indicator-banner-bottom");
+          el.setAttribute("data-labeler-banner", "bottom");
           break;
         case "corner_banner":
           el.className = "labeler-corner-badge";
@@ -95,7 +97,7 @@ export class IndicatorRenderer {
         case "page_border":
           el.className = "labeler-page-border";
           el.style.backgroundColor = "transparent";
-          el.style.borderColor = banner.color;
+          el.style.borderColor = banner.color || "red";
           el.textContent = ""; // borders don't display text
           el.setAttribute("data-testid", "indicator-border");
           break;

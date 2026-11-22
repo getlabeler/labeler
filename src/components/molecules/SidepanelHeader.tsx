@@ -5,6 +5,7 @@ export interface SidepanelHeaderProps {
   onManageClick?: () => void;
   onAddClick?: () => void;
   badge?: string;
+  activeView?: 'manage' | 'add';
 }
 
 export const SidepanelHeader: React.FC<SidepanelHeaderProps> = ({
@@ -12,6 +13,7 @@ export const SidepanelHeader: React.FC<SidepanelHeaderProps> = ({
   onManageClick,
   onAddClick,
   badge,
+  activeView,
 }) => {
   return (
     <div className="panel-header" data-testid="sidepanel-header">
@@ -38,7 +40,7 @@ export const SidepanelHeader: React.FC<SidepanelHeaderProps> = ({
       <div className="panel-header-tools">
         <button
           type="button"
-          className="btn-tool"
+          className={`btn-tool ${activeView === 'manage' ? 'active' : ''}`}
           onClick={onManageClick}
           data-testid="btn-header-manage"
         >
