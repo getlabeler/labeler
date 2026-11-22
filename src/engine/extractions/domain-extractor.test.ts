@@ -360,3 +360,98 @@ describe("Domain Extraction Engine (Spec 02.1)", () => {
     });
   });
 });
+
+describe("Domain Extraction: legacy UI source values (finding 1)", () => {
+  it("normalises legacy UI sourceVariable 'subdomain1' to SUBDOMAIN_1", () => {
+    expect(
+      extractDomainVariable("https://dev.example.com", { type: "domain", sourceVariable: "subdomain1", targetVariable: "ENV" })
+    ).toBe("dev");
+  });
+
+  it("normalises legacy UI sourceVariable 'subdomain2' and 'subdomain_n' (with index)", () => {
+    const url = "https://a.b.example.com";
+    expect(extractDomainVariable(url, { sourceVariable: "subdomain2", targetVariable: "X" })).toBe("a");
+    expect(extractDomainVariable(url, { sourceVariable: "subdomain_n", subdomainIndex: 2, targetVariable: "X" })).toBe("a");
+  });
+
+  it("accepts spec-style 'SUBDOMAIN_1' stored in legacy subdomainLevel", () => {
+    expect(
+      extractDomainVariable("https://dev.example.com", { subdomainLevel: "SUBDOMAIN_1", targetVariable: "ENV" })
+    ).toBe("dev");
+  });
+});
+
+describe("Domain Extraction: 'Full Domain' UI option (finding 2)", () => {
+  const url = "https://app.staging.example.com:8443/x";
+
+  it("maps legacy 'domain' (UI label 'Full Domain') to the full hostname", () => {
+    expect(extractDomainVariable(url, { sourceVariable: "domain", targetVariable: "HOST" })).toBe("app.staging.example.com");
+    expect(extractDomainVariable(url, { subdomainLevel: "domain", targetVariable: "HOST" })).toBe("app.staging.example.com");
+  });
+
+  it("keeps spec 'DOMAIN' as the registrable name", () => {
+    expect(extractDomainVariable(url, { sourceVariable: "DOMAIN", targetVariable: "D" })).toBe("example");
+  });
+});
+
+describe("Domain Extraction: IP addresses, localhost and ports (finding 3)", () => {
+  const hierarchyVars = ["TLD", "DOMAIN", "SUBDOMAIN_1", "SUBDOMAIN_2", "SUBDOMAIN_3"] as const;
+
+  const cases: Array<[string, string, string]> = [
+    ["IPv4", "http://10.0.0.5/", "10.0.0.5"],
+    ["IPv4 + port", "http://10.0.0.5:8080/admin", "10.0.0.5"],
+    ["IPv6", "http://[2001:db8::1]/", "2001:db8::1"],
+    ["bracketed IPv6 + port", "http://[::1]:8080/", "::1"],
+    ["localhost", "http://localhost/", "localhost"],
+    ["localhost:3000", "http://localhost:3000/app", "localhost"],
+  ];
+
+  for (const [label, url, host] of cases) {
+    it(`${label}: hostname is '${host}', no fake TLD/DOMAIN/SUBDOMAIN parts`, () => {
+      const parts = deconstructDomain(url);
+      expect(parts.hostname).toBe(host);
+      expect(parts.tld).toBeUndefined();
+      expect(parts.domain).toBeUndefined();
+      expect(parts.subdomains).toEqual([]);
+    });
+
+    it(`${label}: hierarchy variables fall back to defaultValue, 'Full Domain' yields host`, () => {
+      for (const v of hierarchyVars) {
+        expect(extractDomainVariable(url, { sourceVariable: v, targetVariable: "V", defaultValue: "dflt" })).toBe("dflt");
+        expect(extractDomainVariable(url, { sourceVariable: v, targetVariable: "V" })).toBeUndefined();
+      }
+      expect(
+        extractDomainVariable(url, { sourceVariable: "SUBDOMAIN_N", subdomainIndex: 1, targetVariable: "V", defaultValue: "dflt" })
+      ).toBe("dflt");
+      expect(extractDomainVariable(url, { sourceVariable: "domain", targetVariable: "HOST" })).toBe(host);
+    });
+  }
+
+  it("extractHostname handles raw (protocol-less) IP hosts", () => {
+    expect(extractHostname("10.0.0.5:8080")).toBe("10.0.0.5");
+    expect(extractHostname("[::1]:8080")).toBe("::1");
+    expect(extractHostname("[2001:db8::1]")).toBe("2001:db8::1");
+    expect(extractHostname("::1")).toBe("::1");
+    expect(extractHostname("2001:db8::1")).toBe("2001:db8::1");
+  });
+
+  it("executeExtractions applies defaults for an IP page context", () => {
+    const ctx: PageEvaluationContext = {
+      hostname: "10.0.0.5",
+      pathname: "/",
+      search: "",
+      href: "http://10.0.0.5:8080/",
+      cookies: {},
+      localStorage: {},
+      sessionStorage: {},
+    };
+    const vars = executeExtractions(
+      [
+        { type: "domain", sourceVariable: "TLD", targetVariable: "T", defaultValue: "none" },
+        { type: "domain", sourceVariable: "SUBDOMAIN_1", targetVariable: "ENV", defaultValue: "prod" },
+      ],
+      ctx
+    );
+    expect(vars).toEqual({ T: "none", ENV: "prod" });
+  });
+});
