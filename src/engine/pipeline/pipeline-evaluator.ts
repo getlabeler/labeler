@@ -135,8 +135,8 @@ export function getActiveTabAction(
         }
       }
 
-      // First matching rule wins
-      break;
+      // If this matching config doesn't have a tab action, continue checking
+      // remaining matching configurations rather than halting tab evaluation.
     }
   }
 

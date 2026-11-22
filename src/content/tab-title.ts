@@ -5,12 +5,19 @@ export interface TabActionOptions {
   labelName?: string;
 }
 
+interface SavedFavicon {
+  rel: string;
+  href: string;
+  type?: string;
+  sizes?: string;
+}
+
 /**
  * Manages browser tab title and tab favicon/theme color labeling.
  */
 export class TabIndicatorManager {
   private originalTitle: string = "";
-  private originalFaviconHref: string | null = null;
+  private savedOriginalIcons: SavedFavicon[] = [];
   private originalThemeColor: string | null = null;
   private currentAppliedTitle: string | null = null;
   private currentAppliedColor: string | null = null;
@@ -28,13 +35,16 @@ export class TabIndicatorManager {
   private initObserver(): void {
     if (typeof MutationObserver === "undefined") return;
 
-    // Observe title tag mutations to protect against client-side SPA routing overwrites
+    // Observe title mutations to preserve custom titles across client-side SPA routing
     this.titleObserver = new MutationObserver(() => {
       if (this.isUpdating || !this.activeConfig) return;
 
-      if (document.title !== this.currentAppliedTitle) {
-        // Host application updated document.title
-        this.originalTitle = document.title;
+      const current = document.title;
+      if (current && current !== this.currentAppliedTitle) {
+        // Only update originalTitle if it is not already our customized text
+        if (!this.currentAppliedTitle || !current.includes(this.currentAppliedTitle)) {
+          this.originalTitle = current;
+        }
         this.reapply();
       }
     });
@@ -73,9 +83,18 @@ export class TabIndicatorManager {
     this.isUpdating = true;
     try {
       document.title = targetTitle;
+      let titleTag = document.querySelector("title");
+      if (!titleTag) {
+        titleTag = document.createElement("title");
+        document.head?.appendChild(titleTag);
+      }
+      titleTag.textContent = targetTitle;
       this.currentAppliedTitle = targetTitle;
     } finally {
-      this.isUpdating = false;
+      // Keep isUpdating true across microtask boundary so MutationObserver ignores our update
+      setTimeout(() => {
+        this.isUpdating = false;
+      }, 100);
     }
 
     // 2. Color tab (Favicon + Theme-Color meta)
@@ -92,25 +111,37 @@ export class TabIndicatorManager {
 
   public applyColor(color: string): void {
     this.currentAppliedColor = color;
+    if (typeof document === "undefined" || !document.head) return;
 
-    // A. Inject / update colored favicon
-    let faviconLink = document.querySelector<HTMLLinkElement>("link[data-labeler-colored-favicon='true']");
-    const existingFavicon = document.querySelector<HTMLLinkElement>(
-      "link[rel*='icon']:not([data-labeler-colored-favicon='true'])"
+    // A. Temporarily remove existing favicons so Chrome is forced to use our colored icon
+    const existingIcons = Array.from(
+      document.querySelectorAll<HTMLLinkElement>(
+        "link[rel*='icon']:not([data-labeler-colored-favicon='true'])"
+      )
     );
 
-    if (existingFavicon && this.originalFaviconHref === null) {
-      this.originalFaviconHref = existingFavicon.href;
+    if (this.savedOriginalIcons.length === 0 && existingIcons.length > 0) {
+      this.savedOriginalIcons = existingIcons.map((link) => ({
+        rel: link.rel,
+        href: link.href,
+        type: link.type,
+        sizes: link.sizes?.value,
+      }));
     }
+
+    existingIcons.forEach((link) => link.remove());
 
     const dataUrl = this.createColoredFaviconDataUrl(color);
 
+    let faviconLink = document.querySelector<HTMLLinkElement>(
+      "link[data-labeler-colored-favicon='true']"
+    );
     if (!faviconLink) {
       faviconLink = document.createElement("link");
-      faviconLink.rel = "icon";
+      faviconLink.rel = "shortcut icon";
       faviconLink.setAttribute("data-labeler-colored-favicon", "true");
       faviconLink.setAttribute("data-testid", "tab-favicon");
-      document.head.appendChild(faviconLink);
+      document.head.insertBefore(faviconLink, document.head.firstChild);
     }
     faviconLink.href = dataUrl;
     faviconLink.setAttribute("data-tab-color", color);
@@ -160,23 +191,36 @@ export class TabIndicatorManager {
       this.isUpdating = true;
       try {
         document.title = this.originalTitle;
+        const titleTag = document.querySelector("title");
+        if (titleTag) {
+          titleTag.textContent = this.originalTitle;
+        }
       } finally {
-        this.isUpdating = false;
+        setTimeout(() => {
+          this.isUpdating = false;
+        }, 50);
         this.currentAppliedTitle = null;
       }
     }
 
-    // Restore favicon
-    const customFavicon = document.querySelector<HTMLLinkElement>("link[data-labeler-colored-favicon='true']");
+    // Restore original favicons
+    const customFavicon = document.querySelector<HTMLLinkElement>(
+      "link[data-labeler-colored-favicon='true']"
+    );
     if (customFavicon) {
       customFavicon.remove();
     }
-    if (this.originalFaviconHref) {
-      const orig = document.querySelector<HTMLLinkElement>("link[rel*='icon']");
-      if (orig) {
-        orig.href = this.originalFaviconHref;
+
+    if (this.savedOriginalIcons.length > 0) {
+      for (const saved of this.savedOriginalIcons) {
+        const link = document.createElement("link");
+        link.rel = saved.rel;
+        link.href = saved.href;
+        if (saved.type) link.type = saved.type;
+        if (saved.sizes) link.sizes = saved.sizes;
+        document.head?.appendChild(link);
       }
-      this.originalFaviconHref = null;
+      this.savedOriginalIcons = [];
     }
 
     // Restore theme-color

@@ -105,6 +105,20 @@ export function App() {
     setEditingId(null);
     setNameInput("");
     setDomainInput("");
+    if (typeof chrome !== "undefined" && chrome.tabs?.query) {
+      chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+        if (tab?.url) {
+          try {
+            const u = new URL(tab.url);
+            if (u.hostname && !u.protocol.startsWith("chrome")) {
+              setDomainInput(u.hostname);
+            }
+          } catch {
+            // Ignore
+          }
+        }
+      });
+    }
     setErrorMessage(null);
     setActionType("page_border");
     setOutlineThickness("4");
@@ -561,9 +575,40 @@ export function App() {
 
               {/* Field 2: Target Domain */}
               <div className="form-field">
-                <label htmlFor="config-domain-input" className="form-label">
-                  Target Domain (Exact Match) <span className="required-star">*</span>
-                </label>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
+                  <label htmlFor="config-domain-input" className="form-label" style={{ margin: 0 }}>
+                    Target Domain (Exact Match) <span className="required-star">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    style={{
+                      background: "none",
+                      border: "none",
+                      color: "#0891b2",
+                      fontSize: "11px",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      padding: "0 2px",
+                      textDecoration: "underline",
+                    }}
+                    onClick={() => {
+                      if (typeof chrome !== "undefined" && chrome.tabs?.query) {
+                        chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+                          if (tab?.url) {
+                            try {
+                              const u = new URL(tab.url);
+                              if (u.hostname && !u.protocol.startsWith("chrome")) {
+                                setDomainInput(u.hostname);
+                              }
+                            } catch {}
+                          }
+                        });
+                      }
+                    }}
+                  >
+                    Use Current Tab Domain
+                  </button>
+                </div>
                 <input
                   id="config-domain-input"
                   type="text"
@@ -962,8 +1007,45 @@ export function App() {
                     {/* Tab Color */}
                     <div className="form-field">
                       <label htmlFor="input-tab-color" className="form-label">
-                        Tab Color (RGB / Hex)
+                        Tab Color (Chrome Tab Group & Favicon)
                       </label>
+                      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "8px" }}>
+                        {[
+                          { name: "Cyan", hex: "#06b6d4" },
+                          { name: "Blue", hex: "#3b82f6" },
+                          { name: "Red", hex: "#ef4444" },
+                          { name: "Green", hex: "#10b981" },
+                          { name: "Yellow", hex: "#eab308" },
+                          { name: "Orange", hex: "#f97316" },
+                          { name: "Purple", hex: "#a855f7" },
+                          { name: "Pink", hex: "#ec4899" },
+                          { name: "Grey", hex: "#6b7280" },
+                        ].map((preset) => (
+                          <button
+                            key={preset.name}
+                            type="button"
+                            style={{
+                              backgroundColor: preset.hex,
+                              width: "22px",
+                              height: "22px",
+                              borderRadius: "50%",
+                              border: (tabColorPicker || "").toLowerCase() === preset.hex.toLowerCase()
+                                ? "2px solid #ffffff"
+                                : "1px solid rgba(0,0,0,0.2)",
+                              boxShadow: (tabColorPicker || "").toLowerCase() === preset.hex.toLowerCase()
+                                ? "0 0 0 2px #0891b2"
+                                : "none",
+                              cursor: "pointer",
+                              padding: 0,
+                            }}
+                            title={`Chrome ${preset.name}`}
+                            onClick={() => {
+                              setTabColor(preset.hex);
+                              setTabColorPicker(preset.hex);
+                            }}
+                          />
+                        ))}
+                      </div>
                       <div className="color-picker-row">
                         <input
                           id="input-tab-color-picker"

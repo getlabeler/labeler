@@ -16,7 +16,10 @@
   "permissions": [
     "storage",
     "activeTab",
-    "sidePanel"
+    "sidePanel",
+    "tabs",
+    "tabGroups",
+    "scripting"
   ],
   "host_permissions": [
     "<all_urls>"
