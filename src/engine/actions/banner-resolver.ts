@@ -74,9 +74,9 @@ export function resolveActionToBanner(
       banner: {
         type: "page_border",
         color: action.color || "red",
-        opacity: action.opacity ?? 1,
+        opacity: action.opacity !== undefined ? action.opacity : 1,
         content: { type: "static", text: "" },
-        bannerSize: "medium",
+        bannerSize: action.width || "4px",
         textSize: "14px",
         textFont: "sans-serif",
       },

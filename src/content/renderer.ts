@@ -98,6 +98,11 @@ export class IndicatorRenderer {
           el.className = "labeler-page-border";
           el.style.backgroundColor = "transparent";
           el.style.borderColor = banner.color || "red";
+          if (banner.bannerSize) {
+            el.style.borderWidth = banner.bannerSize.endsWith("px")
+              ? banner.bannerSize
+              : `${banner.bannerSize}px`;
+          }
           el.textContent = ""; // borders don't display text
           el.setAttribute("data-testid", "indicator-border");
           break;

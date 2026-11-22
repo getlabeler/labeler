@@ -10,8 +10,48 @@ import {
   deleteConfiguration,
   onStorageChange,
 } from "./services/storage";
-import type { Configuration } from "./schema";
+import type { Configuration, Action } from "./schema";
 import "./App.css";
+
+function hexToRgb(hex: string): string {
+  const cleanHex = hex.replace("#", "").trim();
+  if (cleanHex.length === 3) {
+    const r = parseInt(cleanHex[0] + cleanHex[0], 16);
+    const g = parseInt(cleanHex[1] + cleanHex[1], 16);
+    const b = parseInt(cleanHex[2] + cleanHex[2], 16);
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+  if (cleanHex.length === 6) {
+    const r = parseInt(cleanHex.substring(0, 2), 16);
+    const g = parseInt(cleanHex.substring(2, 4), 16);
+    const b = parseInt(cleanHex.substring(4, 6), 16);
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+  return hex;
+}
+
+function colorToHex(color: string): string {
+  const trimmed = color.trim().toLowerCase();
+  const rgbMatch = trimmed.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
+  if (rgbMatch) {
+    const r = Math.min(255, Math.max(0, parseInt(rgbMatch[1], 10))).toString(16).padStart(2, "0");
+    const g = Math.min(255, Math.max(0, parseInt(rgbMatch[2], 10))).toString(16).padStart(2, "0");
+    const b = Math.min(255, Math.max(0, parseInt(rgbMatch[3], 10))).toString(16).padStart(2, "0");
+    return `#${r}${g}${b}`;
+  }
+  if (trimmed.startsWith("#")) {
+    if (trimmed.length === 4) {
+      return `#${trimmed[1]}${trimmed[1]}${trimmed[2]}${trimmed[2]}${trimmed[3]}${trimmed[3]}`;
+    }
+    if (trimmed.length === 7) {
+      return trimmed;
+    }
+  }
+  if (trimmed === "red") return "#ff0000";
+  if (trimmed === "blue") return "#0000ff";
+  if (trimmed === "green") return "#008000";
+  return "#ff0000";
+}
 
 export function App() {
   const [view, setView] = useState<"manage" | "add">("manage");
@@ -22,24 +62,38 @@ export function App() {
   const [domainInput, setDomainInput] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Stage 4 Action Configuration State
+  const [actionType, setActionType] = useState<"page_border">("page_border");
+  const [outlineThickness, setOutlineThickness] = useState<string>("4");
+  const [outlineColor, setOutlineColor] = useState<string>("rgb(255, 0, 0)");
+  const [outlineColorPicker, setOutlineColorPicker] = useState<string>("#ff0000");
+  const [outlineOpacity, setOutlineOpacity] = useState<string>("100");
+
   const loadData = useCallback(async () => {
     const data = await getConfigurations();
     setConfigs(data);
   }, []);
 
   useEffect(() => {
-    loadData();
+    void getConfigurations().then((data) => {
+      setConfigs(data);
+    });
     const unsubscribe = onStorageChange((updated) => {
       setConfigs(updated);
     });
     return () => unsubscribe();
-  }, [loadData]);
+  }, []);
 
   const handleNewClick = () => {
     setEditingId(null);
     setNameInput("");
     setDomainInput("");
     setErrorMessage(null);
+    setActionType("page_border");
+    setOutlineThickness("4");
+    setOutlineColor("rgb(255, 0, 0)");
+    setOutlineColorPicker("#ff0000");
+    setOutlineOpacity("100");
     setView("add");
   };
 
@@ -50,6 +104,23 @@ export function App() {
     setNameInput(target.name);
     setDomainInput(target.triggers?.[0]?.pattern || target.triggers?.[0]?.match || "");
     setErrorMessage(null);
+    const act = target.actions?.[0];
+    if (act) {
+      setActionType("page_border");
+      const thick = act.width ? act.width.replace("px", "") : "4";
+      setOutlineThickness(thick);
+      const col = act.color || "rgb(255, 0, 0)";
+      setOutlineColor(col);
+      setOutlineColorPicker(colorToHex(col));
+      const opac = act.opacity !== undefined ? String(Math.round(act.opacity * 100)) : "100";
+      setOutlineOpacity(opac);
+    } else {
+      setActionType("page_border");
+      setOutlineThickness("4");
+      setOutlineColor("rgb(255, 0, 0)");
+      setOutlineColorPicker("#ff0000");
+      setOutlineOpacity("100");
+    }
     setView("add");
   };
 
@@ -76,7 +147,27 @@ export function App() {
     setNameInput("");
     setDomainInput("");
     setErrorMessage(null);
+    setActionType("page_border");
+    setOutlineThickness("4");
+    setOutlineColor("rgb(255, 0, 0)");
+    setOutlineColorPicker("#ff0000");
+    setOutlineOpacity("100");
     setView("manage");
+  };
+
+  const handleColorPickerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const hex = e.target.value;
+    setOutlineColorPicker(hex);
+    setOutlineColor(hexToRgb(hex));
+  };
+
+  const handleColorTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setOutlineColor(val);
+    const hex = colorToHex(val);
+    if (hex.startsWith("#") && hex.length === 7) {
+      setOutlineColorPicker(hex);
+    }
   };
 
   const handleSave = async (e?: React.FormEvent) => {
@@ -101,6 +192,18 @@ export function App() {
       .replace(/\/.*$/, "")
       .replace(/:\d+$/, "");
 
+    const opacityNum = Math.min(1, Math.max(0, (parseFloat(outlineOpacity) || 100) / 100));
+    const thicknessVal = outlineThickness.trim()
+      ? `${outlineThickness.trim().replace(/px$/, "")}px`
+      : "4px";
+
+    const actionItem: Action = {
+      type: actionType,
+      color: outlineColor.trim() || "rgb(255, 0, 0)",
+      width: thicknessVal,
+      opacity: opacityNum,
+    };
+
     if (editingId) {
       const existing = configs.find((c) => c.id === editingId);
       if (existing) {
@@ -114,6 +217,7 @@ export function App() {
             },
             ...(existing.triggers?.slice(1) || []),
           ],
+          actions: [actionItem, ...(existing.actions?.slice(1) || [])],
         });
       }
     } else {
@@ -130,13 +234,7 @@ export function App() {
         ],
         extractions: [],
         transformations: [],
-        actions: [
-          {
-            type: "page_border",
-            color: "red",
-            width: "4px",
-          },
-        ],
+        actions: [actionItem],
       };
       await addConfiguration(newConfig);
     }
@@ -145,6 +243,11 @@ export function App() {
     setNameInput("");
     setDomainInput("");
     setErrorMessage(null);
+    setActionType("page_border");
+    setOutlineThickness("4");
+    setOutlineColor("rgb(255, 0, 0)");
+    setOutlineColorPicker("#ff0000");
+    setOutlineOpacity("100");
     await loadData();
     setView("manage");
   };
@@ -351,20 +454,123 @@ export function App() {
                 </p>
               </div>
 
-              {/* Pipeline Step 4: Action (Red Outline) */}
+              {/* Pipeline Step 4: Action */}
               <div
                 className="pipeline-spec-box stage-action-box"
                 data-testid="section-action-summary"
               >
                 <div className="pipeline-spec-header">
-                  <span className="stage-title">Stage 4: Action (Page Outline)</span>
-                  <span className="stage-badge badge-red">Unconditional</span>
+                  <span className="stage-title">Stage 4: Action</span>
+                  <span className="stage-badge badge-blue">Page Outline</span>
                 </div>
-                <div className="action-preview-frame" data-testid="preview-border">
-                  <span className="preview-label">Red Page Outline (#FF0000)</span>
+
+                {/* Action Type Dropdown */}
+                <div className="form-field" style={{ marginTop: "8px" }}>
+                  <label htmlFor="select-action-type" className="form-label">
+                    Action Type
+                  </label>
+                  <select
+                    id="select-action-type"
+                    className="form-select"
+                    data-testid="select-action-type"
+                    value={actionType}
+                    onChange={(e) => setActionType(e.target.value as "page_border")}
+                  >
+                    <option value="page_border">Page Outline</option>
+                  </select>
+                </div>
+
+                {/* Outline Configuration Options */}
+                {actionType === "page_border" && (
+                  <div className="action-config-options" data-testid="outline-options">
+                    {/* Thickness */}
+                    <div className="form-field">
+                      <label htmlFor="input-outline-thickness" className="form-label">
+                        Thickness (px)
+                      </label>
+                      <div className="input-with-unit">
+                        <input
+                          id="input-outline-thickness"
+                          type="number"
+                          min="1"
+                          max="50"
+                          className="form-text-input"
+                          value={outlineThickness}
+                          onChange={(e) => setOutlineThickness(e.target.value)}
+                          data-testid="input-outline-thickness"
+                          placeholder="4"
+                        />
+                        <span className="unit-label">px</span>
+                      </div>
+                    </div>
+
+                    {/* Color */}
+                    <div className="form-field">
+                      <label htmlFor="input-outline-color" className="form-label">
+                        Outline Color (RGB)
+                      </label>
+                      <div className="color-picker-row">
+                        <input
+                          id="input-outline-color-picker"
+                          type="color"
+                          className="color-wheel-picker"
+                          value={outlineColorPicker}
+                          onChange={handleColorPickerChange}
+                          data-testid="input-outline-color-picker"
+                          title="Select RGB color from wheel"
+                        />
+                        <input
+                          id="input-outline-color"
+                          type="text"
+                          className="form-text-input color-text-input"
+                          value={outlineColor}
+                          onChange={handleColorTextChange}
+                          data-testid="input-outline-color"
+                          placeholder="rgb(255, 0, 0)"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Opacity */}
+                    <div className="form-field">
+                      <label htmlFor="input-outline-opacity" className="form-label">
+                        Opacity (%)
+                      </label>
+                      <div className="input-with-unit">
+                        <input
+                          id="input-outline-opacity"
+                          type="number"
+                          min="0"
+                          max="100"
+                          className="form-text-input"
+                          value={outlineOpacity}
+                          onChange={(e) => setOutlineOpacity(e.target.value)}
+                          data-testid="input-outline-opacity"
+                          placeholder="100"
+                        />
+                        <span className="unit-label">%</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Action Preview */}
+                <div
+                  className="action-preview-frame"
+                  data-testid="preview-border"
+                  style={{
+                    borderColor: outlineColor || "#ff0000",
+                    borderWidth: `${outlineThickness || 4}px`,
+                    borderStyle: "solid",
+                    opacity: (parseFloat(outlineOpacity) || 100) / 100,
+                  }}
+                >
+                  <span className="preview-label" style={{ color: outlineColor || "#ff0000" }}>
+                    Page Outline ({outlineColor || "rgb(255, 0, 0)"}, {outlineThickness || 4}px, {outlineOpacity || 100}%)
+                  </span>
                 </div>
                 <p className="stage-desc">
-                  Renders a continuous red perimeter border around the entire viewport without blocking mouse clicks or interactions.
+                  Renders a continuous perimeter border around the entire viewport without blocking mouse clicks or interactions.
                 </p>
               </div>
 

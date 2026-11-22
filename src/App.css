@@ -337,3 +337,91 @@
   gap: 8px;
   margin-top: 6px;
 }
+
+/* Form Select Dropdown */
+.form-select {
+  background: var(--bg-input);
+  border: 1px solid var(--border-card);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--text-main);
+  outline: none;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.form-select:focus {
+  border-color: var(--orange-accent);
+}
+
+/* Action Config Options */
+.action-config-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0 6px 0;
+  padding: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+}
+
+.color-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.color-wheel-picker {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  width: 38px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border-card);
+  border-radius: 6px;
+  cursor: pointer;
+  background: none;
+}
+
+.color-wheel-picker::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+
+.color-wheel-picker::-webkit-color-swatch {
+  border: none;
+  border-radius: 4px;
+}
+
+.color-text-input {
+  flex: 1;
+}
+
+.input-with-unit {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-with-unit .form-text-input {
+  width: 100%;
+  padding-right: 32px;
+}
+
+.unit-label {
+  position: absolute;
+  right: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+.badge-blue {
+  background: #eff6ff;
+  color: #2563eb;
+  border: 1px solid #bfdbfe;
+}
