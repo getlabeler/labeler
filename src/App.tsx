@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Header } from "./components/Header";
 import { SearchInput } from "./components/molecules/SearchInput";
+import { ConfirmDialog } from "./components/molecules/ConfirmDialog";
 import { ConfigurationCard, type ActionSummary } from "./components/organisms/ConfigurationCard";
 import {
   getConfigurations,
@@ -63,6 +64,7 @@ export function App() {
   const [targetType, setTargetType] = useState<"domain">("domain");
   const [domainMatchType, setDomainMatchType] = useState<"exact" | "regex">("exact");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [pendingDeleteConfigId, setPendingDeleteConfigId] = useState<string | null>(null);
 
   // Stage 4 Action Configuration State
   const [actionType, setActionType] = useState<"page_border" | "banner" | "tab">("page_border");
@@ -247,9 +249,19 @@ export function App() {
     await loadData();
   };
 
-  const handleDelete = async (id: string) => {
-    await deleteConfiguration(id);
+  const handleDelete = (id: string) => {
+    setPendingDeleteConfigId(id);
+  };
+
+  const confirmDeleteConfig = async () => {
+    if (!pendingDeleteConfigId) return;
+    await deleteConfiguration(pendingDeleteConfigId);
+    setPendingDeleteConfigId(null);
     await loadData();
+  };
+
+  const cancelDeleteConfig = () => {
+    setPendingDeleteConfigId(null);
   };
 
   const handleCancel = () => {
@@ -1442,6 +1454,17 @@ export function App() {
             </form>
           </section>
         )}
+
+        <ConfirmDialog
+          isOpen={Boolean(pendingDeleteConfigId)}
+          title="Delete Configuration"
+          message="Are you sure? This cannot be undone."
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
+          onConfirm={confirmDeleteConfig}
+          onCancel={cancelDeleteConfig}
+          testId="dialog-confirm-delete-config"
+        />
       </main>
     </div>
   );

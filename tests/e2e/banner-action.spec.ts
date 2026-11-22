@@ -132,6 +132,11 @@ test.describe('Banner Action: Top and Bottom Styled Banners', () => {
       await deleteMenuItem.click();
     }
 
+    const confirmBtn = popupPage.locator('[data-testid="btn-confirm-delete"]');
+    if ((await confirmBtn.count()) > 0 && (await confirmBtn.first().isVisible())) {
+      await confirmBtn.first().click();
+    }
+
     await expect(popupPage.locator('[data-testid="empty-state"]')).toBeVisible();
 
     // 11. Refresh matching site and verify banner is gone

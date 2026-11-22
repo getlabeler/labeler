@@ -9,6 +9,7 @@ import type { TransformationData } from './TransformationRow';
 import { RuleTreeConditionRow } from './RuleTreeConditionRow';
 import type { ConditionData } from './RuleTreeConditionRow';
 import { SidepanelHeader } from './SidepanelHeader';
+import { ConfirmDialog } from './ConfirmDialog';
 import { EllipsisMenu } from '../EllipsisMenu';
 
 describe('Molecules', () => {
@@ -390,6 +391,60 @@ describe('Molecules', () => {
       expect(html).toContain('Active Option');
       expect(html).toContain('Disabled Option');
       expect(html).toContain('disabled=""');
+    });
+  });
+
+  describe('ConfirmDialog', () => {
+    it('renders with title, "Are you sure?" message, and action buttons when open', () => {
+      const html = renderToStaticMarkup(
+        <ConfirmDialog
+          isOpen={true}
+          title="Delete Configuration"
+          message="Are you sure?"
+          confirmLabel="Delete"
+          cancelLabel="Cancel"
+          onConfirm={() => {}}
+          onCancel={() => {}}
+          testId="dialog-confirm-delete"
+        />
+      );
+      expect(html).toContain('data-testid="dialog-confirm-delete"');
+      expect(html).toContain('Delete Configuration');
+      expect(html).toContain('Are you sure?');
+      expect(html).toContain('data-testid="btn-confirm-delete"');
+      expect(html).toContain('data-testid="btn-cancel-delete"');
+      expect(html).toContain('modal-overlay active');
+    });
+
+    it('does not render markup when isOpen is false', () => {
+      const html = renderToStaticMarkup(
+        <ConfirmDialog
+          isOpen={false}
+          onConfirm={() => {}}
+          onCancel={() => {}}
+        />
+      );
+      expect(html).toBe('');
+    });
+
+    it('renders custom labels and classes correctly', () => {
+      const html = renderToStaticMarkup(
+        <ConfirmDialog
+          isOpen={true}
+          title="Custom Delete"
+          message="Are you sure you want to remove this?"
+          confirmLabel="Yes, Remove"
+          cancelLabel="No, Keep"
+          onConfirm={() => {}}
+          onCancel={() => {}}
+          testId="dialog-custom-confirm"
+        />
+      );
+      expect(html).toContain('data-testid="dialog-custom-confirm"');
+      expect(html).toContain('Custom Delete');
+      expect(html).toContain('Are you sure you want to remove this?');
+      expect(html).toContain('Yes, Remove');
+      expect(html).toContain('No, Keep');
     });
   });
 });
