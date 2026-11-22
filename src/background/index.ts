@@ -4,6 +4,7 @@ import {
   resolveTabActions,
   urlContextFromUrl,
 } from "../engine/pipeline/pipeline-evaluator";
+import { URL_CHANGED_MESSAGE } from "../content/url-change";
 
 /**
  * Background Service Worker for Labeler
@@ -233,7 +234,14 @@ async function syncAllTabs(): Promise<void> {
 
 if (typeof chrome !== "undefined") {
   // Listen for tab navigation and URL updates
-  chrome.tabs?.onUpdated?.addListener((_tabId, changeInfo, tab) => {
+  chrome.tabs?.onUpdated?.addListener((tabId, changeInfo, tab) => {
+    // SPA routing (main-world history.pushState) is invisible to the isolated content script.
+    // Tell it the URL changed; it re-evaluates only if location.href really differs.
+    if (changeInfo.url) {
+      chrome.tabs.sendMessage?.(tabId, { type: URL_CHANGED_MESSAGE })?.catch(() => {
+        // No content script in this tab (restricted page or not loaded yet)
+      });
+    }
     if (changeInfo.status === "complete" || changeInfo.url) {
       void syncTab(tab);
     }

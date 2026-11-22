@@ -2,6 +2,7 @@ import { getConfigurations, onStorageChange } from "../services/storage";
 import { getCurrentPageContext, getActiveBanners, getActiveTabActions } from "../engine/evaluator";
 import { getIndicatorRenderer } from "./renderer";
 import { getTabIndicatorManager } from "./tab-title";
+import { watchUrlChanges } from "./url-change";
 
 /**
  * Flag set on the content-script isolated world after the first run. The background worker
@@ -59,24 +60,13 @@ export function initContentScript(): boolean {
     evaluateAndRender();
   });
 
-  // Re-evaluate on client-side routing & SPA navigation
-  window.addEventListener("popstate", () => {
+  // Re-evaluate on client-side routing & SPA navigation. The page's own history.pushState /
+  // replaceState calls happen in the main world and cannot be wrapped from this isolated world,
+  // so watchUrlChanges listens to the Navigation API, popstate/hashchange and the background's
+  // url-changed message, and runs once per real URL change.
+  watchUrlChanges(() => {
     evaluateAndRender();
   });
-
-  const originalPushState = history.pushState;
-  history.pushState = function (...args) {
-    const result = originalPushState.apply(this, args);
-    evaluateAndRender();
-    return result;
-  };
-
-  const originalReplaceState = history.replaceState;
-  history.replaceState = function (...args) {
-    const result = originalReplaceState.apply(this, args);
-    evaluateAndRender();
-    return result;
-  };
 
   return true;
 }
