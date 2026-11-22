@@ -4,6 +4,8 @@ import { ActionListItem } from '../molecules/ActionListItem';
 
 export interface ActionsListProps {
   actions: Action[];
+  editingIndex?: number | null;
+  editorContent?: React.ReactNode;
   onAddActionClick: () => void;
   onEditAction: (index: number) => void;
   onDeleteAction: (index: number) => void;
@@ -13,12 +15,16 @@ export interface ActionsListProps {
 
 export const ActionsList: React.FC<ActionsListProps> = ({
   actions,
+  editingIndex,
+  editorContent,
   onAddActionClick,
   onEditAction,
   onDeleteAction,
   onMoveUpAction,
   onMoveDownAction,
 }) => {
+  const isEditingNew = editorContent && (editingIndex === null || editingIndex === undefined);
+
   return (
     <div
       className="pipeline-spec-box stage-actions-list-box"
@@ -41,7 +47,7 @@ export const ActionsList: React.FC<ActionsListProps> = ({
         </button>
       </div>
 
-      {actions.length === 0 ? (
+      {actions.length === 0 && !isEditingNew ? (
         <div className="actions-list-empty-box" data-testid="actions-list-empty">
           <p className="actions-list-empty-text">
             No actions configured. Click <strong>+ Add Action</strong> to define visual indicators.
@@ -56,12 +62,23 @@ export const ActionsList: React.FC<ActionsListProps> = ({
               index={index}
               isFirst={index === 0}
               isLast={index === actions.length - 1}
+              isExpanded={editingIndex === index}
               onEdit={onEditAction}
               onDelete={onDeleteAction}
               onMoveUp={onMoveUpAction}
               onMoveDown={onMoveDownAction}
-            />
+            >
+              {editingIndex === index ? editorContent : null}
+            </ActionListItem>
           ))}
+          {isEditingNew && (
+            <div
+              className="action-list-item-card action-item-expanded action-item-new"
+              data-testid="action-item-new"
+            >
+              {editorContent}
+            </div>
+          )}
         </div>
       )}
     </div>

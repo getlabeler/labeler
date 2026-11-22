@@ -7,6 +7,8 @@ export interface ActionListItemProps {
   index: number;
   isFirst: boolean;
   isLast: boolean;
+  isExpanded?: boolean;
+  children?: React.ReactNode;
   onEdit: (index: number) => void;
   onDelete: (index: number) => void;
   onMoveUp: (index: number) => void;
@@ -65,6 +67,8 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
   index,
   isFirst,
   isLast,
+  isExpanded = false,
+  children,
   onEdit,
   onDelete,
   onMoveUp,
@@ -73,6 +77,17 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
   const chipType = getActionChipType(action.type);
   const color = getActionColor(action);
   const summary = getActionSummary(action);
+
+  if (isExpanded) {
+    return (
+      <div
+        className="action-list-item-card action-item-expanded"
+        data-testid={`action-item-${index}`}
+      >
+        {children}
+      </div>
+    );
+  }
 
   return (
     <div

@@ -493,5 +493,28 @@ describe('Molecules', () => {
       deleteBtn.props.onClick();
       expect(onDelete).toHaveBeenCalledWith(1);
     });
+
+    it('renders expanded tile view with children when isExpanded is true', () => {
+      const html = renderToStaticMarkup(
+        <ActionListItem
+          action={{ type: 'banner', content: 'TEST' }}
+          index={0}
+          isFirst={true}
+          isLast={false}
+          isExpanded={true}
+          onEdit={() => {}}
+          onDelete={() => {}}
+          onMoveUp={() => {}}
+          onMoveDown={() => {}}
+        >
+          <div data-testid="custom-expanded-editor">Inline Editor Content</div>
+        </ActionListItem>
+      );
+      expect(html).toContain('action-item-expanded');
+      expect(html).toContain('data-testid="action-item-0"');
+      expect(html).toContain('data-testid="custom-expanded-editor"');
+      expect(html).toContain('Inline Editor Content');
+      expect(html).not.toContain('action-item-controls');
+    });
   });
 });

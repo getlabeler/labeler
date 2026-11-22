@@ -81,3 +81,27 @@ export const CornerBadgeAction: Story = {
     isLast: true,
   },
 };
+
+export const ExpandedAction: Story = {
+  args: {
+    action: {
+      type: 'banner',
+      position: 'top',
+      color: '#D32F2F',
+      textColor: '#FFFFFF',
+      content: 'CRITICAL: PRODUCTION DATABASE ACCESS',
+    },
+    index: 1,
+    isFirst: false,
+    isLast: false,
+    isExpanded: true,
+    children: (
+      <div style={{ padding: '8px' }}>
+        <div style={{ fontWeight: 600, marginBottom: '8px' }}>Edit Action #2: Top Banner</div>
+        <p style={{ margin: 0, fontSize: '13px', color: '#6b7280' }}>
+          Expanded inline tile view for editing parameters and colors.
+        </p>
+      </div>
+    ),
+  },
+};

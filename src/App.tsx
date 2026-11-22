@@ -593,292 +593,8 @@ export function App() {
     return nameMatch || domainMatch;
   });
 
-  return (
-    <div className="labeler-app-root">
-      <Header
-        activeView={view}
-        onManageClick={() => {
-          setEditingId(null);
-          setView("manage");
-        }}
-        onAddClick={handleNewClick}
-      />
-
-      <main className="labeler-main-content">
-        {view === "manage" && (
-          <section className="view-manage" data-testid="view-manage">
-            <div className="search-bar-wrap">
-              <SearchInput
-                value={searchQuery}
-                onChange={setSearchQuery}
-                onClear={() => setSearchQuery("")}
-                placeholder="Search configurations or domains..."
-              />
-            </div>
-
-            <div className="section-header-row">
-              <span className="section-title">Active Configurations</span>
-              <span className="section-count" data-testid="config-count">
-                {filtered.length} Total
-              </span>
-            </div>
-
-            {filtered.length === 0 ? (
-              <div className="empty-state-box" data-testid="empty-state">
-                <span className="empty-state-icon">🏷️</span>
-                <p className="empty-state-text">
-                  {configs.length === 0
-                    ? "No configurations found. Click '+ Add' to create your first rule."
-                    : "No configurations match your search."}
-                </p>
-                {configs.length === 0 && (
-                  <button
-                    type="button"
-                    className="btn-primary-orange"
-                    onClick={handleNewClick}
-                    data-testid="btn-empty-add"
-                  >
-                    + Add Configuration
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="config-list-wrap" data-testid="config-list">
-                {filtered.map((config, index) => {
-                  const firstTrigger = config.triggers?.[0];
-                  const domainDisplay =
-                    firstTrigger?.pattern ||
-                    firstTrigger?.match ||
-                    "app.labeler.test";
-
-                  const actionsSummary: ActionSummary[] = (config.actions || []).map((a) => ({
-                    type: (a.type === "page_border"
-                      ? "border"
-                      : a.type === "banner"
-                      ? "banner"
-                      : a.type === "tab" || a.type === "tab_title"
-                      ? "tab-title"
-                      : "ribbon") as ActionSummary["type"],
-                    isConditional: Boolean(a.predicate),
-                    label: a.type === "tab" ? "Tab" : a.type,
-                  }));
-
-                  return (
-                    <ConfigurationCard
-                      key={config.id}
-                      id={config.id}
-                      name={config.name}
-                      pattern={domainDisplay}
-                      order={index + 1}
-                      isActive={config.isActive !== false}
-                      actions={actionsSummary}
-                      onClick={handleEdit}
-                      onEdit={handleEdit}
-                      onClone={handleClone}
-                      onDelete={handleDelete}
-                      onToggleActive={handleToggleActive}
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        )}
-
-        {view === "add" && (
-          <section className="view-add-wrap" data-testid="view-add-config">
-            <h2 className="view-title">
-              {editingId ? "Edit Configuration" : "Add New Configuration"}
-            </h2>
-            <p className="view-subtitle">
-              {editingId
-                ? "Update your configuration details and targeting rules."
-                : "Minimum Viable Delivery: 1 exact domain trigger, 0 extractions, 0 transformations, and 1 unconditional red page outline action."}
-            </p>
-
-            <form onSubmit={handleSave} className="config-form">
-              {/* Field 1: Configuration Name */}
-              <div className="form-field">
-                <label htmlFor="config-name-input" className="form-label">
-                  Configuration Name <span className="required-star">*</span>
-                </label>
-                <input
-                  id="config-name-input"
-                  type="text"
-                  className={`form-text-input ${
-                    errorMessage && !nameInput.trim() ? "input-invalid" : ""
-                  }`}
-                  placeholder="e.g. Production Console Guard"
-                  value={nameInput}
-                  onChange={(e) => {
-                    setNameInput(e.target.value);
-                    if (errorMessage) setErrorMessage(null);
-                  }}
-                  data-testid="input-config-name"
-                />
-                {errorMessage && !nameInput.trim() && (
-                  <span
-                    className="form-field-error"
-                    data-testid="error-config-name"
-                  >
-                    Configuration name is required
-                  </span>
-                )}
-              </div>
-
-              {/* Pipeline Step 1: Target */}
-              <div
-                className="pipeline-spec-box stage-target-box"
-                data-testid="section-target-summary"
-              >
-                <div className="pipeline-spec-header">
-                  <span className="stage-title">Stage 1: Target</span>
-                  <span className="stage-badge badge-blue">
-                    {targetType === "domain"
-                      ? domainMatchType === "regex"
-                        ? "Domain (Regex)"
-                        : "Domain (Exact)"
-                      : "Domain"}
-                  </span>
-                </div>
-
-                {/* Target Type Dropdown */}
-                <div className="form-field" style={{ marginTop: "8px" }}>
-                  <label htmlFor="select-target-type" className="form-label">
-                    Target Type
-                  </label>
-                  <select
-                    id="select-target-type"
-                    className="form-select"
-                    data-testid="select-target-type"
-                    value={targetType}
-                    onChange={(e) => setTargetType(e.target.value as "domain")}
-                  >
-                    <option value="domain">Domain</option>
-                  </select>
-                </div>
-
-                {/* Match Type Dropdown (when domain is selected) */}
-                {targetType === "domain" && (
-                  <div className="form-field">
-                    <label htmlFor="select-match-type" className="form-label">
-                      Match Type
-                    </label>
-                    <select
-                      id="select-match-type"
-                      className="form-select"
-                      data-testid="select-match-type"
-                      value={domainMatchType}
-                      onChange={(e) => {
-                        setDomainMatchType(e.target.value as "exact" | "regex");
-                        if (errorMessage) setErrorMessage(null);
-                      }}
-                    >
-                      <option value="exact">Exact Match</option>
-                      <option value="regex">Regular Expression</option>
-                    </select>
-                  </div>
-                )}
-
-                {/* Target Domain Input */}
-                <div className="form-field">
-                  <label htmlFor="config-domain-input" className="form-label">
-                    {domainMatchType === "regex"
-                      ? "Target Domain (Regular Expression)"
-                      : "Target Domain (Exact Match)"}{" "}
-                    <span className="required-star">*</span>
-                  </label>
-                  <input
-                    id="config-domain-input"
-                    type="text"
-                    className={`form-text-input ${
-                      errorMessage &&
-                      (!domainInput.trim() ||
-                        errorMessage.toLowerCase().includes("regular expression"))
-                        ? "input-invalid"
-                        : ""
-                    }`}
-                    placeholder={
-                      domainMatchType === "regex"
-                        ? "e.g. ^.*\\.labeler\\.test$ or .*\\.internal\\.net"
-                        : "e.g. app.labeler.test"
-                    }
-                    value={domainInput}
-                    onChange={(e) => {
-                      setDomainInput(e.target.value);
-                      if (errorMessage) setErrorMessage(null);
-                    }}
-                    data-testid="input-config-domain"
-                  />
-                  {errorMessage && !domainInput.trim() && (
-                    <span
-                      className="form-field-error"
-                      data-testid="error-config-domain"
-                    >
-                      {domainMatchType === "regex"
-                        ? "Regular expression is required"
-                        : "Target domain is required"}
-                    </span>
-                  )}
-                  {errorMessage &&
-                    domainInput.trim() &&
-                    errorMessage.toLowerCase().includes("regular expression") && (
-                      <span
-                        className="form-field-error"
-                        data-testid="error-config-domain-regex"
-                      >
-                        {errorMessage}
-                      </span>
-                    )}
-                  <small className="field-hint">
-                    {domainMatchType === "regex"
-                      ? "Evaluates a regular expression against the page domain/hostname."
-                      : "Matches exact hostname. Protocols (http://, https://) and paths are stripped automatically."}
-                  </small>
-                </div>
-              </div>
-
-              {/* Pipeline Step 2: Extractions (0) */}
-              <div
-                className="pipeline-spec-box"
-                data-testid="section-extractions-summary"
-              >
-                <div className="pipeline-spec-header">
-                  <span className="stage-title">Stage 2: Extractions</span>
-                  <span className="stage-badge badge-neutral">0 Configured</span>
-                </div>
-                <p className="stage-desc">
-                  No variables extracted from cookies, storage, or query parameters.
-                </p>
-              </div>
-
-              {/* Pipeline Step 3: Transformations (0) */}
-              <div
-                className="pipeline-spec-box"
-                data-testid="section-transformations-summary"
-              >
-                <div className="pipeline-spec-header">
-                  <span className="stage-title">Stage 3: Transformations</span>
-                  <span className="stage-badge badge-neutral">0 Configured</span>
-                </div>
-                <p className="stage-desc">
-                  No transformations or lookups applied.
-                </p>
-              </div>
-
-              {/* Pipeline Step 4: Actions List */}
-              <ActionsList
-                actions={actionsList}
-                onAddActionClick={handleAddActionClick}
-                onEditAction={handleEditAction}
-                onDeleteAction={handleDeleteAction}
-                onMoveUpAction={handleMoveUpAction}
-                onMoveDownAction={handleMoveDownAction}
-              />
-
-              {/* Pipeline Step 4b: Action Editor */}
-              {isActionEditorOpen && (
-                <div
+  const renderActionEditor = () => (
+    <div
                   className="pipeline-spec-box stage-action-box"
                   data-testid="section-action-summary"
                 >
@@ -1650,7 +1366,292 @@ export function App() {
                     </button>
                   </div>
                 </div>
-              )}
+  );
+
+  return (
+    <div className="labeler-app-root">
+      <Header
+        activeView={view}
+        onManageClick={() => {
+          setEditingId(null);
+          setView("manage");
+        }}
+        onAddClick={handleNewClick}
+      />
+
+      <main className="labeler-main-content">
+        {view === "manage" && (
+          <section className="view-manage" data-testid="view-manage">
+            <div className="search-bar-wrap">
+              <SearchInput
+                value={searchQuery}
+                onChange={setSearchQuery}
+                onClear={() => setSearchQuery("")}
+                placeholder="Search configurations or domains..."
+              />
+            </div>
+
+            <div className="section-header-row">
+              <span className="section-title">Active Configurations</span>
+              <span className="section-count" data-testid="config-count">
+                {filtered.length} Total
+              </span>
+            </div>
+
+            {filtered.length === 0 ? (
+              <div className="empty-state-box" data-testid="empty-state">
+                <span className="empty-state-icon">🏷️</span>
+                <p className="empty-state-text">
+                  {configs.length === 0
+                    ? "No configurations found. Click '+ Add' to create your first rule."
+                    : "No configurations match your search."}
+                </p>
+                {configs.length === 0 && (
+                  <button
+                    type="button"
+                    className="btn-primary-orange"
+                    onClick={handleNewClick}
+                    data-testid="btn-empty-add"
+                  >
+                    + Add Configuration
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="config-list-wrap" data-testid="config-list">
+                {filtered.map((config, index) => {
+                  const firstTrigger = config.triggers?.[0];
+                  const domainDisplay =
+                    firstTrigger?.pattern ||
+                    firstTrigger?.match ||
+                    "app.labeler.test";
+
+                  const actionsSummary: ActionSummary[] = (config.actions || []).map((a) => ({
+                    type: (a.type === "page_border"
+                      ? "border"
+                      : a.type === "banner"
+                      ? "banner"
+                      : a.type === "tab" || a.type === "tab_title"
+                      ? "tab-title"
+                      : "ribbon") as ActionSummary["type"],
+                    isConditional: Boolean(a.predicate),
+                    label: a.type === "tab" ? "Tab" : a.type,
+                  }));
+
+                  return (
+                    <ConfigurationCard
+                      key={config.id}
+                      id={config.id}
+                      name={config.name}
+                      pattern={domainDisplay}
+                      order={index + 1}
+                      isActive={config.isActive !== false}
+                      actions={actionsSummary}
+                      onClick={handleEdit}
+                      onEdit={handleEdit}
+                      onClone={handleClone}
+                      onDelete={handleDelete}
+                      onToggleActive={handleToggleActive}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {view === "add" && (
+          <section className="view-add-wrap" data-testid="view-add-config">
+            <h2 className="view-title">
+              {editingId ? "Edit Configuration" : "Add New Configuration"}
+            </h2>
+            <p className="view-subtitle">
+              {editingId
+                ? "Update your configuration details and targeting rules."
+                : "Minimum Viable Delivery: 1 exact domain trigger, 0 extractions, 0 transformations, and 1 unconditional red page outline action."}
+            </p>
+
+            <form onSubmit={handleSave} className="config-form">
+              {/* Field 1: Configuration Name */}
+              <div className="form-field">
+                <label htmlFor="config-name-input" className="form-label">
+                  Configuration Name <span className="required-star">*</span>
+                </label>
+                <input
+                  id="config-name-input"
+                  type="text"
+                  className={`form-text-input ${
+                    errorMessage && !nameInput.trim() ? "input-invalid" : ""
+                  }`}
+                  placeholder="e.g. Production Console Guard"
+                  value={nameInput}
+                  onChange={(e) => {
+                    setNameInput(e.target.value);
+                    if (errorMessage) setErrorMessage(null);
+                  }}
+                  data-testid="input-config-name"
+                />
+                {errorMessage && !nameInput.trim() && (
+                  <span
+                    className="form-field-error"
+                    data-testid="error-config-name"
+                  >
+                    Configuration name is required
+                  </span>
+                )}
+              </div>
+
+              {/* Pipeline Step 1: Target */}
+              <div
+                className="pipeline-spec-box stage-target-box"
+                data-testid="section-target-summary"
+              >
+                <div className="pipeline-spec-header">
+                  <span className="stage-title">Stage 1: Target</span>
+                  <span className="stage-badge badge-blue">
+                    {targetType === "domain"
+                      ? domainMatchType === "regex"
+                        ? "Domain (Regex)"
+                        : "Domain (Exact)"
+                      : "Domain"}
+                  </span>
+                </div>
+
+                {/* Target Type Dropdown */}
+                <div className="form-field" style={{ marginTop: "8px" }}>
+                  <label htmlFor="select-target-type" className="form-label">
+                    Target Type
+                  </label>
+                  <select
+                    id="select-target-type"
+                    className="form-select"
+                    data-testid="select-target-type"
+                    value={targetType}
+                    onChange={(e) => setTargetType(e.target.value as "domain")}
+                  >
+                    <option value="domain">Domain</option>
+                  </select>
+                </div>
+
+                {/* Match Type Dropdown (when domain is selected) */}
+                {targetType === "domain" && (
+                  <div className="form-field">
+                    <label htmlFor="select-match-type" className="form-label">
+                      Match Type
+                    </label>
+                    <select
+                      id="select-match-type"
+                      className="form-select"
+                      data-testid="select-match-type"
+                      value={domainMatchType}
+                      onChange={(e) => {
+                        setDomainMatchType(e.target.value as "exact" | "regex");
+                        if (errorMessage) setErrorMessage(null);
+                      }}
+                    >
+                      <option value="exact">Exact Match</option>
+                      <option value="regex">Regular Expression</option>
+                    </select>
+                  </div>
+                )}
+
+                {/* Target Domain Input */}
+                <div className="form-field">
+                  <label htmlFor="config-domain-input" className="form-label">
+                    {domainMatchType === "regex"
+                      ? "Target Domain (Regular Expression)"
+                      : "Target Domain (Exact Match)"}{" "}
+                    <span className="required-star">*</span>
+                  </label>
+                  <input
+                    id="config-domain-input"
+                    type="text"
+                    className={`form-text-input ${
+                      errorMessage &&
+                      (!domainInput.trim() ||
+                        errorMessage.toLowerCase().includes("regular expression"))
+                        ? "input-invalid"
+                        : ""
+                    }`}
+                    placeholder={
+                      domainMatchType === "regex"
+                        ? "e.g. ^.*\\.labeler\\.test$ or .*\\.internal\\.net"
+                        : "e.g. app.labeler.test"
+                    }
+                    value={domainInput}
+                    onChange={(e) => {
+                      setDomainInput(e.target.value);
+                      if (errorMessage) setErrorMessage(null);
+                    }}
+                    data-testid="input-config-domain"
+                  />
+                  {errorMessage && !domainInput.trim() && (
+                    <span
+                      className="form-field-error"
+                      data-testid="error-config-domain"
+                    >
+                      {domainMatchType === "regex"
+                        ? "Regular expression is required"
+                        : "Target domain is required"}
+                    </span>
+                  )}
+                  {errorMessage &&
+                    domainInput.trim() &&
+                    errorMessage.toLowerCase().includes("regular expression") && (
+                      <span
+                        className="form-field-error"
+                        data-testid="error-config-domain-regex"
+                      >
+                        {errorMessage}
+                      </span>
+                    )}
+                  <small className="field-hint">
+                    {domainMatchType === "regex"
+                      ? "Evaluates a regular expression against the page domain/hostname."
+                      : "Matches exact hostname. Protocols (http://, https://) and paths are stripped automatically."}
+                  </small>
+                </div>
+              </div>
+
+              {/* Pipeline Step 2: Extractions (0) */}
+              <div
+                className="pipeline-spec-box"
+                data-testid="section-extractions-summary"
+              >
+                <div className="pipeline-spec-header">
+                  <span className="stage-title">Stage 2: Extractions</span>
+                  <span className="stage-badge badge-neutral">0 Configured</span>
+                </div>
+                <p className="stage-desc">
+                  No variables extracted from cookies, storage, or query parameters.
+                </p>
+              </div>
+
+              {/* Pipeline Step 3: Transformations (0) */}
+              <div
+                className="pipeline-spec-box"
+                data-testid="section-transformations-summary"
+              >
+                <div className="pipeline-spec-header">
+                  <span className="stage-title">Stage 3: Transformations</span>
+                  <span className="stage-badge badge-neutral">0 Configured</span>
+                </div>
+                <p className="stage-desc">
+                  No transformations or lookups applied.
+                </p>
+              </div>
+
+              {/* Pipeline Step 4: Actions List */}
+              <ActionsList
+                actions={actionsList}
+                editingIndex={isActionEditorOpen ? editingActionIndex : undefined}
+                editorContent={isActionEditorOpen ? renderActionEditor() : undefined}
+                onAddActionClick={handleAddActionClick}
+                onEditAction={handleEditAction}
+                onDeleteAction={handleDeleteAction}
+                onMoveUpAction={handleMoveUpAction}
+                onMoveDownAction={handleMoveDownAction}
+              />
 
               {/* Buttons */}
               <div className="form-actions-row">

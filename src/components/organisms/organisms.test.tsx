@@ -314,5 +314,46 @@ describe('Organisms', () => {
       addBtn.props.onClick();
       expect(onAddActionClick).toHaveBeenCalled();
     });
+
+    it('renders expanded editor inside the edited action item when editingIndex matches', () => {
+      const html = renderToStaticMarkup(
+        <ActionsList
+          actions={[
+            { type: 'page_border', color: '#ff0000', width: '4px' },
+            { type: 'banner', position: 'top', content: 'STAGING' },
+          ]}
+          editingIndex={1}
+          editorContent={<div data-testid="inline-editing-tile">Inline Tile Editor</div>}
+          onAddActionClick={() => {}}
+          onEditAction={() => {}}
+          onDeleteAction={() => {}}
+          onMoveUpAction={() => {}}
+          onMoveDownAction={() => {}}
+        />
+      );
+      expect(html).toContain('data-testid="action-item-0"');
+      expect(html).toContain('data-testid="action-item-1"');
+      expect(html).toContain('action-item-expanded');
+      expect(html).toContain('data-testid="inline-editing-tile"');
+      expect(html).toContain('Inline Tile Editor');
+    });
+
+    it('renders new action editor tile when editingIndex is null and editorContent is provided', () => {
+      const html = renderToStaticMarkup(
+        <ActionsList
+          actions={[]}
+          editingIndex={null}
+          editorContent={<div data-testid="new-action-editor">New Action Editor</div>}
+          onAddActionClick={() => {}}
+          onEditAction={() => {}}
+          onDeleteAction={() => {}}
+          onMoveUpAction={() => {}}
+          onMoveDownAction={() => {}}
+        />
+      );
+      expect(html).toContain('data-testid="action-item-new"');
+      expect(html).toContain('data-testid="new-action-editor"');
+      expect(html).not.toContain('data-testid="actions-list-empty"');
+    });
   });
 });

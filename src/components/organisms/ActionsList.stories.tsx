@@ -72,3 +72,46 @@ export const EmptyActions: Story = {
     actions: [],
   },
 };
+
+export const EditingActionExpanded: Story = {
+  args: {
+    actions: [
+      {
+        type: 'page_border',
+        color: '#D32F2F',
+        width: '4px',
+        style: 'solid',
+      },
+      {
+        type: 'banner',
+        position: 'top',
+        color: '#D32F2F',
+        textColor: '#FFFFFF',
+        content: 'CRITICAL: PRODUCTION DATABASE ACCESS',
+      },
+      {
+        type: 'tab_title',
+        mode: 'prefix',
+        text: '[PROD] ',
+        color: '#06b6d4',
+      },
+    ],
+    editingIndex: 1,
+    editorContent: (
+      <div style={{ padding: '8px' }}>
+        <div style={{ fontWeight: 600, marginBottom: '6px' }}>Edit Action #2: Top Banner</div>
+        <div style={{ fontSize: '13px', color: '#4b5563', marginBottom: '8px' }}>
+          Inline expanded tile editor for parameters, text, and styles.
+        </div>
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button type="button" className="btn-primary-orange" style={{ padding: '4px 10px', fontSize: '12px' }}>
+            Save Action
+          </button>
+          <button type="button" className="btn-tool" style={{ padding: '4px 10px', fontSize: '12px' }}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    ),
+  },
+};

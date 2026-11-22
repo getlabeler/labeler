@@ -588,6 +588,24 @@
   border-color: var(--border-subtle);
 }
 
+.action-list-item-card.action-item-expanded {
+  display: block;
+  padding: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-left: 3px solid #f97316;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.action-list-item-card.action-item-expanded .pipeline-spec-box {
+  border: none;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 .action-item-left {
   display: flex;
   align-items: center;
