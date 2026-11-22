@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Acme Console - Corner Controls</title>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8fafc; color: #1e293b; }
+    main { padding: 120px 2rem; text-align: center; }
+    .corner-control { position: fixed; width: 240px; height: 90px; margin: 0; border: 1px solid #94a3b8; background: #e2e8f0; cursor: pointer; }
+    #corner-top-left { top: 0; left: 0; }
+    #corner-top-right { top: 0; right: 0; }
+    #corner-bottom-left { bottom: 0; left: 0; }
+    #corner-bottom-right { bottom: 0; right: 0; }
+  </style>
+</head>
+<body>
+  <!-- Fixed page controls in each viewport corner. Used to test that corner badges are click-through. -->
+  <button id="corner-top-left" class="corner-control" data-testid="btn-corner-top-left" data-corner="top-left">Top left</button>
+  <button id="corner-top-right" class="corner-control" data-testid="btn-corner-top-right" data-corner="top-right">Top right</button>
+  <button id="corner-bottom-left" class="corner-control" data-testid="btn-corner-bottom-left" data-corner="bottom-left">Bottom left</button>
+  <button id="corner-bottom-right" class="corner-control" data-testid="btn-corner-bottom-right" data-corner="bottom-right">Bottom right</button>
+  <main>
+    <h1>Corner Controls</h1>
+    <p>Last clicked control: <output id="click-log" data-testid="click-log">none</output></p>
+  </main>
+  <script>
+    document.querySelectorAll('.corner-control').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        document.getElementById('click-log').textContent = btn.getAttribute('data-corner');
+      });
+    });
+  </script>
+</body>
+</html>

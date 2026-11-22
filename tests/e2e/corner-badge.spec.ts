@@ -1,0 +1,101 @@
+import { test, expect, BASE_PORT } from './fixtures/extension';
+
+/**
+ * specs/04-action/corner-badges/spec.md: a corner_badge action pins its badge to the
+ * configured corner. CLAUDE.md rule 4 / specs/04-action/spec.md §3: non-interactive
+ * overlays must let clicks pass through to the page.
+ *
+ * corners.html has a fixed button under each viewport corner. A click at the badge
+ * centre must reach the button for that corner.
+ */
+
+const SITE_URL = `http://app.labeler.test:${BASE_PORT}/corners.html`;
+
+type Corner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+const CORNERS: Corner[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+
+// Max distance (px) from the anchored viewport edges.
+const EDGE_TOLERANCE = 40;
+
+function badgeConfig(action: Record<string, unknown>) {
+  return {
+    id: 'corner-badge-config',
+    name: 'Corner badge',
+    enabled: true,
+    triggers: [{ type: 'domain', match: 'app.labeler.test' }],
+    actions: [{ type: 'corner_badge', text: 'UAT', color: '#F57C00', textColor: '#FFFFFF', ...action }],
+  };
+}
+
+test.describe('Corner Badge Action: corner anchoring and click-through', () => {
+  for (const corner of CORNERS) {
+    test(`anchors the badge to ${corner} and lets clicks reach the page control under it`, async ({
+      page,
+      seedConfigurations,
+    }) => {
+      await seedConfigurations([badgeConfig({ corner })]);
+
+      await page.goto(SITE_URL);
+      await expect(page.locator('h1')).toHaveText('Corner Controls');
+
+      const badge = page.locator('[data-testid="indicator-corner-badge"]');
+      await expect(badge).toBeVisible();
+      await expect(badge).toHaveText('UAT');
+      await expect(badge).toHaveCSS('color', 'rgb(255, 255, 255)');
+
+      const viewport = page.viewportSize();
+      if (!viewport) throw new Error('No viewport size');
+      const box = await badge.boundingBox();
+      if (!box) throw new Error('Badge has no bounding box');
+
+      const [vertical, horizontal] = corner.split('-');
+      if (vertical === 'top') {
+        expect(box.y).toBeLessThanOrEqual(EDGE_TOLERANCE);
+      } else {
+        expect(viewport.height - (box.y + box.height)).toBeLessThanOrEqual(EDGE_TOLERANCE);
+      }
+      if (horizontal === 'left') {
+        expect(box.x).toBeLessThanOrEqual(EDGE_TOLERANCE);
+      } else {
+        expect(viewport.width - (box.x + box.width)).toBeLessThanOrEqual(EDGE_TOLERANCE);
+      }
+
+      // Click-through: a click at the badge centre must reach the page control below.
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(page.locator('[data-testid="click-log"]')).toHaveText(corner);
+    });
+  }
+
+  test('legacy "position" field is honoured when "corner" is absent', async ({ page, seedConfigurations }) => {
+    await seedConfigurations([badgeConfig({ position: 'bottom-left' })]);
+
+    await page.goto(SITE_URL);
+    const badge = page.locator('[data-testid="indicator-corner-badge"]');
+    await expect(badge).toBeVisible();
+
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error('No viewport size');
+    const box = await badge.boundingBox();
+    if (!box) throw new Error('Badge has no bounding box');
+
+    expect(box.x).toBeLessThanOrEqual(EDGE_TOLERANCE);
+    expect(viewport.height - (box.y + box.height)).toBeLessThanOrEqual(EDGE_TOLERANCE);
+  });
+
+  test('defaults to top-right when no corner is configured', async ({ page, seedConfigurations }) => {
+    await seedConfigurations([badgeConfig({})]);
+
+    await page.goto(SITE_URL);
+    const badge = page.locator('[data-testid="indicator-corner-badge"]');
+    await expect(badge).toBeVisible();
+    await expect(badge).toHaveAttribute('data-corner', 'top-right');
+
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error('No viewport size');
+    const box = await badge.boundingBox();
+    if (!box) throw new Error('Badge has no bounding box');
+
+    expect(box.y).toBeLessThanOrEqual(EDGE_TOLERANCE);
+    expect(viewport.width - (box.x + box.width)).toBeLessThanOrEqual(EDGE_TOLERANCE);
+  });
+});
