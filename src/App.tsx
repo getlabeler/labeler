@@ -63,11 +63,22 @@ export function App() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Stage 4 Action Configuration State
-  const [actionType, setActionType] = useState<"page_border">("page_border");
+  const [actionType, setActionType] = useState<"page_border" | "banner">("page_border");
   const [outlineThickness, setOutlineThickness] = useState<string>("4");
   const [outlineColor, setOutlineColor] = useState<string>("rgb(255, 0, 0)");
   const [outlineColorPicker, setOutlineColorPicker] = useState<string>("#ff0000");
   const [outlineOpacity, setOutlineOpacity] = useState<string>("100");
+
+  // Banner Action Configuration State
+  const [bannerPosition, setBannerPosition] = useState<"top" | "bottom">("top");
+  const [bannerText, setBannerText] = useState<string>("");
+  const [bannerHeight, setBannerHeight] = useState<string>("36");
+  const [bannerColor, setBannerColor] = useState<string>("#dc2626");
+  const [bannerColorPicker, setBannerColorPicker] = useState<string>("#dc2626");
+  const [bannerOpacity, setBannerOpacity] = useState<string>("100");
+  const [bannerTextColor, setBannerTextColor] = useState<string>("#ffffff");
+  const [bannerTextColorPicker, setBannerTextColorPicker] = useState<string>("#ffffff");
+  const [bannerFont, setBannerFont] = useState<string>("sans-serif");
 
   const loadData = useCallback(async () => {
     const data = await getConfigurations();
@@ -94,6 +105,15 @@ export function App() {
     setOutlineColor("rgb(255, 0, 0)");
     setOutlineColorPicker("#ff0000");
     setOutlineOpacity("100");
+    setBannerPosition("top");
+    setBannerText("");
+    setBannerHeight("36");
+    setBannerColor("#dc2626");
+    setBannerColorPicker("#dc2626");
+    setBannerOpacity("100");
+    setBannerTextColor("#ffffff");
+    setBannerTextColorPicker("#ffffff");
+    setBannerFont("sans-serif");
     setView("add");
   };
 
@@ -106,20 +126,44 @@ export function App() {
     setErrorMessage(null);
     const act = target.actions?.[0];
     if (act) {
-      setActionType("page_border");
-      const thick = act.width ? act.width.replace("px", "") : "4";
-      setOutlineThickness(thick);
-      const col = act.color || "rgb(255, 0, 0)";
-      setOutlineColor(col);
-      setOutlineColorPicker(colorToHex(col));
-      const opac = act.opacity !== undefined ? String(Math.round(act.opacity * 100)) : "100";
-      setOutlineOpacity(opac);
+      if (act.type === "banner") {
+        setActionType("banner");
+        setBannerPosition(act.position === "bottom" ? "bottom" : "top");
+        setBannerText(act.text || act.content || "");
+        setBannerHeight(act.height ? act.height.replace("px", "") : "36");
+        const bgCol = act.color || "#dc2626";
+        setBannerColor(bgCol);
+        setBannerColorPicker(colorToHex(bgCol));
+        setBannerOpacity(act.opacity !== undefined ? String(Math.round(act.opacity * 100)) : "100");
+        const txtCol = act.textColor || "#ffffff";
+        setBannerTextColor(txtCol);
+        setBannerTextColorPicker(colorToHex(txtCol));
+        setBannerFont(act.textFont || act.font || "sans-serif");
+      } else {
+        setActionType("page_border");
+        const thick = act.width ? act.width.replace("px", "") : "4";
+        setOutlineThickness(thick);
+        const col = act.color || "rgb(255, 0, 0)";
+        setOutlineColor(col);
+        setOutlineColorPicker(colorToHex(col));
+        const opac = act.opacity !== undefined ? String(Math.round(act.opacity * 100)) : "100";
+        setOutlineOpacity(opac);
+      }
     } else {
       setActionType("page_border");
       setOutlineThickness("4");
       setOutlineColor("rgb(255, 0, 0)");
       setOutlineColorPicker("#ff0000");
       setOutlineOpacity("100");
+      setBannerPosition("top");
+      setBannerText("");
+      setBannerHeight("36");
+      setBannerColor("#dc2626");
+      setBannerColorPicker("#dc2626");
+      setBannerOpacity("100");
+      setBannerTextColor("#ffffff");
+      setBannerTextColorPicker("#ffffff");
+      setBannerFont("sans-serif");
     }
     setView("add");
   };
@@ -152,6 +196,15 @@ export function App() {
     setOutlineColor("rgb(255, 0, 0)");
     setOutlineColorPicker("#ff0000");
     setOutlineOpacity("100");
+    setBannerPosition("top");
+    setBannerText("");
+    setBannerHeight("36");
+    setBannerColor("#dc2626");
+    setBannerColorPicker("#dc2626");
+    setBannerOpacity("100");
+    setBannerTextColor("#ffffff");
+    setBannerTextColorPicker("#ffffff");
+    setBannerFont("sans-serif");
     setView("manage");
   };
 
@@ -170,6 +223,36 @@ export function App() {
     }
   };
 
+  const handleBannerColorPickerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const hex = e.target.value;
+    setBannerColorPicker(hex);
+    setBannerColor(hexToRgb(hex));
+  };
+
+  const handleBannerColorTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setBannerColor(val);
+    const hex = colorToHex(val);
+    if (hex.startsWith("#") && hex.length === 7) {
+      setBannerColorPicker(hex);
+    }
+  };
+
+  const handleBannerTextColorPickerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const hex = e.target.value;
+    setBannerTextColorPicker(hex);
+    setBannerTextColor(hexToRgb(hex));
+  };
+
+  const handleBannerTextColorTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setBannerTextColor(val);
+    const hex = colorToHex(val);
+    if (hex.startsWith("#") && hex.length === 7) {
+      setBannerTextColorPicker(hex);
+    }
+  };
+
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
@@ -185,6 +268,11 @@ export function App() {
       return;
     }
 
+    if (actionType === "banner" && !bannerText.trim()) {
+      setErrorMessage("Banner text is required");
+      return;
+    }
+
     // Normalize domain: strip protocol, paths, and trailing slashes
     const cleanDomain = trimmedDomain
       .toLowerCase()
@@ -192,17 +280,33 @@ export function App() {
       .replace(/\/.*$/, "")
       .replace(/:\d+$/, "");
 
-    const opacityNum = Math.min(1, Math.max(0, (parseFloat(outlineOpacity) || 100) / 100));
-    const thicknessVal = outlineThickness.trim()
-      ? `${outlineThickness.trim().replace(/px$/, "")}px`
-      : "4px";
-
-    const actionItem: Action = {
-      type: actionType,
-      color: outlineColor.trim() || "rgb(255, 0, 0)",
-      width: thicknessVal,
-      opacity: opacityNum,
-    };
+    let actionItem: Action;
+    if (actionType === "banner") {
+      const opacityNum = Math.min(1, Math.max(0, (parseFloat(bannerOpacity) || 100) / 100));
+      const heightVal = bannerHeight.trim() ? `${bannerHeight.trim().replace(/px$/, "")}px` : "36px";
+      actionItem = {
+        type: "banner",
+        position: bannerPosition,
+        text: bannerText.trim(),
+        height: heightVal,
+        color: bannerColor.trim() || "#dc2626",
+        opacity: opacityNum,
+        textColor: bannerTextColor.trim() || "#ffffff",
+        textFont: bannerFont || "sans-serif",
+        font: bannerFont || "sans-serif",
+      };
+    } else {
+      const opacityNum = Math.min(1, Math.max(0, (parseFloat(outlineOpacity) || 100) / 100));
+      const thicknessVal = outlineThickness.trim()
+        ? `${outlineThickness.trim().replace(/px$/, "")}px`
+        : "4px";
+      actionItem = {
+        type: "page_border",
+        color: outlineColor.trim() || "rgb(255, 0, 0)",
+        width: thicknessVal,
+        opacity: opacityNum,
+      };
+    }
 
     if (editingId) {
       const existing = configs.find((c) => c.id === editingId);
@@ -248,6 +352,15 @@ export function App() {
     setOutlineColor("rgb(255, 0, 0)");
     setOutlineColorPicker("#ff0000");
     setOutlineOpacity("100");
+    setBannerPosition("top");
+    setBannerText("");
+    setBannerHeight("36");
+    setBannerColor("#dc2626");
+    setBannerColorPicker("#dc2626");
+    setBannerOpacity("100");
+    setBannerTextColor("#ffffff");
+    setBannerTextColorPicker("#ffffff");
+    setBannerFont("sans-serif");
     await loadData();
     setView("manage");
   };
@@ -461,7 +574,17 @@ export function App() {
               >
                 <div className="pipeline-spec-header">
                   <span className="stage-title">Stage 4: Action</span>
-                  <span className="stage-badge badge-blue">Page Outline</span>
+                  <span
+                    className={`stage-badge ${
+                      actionType === "banner" ? "badge-red" : "badge-blue"
+                    }`}
+                  >
+                    {actionType === "banner"
+                      ? bannerPosition === "bottom"
+                        ? "Bottom Banner"
+                        : "Top Banner"
+                      : "Page Outline"}
+                  </span>
                 </div>
 
                 {/* Action Type Dropdown */}
@@ -474,9 +597,13 @@ export function App() {
                     className="form-select"
                     data-testid="select-action-type"
                     value={actionType}
-                    onChange={(e) => setActionType(e.target.value as "page_border")}
+                    onChange={(e) => {
+                      setActionType(e.target.value as "page_border" | "banner");
+                      if (errorMessage === "Banner text is required") setErrorMessage(null);
+                    }}
                   >
                     <option value="page_border">Page Outline</option>
+                    <option value="banner">Banner</option>
                   </select>
                 </div>
 
@@ -554,23 +681,221 @@ export function App() {
                   </div>
                 )}
 
+                {/* Banner Configuration Options */}
+                {actionType === "banner" && (
+                  <div className="action-config-options" data-testid="banner-options">
+                    {/* Banner Position */}
+                    <div className="form-field">
+                      <label htmlFor="select-banner-position" className="form-label">
+                        Banner Position
+                      </label>
+                      <select
+                        id="select-banner-position"
+                        className="form-select"
+                        data-testid="select-banner-position"
+                        value={bannerPosition}
+                        onChange={(e) =>
+                          setBannerPosition(e.target.value as "top" | "bottom")
+                        }
+                      >
+                        <option value="top">Top of page</option>
+                        <option value="bottom">Bottom of page</option>
+                      </select>
+                    </div>
+
+                    {/* Banner Text (Required) */}
+                    <div className="form-field">
+                      <label htmlFor="input-banner-text" className="form-label">
+                        Banner Text <span className="required-star">*</span>
+                      </label>
+                      <input
+                        id="input-banner-text"
+                        type="text"
+                        className={`form-text-input ${
+                          errorMessage && !bannerText.trim() ? "input-invalid" : ""
+                        }`}
+                        placeholder="e.g. STAGING ENVIRONMENT"
+                        value={bannerText}
+                        onChange={(e) => {
+                          setBannerText(e.target.value);
+                          if (errorMessage) setErrorMessage(null);
+                        }}
+                        data-testid="input-banner-text"
+                      />
+                      {errorMessage && !bannerText.trim() && (
+                        <span className="form-field-error" data-testid="error-banner-text">
+                          Banner text is required
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Banner Height */}
+                    <div className="form-field">
+                      <label htmlFor="input-banner-height" className="form-label">
+                        Height (px)
+                      </label>
+                      <div className="input-with-unit">
+                        <input
+                          id="input-banner-height"
+                          type="number"
+                          min="16"
+                          max="200"
+                          className="form-text-input"
+                          value={bannerHeight}
+                          onChange={(e) => setBannerHeight(e.target.value)}
+                          data-testid="input-banner-height"
+                          placeholder="36"
+                        />
+                        <span className="unit-label">px</span>
+                      </div>
+                    </div>
+
+                    {/* Banner Background Color */}
+                    <div className="form-field">
+                      <label htmlFor="input-banner-color" className="form-label">
+                        Background Color
+                      </label>
+                      <div className="color-picker-row">
+                        <input
+                          id="input-banner-color-picker"
+                          type="color"
+                          className="color-wheel-picker"
+                          value={bannerColorPicker}
+                          onChange={handleBannerColorPickerChange}
+                          data-testid="input-banner-color-picker"
+                          title="Pick background color"
+                        />
+                        <input
+                          id="input-banner-color"
+                          type="text"
+                          className="form-text-input color-text-input"
+                          value={bannerColor}
+                          onChange={handleBannerColorTextChange}
+                          data-testid="input-banner-color"
+                          placeholder="#dc2626"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Banner Opacity */}
+                    <div className="form-field">
+                      <label htmlFor="input-banner-opacity" className="form-label">
+                        Opacity (%)
+                      </label>
+                      <div className="input-with-unit">
+                        <input
+                          id="input-banner-opacity"
+                          type="number"
+                          min="0"
+                          max="100"
+                          className="form-text-input"
+                          value={bannerOpacity}
+                          onChange={(e) => setBannerOpacity(e.target.value)}
+                          data-testid="input-banner-opacity"
+                          placeholder="100"
+                        />
+                        <span className="unit-label">%</span>
+                      </div>
+                    </div>
+
+                    {/* Banner Text Color */}
+                    <div className="form-field">
+                      <label htmlFor="input-banner-text-color" className="form-label">
+                        Text Color
+                      </label>
+                      <div className="color-picker-row">
+                        <input
+                          id="input-banner-text-color-picker"
+                          type="color"
+                          className="color-wheel-picker"
+                          value={bannerTextColorPicker}
+                          onChange={handleBannerTextColorPickerChange}
+                          data-testid="input-banner-text-color-picker"
+                          title="Pick text color"
+                        />
+                        <input
+                          id="input-banner-text-color"
+                          type="text"
+                          className="form-text-input color-text-input"
+                          value={bannerTextColor}
+                          onChange={handleBannerTextColorTextChange}
+                          data-testid="input-banner-text-color"
+                          placeholder="#ffffff"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Banner Font */}
+                    <div className="form-field">
+                      <label htmlFor="select-banner-font" className="form-label">
+                        Text Font
+                      </label>
+                      <select
+                        id="select-banner-font"
+                        className="form-select"
+                        data-testid="select-banner-font"
+                        value={bannerFont}
+                        onChange={(e) => setBannerFont(e.target.value)}
+                      >
+                        <option value="sans-serif">Sans-serif</option>
+                        <option value="serif">Serif</option>
+                        <option value="monospace">Monospace</option>
+                        <option value="system-ui">System UI</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
+
                 {/* Action Preview */}
-                <div
-                  className="action-preview-frame"
-                  data-testid="preview-border"
-                  style={{
-                    borderColor: outlineColor || "#ff0000",
-                    borderWidth: `${outlineThickness || 4}px`,
-                    borderStyle: "solid",
-                    opacity: (parseFloat(outlineOpacity) || 100) / 100,
-                  }}
-                >
-                  <span className="preview-label" style={{ color: outlineColor || "#ff0000" }}>
-                    Page Outline ({outlineColor || "rgb(255, 0, 0)"}, {outlineThickness || 4}px, {outlineOpacity || 100}%)
-                  </span>
-                </div>
+                {actionType === "banner" ? (
+                  <div
+                    className="banner-preview-frame"
+                    data-testid="preview-banner"
+                    style={{
+                      backgroundColor: bannerColor || "#dc2626",
+                      color: bannerTextColor || "#ffffff",
+                      fontFamily: bannerFont || "sans-serif",
+                      opacity: (parseFloat(bannerOpacity) || 100) / 100,
+                      minHeight: `${bannerHeight || 36}px`,
+                      height: `${bannerHeight || 36}px`,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      fontWeight: 700,
+                      letterSpacing: "0.5px",
+                      borderRadius: "4px",
+                      margin: "8px 0",
+                      padding: "0 12px",
+                      boxSizing: "border-box",
+                      boxShadow: "0 2px 6px rgba(0, 0, 0, 0.25)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <span>{bannerText || "(Enter banner text...)"}</span>
+                  </div>
+                ) : (
+                  <div
+                    className="action-preview-frame"
+                    data-testid="preview-border"
+                    style={{
+                      borderColor: outlineColor || "#ff0000",
+                      borderWidth: `${outlineThickness || 4}px`,
+                      borderStyle: "solid",
+                      opacity: (parseFloat(outlineOpacity) || 100) / 100,
+                    }}
+                  >
+                    <span className="preview-label" style={{ color: outlineColor || "#ff0000" }}>
+                      Page Outline ({outlineColor || "rgb(255, 0, 0)"}, {outlineThickness || 4}px, {outlineOpacity || 100}%)
+                    </span>
+                  </div>
+                )}
+
                 <p className="stage-desc">
-                  Renders a continuous perimeter border around the entire viewport without blocking mouse clicks or interactions.
+                  {actionType === "banner"
+                    ? `Renders a ${bannerPosition} banner across the viewport displaying the specified label.`
+                    : "Renders a continuous perimeter border around the entire viewport without blocking mouse clicks or interactions."}
                 </p>
               </div>
 

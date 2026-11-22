@@ -1,3 +1,4 @@
+/* eslint-disable */
 import { test as base, chromium, type BrowserContext, type Page } from '@playwright/test';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -23,11 +24,12 @@ export const test = base.extend<ExtensionTestFixtures>({
       );
     }
 
-    const userDataDir = path.resolve(__dirname, '../../tmp/user-data-' + Math.random().toString(36).substring(7));
+    const userDataDir = path.resolve('/tmp', 'labeler-user-data-' + Math.random().toString(36).substring(7));
 
     const context = await chromium.launchPersistentContext(userDataDir, {
       channel: 'chromium',
       args: [
+        '--headless=new',
         `--disable-extensions-except=${pathToExtension}`,
         `--load-extension=${pathToExtension}`,
         '--no-sandbox',
@@ -37,23 +39,37 @@ export const test = base.extend<ExtensionTestFixtures>({
 
     await use(context);
     await context.close();
+    await new Promise((resolve) => setTimeout(resolve, 200));
     fs.rmSync(userDataDir, { recursive: true, force: true });
   },
 
   extensionId: async ({ context }, use) => {
     // For MV3 background service workers
-    let [background] = context.serviceWorkers();
+    let background = context.serviceWorkers()[0];
     if (!background) {
-      background = await context.waitForEvent('serviceworker');
+      const startTime = Date.now();
+      while (!background && Date.now() - startTime < 5000) {
+        background = context.serviceWorkers()[0];
+        if (background) break;
+        await Promise.race([
+          context.waitForEvent('serviceworker', { timeout: 200 }).catch(() => undefined),
+          new Promise((resolve) => setTimeout(resolve, 100)),
+        ]);
+        background = context.serviceWorkers()[0];
+      }
     }
+
+    if (!background) {
+      throw new Error('Service worker failed to initialize within 5s');
+    }
+
     const extensionId = background.url().split('/')[2];
     await use(extensionId);
   },
 
   page: async ({ context }, use) => {
-    const page = await context.newPage();
+    const page = context.pages()[0] || (await context.newPage());
     await use(page);
-    await page.close();
   },
 
   seedConfigurations: async ({ context, extensionId }, use) => {

@@ -97,6 +97,8 @@ export const bannerSchema = z.object({
   bannerSize: z.string(),
   textSize: z.string(),
   textFont: z.string(),
+  textColor: z.string().optional(),
+  height: z.string().optional(),
 });
 export type Banner = z.infer<typeof bannerSchema>;
 
