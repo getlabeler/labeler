@@ -4,6 +4,7 @@ import {
   evaluateLabel,
   resolveBannerText,
   getActiveBanners,
+  getActiveTabAction,
   type PageEvaluationContext,
 } from "./evaluator";
 import type { Label, Rule } from "../schema/labeler-rules";
@@ -231,5 +232,58 @@ describe("Rule Evaluation Engine", () => {
     expect(bannersBottom[0].banner.textColor).toBe("#fef08a");
     expect(bannersBottom[0].banner.textFont).toBe("serif");
     expect(bannersBottom[0].banner.height).toBe("32px");
+  });
+
+  it("resolves modern configuration with tab action (text, color, mode)", () => {
+    const configTab: Configuration = {
+      id: "conf-tab-action",
+      name: "Tab Guard Config",
+      isActive: true,
+      triggers: [{ type: "domain" as const, pattern: "app.prod.example.com", matchType: "exact" as const }],
+      extractions: [],
+      transformations: [],
+      actions: [
+        {
+          type: "tab" as const,
+          text: "[PROD - {{hostname}}]",
+          mode: "prefix" as const,
+          color: "#06b6d4",
+        },
+      ],
+    };
+
+    const tabAction = getActiveTabAction([configTab], mockContext);
+    expect(tabAction).not.toBeNull();
+    expect(tabAction?.text).toBe("[PROD - app.prod.example.com]");
+    expect(tabAction?.color).toBe("#06b6d4");
+    expect(tabAction?.mode).toBe("prefix");
+    expect(tabAction?.labelName).toBe("Tab Guard Config");
+
+    const configTabReplace: Configuration = {
+      id: "conf-tab-replace",
+      name: "Replace Tab Config",
+      isActive: true,
+      triggers: [{ type: "domain" as const, pattern: "app.prod.example.com", matchType: "exact" as const }],
+      extractions: [],
+      transformations: [],
+      actions: [
+        {
+          type: "tab" as const,
+          text: "CRITICAL PROD",
+          mode: "replace" as const,
+          color: "#dc2626",
+        },
+      ],
+    };
+
+    const tabActionReplace = getActiveTabAction([configTabReplace], mockContext);
+    expect(tabActionReplace).not.toBeNull();
+    expect(tabActionReplace?.text).toBe("CRITICAL PROD");
+    expect(tabActionReplace?.color).toBe("#dc2626");
+    expect(tabActionReplace?.mode).toBe("replace");
+
+    // When inactive, returns null
+    const inactiveConfig = { ...configTabReplace, isActive: false };
+    expect(getActiveTabAction([inactiveConfig], mockContext)).toBeNull();
   });
 });

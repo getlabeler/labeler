@@ -6,8 +6,16 @@ import { evaluateTrigger } from "../triggers/trigger-evaluator";
 import {
   resolveActionToBanner,
   resolveBannerText,
+  interpolateString,
   type ResolvedBanner,
 } from "../actions/banner-resolver";
+
+export interface ResolvedTabAction {
+  text: string;
+  color?: string;
+  mode?: "prefix" | "suffix" | "replace";
+  labelName: string;
+}
 
 /**
  * Evaluates whether a configuration matches the current page context.
@@ -79,4 +87,58 @@ export function getActiveBanners(
   }
 
   return activeBanners;
+}
+
+/**
+ * Resolves the active tab action (if any) from matching configurations.
+ * Enforces First-Match-Wins precedence.
+ */
+export function getActiveTabAction(
+  configs: (Configuration | Label)[],
+  ctx: PageEvaluationContext
+): ResolvedTabAction | null {
+  for (const config of configs) {
+    const isConfig = (config as Configuration).triggers !== undefined;
+    const isMatch = isConfig
+      ? evaluateConfiguration(config as Configuration, ctx)
+      : evaluateLabel(config as Label, ctx);
+
+    if (isMatch) {
+      // 1. Check modern configuration actions
+      const conf = config as Configuration;
+      if (conf.actions && conf.actions.length > 0) {
+        for (const action of conf.actions) {
+          if (action.type === "tab" || action.type === "tab_title") {
+            const rawText = action.text || action.content || conf.name;
+            const resolvedText = interpolateString(rawText, ctx);
+            return {
+              text: resolvedText,
+              color: action.color,
+              mode: (action.mode as "prefix" | "suffix" | "replace") || "replace",
+              labelName: conf.name,
+            };
+          }
+        }
+      }
+
+      // 2. Check legacy uiLabels browser_tab
+      if ((config as Label).uiLabels?.banners) {
+        for (const banner of (config as Label).uiLabels.banners) {
+          if (banner.type === "browser_tab") {
+            return {
+              text: resolveBannerText(banner.content, ctx),
+              color: banner.color,
+              mode: "prefix",
+              labelName: config.name,
+            };
+          }
+        }
+      }
+
+      // First matching rule wins
+      break;
+    }
+  }
+
+  return null;
 }

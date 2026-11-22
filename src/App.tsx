@@ -63,7 +63,7 @@ export function App() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Stage 4 Action Configuration State
-  const [actionType, setActionType] = useState<"page_border" | "banner">("page_border");
+  const [actionType, setActionType] = useState<"page_border" | "banner" | "tab">("page_border");
   const [outlineThickness, setOutlineThickness] = useState<string>("4");
   const [outlineColor, setOutlineColor] = useState<string>("rgb(255, 0, 0)");
   const [outlineColorPicker, setOutlineColorPicker] = useState<string>("#ff0000");
@@ -79,6 +79,12 @@ export function App() {
   const [bannerTextColor, setBannerTextColor] = useState<string>("#ffffff");
   const [bannerTextColorPicker, setBannerTextColorPicker] = useState<string>("#ffffff");
   const [bannerFont, setBannerFont] = useState<string>("sans-serif");
+
+  // Tab Action Configuration State
+  const [tabText, setTabText] = useState<string>("");
+  const [tabMode, setTabMode] = useState<"prefix" | "suffix" | "replace">("replace");
+  const [tabColor, setTabColor] = useState<string>("#06b6d4");
+  const [tabColorPicker, setTabColorPicker] = useState<string>("#06b6d4");
 
   const loadData = useCallback(async () => {
     const data = await getConfigurations();
@@ -114,6 +120,10 @@ export function App() {
     setBannerTextColor("#ffffff");
     setBannerTextColorPicker("#ffffff");
     setBannerFont("sans-serif");
+    setTabText("");
+    setTabMode("replace");
+    setTabColor("#06b6d4");
+    setTabColorPicker("#06b6d4");
     setView("add");
   };
 
@@ -139,6 +149,13 @@ export function App() {
         setBannerTextColor(txtCol);
         setBannerTextColorPicker(colorToHex(txtCol));
         setBannerFont(act.textFont || act.font || "sans-serif");
+      } else if (act.type === "tab" || act.type === "tab_title") {
+        setActionType("tab");
+        setTabText(act.text || act.content || "");
+        setTabMode((act.mode as "prefix" | "suffix" | "replace") || "replace");
+        const tCol = act.color || "#06b6d4";
+        setTabColor(tCol);
+        setTabColorPicker(colorToHex(tCol));
       } else {
         setActionType("page_border");
         const thick = act.width ? act.width.replace("px", "") : "4";
@@ -164,6 +181,10 @@ export function App() {
       setBannerTextColor("#ffffff");
       setBannerTextColorPicker("#ffffff");
       setBannerFont("sans-serif");
+      setTabText("");
+      setTabMode("replace");
+      setTabColor("#06b6d4");
+      setTabColorPicker("#06b6d4");
     }
     setView("add");
   };
@@ -205,6 +226,10 @@ export function App() {
     setBannerTextColor("#ffffff");
     setBannerTextColorPicker("#ffffff");
     setBannerFont("sans-serif");
+    setTabText("");
+    setTabMode("replace");
+    setTabColor("#06b6d4");
+    setTabColorPicker("#06b6d4");
     setView("manage");
   };
 
@@ -253,6 +278,21 @@ export function App() {
     }
   };
 
+  const handleTabColorPickerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const hex = e.target.value;
+    setTabColorPicker(hex);
+    setTabColor(hexToRgb(hex));
+  };
+
+  const handleTabColorTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    setTabColor(val);
+    const hex = colorToHex(val);
+    if (hex.startsWith("#") && hex.length === 7) {
+      setTabColorPicker(hex);
+    }
+  };
+
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
 
@@ -270,6 +310,11 @@ export function App() {
 
     if (actionType === "banner" && !bannerText.trim()) {
       setErrorMessage("Banner text is required");
+      return;
+    }
+
+    if (actionType === "tab" && !tabText.trim()) {
+      setErrorMessage("Tab text is required");
       return;
     }
 
@@ -294,6 +339,13 @@ export function App() {
         textColor: bannerTextColor.trim() || "#ffffff",
         textFont: bannerFont || "sans-serif",
         font: bannerFont || "sans-serif",
+      };
+    } else if (actionType === "tab") {
+      actionItem = {
+        type: "tab",
+        text: tabText.trim(),
+        mode: tabMode,
+        color: tabColor.trim() || "#06b6d4",
       };
     } else {
       const opacityNum = Math.min(1, Math.max(0, (parseFloat(outlineOpacity) || 100) / 100));
@@ -437,11 +489,11 @@ export function App() {
                       ? "border"
                       : a.type === "banner"
                       ? "banner"
-                      : a.type === "tab_title"
+                      : a.type === "tab" || a.type === "tab_title"
                       ? "tab-title"
                       : "ribbon") as ActionSummary["type"],
                     isConditional: Boolean(a.predicate),
-                    label: a.type,
+                    label: a.type === "tab" ? "Tab" : a.type,
                   }));
 
                   return (
@@ -576,10 +628,16 @@ export function App() {
                   <span className="stage-title">Stage 4: Action</span>
                   <span
                     className={`stage-badge ${
-                      actionType === "banner" ? "badge-red" : "badge-blue"
+                      actionType === "tab"
+                        ? "badge-cyan"
+                        : actionType === "banner"
+                        ? "badge-red"
+                        : "badge-blue"
                     }`}
                   >
-                    {actionType === "banner"
+                    {actionType === "tab"
+                      ? "Browser Tab"
+                      : actionType === "banner"
                       ? bannerPosition === "bottom"
                         ? "Bottom Banner"
                         : "Top Banner"
@@ -598,12 +656,18 @@ export function App() {
                     data-testid="select-action-type"
                     value={actionType}
                     onChange={(e) => {
-                      setActionType(e.target.value as "page_border" | "banner");
-                      if (errorMessage === "Banner text is required") setErrorMessage(null);
+                      setActionType(e.target.value as "page_border" | "banner" | "tab");
+                      if (
+                        errorMessage === "Banner text is required" ||
+                        errorMessage === "Tab text is required"
+                      ) {
+                        setErrorMessage(null);
+                      }
                     }}
                   >
                     <option value="page_border">Page Outline</option>
                     <option value="banner">Banner</option>
+                    <option value="tab">Tab</option>
                   </select>
                 </div>
 
@@ -846,8 +910,106 @@ export function App() {
                   </div>
                 )}
 
+                {/* Tab Configuration Options */}
+                {actionType === "tab" && (
+                  <div className="action-config-options" data-testid="tab-options">
+                    {/* Tab Text (Required) */}
+                    <div className="form-field">
+                      <label htmlFor="input-tab-text" className="form-label">
+                        Tab Text / Name <span className="required-star">*</span>
+                      </label>
+                      <input
+                        id="input-tab-text"
+                        type="text"
+                        className={`form-text-input ${
+                          errorMessage && !tabText.trim() ? "input-invalid" : ""
+                        }`}
+                        placeholder="e.g. [PROD] Acme Console"
+                        value={tabText}
+                        onChange={(e) => {
+                          setTabText(e.target.value);
+                          if (errorMessage === "Tab text is required") setErrorMessage(null);
+                        }}
+                        data-testid="input-tab-text"
+                      />
+                      {errorMessage === "Tab text is required" && (
+                        <span className="error-hint" data-testid="error-tab-text">
+                          Tab text is required
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Tab Title Mode */}
+                    <div className="form-field">
+                      <label htmlFor="select-tab-mode" className="form-label">
+                        Title Modification Mode
+                      </label>
+                      <select
+                        id="select-tab-mode"
+                        className="form-select"
+                        data-testid="select-tab-mode"
+                        value={tabMode}
+                        onChange={(e) =>
+                          setTabMode(e.target.value as "prefix" | "suffix" | "replace")
+                        }
+                      >
+                        <option value="replace">Replace Title</option>
+                        <option value="prefix">Prefix (Prepend to Title)</option>
+                        <option value="suffix">Suffix (Append to Title)</option>
+                      </select>
+                    </div>
+
+                    {/* Tab Color */}
+                    <div className="form-field">
+                      <label htmlFor="input-tab-color" className="form-label">
+                        Tab Color (RGB / Hex)
+                      </label>
+                      <div className="color-picker-row">
+                        <input
+                          id="input-tab-color-picker"
+                          type="color"
+                          className="color-wheel-picker"
+                          value={tabColorPicker}
+                          onChange={handleTabColorPickerChange}
+                          data-testid="input-tab-color-picker"
+                          title="Select tab color from wheel"
+                        />
+                        <input
+                          id="input-tab-color"
+                          type="text"
+                          className="form-text-input color-text-input"
+                          value={tabColor}
+                          onChange={handleTabColorTextChange}
+                          data-testid="input-tab-color"
+                          placeholder="#06b6d4"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* Action Preview */}
-                {actionType === "banner" ? (
+                {actionType === "tab" ? (
+                  <div className="tab-preview-frame" data-testid="preview-tab">
+                    <div
+                      className="simulated-browser-tab"
+                      style={{ borderTopColor: tabColor || "#06b6d4" }}
+                    >
+                      <span
+                        className="tab-color-dot"
+                        data-testid="preview-tab-color-dot"
+                        style={{ backgroundColor: tabColor || "#06b6d4" }}
+                      />
+                      <span className="preview-tab-title" data-testid="preview-tab-title">
+                        {tabMode === "prefix"
+                          ? `${tabText || "[ENV] "}Acme Console`
+                          : tabMode === "suffix"
+                          ? `Acme Console ${tabText || "[ENV]"}`
+                          : tabText || "(Enter tab name...)"}
+                      </span>
+                    </div>
+                  </div>
+                ) : actionType === "banner" ? (
                   <div
                     className="banner-preview-frame"
                     data-testid="preview-banner"
@@ -893,7 +1055,9 @@ export function App() {
                 )}
 
                 <p className="stage-desc">
-                  {actionType === "banner"
+                  {actionType === "tab"
+                    ? "Customizes the browser tab name and favicon indicator color when this configuration matches."
+                    : actionType === "banner"
                     ? `Renders a ${bannerPosition} banner across the viewport displaying the specified label.`
                     : "Renders a continuous perimeter border around the entire viewport without blocking mouse clicks or interactions."}
                 </p>

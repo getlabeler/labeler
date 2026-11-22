@@ -17,6 +17,7 @@ export const actionSchema = z.object({
     "banner",
     "page_border",
     "border",
+    "tab",
     "tab_title",
     "corner_badge",
     "badge",

@@ -1,6 +1,7 @@
 import { getConfigurations, onStorageChange } from "../services/storage";
-import { getCurrentPageContext, getActiveBanners } from "../engine/evaluator";
+import { getCurrentPageContext, getActiveBanners, getActiveTabAction } from "../engine/evaluator";
 import { indicatorRenderer } from "./renderer";
+import { tabIndicatorManager } from "./tab-title";
 
 /**
  * Evaluates current page and updates visual overlays.
@@ -9,7 +10,15 @@ async function evaluateAndRender(): Promise<void> {
   const configs = await getConfigurations();
   const context = getCurrentPageContext();
   const activeBanners = getActiveBanners(configs, context);
+  const activeTab = getActiveTabAction(configs, context);
+
   indicatorRenderer.render(activeBanners);
+
+  if (activeTab) {
+    tabIndicatorManager.apply(activeTab);
+  } else {
+    tabIndicatorManager.clear();
+  }
 }
 
 // Initial evaluation on script injection
