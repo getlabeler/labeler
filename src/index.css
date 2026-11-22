@@ -970,6 +970,117 @@ body {
   color: var(--danger-color);
 }
 
+/* Modal Overlay & Pop-up Confirmation Dialog */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(2px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.modal-overlay.active {
+  display: flex;
+}
+
+.modal-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-card);
+  border-radius: 10px;
+  width: 90%;
+  max-width: 400px;
+  padding: 20px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+  animation: modalPopIn 0.15s ease-out;
+}
+
+@keyframes modalPopIn {
+  from {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.modal-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 8px;
+}
+
+.modal-message {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 20px;
+  line-height: 1.4;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.btn-confirm-delete {
+  background: var(--danger-color, #ef4444) !important;
+  border-color: var(--danger-color, #ef4444) !important;
+  color: #ffffff !important;
+}
+
+.btn-confirm-delete:hover {
+  background: #dc2626 !important;
+  border-color: #dc2626 !important;
+}
+
+/* Action Controls & Icon Buttons */
+.btn-action-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-card);
+  border-radius: 4px;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: all 0.12s ease;
+  line-height: 1;
+}
+
+.btn-action-tool:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  border-color: var(--orange-accent);
+  color: var(--orange-accent);
+}
+
+.btn-action-tool:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.btn-action-edit:hover:not(:disabled) {
+  border-color: var(--orange-accent);
+  color: var(--orange-accent);
+}
+
+.btn-action-delete:hover:not(:disabled) {
+  border-color: var(--danger-color);
+  color: var(--danger-color);
+}
+
+
 
 
 

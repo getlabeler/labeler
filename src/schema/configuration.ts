@@ -32,6 +32,8 @@ export const actionSchema = z.object({
   text: z.string().optional(),
   content: z.string().optional(),
   width: z.string().optional(),
+  style: z.string().optional(),
+  corner: z.string().optional(),
   opacity: z.number().min(0).max(1).optional(),
   mode: z.enum(["prefix", "suffix", "replace"]).optional(),
   groupTab: z.boolean().optional(),

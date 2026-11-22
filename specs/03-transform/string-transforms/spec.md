@@ -1,12 +1,17 @@
-# Specification: 03.2 - String Transformations
+# Specification: 03.1 - String Casing & Whitespace Transformations
 
 ## 1. Functional Requirements
-1. **String Formatting Actions**:
-   - `uppercase`: Converts all characters to uppercase.
-   - `lowercase`: Converts all characters to lowercase.
-   - `capitalize`: Converts the first letter of each word to uppercase.
-   - `trim`: Strips leading and trailing whitespace.
-2. **Safety**: Formatting an empty string or undefined value must not trigger runtime exceptions.
+
+1. **Operations**:
+   - `to-upper`: Converts all characters in the string to uppercase (`prod` $\rightarrow$ `PROD`).
+   - `to-lower`: Converts all characters in the string to lowercase (`STAGING` $\rightarrow$ `staging`).
+   - `capitalize`: Converts the initial character to uppercase and all subsequent characters to lowercase (`billing` $\rightarrow$ `Billing`).
+   - `trim`: Removes all leading and trailing whitespace characters.
+2. **Empty String Handling**:
+   - Operating on an empty string `""` returns `""` (defined empty string). It does **not** clear the optional.
+   - Trimming whitespace from a whitespace-only string (e.g. `"   "`) returns `""` (defined empty string).
+3. **Optional Safety**:
+   - If the input variable is `undefined`, the operation does not execute, and the target variable remains `undefined`.
 
 ---
 
@@ -14,35 +19,48 @@
 
 ```json
 {
-  "type": "transform",
-  "action": "uppercase"
+  "sourceVariable": "$APP_NAME",
+  "targetVariable": "$NORMALIZED_NAME",
+  "operation": "to-upper"
 }
 ```
 
 ### JSON Compatibility Contract
-- `type` must equal `"transform"`.
-- `action` must be one of `"uppercase"`, `"lowercase"`, `"capitalize"`, or `"trim"`.
+- `operation` must be one of `"to-upper"`, `"to-lower"`, `"capitalize"`, or `"trim"`.
+- Legacy alias `"uppercase"` maps to `"to-upper"`.
+- Legacy alias `"lowercase"` maps to `"to-lower"`.
 
 ---
 
 ## 3. Acceptance Criteria & Validation
 
 ```gherkin
-@mapper @transforms
-Feature: String Transformations
+@transform @casing
+Feature: String Casing and Whitespace Transformations
   As a rule creator
-  I want to format variable text strings
-  So that banner text conforms to visual design guidelines
+  I want to format text casing and trim unnecessary spaces
+  So that visual banners render uniformly
 
-  Scenario Outline: Applying string transforms
-    Given a variable "$RAW" with value "<rawInput>"
-    When the transform "<action>" is applied
-    Then the result in "$RAW" should be "<expectedOutput>"
+  Scenario Outline: Applying casing and trimming operations
+    Given a variable "$INPUT" with value "<rawInput>"
+    And a transformation step with operation "<operation>"
+    When the transformation step is executed
+    Then the result should be "<expectedOutput>"
+    And the variable should be defined
 
     Examples:
-      | action     | rawInput       | expectedOutput |
-      | uppercase  | test-env       | TEST-ENV       |
-      | lowercase  | PROD_EU        | prod_eu        |
-      | capitalize | billing portal | Billing Portal |
+      | operation  | rawInput       | expectedOutput |
+      | to-upper   | test-cluster   | TEST-CLUSTER   |
+      | to-lower   | PROD_WEST      | prod_west      |
+      | capitalize | billing        | Billing        |
+      | capitalize | BILLING        | Billing        |
       | trim       |   staging      | staging        |
+      | trim       |                |                |
+      | to-upper   |                |                |
+
+  Scenario: Undefined variable preserves cleared optional
+    Given a variable "$INPUT" that is undefined
+    And a transformation step with operation "to-upper"
+    When the transformation step is executed
+    Then the result should not be defined
 ```

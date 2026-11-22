@@ -104,13 +104,15 @@ export function getActiveBanners(
 }
 
 /**
- * Resolves the active tab action (if any) from matching configurations.
- * Enforces First-Match-Wins precedence.
+ * Resolves the active tab actions from matching configurations in configured array order.
+ * Enforces First-Match-Wins precedence across configurations.
  */
-export function getActiveTabAction(
+export function getActiveTabActions(
   configs: (Configuration | Label)[],
   ctx: PageEvaluationContext
-): ResolvedTabAction | null {
+): ResolvedTabAction[] {
+  const activeTabActions: ResolvedTabAction[] = [];
+
   for (const config of configs) {
     const isConfig = (config as Configuration).triggers !== undefined;
     const isMatch = isConfig
@@ -137,13 +139,13 @@ export function getActiveTabAction(
           if (action.type === "tab" || action.type === "tab_title") {
             const rawText = action.text || action.content || conf.name;
             const resolvedText = interpolateString(rawText, evalCtx);
-            return {
+            activeTabActions.push({
               text: resolvedText,
               color: action.color,
               mode: (action.mode as "prefix" | "suffix" | "replace") || "replace",
               groupTab: Boolean(action.groupTab),
               labelName: conf.name,
-            };
+            });
           }
         }
       }
@@ -152,20 +154,32 @@ export function getActiveTabAction(
       if ((config as Label).uiLabels?.banners) {
         for (const banner of (config as Label).uiLabels.banners) {
           if (banner.type === "browser_tab") {
-            return {
+            activeTabActions.push({
               text: resolveBannerText(banner.content, evalCtx),
               color: banner.color,
               mode: "prefix",
               labelName: config.name,
-            };
+            });
           }
         }
       }
 
-      // If this matching config doesn't have a tab action, continue checking
-      // remaining matching configurations rather than halting tab evaluation.
+      // First matching configuration wins
+      break;
     }
   }
 
-  return null;
+  return activeTabActions;
+}
+
+/**
+ * Resolves the active tab action (if any) from matching configurations.
+ * Enforces First-Match-Wins precedence.
+ */
+export function getActiveTabAction(
+  configs: (Configuration | Label)[],
+  ctx: PageEvaluationContext
+): ResolvedTabAction | null {
+  const actions = getActiveTabActions(configs, ctx);
+  return actions.length > 0 ? actions[0] : null;
 }

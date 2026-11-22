@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { fn, within, userEvent, expect } from '@storybook/test';
 import { Button } from './Button';
+import { GearWrenchIcon, TrashIcon } from './atoms/Icons';
 
 const meta: Meta<typeof Button> = {
   title: 'Atoms/Button',
@@ -12,7 +13,7 @@ const meta: Meta<typeof Button> = {
   argTypes: {
     variant: {
       control: 'select',
-      options: ['orange', 'tool', 'dashed', 'danger'],
+      options: ['orange', 'tool', 'dashed', 'danger', 'icon'],
     },
   },
 };
@@ -31,6 +32,25 @@ export const ToolButton: Story = {
   args: {
     text: '⚙ Manage',
     variant: 'tool',
+  },
+};
+
+export const EditIconButton: Story = {
+  args: {
+    children: <GearWrenchIcon size={14} />,
+    variant: 'icon',
+    title: 'Edit (Gear with Wrench)',
+    ariaLabel: 'Edit',
+  },
+};
+
+export const DeleteIconButton: Story = {
+  args: {
+    children: <TrashIcon size={14} />,
+    variant: 'icon',
+    title: 'Delete (Trash Can)',
+    ariaLabel: 'Delete',
+    style: { color: 'var(--danger-color)' },
   },
 };
 

@@ -10,7 +10,7 @@ $$\mathbf{Trigger\ (1:m) \longrightarrow Extract\ (0:m) \longrightarrow Transfor
 
 * **`triggers` (1:m, Required)**: A rule must have at least one trigger condition (domain, wildcard, or regex). If multiple triggers are defined, any match triggers the rule.
 * **`extractions` (0:m, Optional)**: Zero or more extractors pulling dynamic data into named variables (`$VAR`).
-* **`transformations` (0:m, Optional)**: Zero or more transformations (lookups, casing, formatting, fallbacks).
+* **`transformations` (0:m, Optional)**: Zero or more transformations (casing, trimming, splitting, find/replace, decoding, lookups).
 * **`actions` (0:m, Optional)**: Zero or more actions (banners, corner badges, colored page borders, tab titles). While an active rule normally has actions, allowing 0 actions provides flexibility for drafting, testing, and maintenance.
 
 ---
@@ -54,12 +54,18 @@ specs/
 │   └── cookies/                                 # Cookie value extraction (Extended)
 │       └── spec.md
 ├── 03-transform/                                # Transform Stage (0:m)
-│   ├── spec.md                                  # Value transformation engine
+│   ├── spec.md                                  # Linear transformation engine & debug preview
+│   ├── string-transforms/                       # Casing (to-upper, to-lower, capitalize) & trim
+│   │   └── spec.md
+│   ├── split-substring/                         # Splitting (split-take) & substring (slice, truncate)
+│   │   └── spec.md
+│   ├── find-replace/                            # Find & replace (replace, replace-all, regex-replace)
+│   │   └── spec.md
+│   ├── decoding/                                # Decoders (url-decode, base64-decode)
+│   │   └── spec.md
 │   ├── lookup-table/                            # Dictionary key-value lookups
 │   │   └── spec.md
-│   ├── string-transforms/                       # String manipulation (casing, prefix, suffix)
-│   │   └── spec.md
-│   └── fallbacks/                               # Missing/undefined value fallbacks
+│   └── fallbacks/                               # Optional semantics (undefined vs empty "") & fallbacks
 │       └── spec.md
 ├── 04-action/                                   # Action Stage (0:m)
 │   ├── spec.md                                  # Visual indicator actions & isolation
