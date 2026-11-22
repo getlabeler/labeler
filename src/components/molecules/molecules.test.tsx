@@ -81,8 +81,28 @@ describe('Molecules', () => {
       expect(html).toContain('Extraction #1');
       expect(html).toContain('Full Domain');
       expect(html).toContain('Subdomain 1');
+      expect(html).toContain('TLD');
+      expect(html).toContain('DOMAIN');
+      expect(html).toContain('SUBDOMAIN_N');
       expect(html).toContain('value="$ENV"');
       expect(html).toContain('value="production"');
+    });
+
+    it('renders subdomainIndex input when SUBDOMAIN_N is selected', () => {
+      const onChange = mock();
+      const onRemove = mock();
+      const domainNData: ExtractionData = {
+        source: 'domain',
+        sourceVariable: 'SUBDOMAIN_N',
+        subdomainIndex: 4,
+        targetVariable: 'SHARD_ID',
+        defaultValue: 'shard-0',
+      };
+      const html = renderToStaticMarkup(
+        <ExtractionRow index={0} data={domainNData} onChange={onChange} onRemove={onRemove} />
+      );
+      expect(html).toContain('Subdomain Index (N');
+      expect(html).toContain('value="4"');
     });
 
     it('renders path source with path segment options', () => {

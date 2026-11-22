@@ -35,6 +35,8 @@ export {
   triggerSchema,
   actionSchema,
   extractionSchema,
+  domainSourceVariableEnum,
+  domainExtractionSchema,
   transformationSchema,
 } from "./configuration";
 
@@ -43,5 +45,7 @@ export type {
   Trigger,
   Action,
   Extraction,
+  DomainSourceVariable,
+  DomainExtraction,
   Transformation,
 } from "./configuration";

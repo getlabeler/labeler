@@ -23,6 +23,7 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
+    "psl": "^1.15.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "vite-plugin-extension-reloader": "^1.1.6",
@@ -40,6 +41,7 @@
     "@types/bun": "^1.4.5",
     "@types/chrome": "^0.3.7",
     "@types/node": "^24.10.1",
+    "@types/psl": "^1.11.0",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",

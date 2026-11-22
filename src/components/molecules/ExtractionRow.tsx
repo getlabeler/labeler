@@ -4,8 +4,11 @@ export type ExtractionSource = 'domain' | 'path' | 'query' | 'hash';
 
 export interface ExtractionData {
   id?: string;
+  type?: 'domain' | 'path' | 'query_parameter' | string;
   source: ExtractionSource;
+  sourceVariable?: string;
   subdomainLevel?: string;
+  subdomainIndex?: number;
   pathSegment?: number;
   queryKey?: string;
   hashKey?: string;
@@ -88,24 +91,60 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
         </div>
 
         {data.source === 'domain' && (
-          <div className="form-group-block">
-            <label className="form-label-title" htmlFor={`ext-subdomain-${index}`}>
-              Domain Level
-            </label>
-            <select
-              id={`ext-subdomain-${index}`}
-              className="form-text-input"
-              value={data.subdomainLevel || 'domain'}
-              onChange={(e) => handleFieldChange('subdomainLevel', e.target.value)}
-              disabled={disabled}
-              data-testid={`${testId}-subdomain-${index}`}
-            >
-              <option value="domain">Full Domain</option>
-              <option value="subdomain1">Subdomain 1</option>
-              <option value="subdomain2">Subdomain 2</option>
-              <option value="subdomain_n">Subdomain N</option>
-            </select>
-          </div>
+          <>
+            <div className="form-group-block">
+              <label className="form-label-title" htmlFor={`ext-subdomain-${index}`}>
+                Domain Level
+              </label>
+              <select
+                id={`ext-subdomain-${index}`}
+                className="form-text-input"
+                value={data.sourceVariable || data.subdomainLevel || 'domain'}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  onChange({
+                    ...data,
+                    sourceVariable: val,
+                    subdomainLevel: val,
+                  });
+                }}
+                disabled={disabled}
+                data-testid={`${testId}-subdomain-${index}`}
+              >
+                <option value="TLD">TLD (Effective Public Suffix)</option>
+                <option value="DOMAIN">DOMAIN (Primary Domain)</option>
+                <option value="SUBDOMAIN_1">SUBDOMAIN_1</option>
+                <option value="SUBDOMAIN_2">SUBDOMAIN_2</option>
+                <option value="SUBDOMAIN_3">SUBDOMAIN_3</option>
+                <option value="SUBDOMAIN_N">SUBDOMAIN_N</option>
+                <option value="domain">Full Domain</option>
+                <option value="subdomain1">Subdomain 1</option>
+                <option value="subdomain2">Subdomain 2</option>
+                <option value="subdomain_n">Subdomain N</option>
+              </select>
+            </div>
+
+            {(data.sourceVariable === 'SUBDOMAIN_N' || data.subdomainLevel === 'subdomain_n') && (
+              <div className="form-group-block">
+                <label className="form-label-title" htmlFor={`ext-subdomain-index-${index}`}>
+                  Subdomain Index (N &ge; 1)
+                </label>
+                <input
+                  id={`ext-subdomain-index-${index}`}
+                  type="number"
+                  min="1"
+                  className="form-text-input form-text-input-mono"
+                  placeholder="1"
+                  value={data.subdomainIndex !== undefined ? data.subdomainIndex : 1}
+                  onChange={(e) =>
+                    handleFieldChange('subdomainIndex', Math.max(1, parseInt(e.target.value, 10) || 1))
+                  }
+                  disabled={disabled}
+                  data-testid={`${testId}-subdomainIndex-${index}`}
+                />
+              </div>
+            )}
+          </>
         )}
 
         {data.source === 'path' && (

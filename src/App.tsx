@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Header } from "./components/Header";
 import { SearchInput } from "./components/molecules/SearchInput";
 import { ConfirmDialog } from "./components/molecules/ConfirmDialog";
+import { ExtractionRow, type ExtractionData, type ExtractionSource } from "./components/molecules/ExtractionRow";
 import { ConfigurationCard, type ActionSummary } from "./components/organisms/ConfigurationCard";
 import { ActionsList } from "./components/organisms/ActionsList";
 import {
@@ -12,7 +13,7 @@ import {
   deleteConfiguration,
   onStorageChange,
 } from "./services/storage";
-import type { Configuration, Action, Trigger } from "./schema";
+import type { Configuration, Action, Trigger, Extraction, DomainSourceVariable } from "./schema";
 import "./App.css";
 
 function hexToRgb(hex: string): string {
@@ -66,6 +67,9 @@ export function App() {
   const [domainMatchType, setDomainMatchType] = useState<"exact" | "regex">("exact");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pendingDeleteConfigId, setPendingDeleteConfigId] = useState<string | null>(null);
+
+  // Stage 2 Extractions State
+  const [extractionsList, setExtractionsList] = useState<ExtractionData[]>([]);
 
   // Stage 4 Actions Management State
   const [actionsList, setActionsList] = useState<Action[]>([]);
@@ -369,6 +373,7 @@ export function App() {
     }
     setErrorMessage(null);
     setActionsList([]);
+    setExtractionsList([]);
     setEditingActionIndex(null);
     setIsActionEditorOpen(true);
     resetActionEditor("page_border");
@@ -400,7 +405,55 @@ export function App() {
       setIsActionEditorOpen(false);
       resetActionEditor("page_border");
     }
+
+    const loadedExtractions: ExtractionData[] = (target.extractions || []).map((e, i) => {
+      const isDomain = e.type === "domain" || e.source === "domain";
+      const source: ExtractionSource = isDomain
+        ? "domain"
+        : e.type === "path" || e.source === "path"
+        ? "path"
+        : e.type === "query" || e.type === "query_parameter" || e.source === "query"
+        ? "query"
+        : (e.source as ExtractionSource) || "domain";
+
+      return {
+        id: e.id || `ext-${i}-${Date.now()}`,
+        source,
+        type: e.type,
+        sourceVariable: e.sourceVariable,
+        subdomainLevel: e.sourceVariable || (e as any).subdomainLevel,
+        subdomainIndex: e.subdomainIndex,
+        queryKey: e.paramKey || e.key,
+        targetVariable: e.targetVariable || e.variable || "",
+        defaultValue: e.defaultValue,
+      };
+    });
+    setExtractionsList(loadedExtractions);
+
     setView("add");
+  };
+
+  const handleAddExtraction = () => {
+    const newExt: ExtractionData = {
+      id: `ext-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      source: "domain",
+      type: "domain",
+      sourceVariable: "TLD",
+      targetVariable: "SITE_TLD",
+    };
+    setExtractionsList((prev) => [...prev, newExt]);
+  };
+
+  const handleUpdateExtraction = (index: number, updated: ExtractionData) => {
+    setExtractionsList((prev) => {
+      const next = [...prev];
+      next[index] = updated;
+      return next;
+    });
+  };
+
+  const handleRemoveExtraction = (index: number) => {
+    setExtractionsList((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleClone = async (id: string) => {
@@ -439,6 +492,7 @@ export function App() {
     setDomainMatchType("exact");
     setErrorMessage(null);
     setActionsList([]);
+    setExtractionsList([]);
     setEditingActionIndex(null);
     setIsActionEditorOpen(false);
     resetActionEditor("page_border");
@@ -567,6 +621,50 @@ export function App() {
       matchType: domainMatchType,
     };
 
+    const finalExtractions: Extraction[] = extractionsList
+      .filter((e) => Boolean(e.targetVariable && e.targetVariable.trim()))
+      .map((e) => {
+        if (e.source === "domain" || e.type === "domain") {
+          const srcVar = (e.sourceVariable || e.subdomainLevel || "DOMAIN") as DomainSourceVariable;
+          const res: {
+            type: "domain";
+            sourceVariable: DomainSourceVariable;
+            targetVariable: string;
+            defaultValue?: string;
+            subdomainIndex?: number;
+          } = {
+            type: "domain",
+            sourceVariable: srcVar,
+            targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
+            defaultValue: e.defaultValue || undefined,
+          };
+          if (srcVar === "SUBDOMAIN_N") {
+            res.subdomainIndex = e.subdomainIndex ?? 1;
+          }
+          return res;
+        } else if (e.source === "path") {
+          return {
+            type: "path",
+            targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
+            defaultValue: e.defaultValue || undefined,
+          };
+        } else if (e.source === "query") {
+          return {
+            type: "query_parameter",
+            paramKey: e.queryKey || "param",
+            targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
+            defaultValue: e.defaultValue || undefined,
+          };
+        } else {
+          return {
+            type: e.source,
+            source: e.source,
+            targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
+            defaultValue: e.defaultValue || undefined,
+          };
+        }
+      });
+
     if (editingId) {
       const existing = configs.find((c) => c.id === editingId);
       if (existing) {
@@ -576,6 +674,7 @@ export function App() {
             triggerItem,
             ...(existing.triggers?.slice(1) || []),
           ],
+          extractions: finalExtractions,
           actions: finalActions,
         });
       }
@@ -585,7 +684,7 @@ export function App() {
         name: trimmedName,
         isActive: true,
         triggers: [triggerItem],
-        extractions: [],
+        extractions: finalExtractions,
         transformations: [],
         actions: finalActions,
       };
@@ -599,6 +698,7 @@ export function App() {
     setDomainMatchType("exact");
     setErrorMessage(null);
     setActionsList([]);
+    setExtractionsList([]);
     setEditingActionIndex(null);
     setIsActionEditorOpen(false);
     resetActionEditor("page_border");
@@ -1635,18 +1735,63 @@ export function App() {
                 </div>
               </div>
 
-              {/* Pipeline Step 2: Extractions (0) */}
+              {/* Pipeline Step 2: Extractions */}
               <div
                 className="pipeline-spec-box"
                 data-testid="section-extractions-summary"
               >
-                <div className="pipeline-spec-header">
-                  <span className="stage-title">Stage 2: Extractions</span>
-                  <span className="stage-badge badge-neutral">0 Configured</span>
+                <div
+                  className="pipeline-spec-header"
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                  }}
+                >
+                  <div>
+                    <span className="stage-title">Stage 2: Extractions</span>
+                    <span
+                      className="stage-badge badge-neutral"
+                      style={{ marginLeft: "8px" }}
+                    >
+                      {extractionsList.length === 0
+                        ? "0 Configured"
+                        : `${extractionsList.length} Configured`}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-tool"
+                    style={{ fontSize: "11px", padding: "2px 8px" }}
+                    onClick={handleAddExtraction}
+                    data-testid="btn-add-extraction"
+                  >
+                    + Add Extraction
+                  </button>
                 </div>
-                <p className="stage-desc">
-                  No variables extracted from cookies, storage, or query parameters.
-                </p>
+
+                {extractionsList.length === 0 ? (
+                  <p className="stage-desc" style={{ marginTop: "6px" }}>
+                    No variables extracted from domain, path, or query parameters.
+                  </p>
+                ) : (
+                  <div
+                    className="extractions-list-container"
+                    style={{ marginTop: "10px" }}
+                  >
+                    {extractionsList.map((ext, idx) => (
+                      <ExtractionRow
+                        key={ext.id || `ext-${idx}`}
+                        index={idx}
+                        data={ext}
+                        onChange={(updated) =>
+                          handleUpdateExtraction(idx, updated)
+                        }
+                        onRemove={() => handleRemoveExtraction(idx)}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Pipeline Step 3: Transformations (0) */}
