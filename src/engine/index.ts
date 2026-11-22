@@ -41,5 +41,9 @@ export {
 
 export {
   evaluateConfiguration,
+  findWinningConfiguration,
+  resolveTabActions,
+  urlContextFromUrl,
+  type UrlEvaluationContext,
   getActiveBanners,
 } from "./pipeline";

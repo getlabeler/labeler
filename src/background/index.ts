@@ -1,3 +1,10 @@
+import { getConfigurations } from "../services/storage";
+import {
+  findWinningConfiguration,
+  resolveTabActions,
+  urlContextFromUrl,
+} from "../engine/pipeline/pipeline-evaluator";
+
 /**
  * Background Service Worker for Labeler
  * Configures the Chrome Extension side panel behavior, native Chrome Tab Groups,
@@ -50,60 +57,6 @@ export function mapToChromeTabGroupColor(colorStr: string): ChromeTabGroupColor 
   if (c.includes("107, 114, 128") || c.startsWith("#6b7") || c.includes("grey") || c.includes("gray")) return "grey";
 
   return "cyan";
-}
-
-interface RawConfig {
-  id?: string;
-  name?: string;
-  isActive?: boolean;
-  enabled?: boolean;
-  triggers?: Array<{ type?: string; pattern?: string; match?: string; matchType?: string }>;
-  actions?: Array<{
-    type?: string;
-    text?: string;
-    content?: string;
-    color?: string;
-    mode?: string;
-    groupTab?: boolean;
-  }>;
-}
-
-async function getStoredConfigs(): Promise<RawConfig[]> {
-  if (typeof chrome === "undefined" || !chrome.storage?.local) return [];
-  try {
-    const data = (await chrome.storage.local.get(["configurations", "labeler_rules"])) as Record<
-      string,
-      unknown
-    >;
-    const raw = data.configurations || data.labeler_rules;
-    if (Array.isArray(raw)) return raw as RawConfig[];
-    if (raw && typeof raw === "object") {
-      const obj = raw as Record<string, unknown>;
-      const list = obj.configurations || obj.labels;
-      if (Array.isArray(list)) return list as RawConfig[];
-    }
-  } catch {
-    // Ignore
-  }
-  return [];
-}
-
-function matchHost(pattern: string, host: string): boolean {
-  let target = (pattern || "").toLowerCase().trim();
-  target = target.replace(/^https?:\/\//i, "").replace(/\/.*$/, "").replace(/:\d+$/, "");
-  const current = (host || "").toLowerCase().trim().replace(/:\d+$/, "");
-
-  if (target === "*" || target === "") return true;
-  if (target.includes("*")) {
-    const escaped = target.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
-    return new RegExp(`^${escaped}$`, "i").test(current);
-  }
-  return (
-    current === target ||
-    current === `www.${target}` ||
-    target === `www.${current}` ||
-    current.endsWith("." + target)
-  );
 }
 
 /**
@@ -194,36 +147,23 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
     return;
   }
 
-  let hostname = "";
-  try {
-    hostname = new URL(url).hostname;
-  } catch {
-    return;
-  }
+  // Same First-Match-Wins winner as the content script (src/engine). The background
+  // has only the tab URL, so cookies and web storage are empty in this context.
+  const ctx = urlContextFromUrl(url);
+  if (!ctx) return;
 
-  const configs = await getStoredConfigs();
-  let matchingTabAction: { text: string; color: string; groupTab: boolean } | null = null;
-
-  for (const conf of configs) {
-    if (conf.isActive === false || conf.enabled === false) continue;
-    // Triggers are 1:m (specs/spec.md): a configuration without triggers never matches.
-    const triggers = conf.triggers || [];
-    const isMatch = triggers.some((t) => matchHost(t.pattern || t.match || "", hostname));
-
-    if (isMatch && conf.actions) {
-      for (const act of conf.actions) {
-        if (act.type === "tab" || act.type === "tab_title") {
-          matchingTabAction = {
-            text: act.text || act.content || conf.name || "Tab",
-            color: act.color || "cyan",
-            groupTab: Boolean(act.groupTab),
-          };
-          break;
-        }
+  const configs = await getConfigurations();
+  const winner = findWinningConfiguration(configs, ctx);
+  // The tab action comes only from the winning configuration. When the winner has no
+  // tab action, a lower configuration must not group or label the tab.
+  const winningTabAction = winner ? resolveTabActions(winner, ctx)[0] : undefined;
+  const matchingTabAction = winningTabAction
+    ? {
+        text: winningTabAction.text || "Tab",
+        color: winningTabAction.color || "cyan",
+        groupTab: Boolean(winningTabAction.groupTab),
       }
-      if (matchingTabAction) break;
-    }
-  }
+    : null;
 
   if (matchingTabAction) {
     // 1. Native Chrome Tab Grouping & Coloring (ONLY if user enabled groupTab)
