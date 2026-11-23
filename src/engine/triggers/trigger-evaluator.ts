@@ -126,16 +126,27 @@ export function matchDomainTrigger(
 
 /**
  * Matches wildcard patterns (e.g. *.acme.test, 10.0.0.*, localhost:*) against the
- * page hostname, and against the page port when the pattern includes one.
+ * page hostname, and against the page port when the pattern includes one. With
+ * `includeApex`, a leading `*.` also matches the apex host itself (`*.acme.test`
+ * matches `acme.test`).
  */
 export function matchWildcardTrigger(
   pattern: string,
   ctx: PageEvaluationContext,
-  caseSensitive = false
+  caseSensitive = false,
+  includeApex = false
 ): boolean {
   const parsed = parseHostPort(pattern);
   const page = parseHostPort(ctx.hostname);
   if (!portMatches(parsed.port, ctx, page)) return false;
+  // IP hosts have no subdomains and no apex, so includeApex never applies to them.
+  if (includeApex && parsed.host.startsWith("*.") && !isIpLiteral(page.host)) {
+    const apex = parsed.host.slice(2);
+    if (!isIpLiteral(apex)) {
+      const host = caseSensitive ? page.host : page.host.toLowerCase();
+      if (host === (caseSensitive ? apex : apex.toLowerCase())) return true;
+    }
+  }
   const escaped = parsed.host
     .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
     .replace(/\*/g, ".*");
@@ -176,12 +187,12 @@ export function evaluateTrigger(
     case "domain": {
       const matchType = trigger.matchType || "exact";
       if (matchType !== "regex" && rawPattern.includes("*")) {
-        return matchWildcardTrigger(rawPattern, ctx, caseSensitive);
+        return matchWildcardTrigger(rawPattern, ctx, caseSensitive, trigger.includeApex ?? false);
       }
       return matchDomainTrigger(rawPattern, ctx, matchType, caseSensitive);
     }
     case "wildcard":
-      return matchWildcardTrigger(rawPattern, ctx, caseSensitive);
+      return matchWildcardTrigger(rawPattern, ctx, caseSensitive, trigger.includeApex ?? false);
     case "regex":
       return matchRegexTrigger(rawPattern, ctx, caseSensitive);
     default:

@@ -71,7 +71,8 @@
                 "type": { "type": "string", "enum": ["domain", "regex"] },
                 "pattern": { "type": "string", "minLength": 1 },
                 "matchType": { "type": "string", "enum": ["exact", "subdomain", "regex"] },
-                "caseSensitive": { "type": "boolean" }
+                "caseSensitive": { "type": "boolean" },
+                "includeApex": { "type": "boolean", "default": false }
               }
             }
           },

@@ -8,6 +8,8 @@ export const triggerSchema = z.object({
   match: z.string().optional(),
   matchType: z.enum(["exact", "subdomain", "regex"]).optional(),
   caseSensitive: z.boolean().optional(),
+  /** Wildcard patterns only: `*.example.com` also matches `example.com` (subdomains spec, Apex Domain Policy). Default false. */
+  includeApex: z.boolean().optional(),
 });
 export type Trigger = z.infer<typeof triggerSchema>;
 
