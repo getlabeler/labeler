@@ -32,6 +32,8 @@ describe('ActionListItem conditional marker', () => {
       <ActionListItem action={{ ...base, predicate: "$ENV == 'prod'" }} index={0} position={1} onEdit={mock()} onDelete={mock()} />
     );
     expect(conditional).toContain('data-testid="action-conditional-0"');
+    // The predicate line shows the full expression.
+    expect(conditional).toContain('$ENV == &#x27;prod&#x27;');
     const always = renderToStaticMarkup(
       <ActionListItem action={{ ...base, predicate: '  ' }} index={0} position={1} onEdit={mock()} onDelete={mock()} />
     );

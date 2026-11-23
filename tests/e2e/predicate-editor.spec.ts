@@ -73,7 +73,8 @@ test.describe('Predicate field in the action editor', () => {
     await panel.fill('[data-testid="input-action-predicate"]', "$ROLE == 'admin'");
     await panel.click('[data-testid="btn-save-action"]');
     await expect(panel.locator('[data-testid="action-conditional-0"]')).toBeVisible();
-    await expect(panel.locator('[data-testid="action-conditional-0"]')).toHaveText('⚡ if');
+    await expect(panel.locator('[data-testid="action-conditional-0"]')).toContainText('⚡ if');
+    await expect(panel.locator('[data-testid="action-conditional-0"]')).toContainText("$ROLE == 'admin'");
 
     // Remove the extraction: $ROLE is now undeclared in a closed action.
     await panel.click('[data-testid="extraction-row-remove-0"]');

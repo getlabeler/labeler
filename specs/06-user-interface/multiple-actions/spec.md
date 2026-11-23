@@ -18,11 +18,12 @@
 3. **Action Management UI Workflows**:
    - **Action List Presentation**:
      - The configuration form (both Add and Edit views) displays an ordered list of all currently configured actions for that configuration.
-     - Each item in the action list displays:
-       - An index indicator representing its execution sequence (e.g. `#1`, `#2`, `#3`).
-       - An action type badge (e.g. `Page Border`, `Top Banner`, `Bottom Banner`, `Tab Title`, `Corner Badge`).
-       - A visual color chip / swatch reflecting the action's chosen color.
-       - A concise summary of parameters (e.g. `"4px solid, pulse: 3s"`, `"Top banner: 'PROD - SENSITIVE'"`, `"Prefix: '[PROD] '"`).
+     - Each item in the action list is an action card. It displays:
+       - A preview thumbnail (`action-thumbnail-${index}`): a small drawing of a page that shows the indicator in the action's color. A page border is drawn around the page, a banner at the top or bottom, a tab title in a tab bar, and a corner badge in its chosen corner. The thumbnail is decorative (`aria-hidden`), because the text next to it names the type.
+       - The action type label (e.g. `Page Border`, `Top Banner`, `Bottom Banner`, `Tab Title`, `Corner Badge`), followed by the action's color as text (e.g. `#dc2626`).
+       - A concise summary of parameters (e.g. `"4px solid, pulse: 3s"`, `"Top banner: 'PROD - SENSITIVE'"`, `"Prefix: '[PROD] '"`). The summary wraps to at most 2 lines and is never cut to a few characters. The full summary is in its tooltip.
+       - For a conditional action, a predicate line: `⚡ if` followed by the full predicate expression in a monospace font.
+     - The card does not show an index number. The execution order is the list order, and the grip's accessible name gives the position (`"Reorder Action #N <type>…"`).
    - **Adding New Actions**:
      - The UI provides an explicit icon-only add button (`+`, accessible name `Add action`, `btn-add-action`).
      - Clicking the add button presents an action type selector (`select-action-type`) allowing the user to select from available types (`page_border`, `banner`, `tab_title`, `corner_badge`).
@@ -54,9 +55,11 @@
    - Add Action Button: `data-testid="btn-add-action"`
    - Action Type Selector: `data-testid="select-action-type"`
    - Action Card Item: `data-testid="action-item-${index}"`
-   - Action Index Badge: `data-testid="action-index-${index}"`
-   - Action Type Badge: `data-testid="action-type-badge-${index}"`
+   - Action Thumbnail: `data-testid="action-thumbnail-${index}"`
+   - Action Type Label: `data-testid="action-type-badge-${index}"`
+   - Action Color Text: `data-testid="action-swatch-${index}"`
    - Action Summary Text: `data-testid="action-summary-${index}"`
+   - Action Predicate Line (conditional actions only): `data-testid="action-conditional-${index}"`
    - Action Edit Button: `data-testid="btn-edit-action-${index}"`
    - Action Delete Button: `data-testid="btn-delete-action-${index}"`
    - Action Drag Handle (grip): `data-testid="action-drag-handle-${index}"`

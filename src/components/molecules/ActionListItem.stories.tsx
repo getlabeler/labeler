@@ -46,7 +46,7 @@ export const BannerAction: Story = {
   },
 };
 
-/** An action with a predicate shows the "⚡ if" marker next to a long summary. */
+/** An action with a predicate shows a "⚡ if <expression>" line under its summary. */
 export const ConditionalAction: Story = {
   args: {
     action: {
@@ -153,4 +153,27 @@ export const PreviewPosition: Story = {
     index: 0,
     position: 2,
   },
+};
+
+/** A bottom banner: the thumbnail draws the bar at the bottom of the page. */
+export const BottomBannerAction: Story = {
+  args: { action: { type: 'banner', position: 'bottom', content: 'STAGING', color: '#2563eb' } },
+};
+
+/** A color stored as rgb() shows as a short hex value; the tooltip keeps the stored value. */
+export const RgbColor: Story = {
+  args: { action: { type: 'page_border', color: 'rgb(16, 185, 129)', width: '6px', style: 'solid' } },
+};
+
+/** The narrowest side panel: a long summary wraps to 2 lines and the predicate is cut with an ellipsis. */
+export const NarrowSidePanel: Story = {
+  args: {
+    action: {
+      type: 'corner_badge',
+      corner: 'bottom-left',
+      text: '{{$TENANT}}-eu-west-1-a-very-long-cluster-name-for-production',
+      predicate: "$ENV == 'prod' and $REGION != 'us-east-1' and $ROLE == 'admin'",
+    },
+  },
+  decorators: [(Story) => <div style={{ width: 300 }}><Story /></div>],
 };

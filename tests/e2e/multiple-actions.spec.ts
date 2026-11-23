@@ -179,7 +179,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('Top Banner');
     await expect(popupPage.locator('[data-testid="action-type-badge-1"]')).toContainText('Page Border');
     await expect(popupPage.locator('[data-testid="action-type-badge-2"]')).toContainText('Tab Title');
-    await expect(popupPage.locator('[data-testid="action-index-1"]')).toHaveText('#2');
+    await expect(popupPage.locator('[data-testid="btn-edit-action-1"]')).toHaveAttribute('aria-label', 'Edit action 2');
     // Focus follows the moved action.
     await expect(popupPage.locator('[data-testid="action-drag-handle-1"]')).toBeFocused();
 

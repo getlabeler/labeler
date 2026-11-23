@@ -458,7 +458,7 @@ describe('Molecules', () => {
   });
 
   describe('ActionListItem', () => {
-    it('renders action item with index, type badge, swatch, and summary', () => {
+    it('renders the thumbnail, type, color text and summary', () => {
       const html = renderToStaticMarkup(
         <ActionListItem
           action={{
@@ -475,9 +475,12 @@ describe('Molecules', () => {
         />
       );
       expect(html).toContain('data-testid="action-item-0"');
-      expect(html).toContain('data-testid="action-index-0"');
-      expect(html).toContain('#1');
-      expect(html).toMatch(/data-testid="action-type-badge-0".*Page Border/);
+      // No index badge: the list order and the grip label give the position.
+      expect(html).not.toContain('action-index-');
+      expect(html).toContain('data-testid="action-thumbnail-0"');
+      expect(html).toContain('action-thumbnail-page_border');
+      expect(html).toMatch(/data-testid="action-type-badge-0"[^>]*>Page Border</);
+      expect(html).toMatch(/data-testid="action-swatch-0"[^>]*>#D32F2F</);
       expect(html).toContain('data-testid="action-summary-0"');
       expect(html).toContain('4px solid, pulse: 3s');
       expect(html).toContain('icon-gear-wrench');
@@ -500,9 +503,8 @@ describe('Molecules', () => {
         />
       );
       expect(html).toContain('data-testid="action-item-1"');
-      expect(html).toContain('data-testid="action-index-1"');
-      expect(html).toContain('#2');
-      expect(html).toMatch(/data-testid="action-type-badge-1".*Top Banner/);
+      expect(html).toMatch(/data-testid="action-type-badge-1"[^>]*>Top Banner</);
+      expect(html).toContain('action-thumbnail-banner');
       expect(html).toContain("Top banner: &#x27;CRITICAL&#x27;");
       // The grip and chevrons belong to the ReorderableList row, not the card.
       expect(html).not.toContain('action-drag-handle');
@@ -510,7 +512,7 @@ describe('Molecules', () => {
       expect(html).not.toContain('draggable');
     });
 
-    it('numbers the index badge by the shown position when one is given', () => {
+    it('names the edit and remove buttons by the shown position when one is given', () => {
       const html = renderToStaticMarkup(
         <ActionListItem
           action={{ type: 'banner', content: 'MOVED' }}
@@ -521,7 +523,8 @@ describe('Molecules', () => {
         />
       );
       expect(html).toContain('data-testid="action-item-0"');
-      expect(html).toMatch(/data-testid="action-index-0"[^>]*>#3</);
+      expect(html).toContain('aria-label="Edit action 3"');
+      expect(html).toContain('aria-label="Remove action 3"');
     });
 
     it('triggers edit and delete handlers', () => {
@@ -535,13 +538,18 @@ describe('Molecules', () => {
         onDelete,
       }) as React.ReactElement<any>;
 
-      const children = React.Children.toArray(rendered.props.children) as any[];
-      const controls = children.find((c) => c?.props?.className?.includes('action-item-controls'));
-      const buttons = React.Children.toArray(controls.props.children) as any[];
-
       // The controls are IconButton elements; the test ID is their `testId` prop.
-      const editBtn = buttons.find((b) => b?.props?.testId === 'btn-edit-action-1');
-      const deleteBtn = buttons.find((b) => b?.props?.testId === 'btn-delete-action-1');
+      const find = (node: any, testId: string): any => {
+        if (!node || typeof node !== 'object') return null;
+        if (node.props?.testId === testId) return node;
+        for (const child of React.Children.toArray(node.props?.children)) {
+          const hit = find(child, testId);
+          if (hit) return hit;
+        }
+        return null;
+      };
+      const editBtn = find(rendered, 'btn-edit-action-1');
+      const deleteBtn = find(rendered, 'btn-delete-action-1');
 
       editBtn.props.onClick();
       expect(onEdit).toHaveBeenCalledWith(1);
