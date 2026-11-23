@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Action } from '../../schema/configuration';
 import { ActionChip, type ActionChipType } from '../atoms/ActionChip';
+import { IconButton } from '../atoms/IconButton';
 import { GearWrenchIcon, TrashIcon } from '../atoms/Icons';
 import { getActionTypeLabel } from './action-type-label';
 
@@ -131,26 +132,19 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
       </div>
 
       <div className="action-item-controls">
-        <button
-          type="button"
-          className="btn-action-tool btn-action-edit"
-          data-testid={`btn-edit-action-${index}`}
+        <IconButton
+          icon={<GearWrenchIcon />}
+          label={`Edit action ${position + 1}`}
           onClick={() => onEdit(index)}
-          title="Edit Action"
-          aria-label="Edit Action"
-        >
-          <GearWrenchIcon size={13} />
-        </button>
-        <button
-          type="button"
-          className="btn-action-tool btn-action-delete"
-          data-testid={`btn-delete-action-${index}`}
+          testId={`btn-edit-action-${index}`}
+        />
+        <IconButton
+          icon={<TrashIcon />}
+          label={`Remove action ${position + 1}`}
+          variant="danger"
           onClick={() => onDelete(index)}
-          title="Delete Action"
-          aria-label="Delete Action"
-        >
-          <TrashIcon size={13} />
-        </button>
+          testId={`btn-delete-action-${index}`}
+        />
       </div>
     </div>
   );

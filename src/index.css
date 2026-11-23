@@ -381,6 +381,65 @@ body {
   background: var(--bg-card-hover);
 }
 
+/* IconButton: square, icon-only buttons (add "+", remove trash, edit). */
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-card);
+  border-radius: 6px;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.btn-icon:focus-visible {
+  outline: 2px solid var(--blue-color);
+  outline-offset: 2px;
+}
+.btn-icon:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-icon-add {
+  color: var(--green-primary);
+  border-color: var(--green-border);
+  background: var(--green-light);
+}
+.btn-icon-add:hover:not(:disabled) {
+  color: #fff;
+  background: var(--green-primary);
+  border-color: var(--green-primary);
+}
+.btn-icon-danger {
+  color: var(--text-muted);
+}
+.btn-icon-danger:hover:not(:disabled) {
+  color: var(--danger-color);
+  border-color: var(--danger-color);
+}
+.btn-icon-neutral:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  border-color: var(--orange-accent);
+  color: var(--orange-accent);
+}
+.btn-icon-add-row {
+  align-self: flex-start;
+}
+
+/* One key/value row of a lookup table: key | value | remove. */
+.lookup-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
 /* Repeater Subcard (ExtractionRow & TransformationRow) */
 .repeater-subcard {
   background: var(--bg-card);

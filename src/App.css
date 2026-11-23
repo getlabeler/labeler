@@ -280,9 +280,38 @@
 }
 
 .stage-title {
+  margin: 0;
   font-size: 11px;
   font-weight: 700;
   color: var(--text-main);
+}
+
+/* PipelineStage: every stage of the Add/Edit Configuration form has the same frame and accent. */
+.pipeline-stage {
+  border-left: 3px solid var(--blue-color);
+  gap: 8px;
+}
+
+.pipeline-stage > .pipeline-spec-header {
+  gap: 8px;
+}
+
+.pipeline-stage-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.stage-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stage-items .repeater-subcard {
+  margin-bottom: 0;
 }
 
 .stage-badge {
@@ -318,10 +347,6 @@
 
 .stage-action-box {
   border-left: 3px solid #dc2626;
-}
-
-.stage-target-box {
-  border-left: 3px solid #2563eb;
 }
 
 .action-preview-frame {
@@ -470,9 +495,9 @@
 }
 
 .badge-blue {
-  background: #eff6ff;
-  color: #2563eb;
-  border: 1px solid #bfdbfe;
+  background: var(--blue-light);
+  color: var(--blue-color);
+  border: 1px solid var(--blue-color);
 }
 
 /* Checkbox & Pulse/Flash Options */
@@ -536,18 +561,6 @@
 }
 
 /* --- Multiple Actions & Action List Styles --- */
-.stage-actions-list-box {
-  margin-top: 14px;
-}
-
-.btn-add-action-pill {
-  padding: 4px 12px;
-  font-size: 12px;
-  font-weight: 600;
-  border-radius: 6px;
-  height: 28px;
-}
-
 .actions-list-empty-box {
   background: var(--bg-card);
   border: 1px dashed var(--border-card);
@@ -561,13 +574,6 @@
   font-size: 12px;
   color: var(--text-muted);
   margin: 0;
-}
-
-.action-items-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 10px;
 }
 
 /* Action List Item Card */

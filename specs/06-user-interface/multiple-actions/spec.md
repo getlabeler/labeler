@@ -24,8 +24,8 @@
        - A visual color chip / swatch reflecting the action's chosen color.
        - A concise summary of parameters (e.g. `"4px solid, pulse: 3s"`, `"Top banner: 'PROD - SENSITIVE'"`, `"Prefix: '[PROD] '"`).
    - **Adding New Actions**:
-     - The UI provides an explicit `+ Add Action` button (`btn-add-action`).
-     - Clicking `+ Add Action` presents an action type selector (`select-action-type`) allowing the user to select from available types (`page_border`, `banner`, `tab_title`, `corner_badge`).
+     - The UI provides an explicit icon-only add button (`+`, accessible name `Add action`, `btn-add-action`).
+     - Clicking the add button presents an action type selector (`select-action-type`) allowing the user to select from available types (`page_border`, `banner`, `tab_title`, `corner_badge`).
      - Upon selection, the corresponding parameter configuration controls are presented (color picker, size/thickness, text template, position, opacity, animation options).
      - Confirming adds the new action to the end of the configuration's `actions` array.
      - Users can configure multiple actions of different types, or multiple actions of the same type (e.g. both a top banner and a bottom banner).
@@ -40,7 +40,7 @@
      - A drop moves the action to its new position in the form's `actions` array and re-indexes the list. It does not write to storage; the order is saved with `Save Configuration`.
      - Reordering immediately updates the form's JSON order, which controls runtime evaluation order and visual stacking once saved.
    - **Deleting Actions**:
-     - Each action card provides a `Delete` button (`btn-delete-action-${index}`).
+     - Each action card provides a trash-can remove button (`btn-delete-action-${index}`, accessible name `Remove action <n>`).
      - Triggering delete removes that specific action from the array and re-indexes all subsequent actions.
      - Deleting an action does not discard unsaved edits on other actions or fields.
 

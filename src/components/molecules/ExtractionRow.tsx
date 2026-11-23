@@ -1,6 +1,8 @@
 import React from 'react';
 import { normaliseDomainSourceVariable, type Extraction } from '../../schema/configuration';
 import { SOURCE_TYPES } from './extraction-source-types';
+import { IconButton } from '../atoms/IconButton';
+import { TrashIcon } from '../atoms/Icons';
 
 export type ExtractionSource = 'domain' | 'path' | 'query' | 'hash';
 
@@ -70,16 +72,14 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
       <div className={`repeater-subcard ${className}`.trim()} data-testid={`${testId}-${index}`}>
         <div className="repeater-subcard-header">
           <span>Extraction #{index + 1}</span>
-          <button
-            type="button"
-            className="btn-remove-subitem"
+          <IconButton
+            icon={<TrashIcon />}
+            label={`Remove extraction ${index + 1}`}
+            variant="danger"
             onClick={onRemove}
             disabled={disabled}
-            data-testid={`${testId}-remove-${index}`}
-            aria-label={`Remove extraction ${index + 1}`}
-          >
-            Remove
-          </button>
+            testId={`${testId}-remove-${index}`}
+          />
         </div>
         <p className="form-help-text" data-testid={`${testId}-readonly-${index}`}>
           {type}
@@ -107,16 +107,14 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
     >
       <div className="repeater-subcard-header">
         <span>Extraction #{index + 1}</span>
-        <button
-          type="button"
-          className="btn-remove-subitem"
+        <IconButton
+          icon={<TrashIcon />}
+          label={`Remove extraction ${index + 1}`}
+          variant="danger"
           onClick={onRemove}
           disabled={disabled}
-          data-testid={`${testId}-remove-${index}`}
-          aria-label={`Remove extraction ${index + 1}`}
-        >
-          Remove
-        </button>
+          testId={`${testId}-remove-${index}`}
+        />
       </div>
 
       {/* Side panel is narrow: every field sits on its own line. */}

@@ -539,8 +539,9 @@ describe('Molecules', () => {
       const controls = children.find((c) => c?.props?.className?.includes('action-item-controls'));
       const buttons = React.Children.toArray(controls.props.children) as any[];
 
-      const editBtn = buttons.find((b) => b?.props?.['data-testid'] === 'btn-edit-action-1');
-      const deleteBtn = buttons.find((b) => b?.props?.['data-testid'] === 'btn-delete-action-1');
+      // The controls are IconButton elements; the test ID is their `testId` prop.
+      const editBtn = buttons.find((b) => b?.props?.testId === 'btn-edit-action-1');
+      const deleteBtn = buttons.find((b) => b?.props?.testId === 'btn-delete-action-1');
 
       editBtn.props.onClick();
       expect(onEdit).toHaveBeenCalledWith(1);

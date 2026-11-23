@@ -2,6 +2,7 @@ import React from 'react';
 import type { Transformation } from '../../schema/configuration';
 import { TransformationRow } from '../molecules/TransformationRow';
 import { availableVariables, createStep, moveStep } from '../molecules/transformation-editing';
+import { PipelineStage } from '../molecules/PipelineStage';
 import { ReorderableList } from './ReorderableList';
 import type { ReorderState } from './reorderable-list-machine';
 import type { StepTrace } from '../../engine/transforms';
@@ -46,41 +47,23 @@ export const TransformationsList: React.FC<TransformationsListProps> = ({
     onChange(steps.map((s, i) => (i === index ? updated : s)));
 
   return (
-    <div className="pipeline-spec-box" data-testid="section-transformations-summary">
-      <div
-        className="pipeline-spec-header"
-        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-      >
-        <div>
-          <span className="stage-title">Stage 3: Transformations</span>
-          <span
-            className="stage-badge badge-neutral"
-            style={{ marginLeft: '8px' }}
-            data-testid="badge-transformations-count"
-          >
-            {count} Configured
-          </span>
-        </div>
-        <button
-          type="button"
-          className="btn-tool"
-          style={{ fontSize: '11px', padding: '2px 8px' }}
-          onClick={() => onChange([...steps, createStep(extractionVariables, steps)])}
-          disabled={disabled}
-          data-testid="btn-add-transformation"
-        >
-          + Add Step
-        </button>
-      </div>
+    <PipelineStage
+      title="Stage 3: Transformations"
+      badge={`${count} Configured`}
+      badgeTestId="badge-transformations-count"
+      addLabel="Add transformation step"
+      onAdd={() => onChange([...steps, createStep(extractionVariables, steps)])}
+      addTestId="btn-add-transformation"
+      addDisabled={disabled}
+      testId="section-transformations-summary"
+    >
 
       {count > 0 && previewControls}
 
       {count === 0 ? (
-        <p className="stage-desc" style={{ marginTop: '6px' }}>
-          No transformations or lookups applied.
-        </p>
+        <p className="stage-desc">No transformations or lookups applied.</p>
       ) : (
-        <div className="transformations-list-container" style={{ marginTop: '10px' }}>
+        <div className="stage-items">
           <ReorderableList<Transformation>
             items={steps}
             entity="transformation"
@@ -105,6 +88,6 @@ export const TransformationsList: React.FC<TransformationsListProps> = ({
           />
         </div>
       )}
-    </div>
+    </PipelineStage>
   );
 };
