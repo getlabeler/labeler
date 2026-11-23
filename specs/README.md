@@ -104,6 +104,8 @@ specs/
     ├── multiple-actions/                        # Multiple Actions Configuration & Ordering
     │   └── spec.md
     └── design-system/                           # Shared UI patterns (project style guide)
-        └── reorderable-list/                    # Lift-to-move & drag reorder pattern for ordered lists
+        ├── reorderable-list/                    # Lift-to-move & drag reorder pattern for ordered lists
+        │   └── spec.md
+        └── dropdown-menu/                       # One menu style for action menus and select lists
             └── spec.md
 ```

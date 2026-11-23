@@ -65,6 +65,7 @@
 
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
 }
 
 [data-theme="dark"] {
@@ -112,6 +113,32 @@
   --indigo-color: #818cf8;
   --indigo-light: #312e8133;
   --indigo-border: #4f46e555;
+}
+
+/*
+ * Dropdown menu tokens: shared by the action menu (EllipsisMenu) and the open list of every <select>.
+ * Declared on every theme root, not only :root, so var(--bg-panel) and the others
+ * resolve to the theme of the nearest [data-theme] element.
+ */
+:root,
+[data-theme] {
+  --menu-bg: var(--bg-panel);
+  --menu-border: var(--border-card);
+  --menu-radius: 6px;
+  --menu-padding: 4px;
+  --menu-gap: 2px;
+  --menu-shadow: 0 4px 14px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
+  --menu-item-padding: 6px 10px;
+  --menu-item-radius: 4px;
+  --menu-item-font-size: 12px;
+  --menu-item-font-weight: 500;
+  --menu-item-hover-bg: var(--bg-card-hover);
+  --menu-item-selected-bg: var(--green-light);
+  --menu-item-selected-text: var(--green-text);
+}
+
+[data-theme="dark"] {
+  --menu-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
 * {
@@ -1186,14 +1213,14 @@ body {
   right: 0;
   z-index: 100;
   min-width: 140px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-card);
-  border-radius: 6px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
-  padding: 4px;
+  background: var(--menu-bg);
+  border: 1px solid var(--menu-border);
+  border-radius: var(--menu-radius);
+  box-shadow: var(--menu-shadow);
+  padding: var(--menu-padding);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--menu-gap);
   animation: ellipsis-fade-in 0.12s ease-out;
   box-sizing: border-box;
 }
@@ -1201,12 +1228,6 @@ body {
 .ellipsis-menu-dropdown.align-left {
   right: auto;
   left: 0;
-}
-
-[data-theme="dark"] .ellipsis-menu-dropdown {
-  background: var(--bg-panel);
-  border-color: var(--border-card);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
 @keyframes ellipsis-fade-in {
@@ -1225,14 +1246,14 @@ body {
   align-items: center;
   gap: 6px;
   width: 100%;
-  padding: 6px 10px;
+  padding: var(--menu-item-padding);
   font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--menu-item-font-size);
+  font-weight: var(--menu-item-font-weight);
   color: var(--text-main);
   background: transparent;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--menu-item-radius);
   text-align: left;
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease;
@@ -1241,7 +1262,7 @@ body {
 }
 
 .ellipsis-menu-option:hover {
-  background: var(--bg-card-hover);
+  background: var(--menu-item-hover-bg);
   color: var(--text-main);
 }
 
@@ -1262,6 +1283,102 @@ body {
 .ellipsis-menu-option--danger:hover {
   background: var(--danger-light);
   color: var(--danger-color);
+}
+
+/*
+ * Native <select> dropdowns use the same menu style as the action menu.
+ * Chrome 135+ lets CSS style the open list (customizable select). Older browsers
+ * keep the native list, and the closed control keeps its own class styles.
+ */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    /* base-select sets line-height 1.5 and min-height 24px; keep the height of the text inputs. */
+    line-height: normal;
+    min-block-size: 0;
+  }
+
+  select::picker-icon {
+    content: "";
+    width: 10px;
+    height: 10px;
+    margin-left: auto;
+    background: currentColor;
+    opacity: 0.6;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: transform 0.15s ease;
+  }
+
+  select:open::picker-icon {
+    transform: rotate(180deg);
+  }
+
+  ::picker(select) {
+    margin-block: 4px;
+    min-width: max(140px, anchor-size(width));
+    max-height: 280px;
+    overflow-y: auto;
+    background: var(--menu-bg);
+    color: var(--text-main);
+    border: 1px solid var(--menu-border);
+    border-radius: var(--menu-radius);
+    box-shadow: var(--menu-shadow);
+    padding: var(--menu-padding);
+    font-family: var(--font-sans);
+  }
+
+  select:open::picker(select) {
+    animation: ellipsis-fade-in 0.12s ease-out;
+  }
+
+  select option {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-block-end: var(--menu-gap);
+    padding: var(--menu-item-padding);
+    border-radius: var(--menu-item-radius);
+    font-size: var(--menu-item-font-size);
+    font-weight: var(--menu-item-font-weight);
+    /* The browser default for options is line-height 18px and min-height 24px; match the menu items. */
+    line-height: normal;
+    min-block-size: 0;
+    color: var(--text-main);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+
+  select option:last-child {
+    margin-block-end: 0;
+  }
+
+  select option:hover,
+  select option:focus-visible {
+    background: var(--menu-item-hover-bg);
+    outline: none;
+  }
+
+  select option:checked {
+    background: var(--menu-item-selected-bg);
+    color: var(--menu-item-selected-text);
+  }
+
+  select option::checkmark {
+    display: none;
+  }
+
+  select option:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
 }
 
 /* Modal Overlay & Pop-up Confirmation Dialog */
