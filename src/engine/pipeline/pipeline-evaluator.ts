@@ -9,7 +9,7 @@ import {
   interpolateString,
   type ResolvedBanner,
 } from "../actions/banner-resolver";
-import { executeExtractions } from "../extractions";
+import { withResolvedVariables } from "./variable-resolution";
 
 export interface ResolvedTabAction {
   text: string;
@@ -152,19 +152,6 @@ export function findWinningConfiguration<T extends Configuration | Label>(
   return null;
 }
 
-/** Adds the configuration's extracted variables to the context. */
-function withExtractions(conf: Configuration, ctx: PageEvaluationContext): PageEvaluationContext {
-  if (!conf.extractions || conf.extractions.length === 0) return ctx;
-  const extracted = executeExtractions(conf.extractions, ctx);
-  return {
-    ...ctx,
-    variables: {
-      ...(ctx.variables || {}),
-      ...extracted,
-    },
-  };
-}
-
 /**
  * Evaluates a list of configurations/labels against a context.
  * Enforces First-Match-Wins precedence: the first matching configuration in the list
@@ -178,7 +165,7 @@ export function getActiveBanners(
   if (!winner) return [];
 
   const conf = winner as Configuration;
-  const evalCtx = withExtractions(conf, ctx);
+  const evalCtx = withResolvedVariables(conf, ctx);
   const activeBanners: ResolvedBanner[] = [];
 
   // 1. Process modern Configuration actions
@@ -222,7 +209,7 @@ export function resolveTabActions(
   ctx: UrlEvaluationContext
 ): ResolvedTabAction[] {
   const conf = config as Configuration;
-  const evalCtx = withExtractions(conf, toPageContext(ctx));
+  const evalCtx = withResolvedVariables(conf, toPageContext(ctx));
   const activeTabActions: ResolvedTabAction[] = [];
 
   // 1. Check modern configuration actions
