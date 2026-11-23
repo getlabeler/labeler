@@ -32,6 +32,10 @@ import type { Configuration, Action, Trigger, Extraction, DomainSourceVariable, 
 import { normaliseDomainSourceVariable } from "./schema";
 import "./App.css";
 
+/** Action types the action editor can edit. */
+type EditorActionType = "page_border" | "banner" | "tab" | "tab_title" | "corner_badge";
+type BadgeCorner = "top-right" | "top-left" | "bottom-right" | "bottom-left";
+
 /** A new configuration id. Outside the component, because ids are not render output. */
 const newConfigurationId = () => `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
@@ -188,7 +192,7 @@ export function App() {
   const [actionPredicate, setActionPredicate] = useState<string>("");
 
   // Stage 4 Action Configuration State
-  const [actionType, setActionType] = useState<"page_border" | "banner" | "tab" | "tab_title" | "corner_badge">("page_border");
+  const [actionType, setActionType] = useState<EditorActionType>("page_border");
   const [outlineThickness, setOutlineThickness] = useState<string>("4");
   const [outlineColor, setOutlineColor] = useState<string>("rgb(255, 0, 0)");
   const [outlineColorPicker, setOutlineColorPicker] = useState<string>("#ff0000");
@@ -217,7 +221,7 @@ export function App() {
   const [groupTab, setGroupTab] = useState<boolean>(false);
 
   // Corner Badge Configuration State
-  const [badgeCorner, setBadgeCorner] = useState<"top-right" | "top-left" | "bottom-right" | "bottom-left">("top-right");
+  const [badgeCorner, setBadgeCorner] = useState<BadgeCorner>("top-right");
   const [badgeText, setBadgeText] = useState<string>("");
   const [badgeColor, setBadgeColor] = useState<string>("#b71c1c");
   const [badgeColorPicker, setBadgeColorPicker] = useState<string>("#b71c1c");
@@ -305,7 +309,7 @@ export function App() {
       setGroupTab(Boolean(act.groupTab));
     } else if (act.type === "corner_badge" || act.type === "badge") {
       setActionType("corner_badge");
-      setBadgeCorner((act.corner || act.position || "top-right") as any);
+      setBadgeCorner((act.corner || act.position || "top-right") as BadgeCorner);
       setBadgeText(act.text || act.content || "");
       const bCol = act.color || "#b71c1c";
       setBadgeColor(bCol);
@@ -537,7 +541,7 @@ export function App() {
         source,
         type: e.type,
         sourceVariable: e.sourceVariable,
-        subdomainLevel: e.sourceVariable || (e as any).subdomainLevel,
+        subdomainLevel: e.sourceVariable || e.subdomainLevel,
         subdomainIndex: e.subdomainIndex,
         queryKey: source === "query" ? e.paramKey || e.key : undefined,
         targetVariable: e.targetVariable || e.variable || "",
@@ -853,7 +857,7 @@ export function App() {
                       data-testid="select-action-type"
                       value={actionType}
                       onChange={(e) => {
-                        const val = e.target.value as any;
+                        const val = e.target.value as EditorActionType;
                         setActionType(val);
                         if (actionErrorMessage) setActionErrorMessage(null);
                         if (errorMessage) setErrorMessage(null);
@@ -880,7 +884,7 @@ export function App() {
                   />
 
                   {/* Outline Configuration Options */}
-                  {(actionType === "page_border" || actionType === "border" as any) && (
+                  {actionType === "page_border" && (
                     <div className="action-config-options" data-testid="outline-options">
                       {/* Thickness */}
                       <div className="form-field">
@@ -1363,7 +1367,7 @@ export function App() {
                           data-testid="select-badge-corner"
                           value={badgeCorner}
                           onChange={(e) =>
-                            setBadgeCorner(e.target.value as any)
+                            setBadgeCorner(e.target.value as BadgeCorner)
                           }
                         >
                           <option value="top-right">Top Right</option>

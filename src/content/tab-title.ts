@@ -103,7 +103,7 @@ export class TabIndicatorManager {
     }
 
     // 1. Format document.title sequentially across configured tab actions
-    let targetTitle = computeSequentialTitle(this.originalTitle, configs);
+    const targetTitle = computeSequentialTitle(this.originalTitle, configs);
     let appliedColor: string | undefined;
 
     for (const config of configs) {

@@ -1,0 +1,51 @@
+import type { Action } from '../../schema/configuration';
+import type { ActionChipType } from '../atoms/ActionChip';
+
+/** Display helpers for an action card (chip type, color and one-line summary). */
+
+export function getActionChipType(actionType: string): ActionChipType {
+  if (actionType === 'page_border' || actionType === 'border') return 'border';
+  if (actionType === 'banner') return 'banner';
+  if (actionType === 'tab' || actionType === 'tab_title') return 'tab-title';
+  return 'ribbon';
+}
+
+export function getActionColor(action: Action): string {
+  if (action.color) return action.color;
+  if (action.type === 'banner') return '#dc2626';
+  if (action.type === 'tab' || action.type === 'tab_title') return '#06b6d4';
+  if (action.type === 'corner_badge' || action.type === 'badge') return '#b71c1c';
+  return '#ff0000';
+}
+
+export function getActionSummary(action: Action): string {
+  if (action.type === 'page_border' || action.type === 'border') {
+    const width = action.width || '4px';
+    const style = action.style || 'solid';
+    const parts = [`${width} ${style}`];
+    if (action.pulse) {
+      parts.push(`pulse: ${action.pulseDuration || 3}s`);
+    }
+    if (action.flash) {
+      parts.push('flash');
+    }
+    return parts.join(', ');
+  }
+  if (action.type === 'banner') {
+    const pos = action.position === 'bottom' ? 'Bottom banner' : 'Top banner';
+    const text = action.content || action.text || '';
+    return `${pos}: '${text}'`;
+  }
+  if (action.type === 'tab' || action.type === 'tab_title') {
+    const mode = action.mode || 'replace';
+    const modeLabel = mode.charAt(0).toUpperCase() + mode.slice(1);
+    const text = action.text || action.content || '';
+    return `${modeLabel}: '${text}'`;
+  }
+  if (action.type === 'corner_badge' || action.type === 'badge') {
+    const corner = action.corner || action.position || 'top-right';
+    const text = action.text || action.content || '';
+    return `Corner badge (${corner}): '${text}'`;
+  }
+  return action.text || action.content || action.type;
+}
