@@ -124,13 +124,84 @@ export const genericExtractionSchema = z.object({
 export const extractionSchema = z.union([domainExtractionSchema, genericExtractionSchema]);
 export type Extraction = z.infer<typeof extractionSchema>;
 
-// --- Transformation ---
-export const transformationSchema = z.object({
-  sourceVariable: z.string().optional(),
-  targetVariable: z.string().optional(),
-  operations: z.array(z.any()).optional().default([]),
-});
+// --- Transformation (specs/03-transform/spec.md §2) ---
+/** A bare variable name, stored without the `$` prefix. */
+export const variableNameSchema = z
+  .string()
+  .regex(/^[a-zA-Z][a-zA-Z0-9_]*$/, "Variable names must match ^[a-zA-Z][a-zA-Z0-9_]*$ (no $ prefix)");
+
+const stepBase = {
+  id: z.string().min(1, "Step id is required"),
+  sourceVariable: variableNameSchema,
+  targetVariable: variableNameSchema.optional(),
+};
+
+const regexFlagsSchema = z
+  .string()
+  .regex(/^[gimsu]*$/, "Regex flags may only contain g, i, m, s and u")
+  .refine((f) => new Set(f).size === f.length, "Each regex flag may appear only once");
+
+/**
+ * One transformation step: exactly one operation, discriminated by `operation`.
+ * Each member is strict, so a step that carries a parameter of another operation
+ * fails validation. Parameter defaults are applied by the engine, not stored.
+ */
+export const transformationSchema = z.discriminatedUnion("operation", [
+  z.strictObject({ ...stepBase, operation: z.literal("to-upper") }),
+  z.strictObject({ ...stepBase, operation: z.literal("to-lower") }),
+  z.strictObject({ ...stepBase, operation: z.literal("capitalize") }),
+  z.strictObject({ ...stepBase, operation: z.literal("trim") }),
+  z.strictObject({
+    ...stepBase,
+    operation: z.literal("split-take"),
+    delimiter: z.string().min(1).optional(),
+    side: z.enum(["left", "right"]).optional(),
+    count: z.number().int().min(1).optional(),
+  }),
+  z.strictObject({
+    ...stepBase,
+    operation: z.literal("slice"),
+    start: z.number().int().optional(),
+    end: z.number().int().optional(),
+  }),
+  z.strictObject({
+    ...stepBase,
+    operation: z.literal("truncate"),
+    length: z.number().int().min(1).optional(),
+    suffix: z.string().optional(),
+  }),
+  z.strictObject({ ...stepBase, operation: z.literal("replace"), search: z.string(), replacement: z.string().optional() }),
+  z.strictObject({ ...stepBase, operation: z.literal("replace-all"), search: z.string(), replacement: z.string().optional() }),
+  z.strictObject({
+    ...stepBase,
+    operation: z.literal("regex-replace"),
+    pattern: z.string(),
+    replacement: z.string().optional(),
+    flags: regexFlagsSchema.optional(),
+  }),
+  z.strictObject({ ...stepBase, operation: z.literal("url-decode"), plusAsSpace: z.boolean().optional() }),
+  z.strictObject({ ...stepBase, operation: z.literal("base64-decode") }),
+  z.strictObject({
+    ...stepBase,
+    operation: z.literal("lookup"),
+    map: z.record(z.string(), z.string()),
+    default: z.string().optional(),
+    caseSensitive: z.boolean().optional(),
+  }),
+]);
 export type Transformation = z.infer<typeof transformationSchema>;
+export type TransformationOperation = Transformation["operation"];
+
+/** The transformations list: step ids must be unique within one configuration. */
+export const transformationsSchema = z.array(transformationSchema).superRefine((steps, ctx) => {
+  const seen = new Set<string>();
+  steps.forEach((step, index) => {
+    if (seen.has(step.id)) {
+      ctx.addIssue({ code: "custom", path: [index, "id"], message: `Duplicate step id "${step.id}"` });
+    }
+    seen.add(step.id);
+  });
+});
 
 // --- Configuration ---
 export const configurationSchema = z.object({
@@ -140,7 +211,7 @@ export const configurationSchema = z.object({
   enabled: z.boolean().optional(),
   triggers: z.array(triggerSchema).optional().default([]),
   extractions: z.array(extractionSchema).optional().default([]),
-  transformations: z.array(transformationSchema).optional().default([]),
+  transformations: transformationsSchema.optional().default([]),
   actions: z.array(actionSchema).optional().default([]),
   // Backwards compatibility with legacy Label
   rules: z.array(ruleSchema).optional(),

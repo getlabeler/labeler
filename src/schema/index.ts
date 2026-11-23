@@ -39,6 +39,8 @@ export {
   normaliseDomainSourceVariable,
   domainExtractionSchema,
   transformationSchema,
+  transformationsSchema,
+  variableNameSchema,
 } from "./configuration";
 
 export type {
@@ -49,4 +51,5 @@ export type {
   DomainSourceVariable,
   DomainExtraction,
   Transformation,
+  TransformationOperation,
 } from "./configuration";

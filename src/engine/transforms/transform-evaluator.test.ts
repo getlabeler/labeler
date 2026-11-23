@@ -1,0 +1,203 @@
+import { describe, expect, test } from "bun:test";
+import { executeTransformations } from "./transform-evaluator";
+import type { Transformation } from "../../schema/configuration";
+import { configurationSchema } from "../../schema/configuration";
+import { resolveVariables } from "../pipeline/variable-resolution";
+import { getActiveBanners, resolveTabActions, urlContextFromUrl } from "../pipeline/pipeline-evaluator";
+import type { PageEvaluationContext } from "../context/page-context";
+
+const step = (s: Partial<Transformation> & Pick<Transformation, "operation">): Transformation =>
+  ({ id: "t1", sourceVariable: "INPUT", ...s }) as Transformation;
+const run1 = (operation: Transformation["operation"], input: string | undefined) =>
+  executeTransformations([step({ operation })], { INPUT: input }).INPUT;
+
+describe("string-transforms spec: Applying casing and trimming operations", () => {
+  const examples: Array<[Transformation["operation"], string, string]> = [
+    ["to-upper", "test-cluster", "TEST-CLUSTER"],
+    ["to-lower", "PROD_WEST", "prod_west"],
+    ["capitalize", "billing", "Billing"],
+    ["capitalize", "BILLING", "Billing"],
+    ["trim", "  staging  ", "staging"],
+    ["trim", "   ", ""],
+    ["to-upper", "", ""],
+    ["to-upper", "istanbul", "ISTANBUL"],
+    ["trim", " prod ", "prod"],
+    ["capitalize", "éLAN", "Élan"],
+  ];
+  for (const [operation, input, expected] of examples) {
+    test(`${operation}(${JSON.stringify(input)}) = ${JSON.stringify(expected)} and is defined`, () => {
+      const out = run1(operation, input);
+      expect(out).toBe(expected);
+      expect(out).toBeDefined();
+    });
+  }
+
+  test("trim removes line breaks and other Unicode whitespace", () => {
+    expect(run1("trim", "\n\t prod　\r\n")).toBe("prod");
+  });
+
+  test("capitalize keeps a multi-code-point first character whole", () => {
+    expect(run1("capitalize", "éLAN")).toBe("Élan");
+    expect(run1("capitalize", "👩‍💻DEV")).toBe("👩‍💻dev");
+  });
+
+  test("casing does not depend on the locale", () => {
+    expect(run1("to-upper", "i")).toBe("I");
+    expect(run1("to-lower", "I")).toBe("i");
+  });
+
+  test("Undefined variable preserves cleared optional", () => {
+    expect(run1("to-upper", undefined)).toBeUndefined();
+  });
+});
+
+describe("transform-stage spec: Linear Variable Transformation Engine", () => {
+  test("Zero transformations passes variables untouched", () => {
+    const vars = { CLUSTER: "alpha-cluster-01" };
+    expect(executeTransformations([], vars)).toEqual(vars);
+    expect(executeTransformations(undefined, vars)).toEqual(vars);
+  });
+
+  test("In-place mutation updates source variable", () => {
+    const out = executeTransformations([step({ operation: "to-upper", sourceVariable: "ENV" })], { ENV: "staging" });
+    expect(out.ENV).toBe("STAGING");
+  });
+
+  test("New target variable assignment preserves source variable", () => {
+    const out = executeTransformations(
+      [step({ operation: "to-upper", sourceVariable: "RAW", targetVariable: "UPPER" })],
+      { RAW: "qa-west-01" }
+    );
+    expect(out.RAW).toBe("qa-west-01");
+    expect(out.UPPER).toBe("QA-WEST-01");
+  });
+
+  test("Target variable is overwritten by the step result", () => {
+    const out = executeTransformations(
+      [step({ operation: "to-upper", sourceVariable: "ENV", targetVariable: "LABEL" })],
+      { ENV: "prod", LABEL: "old" }
+    );
+    expect(out.LABEL).toBe("PROD");
+  });
+
+  test("Sequential multi-step chaining across variables", () => {
+    const out = executeTransformations(
+      [
+        step({ id: "1", operation: "trim", sourceVariable: "RAW", targetVariable: "SECTION" }),
+        step({ id: "2", operation: "to-upper", sourceVariable: "SECTION" }),
+      ],
+      { RAW: "  invoices " }
+    );
+    expect(out.RAW).toBe("  invoices ");
+    expect(out.SECTION).toBe("INVOICES");
+  });
+
+  test("A step can use a variable produced by an earlier step, but not a later one", () => {
+    const out = executeTransformations(
+      [
+        step({ id: "1", operation: "to-upper", sourceVariable: "LATER", targetVariable: "EARLY" }),
+        step({ id: "2", operation: "trim", sourceVariable: "RAW", targetVariable: "LATER" }),
+      ],
+      { RAW: " x " }
+    );
+    expect("EARLY" in out).toBe(true);
+    expect(out.EARLY).toBeUndefined();
+    expect(out.LATER).toBe("x");
+  });
+
+  test("the input object is not changed", () => {
+    const vars = { ENV: "dev" };
+    executeTransformations([step({ operation: "to-upper", sourceVariable: "ENV" })], vars);
+    expect(vars.ENV).toBe("dev");
+  });
+
+  test("an operation that is not implemented yet leaves the variables unchanged", () => {
+    const out = executeTransformations(
+      [step({ operation: "lookup", sourceVariable: "ENV", targetVariable: "NAME", map: { dev: "Development" } } as never)],
+      { ENV: "dev" }
+    );
+    expect(out).toEqual({ ENV: "dev" });
+  });
+});
+
+describe("fallbacks spec: Optional Variable Semantics and Error Resilience", () => {
+  test("Chained transformation skips execution when input is undefined", () => {
+    const out = executeTransformations(
+      [step({ operation: "to-upper", sourceVariable: "DATA", targetVariable: "RESULT" })],
+      { DATA: undefined }
+    );
+    expect("RESULT" in out).toBe(true);
+    expect(out.RESULT).toBeUndefined();
+  });
+
+  test("Undefined input clears a target that already had a value", () => {
+    const out = executeTransformations(
+      [step({ operation: "to-upper", sourceVariable: "DATA", targetVariable: "RESULT" })],
+      { DATA: undefined, RESULT: "old" }
+    );
+    expect(out.RESULT).toBeUndefined();
+  });
+
+  test("A source that nothing produced is treated as undefined", () => {
+    const out = executeTransformations([step({ operation: "to-upper", sourceVariable: "NOPE", targetVariable: "R" })], {});
+    expect(out.R).toBeUndefined();
+  });
+
+  test("Empty string is preserved through transformations", () => {
+    const out = executeTransformations(
+      [step({ operation: "to-upper", sourceVariable: "DATA", targetVariable: "RESULT" })],
+      { DATA: "" }
+    );
+    expect(out.RESULT).toBe("");
+    expect(out.RESULT).toBeDefined();
+  });
+});
+
+describe("pipeline: transformations run after extraction for every indicator path", () => {
+  const config = configurationSchema.parse({
+    id: "c",
+    name: "C",
+    triggers: [{ type: "domain", pattern: "*" }],
+    extractions: [
+      { type: "domain", sourceVariable: "SUBDOMAIN_1", targetVariable: "ENV" },
+      { type: "query", targetVariable: "$TEAM", paramKey: "team" },
+    ],
+    transformations: [
+      { id: "t1", operation: "to-upper", sourceVariable: "ENV" },
+      { id: "t2", operation: "capitalize", sourceVariable: "TEAM", targetVariable: "TEAM_NAME" },
+    ],
+    actions: [
+      { type: "banner", position: "top", color: "#000", content: "{{$ENV}} / {{$TEAM_NAME}}" },
+      { type: "tab_title", mode: "prefix", text: "[{{$ENV}}] " },
+    ],
+  });
+
+  const cases: Array<[string, string, string]> = [
+    ["https://dev.example.com/?team=BILLING", "DEV / Billing", "[DEV] "],
+    ["https://dev.example.com:8443/?team=billing", "DEV / Billing", "[DEV] "],
+    ["http://10.0.0.5:3000/?team=ops", " / Ops", "[] "],
+    ["http://localhost:4100/", " / ", "[] "],
+  ];
+  for (const [url, banner, tab] of cases) {
+    test(`banner and tab title for ${url}`, () => {
+      const ctx = urlContextFromUrl(url) as PageEvaluationContext;
+      expect(getActiveBanners([config], ctx)[0].text).toBe(banner);
+      expect(resolveTabActions(config, ctx)[0].text).toBe(tab);
+    });
+  }
+
+  test("an extraction target written as $NAME is read by a step that uses the bare name", () => {
+    const ctx = urlContextFromUrl("https://dev.example.com/?team=billing") as PageEvaluationContext;
+    const vars = resolveVariables(config, ctx);
+    expect(vars.TEAM).toBe("billing");
+    expect(vars.TEAM_NAME).toBe("Billing");
+    expect("$TEAM" in vars).toBe(false);
+  });
+
+  test("missing values stay undefined after the Transform stage", () => {
+    const ctx = urlContextFromUrl("http://10.0.0.5:3000/") as PageEvaluationContext;
+    const vars = resolveVariables(config, ctx);
+    expect(vars.ENV).toBeUndefined();
+    expect(vars.TEAM_NAME).toBeUndefined();
+  });
+});
