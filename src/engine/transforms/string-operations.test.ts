@@ -3,6 +3,7 @@ import { executeTransformations } from "./transform-evaluator";
 import type { Transformation } from "../../schema/configuration";
 import { configurationSchema } from "../../schema/configuration";
 import { getActiveBanners, urlContextFromUrl } from "../pipeline/pipeline-evaluator";
+import { resolveVariables } from "../pipeline/variable-resolution";
 import type { PageEvaluationContext } from "../context/page-context";
 
 const run = (step: Record<string, unknown>, input: string | undefined) =>
@@ -63,8 +64,10 @@ describe("split-substring spec: Splitting and Substring Operations", () => {
     expect(run({ operation: "slice", start: 3, end: 1 }, "abcd")).toBe("");
     expect(run({ operation: "slice", start: -99 }, "abcd")).toBe("abcd");
   });
-  test("undefined input stays undefined for all three", () => {
-    for (const op of ["split-take", "slice", "truncate"]) expect(run({ operation: op }, undefined)).toBeUndefined();
+  test("undefined input stays undefined for all string operations", () => {
+    for (const op of ["split-take", "slice", "truncate", "replace", "replace-all"]) {
+      expect(run({ operation: op, search: "x" }, undefined)).toBeUndefined();
+    }
   });
 });
 
@@ -83,6 +86,10 @@ describe("find-replace spec: literal operations", () => {
     expect(run({ operation: "replace", search: "" }, "abc")).toBe("abc");
     expect(run({ operation: "replace-all", search: "" }, "abc")).toBe("abc");
     expect(run({ operation: "replace-all", search: "_" }, "a_b_c")).toBe("abc");
+  });
+  test("a missing search (unvalidated input) returns the input, never matches the text 'undefined'", () => {
+    expect(run({ operation: "replace" }, "cluster-undefined-01")).toBe("cluster-undefined-01");
+    expect(run({ operation: "replace-all" }, "cluster-undefined-01")).toBe("cluster-undefined-01");
   });
   test("search text is literal, not a regular expression", () => {
     expect(run({ operation: "replace-all", search: ".", replacement: "-" }, "a.b.c")).toBe("a-b-c");
@@ -129,6 +136,11 @@ describe("lookup-table spec: Lookup Table Dictionary Mapping", () => {
     expect(run({ operation: "lookup", map: { "": "blank" }, default: "D" }, "")).toBe("blank");
     expect(run({ operation: "lookup", map: { x: "y" }, default: "D" }, "")).toBe("D");
   });
+  test("a '__proto__' key from stored JSON is matched as a normal key", () => {
+    const map = JSON.parse('{"__proto__":"P"}') as Record<string, string>;
+    expect(run({ operation: "lookup", map, caseSensitive: true }, "__proto__")).toBe("P");
+    expect(run({ operation: "lookup", map }, "__PROTO__")).toBe("P");
+  });
   test("only own keys are read: toString is not a match", () => {
     expect(run({ operation: "lookup", caseSensitive: true, map: {} }, "toString")).toBe("toString");
     expect(run({ operation: "lookup", map: {} }, "constructor")).toBe("constructor");
@@ -157,6 +169,16 @@ describe("pipeline: split + lookup chain on real URLs, including IP hosts and po
   for (const [url, expected] of cases) {
     test(`${url} -> ${expected}`, () => {
       expect(getActiveBanners([config], urlContextFromUrl(url) as PageEvaluationContext)[0].text).toBe(expected);
+    });
+  }
+  for (const url of ["http://10.0.0.5:3000/", "http://10.0.0.5/", "https://example.com/", "https://example.com:8443/"]) {
+    test(`intermediate values stay undefined, never "", on ${url}`, () => {
+      const vars = resolveVariables(config, urlContextFromUrl(url) as PageEvaluationContext);
+      for (const name of ["SUB", "CODE"]) {
+        expect(name in vars).toBe(true);
+        expect(vars[name]).toBeUndefined();
+      }
+      expect(vars.ENV).toBe("PROD");
     });
   }
 });

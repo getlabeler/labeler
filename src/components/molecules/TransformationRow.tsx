@@ -125,7 +125,9 @@ export const TransformationRow: React.FC<TransformationRowProps> = ({
         />
       </div>
 
-      {editable && ParameterForm && <ParameterForm step={step} onChange={onChange} disabled={disabled} />}
+      {editable && ParameterForm && (
+        <ParameterForm key={`${step.id}-${step.operation}`} step={step} onChange={onChange} disabled={disabled} />
+      )}
 
       {error && (
         <span className="form-error-msg" role="alert" data-testid={`error-transformation-${id}`}>

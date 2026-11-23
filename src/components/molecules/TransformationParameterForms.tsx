@@ -156,7 +156,7 @@ export const ReplaceForm: React.FC<ParameterFormProps> = ({ step, onChange, disa
         <input
           id={`transformation-search-${s.id}`}
           className="form-text-input form-text-input-mono"
-          value={s.search}
+          value={s.search ?? ''}
           onChange={(e) => onChange({ ...s, search: e.target.value })}
           disabled={disabled}
           data-testid={`input-transformation-search-${s.id}`}

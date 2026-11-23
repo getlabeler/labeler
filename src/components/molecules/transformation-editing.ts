@@ -156,14 +156,18 @@ export interface LookupRow {
 
 /** The map that a list of rows saves: for an exact duplicate key, only the first row is kept. */
 export function rowsToMap(rows: readonly LookupRow[]): { map: Record<string, string>; duplicates: string[] } {
-  const map: Record<string, string> = {};
+  // Track keys in a Set and build the object from entries: assigning "__proto__" on a
+  // plain object would set its prototype instead of storing a key.
+  const seen = new Set<string>();
+  const entries: [string, string][] = [];
   const duplicates: string[] = [];
   for (const row of rows) {
-    if (Object.prototype.hasOwnProperty.call(map, row.key)) {
+    if (seen.has(row.key)) {
       if (!duplicates.includes(row.key)) duplicates.push(row.key);
       continue;
     }
-    map[row.key] = row.value;
+    seen.add(row.key);
+    entries.push([row.key, row.value]);
   }
-  return { map, duplicates };
+  return { map: Object.fromEntries(entries), duplicates };
 }

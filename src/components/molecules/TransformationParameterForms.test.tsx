@@ -74,9 +74,14 @@ describe('rowsToMap', () => {
   it('keys that differ only in case are both kept (the engine uses the first match)', () => {
     expect(rowsToMap([{ key: 'Prod', value: 'a' }, { key: 'prod', value: 'b' }]).map).toEqual({ Prod: 'a', prod: 'b' });
   });
-  it('treats "__proto__" and "toString" as normal keys', () => {
+  it('treats "__proto__" and "toString" as normal keys, including duplicates', () => {
     const { map } = rowsToMap([{ key: 'toString', value: 'x' }]);
     expect(Object.prototype.hasOwnProperty.call(map, 'toString')).toBe(true);
+    const proto = rowsToMap([{ key: '__proto__', value: 'P' }, { key: '__proto__', value: 'Q' }]);
+    expect(Object.prototype.hasOwnProperty.call(proto.map, '__proto__')).toBe(true);
+    expect(Object.getPrototypeOf(proto.map)).toBe(Object.prototype);
+    expect(JSON.stringify(proto.map)).toBe('{"__proto__":"P"}');
+    expect(proto.duplicates).toEqual(['__proto__']);
   });
 });
 

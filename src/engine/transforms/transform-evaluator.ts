@@ -79,11 +79,11 @@ const OPERATIONS: Partial<Record<TransformationOperation, StringOperation>> = {
   truncate: (s, step) => truncate(s, step as StepOf<"truncate">),
   replace: (s, step) => {
     const { search, replacement = "" } = step as StepOf<"replace">;
-    return search === "" ? s : s.replace(search, () => replacement);
+    return typeof search !== "string" || search === "" ? s : s.replace(search, () => replacement);
   },
   "replace-all": (s, step) => {
     const { search, replacement = "" } = step as StepOf<"replace-all">;
-    return search === "" ? s : s.split(search).join(replacement);
+    return typeof search !== "string" || search === "" ? s : s.split(search).join(replacement);
   },
   lookup: (s, step) => lookup(s, step as StepOf<"lookup">),
 };
