@@ -1,6 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { fn, within, userEvent, expect } from '@storybook/test';
-import { LookupForm, RegexReplaceForm, ReplaceForm, SliceForm, SplitTakeForm, TruncateForm } from './TransformationParameterForms';
+import {
+  Base64DecodeNote,
+  LookupForm,
+  RegexReplaceForm,
+  ReplaceForm,
+  SliceForm,
+  SplitTakeForm,
+  TruncateForm,
+  UrlDecodeForm,
+} from './TransformationParameterForms';
 
 /** The parameter forms of the Stage 3 transformation editor, one story per operation. */
 const meta = {
@@ -43,6 +52,32 @@ export const RegexReplace: Story = {
     await userEvent.type(canvas.getByTestId('input-transformation-flags-s7'), 'g');
     await expect(args.onChange).toHaveBeenCalledWith(expect.objectContaining({ operation: 'regex-replace', flags: 'ig' }));
   },
+};
+
+export const UrlDecode: Story = {
+  args: { step: { id: 's8', operation: 'url-decode', sourceVariable: 'PARAM' } },
+  render: (args) => <UrlDecodeForm {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('checkbox-transformation-plus-as-space-s8'));
+    await expect(args.onChange).toHaveBeenCalledWith({ id: 's8', operation: 'url-decode', sourceVariable: 'PARAM', plusAsSpace: true });
+  },
+};
+
+export const UrlDecodeUncheck: Story = {
+  args: { step: { id: 's9', operation: 'url-decode', sourceVariable: 'PARAM', plusAsSpace: true } },
+  render: (args) => <UrlDecodeForm {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('checkbox-transformation-plus-as-space-s9'));
+    // Unchecking removes the parameter, so the engine default (false) applies.
+    await expect(args.onChange).toHaveBeenCalledWith({ id: 's9', operation: 'url-decode', sourceVariable: 'PARAM' });
+  },
+};
+
+export const Base64Decode: Story = {
+  args: { step: { id: 's10', operation: 'base64-decode', sourceVariable: 'JWT_PAYLOAD' } },
+  render: (args) => <Base64DecodeNote {...args} />,
 };
 
 export const Lookup: Story = {

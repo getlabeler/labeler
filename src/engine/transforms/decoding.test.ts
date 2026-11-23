@@ -78,6 +78,31 @@ describe("decoding spec: URL and Base64 Decoding Transformations", () => {
   });
 });
 
+describe("pipeline: url-decode of a cookie-style value on normal, IP and port hosts", () => {
+  const config = configurationSchema.parse({
+    id: "url",
+    name: "URL",
+    triggers: [{ type: "domain", pattern: "*" }],
+    extractions: [{ type: "path", targetVariable: "PATH" }],
+    transformations: [
+      { id: "1", operation: "split-take", sourceVariable: "PATH", targetVariable: "RAW", delimiter: "/", side: "right" },
+      { id: "2", operation: "url-decode", sourceVariable: "RAW", targetVariable: "PLUS", plusAsSpace: true },
+      { id: "3", operation: "url-decode", sourceVariable: "MISSING", targetVariable: "GONE" },
+    ],
+    actions: [],
+  });
+  for (const host of ["https://app.example.com", "https://app.example.com:8443", "http://10.0.0.5:3000", "http://10.0.0.5"]) {
+    test(`decodes on ${host}; a missing input stays undefined`, () => {
+      // The path extraction already percent-decodes once, so %252B arrives as %2B.
+      const vars = resolveVariables(config, urlContextFromUrl(`${host}/a/hello+world%252B`) as PageEvaluationContext);
+      expect(vars.RAW).toBe("hello+world%2B");
+      expect(vars.PLUS).toBe("hello world+");
+      expect("GONE" in vars).toBe(true);
+      expect(vars.GONE).toBeUndefined();
+    });
+  }
+});
+
 describe("pipeline: JWT from a query parameter, on normal, IP and port hosts", () => {
   const config = configurationSchema.parse({
     id: "jwt",
