@@ -19,10 +19,14 @@ The configuration list in the Management View is a **Reorderable List** (`specs/
    - A cancel (Escape), or a drop at the original position, writes nothing.
    - A drag-and-drop drop also saves at once, in one write.
 
-4. **Disabled while filtered**:
+4. **Stored order changes while a card is lifted**:
+   - When stored configurations change from another source (another window, import or sync) while a card is lifted, the lift is cancelled without a write.
+   - The list then shows the new stored order, and `config-reorder-status` announces `"Order changed elsewhere. Lift cancelled."`.
+
+5. **Disabled while filtered**:
    - While the search text is not empty, reordering is disabled (see `../spec.md`).
 
-5. **UI Testability Identifiers (Stable Contract)**:
+6. **UI Testability Identifiers (Stable Contract)**:
    - Grip: `config-drag-handle-${id}`
    - Up chevron (while lifted): `btn-move-up-config-${id}`
    - Down chevron (while lifted): `btn-move-down-config-${id}`
@@ -115,4 +119,12 @@ Feature: Reorder configurations to change evaluation order
     When the user clicks "config-drag-handle-config-all-prod" and clicks "btn-move-up-config-config-all-prod"
     And clicks outside the list
     Then "config-status-config-all-prod" must show "Applied"
+
+  Scenario: Stored order changes while a card is lifted
+    Given the user lifted "config-all-prod" and pressed ArrowUp
+    When another window saves the order "config-staging", "config-prod-console", "config-all-prod"
+    Then no card must be lifted
+    And the list must show the order "config-staging", "config-prod-console", "config-all-prod"
+    And "config-reorder-status" must announce "Order changed elsewhere. Lift cancelled."
+    And this side panel must not write to storage
 ```
