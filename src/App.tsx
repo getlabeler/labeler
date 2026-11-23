@@ -12,6 +12,7 @@ import {
   updateConfiguration,
   cloneConfiguration,
   deleteConfiguration,
+  reorderConfigurations,
   onStorageChange,
 } from "./services/storage";
 import type { Configuration, Action, Trigger, Extraction, DomainSourceVariable } from "./schema";
@@ -473,6 +474,25 @@ export function App() {
   const handleDelete = async (id: string) => {
     await deleteConfiguration(id);
     await loadData();
+  };
+
+  // A drop saves the new evaluation order at once, in one write to both keys (reordering spec §1.3).
+  // The list shows the new order at once; chrome.storage.onChanged then confirms it.
+  const handleReorderConfigurations = async (orderedIds: string[]) => {
+    const rank = new Map(orderedIds.map((id, index) => [id, index]));
+    const rankOf = (id: string, index: number) => rank.get(id) ?? orderedIds.length + index;
+    setConfigs((prev) =>
+      prev
+        .map((config, index) => ({ config, rank: rankOf(config.id, index) }))
+        .sort((a, b) => a.rank - b.rank)
+        .map(({ config }) => config)
+    );
+    try {
+      await reorderConfigurations(orderedIds);
+    } catch (err) {
+      console.warn("[Labeler] Failed to save configuration order:", err);
+      await loadData();
+    }
   };
 
   const handleCancel = () => {
@@ -1519,6 +1539,7 @@ export function App() {
             onClone={handleClone}
             onDelete={handleDelete}
             onToggleActive={handleToggleActive}
+            onReorder={handleReorderConfigurations}
           />
         )}
 

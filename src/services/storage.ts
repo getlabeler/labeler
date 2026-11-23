@@ -91,6 +91,22 @@ export async function saveConfigurations(configs: Configuration[]): Promise<void
 }
 
 /**
+ * Saves a new evaluation order in one write to both storage keys
+ * (specs/06-user-interface/configuration-management/reordering/spec.md §1.3).
+ * Only array positions change: no order field is added. Stored configurations
+ * that are not in `ids` keep their relative order after the ordered ones.
+ */
+export async function reorderConfigurations(ids: readonly string[]): Promise<void> {
+  const existing = await getConfigurations();
+  const rank = new Map(ids.map((id, index) => [id, index]));
+  const ordered = existing
+    .map((config, index) => ({ config, rank: rank.get(config.id) ?? ids.length + index }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ config }) => config);
+  await saveConfigurations(ordered);
+}
+
+/**
  * Adds a new configuration to storage.
  */
 export async function addConfiguration(config: Configuration): Promise<void> {

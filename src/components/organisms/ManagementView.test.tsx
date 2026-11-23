@@ -91,4 +91,51 @@ describe("ManagementView", () => {
     expect(html).toContain('data-testid="btn-empty-add"');
     expect(html).not.toContain('data-testid="config-list"');
   });
+
+  describe("reordering", () => {
+    const staging = conf("config-staging", "Staging", "app.staging.example.com");
+    const three = [prod, allProd, staging];
+    const tag = (html: string, id: string) => html.match(new RegExp(`<[a-z]+[^>]*data-testid="${id}"[^>]*>`))?.[0] ?? null;
+    const cardOrder = (html: string) =>
+      [...html.matchAll(/data-testid="config-card-([^"]+)"/g)].map((m) => m[1]);
+
+    it("gives each card a grip keyed by the configuration id", () => {
+      const html = renderToStaticMarkup(<ManagementView configurations={three} url={URL} searchQuery="" />);
+      for (const c of three) {
+        const grip = tag(html, `config-drag-handle-${c.id}`);
+        expect(grip).not.toBeNull();
+        expect(grip).not.toContain("disabled");
+      }
+      expect(html).toContain('data-testid="config-reorder-status"');
+    });
+
+    it("disables every grip while search text is present", () => {
+      const html = renderToStaticMarkup(<ManagementView configurations={three} url={URL} searchQuery="prod" />);
+      expect(tag(html, "config-drag-handle-config-all-prod")).toContain('disabled=""');
+      expect(tag(html, "config-drag-handle-config-prod-console")).toContain('disabled=""');
+      expect(html).toContain('data-testid="hint-reorder-disabled"');
+    });
+
+    it("previews positions and statuses in the lifted order", () => {
+      const lifted = {
+        lift: {
+          key: "config-all-prod",
+          originKeys: ["config-prod-console", "config-all-prod", "config-staging"],
+          order: ["config-all-prod", "config-prod-console", "config-staging"],
+        },
+        drag: null,
+        announcement: "",
+      };
+      const html = renderToStaticMarkup(
+        <ManagementView configurations={three} url={URL} searchQuery="" initialReorderState={lifted} />
+      );
+      expect(cardOrder(html)).toEqual(["config-all-prod", "config-prod-console", "config-staging"]);
+      expect(status(html, "config-all-prod")).toBe("applied");
+      expect(status(html, "config-prod-console")).toBe("shadowed");
+      expect(text(card(html, "config-all-prod"))).toContain("#1");
+      expect(text(card(html, "config-prod-console"))).toContain("#2");
+      expect(text(card(html, "config-prod-console"))).toContain("Hidden by #1 All Prod");
+      expect(html).toContain('data-testid="btn-move-up-config-config-all-prod"');
+    });
+  });
 });
