@@ -92,6 +92,14 @@ describe("ManagementView", () => {
     expect(html).not.toContain('data-testid="config-list"');
   });
 
+  it("shows its own no-results message, not the empty state, when search matches nothing", () => {
+    const html = renderToStaticMarkup(<ManagementView configurations={[prod, allProd]} url={URL} searchQuery="zzz" />);
+    expect(html).toContain('data-testid="search-no-results"');
+    expect(text(html)).toContain("No configurations match your search.");
+    expect(html).not.toContain('data-testid="empty-state"');
+    expect(html).not.toContain('data-testid="btn-empty-add"');
+  });
+
   describe("reordering", () => {
     const staging = conf("config-staging", "Staging", "app.staging.example.com");
     const three = [prod, allProd, staging];
@@ -113,6 +121,14 @@ describe("ManagementView", () => {
       const html = renderToStaticMarkup(<ManagementView configurations={three} url={URL} searchQuery="prod" />);
       expect(tag(html, "config-drag-handle-config-all-prod")).toContain('disabled=""');
       expect(tag(html, "config-drag-handle-config-prod-console")).toContain('disabled=""');
+      expect(html).toContain('data-testid="hint-reorder-disabled"');
+    });
+
+    it("disables every grip while the search text is not empty, even when it is only spaces", () => {
+      const html = renderToStaticMarkup(<ManagementView configurations={three} url={URL} searchQuery="  " />);
+      // Spaces filter nothing, but reordering stays disabled.
+      expect(cardOrder(html)).toEqual(three.map((c) => c.id));
+      expect(tag(html, "config-drag-handle-config-all-prod")).toContain('disabled=""');
       expect(html).toContain('data-testid="hint-reorder-disabled"');
     });
 

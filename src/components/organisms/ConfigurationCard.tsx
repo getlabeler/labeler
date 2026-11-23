@@ -1,16 +1,12 @@
 import React from 'react';
 import { ConfigStatusPill } from '../atoms/ConfigStatusPill';
+import { hiddenByText, type HiddenBy } from '../atoms/hidden-by';
 import type { ConfigurationStatus } from '../../engine/pipeline/configuration-status';
-import { ActionChip } from '../atoms/ActionChip';
+import { ActionChip, type ActionSummary } from '../atoms/ActionChip';
 import { GearWrenchIcon, TrashIcon } from '../atoms/Icons';
 import { EllipsisMenu } from '../EllipsisMenu';
 
-export interface ActionSummary {
-  type: 'banner' | 'border' | 'ribbon' | 'tab-title';
-  isConditional?: boolean;
-  result?: boolean;
-  label?: string;
-}
+export type { ActionSummary };
 
 export interface ConfigurationCardProps {
   id: string;
@@ -19,10 +15,13 @@ export interface ConfigurationCardProps {
   /** 1-based evaluation position (`#N`). */
   order?: number;
   isActive?: boolean;
-  /** Status for the current page (specs/06-user-interface/configuration-management/spec.md §1.3). */
+  /**
+   * Status for the current page (specs/06-user-interface/configuration-management/spec.md §1.3).
+   * Defaults to Disabled when `isActive` is false, otherwise No match.
+   */
   status?: ConfigurationStatus;
-  /** Shadowed only: e.g. "Hidden by #1 Prod Console Guard". Shown on the pattern line and as the pill tooltip. */
-  hiddenBy?: string;
+  /** Shadowed only: the Applied configuration. Shown on the pattern line and as the pill tooltip. */
+  hiddenBy?: HiddenBy;
   /** Set briefly after arriving from a shadowed item's "Manage order" button. */
   isHighlighted?: boolean;
   actions?: ActionSummary[];
@@ -39,7 +38,7 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
   pattern,
   order = 1,
   isActive = true,
-  status = 'no-match',
+  status = isActive ? 'no-match' : 'disabled',
   hiddenBy,
   isHighlighted = false,
   actions = [],
@@ -138,7 +137,7 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
         </span>
         {status === 'shadowed' && hiddenBy && (
           <span className="card-hidden-by" data-testid={`config-hidden-by-${id}`}>
-            {hiddenBy}
+            {hiddenByText(hiddenBy)}
           </span>
         )}
       </div>

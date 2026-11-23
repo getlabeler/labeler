@@ -16,7 +16,7 @@ describe('ConfigStatusPill', () => {
 
   it('shows only the short shadowed text, with the hidden-by text in the tooltip', () => {
     const html = renderToStaticMarkup(
-      <ConfigStatusPill id="cfg-2" status="shadowed" hiddenBy="Hidden by #1 Prod Console Guard" />
+      <ConfigStatusPill id="cfg-2" status="shadowed" hiddenBy={{ position: 1, name: "Prod Console Guard" }} />
     );
     expect(html).toContain('>⚠ Shadowed<');
     expect(html).toContain('title="Hidden by #1 Prod Console Guard"');

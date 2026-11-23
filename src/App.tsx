@@ -5,7 +5,8 @@ import { ManagementView } from "./components/organisms/ManagementView";
 import { ActionsList } from "./components/organisms/ActionsList";
 import { CurrentTabView } from "./components/organisms/CurrentTabView";
 import { useCurrentTabUrl } from "./hooks/useCurrentTabUrl";
-import { moveItem } from "./components/organisms/reorderable-list-machine";
+import { moveItem, movedIndex } from "./components/organisms/reorderable-list-machine";
+import { triggerPattern } from "./components/organisms/trigger-pattern";
 import {
   getConfigurations,
   addConfiguration,
@@ -13,6 +14,7 @@ import {
   cloneConfiguration,
   deleteConfiguration,
   reorderConfigurations,
+  orderByIds,
   onStorageChange,
 } from "./services/storage";
 import type { Configuration, Action, Trigger, Extraction, DomainSourceVariable } from "./schema";
@@ -318,10 +320,7 @@ export function App() {
     if (from === to) return;
     setActionsList((prev) => moveItem(prev, from, to));
     // Keep an open inline editor attached to the same action.
-    if (editingActionIndex !== null) {
-      const order = moveItem(actionsList.map((_, i) => i), from, to);
-      setEditingActionIndex(order.indexOf(editingActionIndex));
-    }
+    setEditingActionIndex((prev) => (prev === null ? null : movedIndex(prev, from, to)));
   };
 
   const handleSaveAction = () => {
@@ -387,7 +386,7 @@ export function App() {
     setEditingId(id);
     setNameInput(target.name);
     const firstTrigger = target.triggers?.[0];
-    setDomainInput(firstTrigger?.pattern || firstTrigger?.match || "");
+    setDomainInput(triggerPattern(firstTrigger));
     setTargetType((firstTrigger?.type as "domain") || "domain");
     const mType =
       firstTrigger?.matchType === "regex" || firstTrigger?.type === "regex"
@@ -479,14 +478,7 @@ export function App() {
   // A drop saves the new evaluation order at once, in one write to both keys (reordering spec §1.3).
   // The list shows the new order at once; chrome.storage.onChanged then confirms it.
   const handleReorderConfigurations = async (orderedIds: string[]) => {
-    const rank = new Map(orderedIds.map((id, index) => [id, index]));
-    const rankOf = (id: string, index: number) => rank.get(id) ?? orderedIds.length + index;
-    setConfigs((prev) =>
-      prev
-        .map((config, index) => ({ config, rank: rankOf(config.id, index) }))
-        .sort((a, b) => a.rank - b.rank)
-        .map(({ config }) => config)
-    );
+    setConfigs((prev) => orderByIds(prev, orderedIds));
     try {
       await reorderConfigurations(orderedIds);
     } catch (err) {

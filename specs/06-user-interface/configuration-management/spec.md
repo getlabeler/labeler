@@ -30,6 +30,7 @@ The **Management View** is the workspace for maintaining configurations: list, a
 5. **Search**:
    - A search input (`search-input`) filters cards in real time by name or trigger pattern.
    - While the search text is not empty, reordering is disabled and the hint `"Clear search to reorder"` (`hint-reorder-disabled`) is shown.
+   - When configurations are stored but none matches the search text, shows `"No configurations match your search."` (`search-no-results`), not `empty-state`.
 
 6. **Empty state**:
    - When no configurations are stored, shows `empty-state` with an `"+ Add Configuration"` button (`btn-empty-add`).
@@ -38,7 +39,7 @@ The **Management View** is the workspace for maintaining configurations: list, a
    - When the Add or Edit Configuration View is opened from this view, `Save Configuration` and `Cancel` return to this view.
 
 8. **UI Testability Identifiers (Stable Contract)**:
-   - View: `view-manage`, `config-list`, `search-input`, `hint-reorder-disabled`, `empty-state`, `btn-empty-add`
+   - View: `view-manage`, `config-list`, `search-input`, `hint-reorder-disabled`, `empty-state`, `btn-empty-add`, `search-no-results`
    - Card: `config-card-${id}`, `config-name-${id}`, `config-pattern-${id}`, `config-actions-${id}`, `config-status-${id}`, `toggle-active-${id}`, `menu-wrapper-${id}`, `btn-delete-${id}`
    - Reorder: see `reordering/spec.md`.
 

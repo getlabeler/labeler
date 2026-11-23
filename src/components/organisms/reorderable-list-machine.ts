@@ -15,6 +15,24 @@ export interface ReorderContext {
   labelOf: (key: string) => string;
   /** When true, no row can be lifted or dragged. */
   disabled?: boolean;
+  /**
+   * The consumer's items, in the same order as `keys`. Used only to see whether the
+   * consumer applied a committed move when its keys are array indexes.
+   */
+  items?: readonly unknown[];
+}
+
+/**
+ * A move that was committed when this lift started (lifting a second row drops the
+ * first). Until the consumer applies the move, the lift uses the keys from before it.
+ */
+export interface PendingMove {
+  /** Keys before the move. */
+  keysBefore: string[];
+  /** The order after the move, in the keys from before the move. */
+  orderAfter: string[];
+  /** Items in the order after the move. */
+  itemsAfter?: readonly unknown[];
 }
 
 export interface LiftState {
@@ -24,6 +42,8 @@ export interface LiftState {
   originKeys: string[];
   /** Key order that is shown while the row is lifted (the preview). */
   order: string[];
+  /** Set while the move committed at the start of this lift is not yet applied by the consumer. */
+  pendingMove?: PendingMove;
 }
 
 export type DropEdge = 'before' | 'after';
@@ -52,6 +72,7 @@ export type ReorderEvent =
   | { type: 'drop' }
   | { type: 'cancel' }
   | { type: 'external-change' }
+  | { type: 'items-changed' }
   | { type: 'drag-start'; key: string }
   | { type: 'drag-over'; key: string; edge: DropEdge }
   | { type: 'drag-drop' }
@@ -76,6 +97,14 @@ export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
   const [moved] = next.splice(from, 1);
   next.splice(to, 0, moved);
   return next;
+}
+
+/** Index that the item at `index` has after `moveItem(list, from, to)`. */
+export function movedIndex(index: number, from: number, to: number): number {
+  if (index === from) return to;
+  if (from < index && index <= to) return index - 1;
+  if (to <= index && index < from) return index + 1;
+  return index;
 }
 
 function stepTarget(index: number, length: number, direction: StepDirection): number {
@@ -120,6 +149,45 @@ function dropLift(state: ReorderState, ctx: ReorderContext): ReorderResult {
   };
 }
 
+const sameList = (a: readonly unknown[], b: readonly unknown[]) =>
+  a.length === b.length && a.every((value, index) => value === b[index]);
+
+/**
+ * Keeps a lift in step with the consumer's keys and items after they change.
+ * - A lift that started with a pending move waits until the consumer applies it.
+ *   When the keys are array indexes, the applied move gives rows new keys, so the
+ *   lift is renamed to the post-move keys.
+ * - Any other change of the key order cancels the lift without a move.
+ */
+function syncLift(state: ReorderState, ctx: ReorderContext): ReorderState {
+  const lift = state.lift;
+  if (!lift) return state;
+  const pending = lift.pendingMove;
+  if (pending) {
+    // Stable keys: the keys follow the items, so the lift is already right.
+    if (sameList(ctx.keys, pending.orderAfter)) {
+      return { ...state, lift: { key: lift.key, originKeys: lift.originKeys, order: lift.order } };
+    }
+    // Index keys: the items moved, the keys stayed. Rename each key to its post-move key.
+    if (ctx.items && pending.itemsAfter && sameList(ctx.items, pending.itemsAfter)) {
+      const rename = (key: string) => ctx.keys[pending.orderAfter.indexOf(key)] ?? key;
+      const key = rename(lift.key);
+      const order = lift.order.map(rename);
+      return {
+        ...state,
+        lift: { key, originKeys: [...ctx.keys], order },
+        // Index labels (for example "Action #2") changed with the move.
+        announcement: `Lifted ${ctx.labelOf(key)}, ${position(order, key)}`,
+      };
+    }
+    // Not applied yet.
+    if (sameList(ctx.keys, pending.keysBefore)) return state;
+  } else if (sameList(ctx.keys, lift.originKeys)) {
+    return state;
+  }
+  return { ...state, lift: null, announcement: EXTERNAL_CHANGE_ANNOUNCEMENT };
+}
+
 export function transition(
   state: ReorderState,
   event: ReorderEvent,
@@ -133,9 +201,16 @@ export function transition(
       // lifted one. The new lift starts from the order that drop produced.
       const dropped = dropLift(state, ctx);
       const order = state.lift ? [...state.lift.order] : [...ctx.keys];
+      const pendingMove: PendingMove | undefined = dropped.commit
+        ? {
+            keysBefore: [...ctx.keys],
+            orderAfter: order,
+            itemsAfter: ctx.items && order.map((key) => ctx.items![ctx.keys.indexOf(key)]),
+          }
+        : undefined;
       return {
         state: {
-          lift: { key: event.key, originKeys: order, order },
+          lift: { key: event.key, originKeys: order, order, ...(pendingMove && { pendingMove }) },
           drag: null,
           announcement: `Lifted ${ctx.labelOf(event.key)}, ${position(order, event.key)}`,
         },
@@ -174,6 +249,8 @@ export function transition(
       if (!state.lift) return { state };
       return { state: { ...state, lift: null, announcement: EXTERNAL_CHANGE_ANNOUNCEMENT } };
     }
+    case 'items-changed':
+      return { state: syncLift(state, ctx) };
     case 'drag-start': {
       if (ctx.disabled) return { state };
       const dropped = dropLift(state, ctx);

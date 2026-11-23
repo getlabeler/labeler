@@ -1,12 +1,13 @@
 import React from 'react';
 import type { ConfigurationStatus } from '../../engine/pipeline/configuration-status';
+import { hiddenByText, type HiddenBy } from './hidden-by';
 
 export interface ConfigStatusPillProps {
   /** Configuration id; the pill's test id is `config-status-${id}`. */
   id: string;
   status: ConfigurationStatus;
-  /** Shadowed only: the full text, e.g. "Hidden by #1 Prod Console Guard". Shown as the tooltip. */
-  hiddenBy?: string;
+  /** Shadowed only: the Applied configuration. Shown as the tooltip "Hidden by #N <name>". */
+  hiddenBy?: HiddenBy;
 }
 
 const LABELS: Record<ConfigurationStatus, string> = {
@@ -25,7 +26,7 @@ export const ConfigStatusPill: React.FC<ConfigStatusPillProps> = ({ id, status, 
     className={`config-status-pill config-status-pill--${status}`}
     data-testid={`config-status-${id}`}
     data-status={status}
-    title={status === 'shadowed' ? hiddenBy : undefined}
+    title={status === 'shadowed' && hiddenBy ? hiddenByText(hiddenBy) : undefined}
   >
     {LABELS[status]}
   </span>

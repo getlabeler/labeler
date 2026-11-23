@@ -1,5 +1,5 @@
 import type { Action } from "../../schema";
-import type { ActionSummary } from "./ConfigurationCard";
+import type { ActionSummary } from "../atoms/ActionChip";
 
 /** Maps stored actions to the chip summary shown on configuration cards. */
 export function toActionSummaries(actions: readonly Action[] | undefined): ActionSummary[] {

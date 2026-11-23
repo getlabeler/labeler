@@ -28,7 +28,11 @@ export interface ReorderableListProps<T> {
   items: readonly T[];
   /** Entity name used in test IDs, e.g. `config` or `action`. */
   entity: string;
-  /** Stable, unique row key used in test IDs, e.g. a configuration `id` or `String(index)`. */
+  /**
+   * Stable, unique row key used in test IDs, e.g. a configuration `id` or `String(index)`.
+   * With index keys, the consumer must keep its item objects when it applies a move
+   * (for example with `moveItem`), so a lift that follows a drop can find its rows again.
+   */
   getKey: (item: T, index: number) => string;
   /** Short row label for announcements, e.g. the configuration name or `"Action #2 Banner"`. */
   getLabel: (item: T, index: number) => string;
@@ -49,14 +53,20 @@ export interface ReorderableListProps<T> {
   onPreviewChange?: (order: number[] | null) => void;
   /** Disables every grip: no row can be lifted or dragged. The consumer shows the reason. */
   disabled?: boolean;
-  /** Test ID for each row element. Defaults to `<entity>-row-<key>`. */
-  getRowTestId?: (item: T, index: number) => string;
+  /**
+   * Summary of the item content that is not the order (for example a hash of the stored data).
+   * When it changes while a row is lifted, the lift is cancelled as a change from elsewhere.
+   * Order changes are detected from the keys and need no token.
+   */
+  changeToken?: string;
   /** Accessible name of the list. */
   ariaLabel?: string;
   className?: string;
   /** Seeds the interaction state. For stories and static tests only. */
   initialState?: ReorderState;
 }
+
+const LIFTED_ROW = Symbol('lifted-row');
 
 const isInside = (node: unknown, container: Element | null | undefined) =>
   !!container && node instanceof Node && container.contains(node);
@@ -76,8 +86,8 @@ const isInside = (node: unknown, container: Element | null | undefined) =>
  *   (indexes into `items`, or `null` when settled), and `renderRow` receives each
  *   row's shown `position` next to its `index`.
  * - `onReorder(from, to)` fires once per drop that changes the order.
- * - If the item keys change from outside while a row is lifted, the lift is cancelled
- *   without a move and `<entity>-reorder-status` announces
+ * - If the item keys (or `changeToken`) change from outside while a row is lifted, the
+ *   lift is cancelled without a move and `<entity>-reorder-status` announces
  *   "Order changed elsewhere. Lift cancelled.".
  */
 export function ReorderableList<T>({
@@ -89,7 +99,7 @@ export function ReorderableList<T>({
   onReorder,
   onPreviewChange,
   disabled = false,
-  getRowTestId,
+  changeToken,
   ariaLabel,
   className,
   initialState = initialReorderState,
@@ -98,6 +108,7 @@ export function ReorderableList<T>({
   const indexByKey = new Map(keys.map((key, index) => [key, index]));
   const ctx: ReorderContext = {
     keys,
+    items,
     disabled,
     labelOf: (key) => {
       const index = indexByKey.get(key);
@@ -106,14 +117,26 @@ export function ReorderableList<T>({
   };
 
   const [state, setState] = useState<ReorderState>(initialState);
-  const keysSignature = keys.join('\u0000');
-  const [seenKeys, setSeenKeys] = useState(keysSignature);
+  const [seenItems, setSeenItems] = useState(items);
+  const [seenToken, setSeenToken] = useState(changeToken);
+  // Row key whose grip gets focus after the next render, or LIFTED_ROW for the lifted
+  // row's grip (its key can change when index keys are renamed after a drop).
+  const pendingFocusKey = useRef<string | typeof LIFTED_ROW | null>(null);
 
-  // A lift cannot survive a change of the key order from outside, or the list being disabled.
+  // A lift follows a move it committed, but cannot survive another change from
+  // outside (key order or `changeToken`), or the list being disabled.
   let current = state;
-  if (seenKeys !== keysSignature) {
-    setSeenKeys(keysSignature);
-    if (current.lift && current.lift.originKeys.join('\u0000') !== keysSignature) {
+  if (seenItems !== items) {
+    setSeenItems(items);
+    const synced = transition(current, { type: 'items-changed' }, ctx).state;
+    if (synced !== current) {
+      current = synced;
+      setState(current);
+    }
+  }
+  if (seenToken !== changeToken) {
+    setSeenToken(changeToken);
+    if (current.lift) {
       current = transition(current, { type: 'external-change' }, ctx).state;
       setState(current);
     }
@@ -130,7 +153,6 @@ export function ReorderableList<T>({
   const listRef = useRef<HTMLUListElement>(null);
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
   const gripRefs = useRef(new Map<string, HTMLButtonElement>());
-  const pendingFocusKey = useRef<string | null>(null);
   const lastPreview = useRef<string | null>(null);
 
   useLayoutEffect(() => {
@@ -139,10 +161,11 @@ export function ReorderableList<T>({
     onReorderRef.current = onReorder;
     onPreviewRef.current = onPreviewChange;
     // Keyboard focus stays on the grip of the moved row after every step, drop and cancel.
-    const focusKey = pendingFocusKey.current;
-    if (focusKey !== null) {
+    const pending = pendingFocusKey.current;
+    const focusKey = pending === LIFTED_ROW ? (current.lift?.key ?? null) : pending;
+    if (pending !== null) {
       pendingFocusKey.current = null;
-      const grip = gripRefs.current.get(focusKey);
+      const grip = focusKey === null ? undefined : gripRefs.current.get(focusKey);
       if (grip && document.activeElement !== grip) grip.focus();
     }
   });
@@ -150,7 +173,9 @@ export function ReorderableList<T>({
   const dispatch = (event: ReorderEvent, focusKey?: string) => {
     const result = transition(stateRef.current, event, ctxRef.current);
     stateRef.current = result.state;
-    if (focusKey !== undefined) pendingFocusKey.current = focusKey;
+    if (focusKey !== undefined) {
+      pendingFocusKey.current = result.state.lift?.key === focusKey ? LIFTED_ROW : focusKey;
+    }
     setState(result.state);
     if (result.commit) onReorderRef.current(result.commit.from, result.commit.to);
   };
@@ -301,7 +326,7 @@ export function ReorderableList<T>({
                 else rowRefs.current.delete(key);
               }}
               className={rowClassName}
-              data-testid={getRowTestId ? getRowTestId(item, index) : `${entity}-row-${key}`}
+              data-testid={`${entity}-row-${key}`}
               onDragOver={(event) => handleRowDragOver(event, key)}
               onBlur={() => handleRowBlur(key)}
             >

@@ -10,7 +10,7 @@ const meta = {
     id: 'config-all-prod',
     position: 2,
     name: 'All Prod',
-    hiddenBy: 'Hidden by #1 Prod Console Guard',
+    hiddenBy: { position: 1, name: 'Prod Console Guard' },
     onManageOrder: fn(),
   },
   decorators: [(Story) => <ul style={{ listStyle: 'none', padding: 0 }}><Story /></ul>],

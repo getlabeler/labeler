@@ -4,11 +4,12 @@ import { fn } from '@storybook/test';
 import { ActionsList } from './ActionsList';
 import { initialReorderState, moveItem, type ReorderState } from './reorderable-list-machine';
 
-const meta: Meta<typeof ActionsList> = {
+const meta = {
   title: 'Organisms/ActionsList',
   component: ActionsList,
   tags: ['autodocs'],
   args: {
+    actions: [],
     onAddActionClick: fn(),
     onEditAction: fn(),
     onDeleteAction: fn(),
@@ -17,10 +18,10 @@ const meta: Meta<typeof ActionsList> = {
   parameters: {
     layout: 'padded',
   },
-};
+} satisfies Meta<typeof ActionsList>;
 
 export default meta;
-type Story = StoryObj<typeof ActionsList>;
+type Story = StoryObj<typeof meta>;
 
 export const MultipleActions: Story = {
   args: {

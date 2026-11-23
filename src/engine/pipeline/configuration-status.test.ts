@@ -22,7 +22,7 @@ describe("getConfigurationStatuses", () => {
 });
 
 describe("getConfigurationStatuses: shadowing and enabled state", () => {
-  it("marks later matches Shadowed with the applied configuration's id and position", () => {
+  it("marks later matches Shadowed with the applied configuration's id, position and name", () => {
     const configs = [
       conf("x", [domain("other.test")]),
       conf("a", [domain("app.labeler.test")]),
@@ -32,8 +32,8 @@ describe("getConfigurationStatuses: shadowing and enabled state", () => {
     expect(getConfigurationStatuses(configs, "https://app.labeler.test/x")).toEqual([
       { id: "x", position: 1, status: "no-match" },
       { id: "a", position: 2, status: "applied" },
-      { id: "b", position: 3, status: "shadowed", shadowedBy: { id: "a", position: 2 } },
-      { id: "c", position: 4, status: "shadowed", shadowedBy: { id: "a", position: 2 } },
+      { id: "b", position: 3, status: "shadowed", shadowedBy: { id: "a", position: 2, name: "a" } },
+      { id: "c", position: 4, status: "shadowed", shadowedBy: { id: "a", position: 2, name: "a" } },
     ]);
   });
 

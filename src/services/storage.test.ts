@@ -9,6 +9,7 @@ import {
   exportConfig,
   importConfig,
   reorderConfigurations,
+  orderByIds,
 } from "./storage";
 import type { Label } from "../schema/labeler-rules";
 
@@ -153,5 +154,12 @@ describe("reorderConfigurations", () => {
     await reorderConfigurations(["config-staging", "config-prod-console"]);
     const saved = JSON.parse(localStorage.getItem("configurations")!);
     expect(saved.map((c: { id: string }) => c.id)).toEqual(["config-staging", "config-prod-console", "config-all-prod"]);
+  });
+});
+
+describe("orderByIds", () => {
+  it("puts listed ids first in the given order and keeps the others after them in stored order", () => {
+    const configs = ["a", "b", "c", "d"].map((id) => ({ id }));
+    expect(orderByIds(configs, ["c", "a"]).map((c) => c.id)).toEqual(["c", "a", "b", "d"]);
   });
 });

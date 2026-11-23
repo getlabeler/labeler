@@ -111,9 +111,9 @@ describe('ReorderableList', () => {
     }
   });
 
-  it('uses the consumer row test ID when given', () => {
-    const html = render({ entity: 'config', getRowTestId: (row) => `config-card-${row.id}` });
-    expect(tag(html, 'config-card-A')).toStartWith('<li');
+  it('builds every test ID from the entity and the row key', () => {
+    const html = render({ entity: 'config' });
+    expect(tag(html, 'config-row-A')).toStartWith('<li');
     expect(tag(html, 'config-drag-handle-A')).not.toBeNull();
     expect(tag(html, 'config-reorder-status')).not.toBeNull();
   });
