@@ -424,4 +424,52 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     // Verify sequential tab title: [PROD] Acme Console - Vanilla MPA - CLUSTER
     await expect(page).toHaveTitle(/\[PROD\] Acme Console - Vanilla MPA - CLUSTER/);
   });
+  test('Scenario 2b: Save Configuration appends a new action left open in the editor', async ({
+    context,
+    extensionId,
+    seedConfigurations,
+  }) => {
+    const popupPage = await seedAndEdit({ context, extensionId, seedConfigurations }, [threeActions[0]]);
+
+    // Open the editor for a NEW action and save the configuration without "Add Action".
+    await popupPage.click('[data-testid="btn-add-action"]');
+    await popupPage.selectOption('[data-testid="select-action-type"]', 'banner');
+    await popupPage.fill('[data-testid="input-banner-text"]', 'PRODUCTION');
+    await popupPage.click('[data-testid="btn-save-config"]');
+    await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
+
+    const stored = await storedConfigs(popupPage);
+    expect(stored[0].actions.map((a) => a.type)).toEqual(['page_border', 'banner']);
+    expect(stored[0].actions[1].content || stored[0].actions[1].text).toBe('PRODUCTION');
+  });
+
+  test('Scenario 2c: Editing a corner badge keeps its own text and colours, not the banner editor values', async ({
+    context,
+    extensionId,
+    seedConfigurations,
+  }) => {
+    const popupPage = await seedAndEdit({ context, extensionId, seedConfigurations }, [
+      { type: 'banner', position: 'top', color: '#0000FF', textColor: '#000000', content: 'BANNER' },
+      { type: 'corner_badge', corner: 'bottom-left', text: 'UAT', color: '#F57C00', textColor: '#123456' },
+    ]);
+
+    // Opening the banner editor first loads the banner fields into the form.
+    await popupPage.click('[data-testid="btn-edit-action-0"]');
+    await expect(popupPage.locator('[data-testid="input-banner-text"]')).toHaveValue('BANNER');
+    await popupPage.click('[data-testid="btn-edit-action-1"]');
+    await expect(popupPage.locator('[data-testid="input-banner-text"]')).toHaveValue('UAT');
+    await popupPage.click('[data-testid="btn-save-action"]');
+    await popupPage.click('[data-testid="btn-save-config"]');
+    await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
+
+    const stored = (await storedConfigs(popupPage)) as unknown as Array<{
+      actions: Array<Record<string, string>>;
+    }>;
+    expect(stored[0].actions[1]).toMatchObject({
+      type: 'corner_badge',
+      text: 'UAT',
+      color: '#F57C00',
+      textColor: '#123456',
+    });
+  });
 });

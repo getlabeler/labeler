@@ -360,7 +360,7 @@ export function ReorderableList<T>({
                   className="reorderable-grip"
                   data-testid={`${entity}-drag-handle-${key}`}
                   data-reorder-grip=""
-                  aria-label={GRIP_LABEL}
+                  aria-label={`Reorder ${label}. ${GRIP_LABEL}`}
                   title={GRIP_LABEL}
                   aria-pressed={isLifted}
                   disabled={disabled}

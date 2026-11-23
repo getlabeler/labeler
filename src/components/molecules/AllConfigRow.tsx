@@ -36,14 +36,14 @@ export const AllConfigRow: React.FC<AllConfigRowProps> = ({
     data-testid={`all-config-row-${id}`}
     data-config-id={id}
   >
-    <div className="card-top-row">
+    <span className="card-top-row">
       <span className="applied-config-position">#{position}</span>
       <span className="card-name">{name}</span>
       <ConfigStatusPill id={id} status={status} hiddenBy={hiddenBy} />
-    </div>
-    <div className="card-meta-row">
+    </span>
+    <span className="card-meta-row">
       <span className="pattern-pill">{pattern}</span>
       {status === 'shadowed' && hiddenBy && <span className="all-config-hidden-by">{hiddenByText(hiddenBy)}</span>}
-    </div>
+    </span>
   </button>
 );
