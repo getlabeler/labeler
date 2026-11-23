@@ -58,6 +58,40 @@ test.describe('Transformations editor (Stage 3)', () => {
     await panel.close();
   });
 
+  test('steps can be reordered with the move controls and deleted', async ({ context, extensionId }) => {
+    const panel = await context.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/index.html`);
+    await panel.click('[data-testid="btn-header-add"]');
+    await panel.click('[data-testid="btn-add-extraction"]');
+    await panel.locator('[data-testid="extraction-row-source-0"]').selectOption('query');
+    await panel.fill('[data-testid="extraction-row-queryKey-0"]', 'env');
+    await panel.fill('[data-testid="extraction-row-targetVariable-0"]', 'ENV');
+
+    await panel.click('[data-testid="btn-add-transformation"]');
+    await panel.click('[data-testid="btn-add-transformation"]');
+    const steps = panel.locator('[data-testid^="transformation-step-"]');
+    await expect(steps).toHaveCount(2);
+    await expect(steps.nth(0)).toContainText('Step #1');
+    await expect(steps.nth(1)).toContainText('Step #2');
+    await steps.nth(1).locator('[data-testid^="select-transformation-operation-"]').selectOption('trim');
+    const firstId = ((await steps.nth(0).getAttribute('data-testid')) ?? '').replace('transformation-step-', '');
+    const secondId = ((await steps.nth(1).getAttribute('data-testid')) ?? '').replace('transformation-step-', '');
+
+    // Move the trim step up: it becomes Step #1.
+    await panel.locator(`[data-testid="transformation-drag-handle-${secondId}"]`).click();
+    await panel.keyboard.press('ArrowUp');
+    await panel.keyboard.press('Enter');
+    await expect(steps.nth(0)).toHaveAttribute('data-testid', `transformation-step-${secondId}`);
+    await expect(steps.nth(0).locator('[data-testid^="select-transformation-operation-"]')).toHaveValue('trim');
+
+    // Delete the to-upper step.
+    await panel.click(`[data-testid="btn-delete-transformation-${firstId}"]`);
+    await expect(steps).toHaveCount(1);
+    await expect(panel.locator('[data-testid="badge-transformations-count"]')).toHaveText('1 Configured');
+    await expect(steps.nth(0)).toContainText('Step #1');
+    await panel.close();
+  });
+
   test('a step whose source does not exist blocks saving', async ({ context, extensionId }) => {
     const panel = await context.newPage();
     await panel.goto(`chrome-extension://${extensionId}/index.html`);

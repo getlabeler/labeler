@@ -25,6 +25,11 @@ describe('availableVariables', () => {
     expect(availableVariables(['ENV', 'ROLE'], steps, 1)).toEqual(['ENV', 'ROLE', 'ENV_UP']);
     expect(availableVariables(['ENV', 'ROLE'], steps, 3)).toEqual(['ENV', 'ROLE', 'ENV_UP', 'ROLE_UP']);
   });
+  test('an in-place step adds no name, so an unknown source never becomes available', () => {
+    const typo = [s({ id: 'a', sourceVariable: 'TYPO' }), s({ id: 'b', sourceVariable: 'TYPO' })];
+    expect(availableVariables([], typo, 1)).toEqual([]);
+    expect(validateSteps([], typo).b).toContain('$TYPO does not exist');
+  });
   test('accepts $ names from extractions and skips blanks and invalid names', () => {
     expect(availableVariables(['$ENV', ' ', '', '1X', 'ENV'], [], 0)).toEqual(['ENV']);
   });
@@ -56,6 +61,8 @@ describe('changeOperation and changeTarget', () => {
     const step = s({ id: 't', targetVariable: 'OLD' });
     expect(changeTarget(step, '  ')).toEqual({ id: 't', operation: 'to-upper', sourceVariable: 'ENV' });
     expect(changeTarget(step, '$NEW').targetVariable).toBe('NEW');
+    expect('targetVariable' in changeTarget(step, '$')).toBe(false);
+    expect(validateSteps(['ENV'], [changeTarget(step, ' $ ')])).toEqual({});
   });
   test('bareName removes one leading $', () => {
     expect(bareName('$ENV')).toBe('ENV');

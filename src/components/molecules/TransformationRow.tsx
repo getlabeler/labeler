@@ -78,7 +78,7 @@ export const TransformationRow: React.FC<TransformationRowProps> = ({
             ))}
           </select>
         ) : (
-          <p className="form-help-text" data-testid={`select-transformation-operation-${id}`}>
+          <p className="form-help-text" data-testid={`text-transformation-operation-${id}`}>
             {operationLabel(step.operation)} — not editable here yet; it is kept unchanged on save.
           </p>
         )}

@@ -41,7 +41,7 @@
      - Management View: see `configuration-management/spec.md` and `configuration-management/reordering/spec.md`
      - Reorder controls: see `design-system/reorderable-list/spec.md`
      - Add View: `view-add-config`, `input-config-name`, `input-config-domain`, `error-config-name`, `error-config-domain`, `section-extractions-summary`, `section-transformations-summary`, `section-action-summary`, `preview-border`, `btn-save-config`, `btn-cancel`
-     - Stage 3 (Transformations): `badge-transformations-count`, `btn-add-transformation`, `transformation-row-<id>` (from the Reorderable List), `transformation-step-<id>`, `select-transformation-operation-<id>`, `select-transformation-source-<id>`, `input-transformation-target-<id>`, `error-transformation-<id>`, `btn-delete-transformation-<id>`, plus the Reorderable List controls with entity `transformation`
+     - Stage 3 (Transformations): `badge-transformations-count`, `btn-add-transformation`, `transformation-row-<id>` (from the Reorderable List), `transformation-step-<id>`, `select-transformation-operation-<id>` (`text-transformation-operation-<id>` when the operation is read-only), `select-transformation-source-<id>`, `input-transformation-target-<id>`, `error-transformation-<id>`, `btn-delete-transformation-<id>`, plus the Reorderable List controls with entity `transformation`
 
 ---
 

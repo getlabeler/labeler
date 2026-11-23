@@ -286,6 +286,7 @@ describe('Molecules', () => {
     it('shows an operation without an editor form as read-only', () => {
       const html = render({ step: { id: 't1', operation: 'split-take', sourceVariable: 'ENV', delimiter: '-' } });
       expect(html).toContain('not editable here yet');
+      expect(html).toContain('data-testid="text-transformation-operation-t1"');
       expect(html).not.toContain('<select id="transformation-operation-t1"');
     });
 

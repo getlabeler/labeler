@@ -84,7 +84,7 @@ export const TransformationsList: React.FC<TransformationsListProps> = ({
             renderRow={(step, row) => (
               <TransformationRow
                 step={step}
-                position={row.position}
+                position={row.position + 1}
                 availableVariables={availableVariables(extractionVariables, steps, row.index)}
                 error={errors[step.id]}
                 disabled={disabled}

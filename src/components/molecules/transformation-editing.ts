@@ -48,7 +48,8 @@ export function newStepId(now: number = Date.now()): string {
 
 /**
  * Variables that exist before the step at `index`: the extraction targets, then the
- * output of every earlier step (its target, or its source when it changes in place).
+ * target of every earlier step. A step that changes its source in place adds no new
+ * name, so a step with an unknown source never makes that name available.
  */
 export function availableVariables(
   extractionVariables: readonly string[],
@@ -61,7 +62,7 @@ export function availableVariables(
     if (bare && NAME_RE.test(bare) && !names.includes(bare)) names.push(bare);
   };
   extractionVariables.forEach(add);
-  steps.slice(0, Math.max(0, index)).forEach((s) => add(s.targetVariable || s.sourceVariable));
+  steps.slice(0, Math.max(0, index)).forEach((s) => add(s.targetVariable));
   return names;
 }
 
@@ -86,8 +87,8 @@ export function changeOperation(step: DraftStep, operation: TransformationOperat
 export function changeTarget(step: DraftStep, value: string): DraftStep {
   const next: Record<string, unknown> = { ...step };
   delete next.targetVariable;
-  const trimmed = value.trim();
-  if (trimmed) next.targetVariable = bareName(trimmed);
+  const bare = bareName(value.trim());
+  if (bare) next.targetVariable = bare;
   return next as DraftStep;
 }
 

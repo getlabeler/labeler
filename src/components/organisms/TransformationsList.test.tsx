@@ -24,6 +24,10 @@ describe('TransformationsList', () => {
       />
     );
     expect(html).toContain('2 Configured');
+    // Positions are 1-based.
+    expect(html).toContain('Step #1');
+    expect(html).toContain('Step #2');
+    expect(html).not.toContain('Step #0');
     expect(html).toContain('data-testid="transformation-row-a"');
     expect(html).toContain('data-testid="transformation-row-b"');
     expect(html).toContain('data-testid="transformation-drag-handle-a"');
