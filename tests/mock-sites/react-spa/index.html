@@ -21,6 +21,8 @@
       <button onclick="navigate('/org/alpha/env/prod')">Org Alpha (Prod)</button>
       <button onclick="navigate('/org/beta/env/staging')">Org Beta (Staging)</button>
       <button onclick="navigate('/org/gamma/env/dev')">Org Gamma (Dev)</button>
+      <button data-testid="btn-replace-beta" onclick="replaceRoute('/org/beta/env/staging')">Swap to Beta (replaceState)</button>
+      <button data-testid="btn-replace-home" onclick="replaceRoute('/dashboard')">Swap to Home (replaceState)</button>
     </nav>
   </header>
   <main>
@@ -42,6 +44,12 @@
       window.history.pushState({}, "", path);
       renderRoute();
       // Dispatch custom event to notify any listeners (and test hooks)
+      window.dispatchEvent(new Event('locationchange'));
+    }
+
+    function replaceRoute(path) {
+      window.history.replaceState({}, "", path);
+      renderRoute();
       window.dispatchEvent(new Event('locationchange'));
     }
 

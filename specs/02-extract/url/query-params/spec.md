@@ -14,7 +14,7 @@
 {
   "extractors": [
     {
-      "targetVariable": "$TARGET_ENV",
+      "targetVariable": "TARGET_ENV",
       "source": "query",
       "key": "env",
       "defaultValue": "development"

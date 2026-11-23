@@ -2,7 +2,7 @@
 
 ## 1. Functional Requirements
 1. **Full URL Evaluation**: Regular expressions are evaluated against the full URL string (`window.location.href`), pathname, or origin+pathname+search.
-2. **ReDoS Protection**: The configuration validator must reject syntactically malformed patterns or patterns that exhibit catastrophic backtracking before writing to storage.
+2. **ReDoS Protection**: Patterns run on the linear-time regular expression engine defined in `specs/spec.md` requirement 6. The configuration validator rejects a pattern that does not compile or that uses an unsupported feature (lookahead, lookbehind, backreferences) before writing to storage.
 3. **Capture Persistence**: Any matched capture groups must be stored in the execution state for downstream consumption by extractors and mappers.
 
 ---

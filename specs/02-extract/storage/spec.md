@@ -19,13 +19,13 @@ Extractions are declared as items within the configuration's `extractions` array
 {
   "extractions": [
     {
-      "targetVariable": "$ENV",
+      "targetVariable": "ENV",
       "source": "localStorage",
       "key": "current_environment",
       "defaultValue": "local"
     },
     {
-      "targetVariable": "$ROLE",
+      "targetVariable": "ROLE",
       "source": "sessionStorage",
       "key": "active_role",
       "defaultValue": "viewer"

@@ -23,6 +23,7 @@
      - **Configuration Name**: Mandatory text input (`minLength: 1`). Displays validation error if submitted empty.
      - **Target Domain (Exact Match)**: Mandatory text input. Automatically normalizes inputs by stripping protocols (`http://`, `https://`), trailing paths (`/.*`), and port numbers (`:3000`).
      - **Stage 2: Extractions Summary**: Displays static summary confirming 0 extractions configured.
+     - **Stage 2: Extraction Rows**: Each extraction field (Source, Domain Level, Subdomain Index, Path Segment, Query Param Key, Hash Key, Assign Variable, Fallback Value) sits on its own line. Fields are never placed side by side, because the side panel is narrow.
      - **Stage 3: Transformations Summary**: Displays static summary confirming 0 transformations configured.
      - **Stage 4: Action Summary**: Displays static summary and visual preview confirming 1 unconditional Red Page Outline action (`type: "page_border"`, `color: "red"` / `#FF0000`, `width: "4px"`).
    - **Form Actions**:

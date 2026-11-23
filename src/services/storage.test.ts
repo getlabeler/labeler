@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "bun:test";
+import { describe, it, expect, beforeEach, afterEach } from "bun:test";
 import {
   getLabels,
   saveLabels,
@@ -10,6 +10,8 @@ import {
   importConfig,
   reorderConfigurations,
   orderByIds,
+  getConfigurations,
+  addConfiguration,
 } from "./storage";
 import type { Label } from "../schema/labeler-rules";
 
@@ -161,5 +163,276 @@ describe("orderByIds", () => {
   it("puts listed ids first in the given order and keeps the others after them in stored order", () => {
     const configs = ["a", "b", "c", "d"].map((id) => ({ id }));
     expect(orderByIds(configs, ["c", "a"]).map((c) => c.id)).toEqual(["c", "a", "b", "d"]);
+  });
+});
+
+describe("Storage validation (invalid configurations)", () => {
+  const validConfig = {
+    id: "valid-1",
+    name: "Valid Config",
+    isActive: true,
+    triggers: [{ type: "domain", pattern: "valid.example.com" }],
+    actions: [{ type: "banner", text: "VALID" }],
+  };
+  const badTriggers = { id: "bad-triggers", name: "Bad Triggers", triggers: "not-an-array" };
+  const badAction = {
+    id: "bad-action",
+    name: "Bad Action",
+    triggers: [{ type: "domain", pattern: "bad.example.com" }],
+    actions: [{ type: "explode", text: "BOOM" }],
+  };
+
+  let warnings: unknown[][] = [];
+  const originalWarn = console.warn;
+
+  beforeEach(() => {
+    localStorage.clear();
+    warnings = [];
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args);
+    };
+  });
+
+  afterEach(() => {
+    console.warn = originalWarn;
+  });
+
+  it("getConfigurations excludes invalid items, keeps valid ones and logs a warning", async () => {
+    localStorage.setItem("configurations", JSON.stringify([badTriggers, validConfig, badAction]));
+
+    const configs = await getConfigurations();
+    expect(configs.map((c) => c.id)).toEqual(["valid-1"]);
+    const warned = JSON.stringify(warnings.map((w) => w.map(String)));
+    expect(warned).toContain("bad-triggers");
+    expect(warned).toContain("bad-action");
+  });
+
+  it("does not overwrite stored invalid items on read", async () => {
+    const stored = JSON.stringify([badTriggers, validConfig]);
+    localStorage.setItem("configurations", stored);
+
+    await getConfigurations();
+    expect(localStorage.getItem("configurations")).toBe(stored);
+  });
+
+  it("keeps stored invalid items untouched when another configuration is added", async () => {
+    localStorage.setItem("configurations", JSON.stringify([badTriggers, validConfig]));
+
+    await addConfiguration({
+      ...validConfig,
+      id: "valid-2",
+      name: "Second",
+      extractions: [],
+      transformations: [],
+      actions: [{ type: "banner", text: "SECOND" }],
+      triggers: [{ type: "domain", pattern: "second.example.com" }],
+    });
+
+    const raw = JSON.parse(localStorage.getItem("configurations") || "[]");
+    expect(raw.map((c: { id: string }) => c.id)).toEqual(["bad-triggers", "valid-1", "valid-2"]);
+    expect(raw[0]).toEqual(badTriggers);
+    expect((await getConfigurations()).map((c) => c.id)).toEqual(["valid-1", "valid-2"]);
+  });
+
+  it("importConfig rejects invalid items, reports them and imports the valid ones", async () => {
+    const result = await importConfig(
+      JSON.stringify({ configurations: [badTriggers, validConfig, badAction] }),
+      "merge"
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.count).toBe(1);
+    expect(result.rejected?.map((r) => [r.index, r.id])).toEqual([
+      [0, "bad-triggers"],
+      [2, "bad-action"],
+    ]);
+    expect(result.rejected?.[0].error).toContain("triggers");
+    expect(result.rejected?.[1].error).toContain("actions");
+
+    const configs = await getConfigurations();
+    expect(configs.map((c) => c.id)).toEqual(["valid-1"]);
+    const raw = JSON.parse(localStorage.getItem("configurations") || "[]");
+    expect(raw.map((c: { id: string }) => c.id)).toEqual(["valid-1"]);
+  });
+
+  it("importConfig rejects a non-object item and an item without id", async () => {
+    const result = await importConfig(
+      JSON.stringify({ configurations: ["nope", { name: "No id", triggers: [] }, validConfig] }),
+      "merge"
+    );
+    expect(result.success).toBe(true);
+    expect(result.count).toBe(1);
+    expect(result.rejected?.map((r) => r.index)).toEqual([0, 1]);
+    expect(result.rejected?.[0].id).toBeUndefined();
+  });
+
+  it("importConfig with only invalid items does not change existing storage (replace)", async () => {
+    const existing = JSON.stringify([validConfig]);
+    localStorage.setItem("configurations", existing);
+
+    const result = await importConfig(JSON.stringify({ configurations: [badTriggers] }), "replace");
+
+    expect(result.success).toBe(false);
+    expect(result.count).toBe(0);
+    expect(result.rejected?.length).toBe(1);
+    expect(localStorage.getItem("configurations")).toBe(existing);
+  });
+
+  it("importConfig with corrupted JSON fails and leaves storage unchanged", async () => {
+    const existing = JSON.stringify([validConfig]);
+    localStorage.setItem("configurations", existing);
+
+    const result = await importConfig('{"configurations": [unclosed', "replace");
+
+    expect(result.success).toBe(false);
+    expect(result.error).toBeDefined();
+    expect(localStorage.getItem("configurations")).toBe(existing);
+  });
+});
+
+describe("Storage validation (legacy and existing shapes still load)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("loads shapes used by e2e seeds (enabled, trigger match, badge/tab/border aliases, unknown keys)", async () => {
+    const seeds = [
+      {
+        id: "first-banner-only",
+        name: "First: banner only",
+        enabled: true,
+        triggers: [{ type: "domain", match: "app.labeler.test" }],
+        actions: [{ type: "banner", position: "top", text: "FIRST MATCH", color: "#10b981" }],
+      },
+      {
+        id: "tab-no-group",
+        name: "Tab action without grouping",
+        enabled: true,
+        triggers: [{ type: "regex", match: "^http:\\/\\/spa\\.labeler\\.test:4300\\/org\\/([a-z]+)$" }],
+        actions: [{ type: "tab", text: "[STAGING]", mode: "prefix", color: "#ef4444", groupTab: false }],
+      },
+      {
+        id: "test-query-extract",
+        name: "Query Param Extractor Test",
+        enabled: true,
+        triggers: [{ type: "domain", match: "app.labeler.test" }],
+        extractors: [{ type: "url_query", key: "env", variable: "environment" }],
+        actions: [{ type: "badge", position: "top-right", text: "ENV: {{environment}}" }],
+      },
+      {
+        id: "legacy-content",
+        name: "Legacy content and border",
+        triggers: [{ type: "wildcard", pattern: "*.labeler.test" }],
+        actions: [
+          { type: "border", color: "#f00", width: "4px" },
+          { type: "ribbon", content: "OLD" },
+          { type: "tab_title", mode: "suffix", content: " [old]" },
+          { type: "corner_badge", corner: "top-left", content: "X" },
+        ],
+      },
+    ];
+    localStorage.setItem("configurations", JSON.stringify(seeds));
+
+    const configs = await getConfigurations();
+    expect(configs.map((c) => c.id)).toEqual(seeds.map((s) => s.id));
+    expect(configs[0].enabled).toBe(true);
+    expect(configs[0].triggers[0].match).toBe("app.labeler.test");
+  });
+
+  it("loads legacy extraction spellings (subdomain1, SUBDOMAIN_N without index, generic sources)", async () => {
+    const config = {
+      id: "legacy-extractions",
+      name: "Legacy extractions",
+      triggers: [{ type: "domain", pattern: "app.labeler.test" }],
+      extractions: [
+        { type: "domain", sourceVariable: "subdomain1", targetVariable: "SUB" },
+        { type: "domain", sourceVariable: "SUBDOMAIN_N", targetVariable: "N" },
+        { type: "query_parameter", paramKey: "env", targetVariable: "ENV" },
+        { type: "cookie", source: "cookie", targetVariable: "$C" },
+      ],
+    };
+    localStorage.setItem("configurations", JSON.stringify([config]));
+
+    const configs = await getConfigurations();
+    expect(configs.length).toBe(1);
+    expect(configs[0].extractions.length).toBe(4);
+  });
+
+  it("loads a legacy Label stored under labeler_rules with the labels root key", async () => {
+    const label = {
+      id: "legacy-label",
+      name: "",
+      rules: [{ dataSource: "hostname", accessor: "", operator: "=", value: "x.test" }],
+      uiLabels: {
+        banners: [
+          {
+            type: "top_banner",
+            color: "#000",
+            opacity: 1,
+            content: { type: "static", text: "X" },
+            bannerSize: "m",
+            textSize: "12px",
+            textFont: "sans-serif",
+          },
+        ],
+      },
+    };
+    localStorage.setItem("labeler_rules", JSON.stringify({ labels: [label] }));
+
+    const configs = await getConfigurations();
+    expect(configs.map((c) => c.id)).toEqual(["legacy-label"]);
+  });
+
+  it("imports the README example and a legacy labels export", async () => {
+    const readmeExample = {
+      version: "1.0.0",
+      configurations: [
+        {
+          id: "prod-region-guard",
+          name: "Production Region Guard",
+          isActive: true,
+          triggers: [
+            { type: "regex", pattern: "^https:\\/\\/([a-z0-9-]+)\\.company\\.io\\/.*" },
+            { type: "domain", pattern: "internal-preview.company.io" },
+          ],
+          extractions: [
+            {
+              targetVariable: "$REGION",
+              source: "url",
+              pattern: "^https:\\/\\/([a-z0-9-]+)\\.company\\.io\\/.*",
+              captureIndex: 1,
+              defaultValue: "global",
+            },
+          ],
+          transformations: [
+            {
+              sourceVariable: "$REGION",
+              operations: [{ type: "lookup", map: { "eu-west": "EUROPE PRODUCTION" }, default: "GLOBAL PRODUCTION" }],
+            },
+          ],
+          actions: [
+            { type: "tab_title", mode: "prefix", text: "[PROD - $REGION] " },
+            { type: "page_border", width: "4px", color: "#D32F2F" },
+            {
+              type: "banner",
+              position: "top",
+              color: "#D32F2F",
+              opacity: 1.0,
+              content: "CRITICAL: $REGION",
+              predicate: "($REGION == 'EUROPE PRODUCTION')",
+            },
+          ],
+        },
+      ],
+    };
+    const readmeResult = await importConfig(JSON.stringify(readmeExample), "replace");
+    expect(readmeResult).toEqual({ success: true, count: 1, rejected: [] });
+
+    const legacyExport = JSON.stringify({
+      labels: [{ id: "old-1", name: "Old", isActive: false, triggers: [{ type: "domain", match: "old.test" }] }],
+    });
+    const legacyResult = await importConfig(legacyExport, "merge");
+    expect(legacyResult).toEqual({ success: true, count: 1, rejected: [] });
+    expect((await getConfigurations()).map((c) => c.id)).toEqual(["prod-region-guard", "old-1"]);
   });
 });

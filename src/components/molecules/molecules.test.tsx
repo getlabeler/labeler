@@ -88,6 +88,23 @@ describe('Molecules', () => {
       expect(html).toContain('value="production"');
     });
 
+    it('places every field on its own line (no side-by-side grid)', () => {
+      const variants: ExtractionData[] = [
+        { source: 'domain', sourceVariable: 'SUBDOMAIN_N', subdomainIndex: 2, targetVariable: 'ENV' },
+        { source: 'path', pathSegment: 1, targetVariable: 'ENV' },
+        { source: 'query', queryKey: 'tenant', targetVariable: 'ENV' },
+        { source: 'hash', hashKey: 'section', targetVariable: 'ENV' },
+      ];
+      for (const data of variants) {
+        const html = renderToStaticMarkup(
+          <ExtractionRow index={0} data={data} onChange={mock()} onRemove={mock()} />
+        );
+        expect(html).not.toContain('grid-2');
+        expect(html).not.toContain('grid-3');
+        expect(html).toContain('class="form-stack"');
+      }
+    });
+
     it('shows each domain level option once (no duplicate legacy options)', () => {
       const html = renderToStaticMarkup(
         <ExtractionRow index={0} data={baseData} onChange={mock()} onRemove={mock()} />

@@ -22,7 +22,10 @@ const saved: AnyRecord = {};
 const g = globalThis as unknown as AnyRecord;
 
 let storageListeners: unknown[] = [];
-let windowListeners: Array<{ type: string }> = [];
+let windowListeners: Array<{ type: string; fn: () => void }> = [];
+let navigationListeners: Array<{ type: string; fn: () => void }> = [];
+let runtimeMessageListeners: Array<(message: unknown) => void> = [];
+let storageGetCalls = 0;
 let observerCount = 0;
 let originalPushState: (...args: unknown[]) => void;
 let originalReplaceState: (...args: unknown[]) => void;
@@ -80,8 +83,15 @@ function installFakePage(): void {
 
   g.window = {
     location: { hostname: "app.labeler.test", pathname: "/", search: "", href: "http://app.labeler.test/" },
-    addEventListener: (type: string) => {
-      windowListeners.push({ type });
+    addEventListener: (type: string, fn: () => void) => {
+      windowListeners.push({ type, fn });
+    },
+    // Navigation API (Chromium 102+): fires for main-world pushState / replaceState too.
+    navigation: {
+      addEventListener: (type: string, fn: () => void) => {
+        navigationListeners.push({ type, fn });
+      },
+      removeEventListener: () => {},
     },
   };
 
@@ -95,10 +105,23 @@ function installFakePage(): void {
 
   g.chrome = {
     storage: {
-      local: { get: async () => ({}) },
+      local: {
+        get: async () => {
+          storageGetCalls++;
+          return {};
+        },
+      },
       onChanged: {
         addListener: (fn: unknown) => {
           storageListeners.push(fn);
+        },
+        removeListener: () => {},
+      },
+    },
+    runtime: {
+      onMessage: {
+        addListener: (fn: (message: unknown) => void) => {
+          runtimeMessageListeners.push(fn);
         },
         removeListener: () => {},
       },
@@ -121,6 +144,8 @@ describe("content script entry: repeated injection", () => {
   let storageAfterFirst = 0;
   let popstateAfterFirst = 0;
   let observersAfterFirst = 0;
+  let navigationAfterFirst = 0;
+  let runtimeAfterFirst = 0;
 
   beforeAll(async () => {
     installFakePage();
@@ -134,6 +159,8 @@ describe("content script entry: repeated injection", () => {
     storageAfterFirst = storageListeners.length;
     popstateAfterFirst = windowListeners.filter((l) => l.type === "popstate").length;
     observersAfterFirst = observerCount;
+    navigationAfterFirst = navigationListeners.length;
+    runtimeAfterFirst = runtimeMessageListeners.length;
 
     // Simulate the background running `content.js` again in the same isolated world.
     await import(/* cache-busted: fresh module instance */ `./index.ts?labeler-run=2` as string);
@@ -144,18 +171,28 @@ describe("content script entry: repeated injection", () => {
     restoreGlobals();
     storageListeners = [];
     windowListeners = [];
+    navigationListeners = [];
+    runtimeMessageListeners = [];
   });
 
-  it("first run installs the hooks once", () => {
-    expect(pushStateAfterFirst).not.toBe(originalPushState);
-    expect(replaceStateAfterFirst).not.toBe(originalReplaceState);
+  it("first run installs the listeners once", () => {
     expect(storageAfterFirst).toBe(1);
     expect(popstateAfterFirst).toBe(1);
+    expect(navigationAfterFirst).toBeGreaterThan(0);
+    expect(runtimeAfterFirst).toBe(1);
   });
 
-  it("second run does not wrap history.pushState / replaceState again", () => {
-    expect((g.history as AnyRecord).pushState).toBe(pushStateAfterFirst);
-    expect((g.history as AnyRecord).replaceState).toBe(replaceStateAfterFirst);
+  it("does not monkey-patch history.pushState / replaceState in the isolated world", () => {
+    // A wrapper in the isolated world never sees the page's own (main-world) calls.
+    expect(pushStateAfterFirst).toBe(originalPushState);
+    expect(replaceStateAfterFirst).toBe(originalReplaceState);
+    expect((g.history as AnyRecord).pushState).toBe(originalPushState);
+    expect((g.history as AnyRecord).replaceState).toBe(originalReplaceState);
+  });
+
+  it("second run does not register another Navigation API or runtime message listener", () => {
+    expect(navigationListeners.length).toBe(navigationAfterFirst);
+    expect(runtimeMessageListeners.length).toBe(1);
   });
 
   it("second run does not register another storage change listener", () => {
@@ -172,5 +209,67 @@ describe("content script entry: repeated injection", () => {
 
   it("marks the isolated world as loaded", () => {
     expect(g.__labelerContentLoaded).toBe(true);
+  });
+});
+
+describe("content script entry: SPA URL changes (page calls history.pushState in the main world)", () => {
+  const settle = () => new Promise((r) => setTimeout(r, 10));
+  const location = () => (g.window as { location: AnyRecord }).location;
+
+  function setUrl(pathname: string): void {
+    const loc = location();
+    loc.pathname = pathname;
+    loc.href = `http://app.labeler.test${pathname}`;
+  }
+
+  function fireNavigation(): void {
+    for (const l of navigationListeners) l.fn();
+  }
+
+  function fireRuntimeMessage(message: unknown): void {
+    for (const fn of runtimeMessageListeners) fn(message);
+  }
+
+  beforeAll(async () => {
+    storageListeners = [];
+    windowListeners = [];
+    navigationListeners = [];
+    runtimeMessageListeners = [];
+    installFakePage();
+    await import(/* cache-busted: fresh module instance */ `./index.ts?labeler-run=spa` as string);
+    await settle();
+  });
+
+  afterAll(() => {
+    restoreGlobals();
+    storageListeners = [];
+    windowListeners = [];
+    navigationListeners = [];
+    runtimeMessageListeners = [];
+  });
+
+  it("re-evaluates exactly once when the Navigation API reports a new URL", async () => {
+    const before = storageGetCalls;
+    setUrl("/org/alpha/env/prod");
+    fireNavigation();
+    await settle();
+    expect(storageGetCalls - before).toBe(1);
+  });
+
+  it("does not re-evaluate for navigation events without a URL change", async () => {
+    const before = storageGetCalls;
+    fireNavigation();
+    await settle();
+    expect(storageGetCalls - before).toBe(0);
+  });
+
+  it("re-evaluates once on the background url-changed message", async () => {
+    const before = storageGetCalls;
+    setUrl("/dashboard");
+    fireRuntimeMessage({ type: "labeler:url-changed" });
+    // The same change reported again by the Navigation API is deduplicated.
+    fireNavigation();
+    await settle();
+    expect(storageGetCalls - before).toBe(1);
   });
 });

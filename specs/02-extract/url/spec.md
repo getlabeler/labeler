@@ -16,12 +16,12 @@
 {
   "extractors": [
     {
-      "targetVariable": "$HOST",
+      "targetVariable": "HOST",
       "source": "url",
       "key": "hostname"
     },
     {
-      "targetVariable": "$FULL_PATH",
+      "targetVariable": "FULL_PATH",
       "source": "url",
       "key": "pathname"
     }

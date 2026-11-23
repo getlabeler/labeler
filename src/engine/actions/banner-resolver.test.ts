@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { interpolateString } from "./banner-resolver";
+import { interpolateString, resolveActionToBanner } from "./banner-resolver";
 import { getActiveBanners } from "../pipeline/pipeline-evaluator";
 import { executeExtractions } from "../extractions/extraction-evaluator";
 import type { PageEvaluationContext } from "../context/page-context";
@@ -101,5 +101,65 @@ describe("pipeline: domain extraction yielding undefined is not filled from the 
     const banners = getActiveBanners([conf], ctx);
     expect(banners).toHaveLength(1);
     expect(banners[0].text).toBe("ENV: ");
+  });
+});
+
+// specs/04-action/corner-badges/spec.md: a corner badge is pinned to one of four corners.
+// The side panel saves both `corner` and `position`; `corner` wins. Default: top-right.
+describe("resolveActionToBanner: corner_badge keeps corner and textColor", () => {
+  const conf = configurationSchema.parse({
+    id: "c1",
+    name: "Badge Conf",
+    triggers: [{ type: "domain", match: "example.com" }],
+  });
+  const ctx = ctxFor("https://example.com/");
+  const corners = ["top-left", "top-right", "bottom-left", "bottom-right"] as const;
+
+  for (const corner of corners) {
+    test(`corner "${corner}" is kept`, () => {
+      const res = resolveActionToBanner(
+        { type: "corner_badge", corner, text: "UAT", textColor: "#123456" },
+        conf,
+        ctx
+      );
+      expect(res?.banner.type).toBe("corner_banner");
+      expect(res?.banner.corner).toBe(corner);
+      expect(res?.banner.textColor).toBe("#123456");
+      expect(res?.text).toBe("UAT");
+    });
+
+    test(`legacy position "${corner}" is kept when corner is absent`, () => {
+      const res = resolveActionToBanner({ type: "badge", position: corner, text: "UAT" }, conf, ctx);
+      expect(res?.banner.corner).toBe(corner);
+    });
+  }
+
+  test("corner wins over position", () => {
+    const res = resolveActionToBanner(
+      { type: "corner_badge", corner: "bottom-left", position: "top-right", text: "X" },
+      conf,
+      ctx
+    );
+    expect(res?.banner.corner).toBe("bottom-left");
+  });
+
+  test("defaults to top-right when corner and position are missing", () => {
+    const res = resolveActionToBanner({ type: "corner_badge", text: "X" }, conf, ctx);
+    expect(res?.banner.corner).toBe("top-right");
+  });
+
+  test("an invalid corner value falls back to top-right", () => {
+    const res = resolveActionToBanner({ type: "corner_badge", corner: "middle", text: "X" }, conf, ctx);
+    expect(res?.banner.corner).toBe("top-right");
+  });
+
+  test("position 'top'/'bottom' (banner values) fall back to top-right", () => {
+    const res = resolveActionToBanner({ type: "corner_badge", position: "bottom", text: "X" }, conf, ctx);
+    expect(res?.banner.corner).toBe("top-right");
+  });
+
+  test("textColor defaults to #ffffff", () => {
+    const res = resolveActionToBanner({ type: "corner_badge", text: "X" }, conf, ctx);
+    expect(res?.banner.textColor).toBe("#ffffff");
   });
 });

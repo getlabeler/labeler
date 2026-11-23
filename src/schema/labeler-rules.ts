@@ -34,6 +34,10 @@ export const bannerTypeSchema = z.enum([
 ]);
 export type BannerType = z.infer<typeof bannerTypeSchema>;
 
+/** Viewport corner for a corner badge (specs/04-action/corner-badges/spec.md). */
+export const badgeCornerSchema = z.enum(["top-left", "top-right", "bottom-left", "bottom-right"]);
+export type BadgeCorner = z.infer<typeof badgeCornerSchema>;
+
 // --- Banner Content (discriminated union) ---
 
 export const staticContentSchema = z.object({
@@ -102,6 +106,8 @@ export const bannerSchema = z.object({
   flash: z.boolean().optional(),
   textColor: z.string().optional(),
   height: z.string().optional(),
+  /** Only used by `corner_banner`. Defaults to "top-right" when absent. */
+  corner: badgeCornerSchema.optional(),
 });
 export type Banner = z.infer<typeof bannerSchema>;
 

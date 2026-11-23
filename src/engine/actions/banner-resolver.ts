@@ -1,4 +1,5 @@
-import type { Banner, BannerContent, DataSource } from "../../schema/labeler-rules";
+import type { BadgeCorner, Banner, BannerContent, DataSource } from "../../schema/labeler-rules";
+import { badgeCornerSchema } from "../../schema/labeler-rules";
 import type { Action, Configuration } from "../../schema/configuration";
 import type { PageEvaluationContext } from "../context/page-context";
 import { extractValue } from "../context/page-context";
@@ -85,6 +86,21 @@ export function interpolateString(
   });
 }
 
+const DEFAULT_BADGE_CORNER: BadgeCorner = "top-right";
+
+/**
+ * Resolves the corner of a corner badge. The spec field is `corner`; the side panel also
+ * writes `position`, which older configurations may carry alone. Unknown values fall back
+ * to the default corner (top-right).
+ */
+function resolveBadgeCorner(action: Action): BadgeCorner {
+  for (const candidate of [action.corner, action.position]) {
+    const parsed = badgeCornerSchema.safeParse(candidate);
+    if (parsed.success) return parsed.data;
+  }
+  return DEFAULT_BADGE_CORNER;
+}
+
 /**
  * Maps a pipeline Action to a concrete ResolvedBanner for the renderer.
  */
@@ -144,6 +160,8 @@ export function resolveActionToBanner(
         bannerSize: "small",
         textSize: "12px",
         textFont: "sans-serif",
+        textColor: action.textColor || "#ffffff",
+        corner: resolveBadgeCorner(action),
       },
       text: resolvedText,
       labelName: conf.name,
