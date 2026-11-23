@@ -10,6 +10,7 @@ import {
   type ResolvedBanner,
 } from "../actions/banner-resolver";
 import { withResolvedVariables } from "./variable-resolution";
+import { actionPredicatePasses } from "../predicates";
 
 export interface ResolvedTabAction {
   text: string;
@@ -170,6 +171,7 @@ export function getActiveBanners(
 
   // 1. Process modern Configuration actions
   for (const action of conf.actions ?? []) {
+    if (!actionPredicatePasses(action.predicate, conf, evalCtx.variables)) continue;
     const resolved = resolveActionToBanner(action, conf, evalCtx);
     if (resolved) {
       activeBanners.push(resolved);
@@ -215,6 +217,7 @@ export function resolveTabActions(
   // 1. Check modern configuration actions
   for (const action of conf.actions ?? []) {
     if (action.type === "tab" || action.type === "tab_title") {
+      if (!actionPredicatePasses(action.predicate, conf, evalCtx.variables)) continue;
       const rawText = action.text || action.content || conf.name;
       activeTabActions.push({
         text: interpolateString(rawText, evalCtx),
