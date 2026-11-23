@@ -8,6 +8,7 @@ import { ActionsList } from "./components/organisms/ActionsList";
 import { CurrentTabView } from "./components/organisms/CurrentTabView";
 import { toActionSummaries } from "./components/organisms/action-summary";
 import { useCurrentTabUrl } from "./hooks/useCurrentTabUrl";
+import { moveItem } from "./components/organisms/reorderable-list-machine";
 import {
   getConfigurations,
   addConfiguration,
@@ -304,36 +305,15 @@ export function App() {
     }
   };
 
-  const handleMoveUpAction = (index: number) => {
-    if (index <= 0) return;
-    setActionsList((prev) => {
-      const copy = [...prev];
-      const temp = copy[index - 1];
-      copy[index - 1] = copy[index];
-      copy[index] = temp;
-      return copy;
-    });
-  };
-
-  const handleMoveDownAction = (index: number) => {
-    setActionsList((prev) => {
-      if (index >= prev.length - 1) return prev;
-      const copy = [...prev];
-      const temp = copy[index + 1];
-      copy[index + 1] = copy[index];
-      copy[index] = temp;
-      return copy;
-    });
-  };
-
-  const handleReorderActions = (sourceIndex: number, targetIndex: number) => {
-    if (sourceIndex === targetIndex) return;
-    setActionsList((prev) => {
-      const copy = [...prev];
-      const [moved] = copy.splice(sourceIndex, 1);
-      copy.splice(targetIndex, 0, moved);
-      return copy;
-    });
+  // A drop changes only the unsaved form; storage changes on Save Configuration.
+  const handleReorderActions = (from: number, to: number) => {
+    if (from === to) return;
+    setActionsList((prev) => moveItem(prev, from, to));
+    // Keep an open inline editor attached to the same action.
+    if (editingActionIndex !== null) {
+      const order = moveItem(actionsList.map((_, i) => i), from, to);
+      setEditingActionIndex(order.indexOf(editingActionIndex));
+    }
   };
 
   const handleSaveAction = () => {
@@ -1835,8 +1815,6 @@ export function App() {
                 onAddActionClick={handleAddActionClick}
                 onEditAction={handleEditAction}
                 onDeleteAction={handleDeleteAction}
-                onMoveUpAction={handleMoveUpAction}
-                onMoveDownAction={handleMoveDownAction}
                 onReorderActions={handleReorderActions}
               />
 

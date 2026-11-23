@@ -3,24 +3,21 @@ import type { Action } from '../../schema/configuration';
 import { ActionChip, type ActionChipType } from '../atoms/ActionChip';
 import { GearWrenchIcon, TrashIcon } from '../atoms/Icons';
 
+/**
+ * One action card in the Add/Edit Configuration form.
+ * Reorder controls (grip, chevrons) and drag states belong to the surrounding
+ * ReorderableList row, not to this card.
+ */
 export interface ActionListItemProps {
   action: Action;
+  /** Index in the form's `actions` array. Used in test IDs and callbacks. */
   index: number;
-  isFirst?: boolean;
-  isLast?: boolean;
+  /** Shown position (0-based) while a reorder is in progress. Defaults to `index`. */
+  position?: number;
   isExpanded?: boolean;
-  isDragging?: boolean;
-  isDragOver?: boolean;
   children?: React.ReactNode;
   onEdit: (index: number) => void;
   onDelete: (index: number) => void;
-  onMoveUp?: (index: number) => void;
-  onMoveDown?: (index: number) => void;
-  onDragStart?: (e: React.DragEvent<HTMLDivElement>, index: number) => void;
-  onDragOver?: (e: React.DragEvent<HTMLDivElement>, index: number) => void;
-  onDragLeave?: (e: React.DragEvent<HTMLDivElement>, index: number) => void;
-  onDrop?: (e: React.DragEvent<HTMLDivElement>, index: number) => void;
-  onDragEnd?: (e: React.DragEvent<HTMLDivElement>) => void;
 }
 
 export function getActionChipType(actionType: string): ActionChipType {
@@ -73,17 +70,11 @@ export function getActionSummary(action: Action): string {
 export const ActionListItem: React.FC<ActionListItemProps> = ({
   action,
   index,
+  position = index,
   isExpanded = false,
-  isDragging = false,
-  isDragOver = false,
   children,
   onEdit,
   onDelete,
-  onDragStart,
-  onDragOver,
-  onDragLeave,
-  onDrop,
-  onDragEnd,
 }) => {
   const chipType = getActionChipType(action.type);
   const color = getActionColor(action);
@@ -101,44 +92,13 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
   }
 
   return (
-    <div
-      className={`action-list-item-card ${isDragging ? 'is-dragging' : ''} ${isDragOver ? 'is-drag-over' : ''}`}
-      data-testid={`action-item-${index}`}
-      draggable={!isExpanded}
-      onDragStart={(e) => onDragStart?.(e, index)}
-      onDragOver={(e) => onDragOver?.(e, index)}
-      onDragLeave={(e) => onDragLeave?.(e, index)}
-      onDrop={(e) => onDrop?.(e, index)}
-      onDragEnd={(e) => onDragEnd?.(e)}
-    >
+    <div className="action-list-item-card" data-testid={`action-item-${index}`}>
       <div className="action-item-left">
-        <div
-          className="action-drag-handle"
-          data-testid={`action-drag-handle-${index}`}
-          title="Drag to reorder"
-          aria-label="Drag to reorder"
-        >
-          <svg
-            width="8"
-            height="14"
-            viewBox="0 0 8 14"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            className="drag-handle-dots"
-          >
-            <circle cx="2" cy="2" r="1.25" fill="currentColor" />
-            <circle cx="6" cy="2" r="1.25" fill="currentColor" />
-            <circle cx="2" cy="7" r="1.25" fill="currentColor" />
-            <circle cx="6" cy="7" r="1.25" fill="currentColor" />
-            <circle cx="2" cy="12" r="1.25" fill="currentColor" />
-            <circle cx="6" cy="12" r="1.25" fill="currentColor" />
-          </svg>
-        </div>
         <span
           className="action-index-badge"
           data-testid={`action-index-${index}`}
         >
-          #{index + 1}
+          #{position + 1}
         </span>
         <ActionChip
           type={chipType}
