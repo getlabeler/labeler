@@ -32,10 +32,14 @@ import "./App.css";
 const newConfigurationId = () => `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
 /** Builds the stored extractions from the editor rows. Shared by Save and the live preview. */
+/** Extraction kinds (type or source) that the Stage 2 editor can edit. Others are kept read-only. */
+const EDITABLE_EXTRACTION_KINDS = new Set(["", "domain", "path", "query", "query_parameter", "hash"]);
+
 function buildExtractions(rows: ExtractionData[]): Extraction[] {
   return rows
-    .filter((e) => Boolean(e.targetVariable && e.targetVariable.trim()))
+    .filter((e) => Boolean(e.preserved) || Boolean(e.targetVariable && e.targetVariable.trim()))
     .map((e) => {
+      if (e.preserved) return e.preserved;
       if (e.source === "domain" || e.type === "domain") {
         // Same normaliser and default as ExtractionRow, so the saved value matches the option the user sees.
         const srcVar: DomainSourceVariable =
@@ -79,7 +83,7 @@ function buildExtractions(rows: ExtractionData[]): Extraction[] {
           defaultValue: e.defaultValue || undefined,
         };
       }
-    });;
+    });
 }
 
 function hexToRgb(hex: string): string {
@@ -516,6 +520,17 @@ export function App() {
     }
 
     const loadedExtractions: ExtractionData[] = (target.extractions || []).map((e, i) => {
+      // Keep extractions that this editor cannot edit unchanged (read-only rows).
+      const kind = String(e.type || e.source || "").toLowerCase();
+      if (!EDITABLE_EXTRACTION_KINDS.has(kind)) {
+        return {
+          id: e.id || `ext-${i}-${Date.now()}`,
+          source: "domain",
+          type: e.type,
+          targetVariable: (e.targetVariable || e.variable || "").replace(/^\$/, ""),
+          preserved: e,
+        };
+      }
       const isDomain = e.type === "domain" || e.source === "domain";
       const source: ExtractionSource = isDomain
         ? "domain"

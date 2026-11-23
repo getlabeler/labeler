@@ -1,5 +1,5 @@
 import React from 'react';
-import { normaliseDomainSourceVariable } from '../../schema/configuration';
+import { normaliseDomainSourceVariable, type Extraction } from '../../schema/configuration';
 import { SOURCE_TYPES } from './extraction-source-types';
 
 export type ExtractionSource = 'domain' | 'path' | 'query' | 'hash';
@@ -16,6 +16,11 @@ export interface ExtractionData {
   hashKey?: string;
   targetVariable: string;
   defaultValue?: string;
+  /**
+   * A stored extraction that this editor cannot edit (cookie, storage, URL regex...).
+   * The row is read-only and Save writes this object back unchanged.
+   */
+  preserved?: Extraction;
 }
 
 export interface ExtractionRowProps {
@@ -51,6 +56,34 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
     normaliseDomainSourceVariable(data.sourceVariable) ??
     normaliseDomainSourceVariable(data.subdomainLevel) ??
     'HOSTNAME';
+
+  if (data.preserved) {
+    const p = data.preserved as Extraction & { key?: string; paramKey?: string; pattern?: string };
+    const type = String(p.type || (p as { source?: string }).source || 'unknown');
+    const detail = p.key || p.paramKey || p.pattern || '';
+    return (
+      <div className={`repeater-subcard ${className}`.trim()} data-testid={`${testId}-${index}`}>
+        <div className="repeater-subcard-header">
+          <span>Extraction #{index + 1}</span>
+          <button
+            type="button"
+            className="btn-remove-subitem"
+            onClick={onRemove}
+            disabled={disabled}
+            data-testid={`${testId}-remove-${index}`}
+            aria-label={`Remove extraction ${index + 1}`}
+          >
+            Remove
+          </button>
+        </div>
+        <p className="form-help-text" data-testid={`${testId}-readonly-${index}`}>
+          {type}
+          {detail ? ` "${detail}"` : ''} → ${data.targetVariable}. This source cannot be edited here; it is kept
+          unchanged on save.
+        </p>
+      </div>
+    );
+  }
 
   const handleSourceChange = (newSource: ExtractionSource) => {
     // The type must follow the source: the save step reads `type`, so a stale

@@ -136,3 +136,15 @@ export const RemoveInteraction: Story = {
     await expect(args.onRemove).toHaveBeenCalled();
   },
 };
+
+/** A stored extraction that the editor cannot edit (cookie, storage, URL regex) is read-only and kept on save. */
+export const PreservedCookieExtraction: Story = {
+  args: {
+    index: 2,
+    data: {
+      source: 'domain',
+      targetVariable: 'SESSION',
+      preserved: { type: 'cookie', key: 'session', targetVariable: 'SESSION' },
+    },
+  },
+};
