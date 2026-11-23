@@ -7,6 +7,8 @@ import { TransformationsList } from "./components/organisms/TransformationsList"
 import { bareName, validateSteps } from "./components/molecules/transformation-editing";
 import { PredicateInput } from "./components/molecules/PredicateInput";
 import { validatePredicate } from "./engine/predicates";
+import { previewTransformations } from "./engine/pipeline/preview";
+import { PreviewControls, type PreviewSource } from "./components/molecules/PreviewControls";
 import { CurrentTabView } from "./components/organisms/CurrentTabView";
 import { useCurrentTabUrl } from "./hooks/useCurrentTabUrl";
 import { moveItem, movedIndex } from "./components/organisms/reorderable-list-machine";
@@ -28,6 +30,57 @@ import "./App.css";
 
 /** A new configuration id. Outside the component, because ids are not render output. */
 const newConfigurationId = () => `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+
+/** Builds the stored extractions from the editor rows. Shared by Save and the live preview. */
+function buildExtractions(rows: ExtractionData[]): Extraction[] {
+  return rows
+    .filter((e) => Boolean(e.targetVariable && e.targetVariable.trim()))
+    .map((e) => {
+      if (e.source === "domain" || e.type === "domain") {
+        // Same normaliser and default as ExtractionRow, so the saved value matches the option the user sees.
+        const srcVar: DomainSourceVariable =
+          normaliseDomainSourceVariable(e.sourceVariable) ??
+          normaliseDomainSourceVariable(e.subdomainLevel) ??
+          "HOSTNAME";
+        const res: {
+          type: "domain";
+          sourceVariable: DomainSourceVariable;
+          targetVariable: string;
+          defaultValue?: string;
+          subdomainIndex?: number;
+        } = {
+          type: "domain",
+          sourceVariable: srcVar,
+          targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
+          defaultValue: e.defaultValue || undefined,
+        };
+        if (srcVar === "SUBDOMAIN_N") {
+          res.subdomainIndex = e.subdomainIndex ?? 1;
+        }
+        return res;
+      } else if (e.source === "path") {
+        return {
+          type: "path",
+          targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
+          defaultValue: e.defaultValue || undefined,
+        };
+      } else if (e.source === "query") {
+        return {
+          type: "query_parameter",
+          paramKey: e.queryKey || "param",
+          targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
+          defaultValue: e.defaultValue || undefined,
+        };
+      } else {
+        return {
+          type: e.source,
+          source: e.source,
+          targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
+          defaultValue: e.defaultValue || undefined,
+        };
+      }
+    });;
+}
 
 function hexToRgb(hex: string): string {
   const cleanHex = hex.replace("#", "").trim();
@@ -98,6 +151,8 @@ export function App() {
 
   // Stage 3 Transformations State
   const [transformationsList, setTransformationsList] = useState<Transformation[]>([]);
+  const [previewSource, setPreviewSource] = useState<PreviewSource>("tab");
+  const [previewSampleUrl, setPreviewSampleUrl] = useState<string>("");
   const extractionVariables = extractionsList
     .map((e) => bareName((e.targetVariable || "").trim()))
     .filter(Boolean);
@@ -110,6 +165,13 @@ export function App() {
     ]),
   ];
   const declaredVariableSet = new Set(declaredVariableNames);
+  // Live transformation debugger: the same step code as the pipeline, on a URL only.
+  const preview = previewTransformations(
+    buildExtractions(extractionsList),
+    transformationsList,
+    previewSource === "tab" ? currentTabUrl : previewSampleUrl
+  );
+  const previewTraces = preview.ok ? Object.fromEntries(preview.steps.map((t) => [t.id, t])) : {};
 
   // Stage 4 Actions Management State
   const [actionsList, setActionsList] = useState<Action[]>([]);
@@ -694,53 +756,7 @@ export function App() {
       matchType: domainMatchType,
     };
 
-    const finalExtractions: Extraction[] = extractionsList
-      .filter((e) => Boolean(e.targetVariable && e.targetVariable.trim()))
-      .map((e) => {
-        if (e.source === "domain" || e.type === "domain") {
-          // Same normaliser and default as ExtractionRow, so the saved value matches the option the user sees.
-          const srcVar: DomainSourceVariable =
-            normaliseDomainSourceVariable(e.sourceVariable) ??
-            normaliseDomainSourceVariable(e.subdomainLevel) ??
-            "HOSTNAME";
-          const res: {
-            type: "domain";
-            sourceVariable: DomainSourceVariable;
-            targetVariable: string;
-            defaultValue?: string;
-            subdomainIndex?: number;
-          } = {
-            type: "domain",
-            sourceVariable: srcVar,
-            targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
-            defaultValue: e.defaultValue || undefined,
-          };
-          if (srcVar === "SUBDOMAIN_N") {
-            res.subdomainIndex = e.subdomainIndex ?? 1;
-          }
-          return res;
-        } else if (e.source === "path") {
-          return {
-            type: "path",
-            targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
-            defaultValue: e.defaultValue || undefined,
-          };
-        } else if (e.source === "query") {
-          return {
-            type: "query_parameter",
-            paramKey: e.queryKey || "param",
-            targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
-            defaultValue: e.defaultValue || undefined,
-          };
-        } else {
-          return {
-            type: e.source,
-            source: e.source,
-            targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
-            defaultValue: e.defaultValue || undefined,
-          };
-        }
-      });
+    const finalExtractions = buildExtractions(extractionsList);
 
     if (editingId) {
       const existing = configs.find((c) => c.id === editingId);
@@ -1842,6 +1858,18 @@ export function App() {
                 steps={transformationsList}
                 extractionVariables={extractionVariables}
                 errors={transformationErrors}
+                previews={previewTraces}
+                previewControls={
+                  <PreviewControls
+                    source={previewSource}
+                    activeUrl={currentTabUrl}
+                    sampleUrl={previewSampleUrl}
+                    inputs={preview.ok ? preview.inputs : []}
+                    error={preview.ok ? undefined : preview.error}
+                    onSourceChange={setPreviewSource}
+                    onSampleUrlChange={setPreviewSampleUrl}
+                  />
+                }
                 onChange={setTransformationsList}
               />
 

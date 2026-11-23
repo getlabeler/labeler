@@ -8,6 +8,8 @@ import {
   operationLabel,
 } from './transformation-editing';
 import { PARAMETER_FORMS } from './transformation-parameter-forms';
+import { StepPreview } from './StepPreview';
+import type { StepTrace } from '../../engine/transforms';
 
 export interface TransformationRowProps {
   step: Transformation;
@@ -16,6 +18,8 @@ export interface TransformationRowProps {
   /** Variables that exist before this step, without `$`. */
   availableVariables: readonly string[];
   error?: string;
+  /** The live debugger result of this step, when a preview runs. */
+  preview?: StepTrace;
   disabled?: boolean;
   onChange: (updated: Transformation) => void;
   onDelete: () => void;
@@ -30,6 +34,7 @@ export const TransformationRow: React.FC<TransformationRowProps> = ({
   position,
   availableVariables,
   error,
+  preview,
   disabled = false,
   onChange,
   onDelete,
@@ -128,6 +133,8 @@ export const TransformationRow: React.FC<TransformationRowProps> = ({
       {editable && ParameterForm && (
         <ParameterForm key={`${step.id}-${step.operation}`} step={step} onChange={onChange} disabled={disabled} />
       )}
+
+      {preview && <StepPreview stepId={id} trace={preview} />}
 
       {error && (
         <span className="form-error-msg" role="alert" data-testid={`error-transformation-${id}`}>

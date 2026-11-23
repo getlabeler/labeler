@@ -4,6 +4,7 @@ import { TransformationRow } from '../molecules/TransformationRow';
 import { availableVariables, createStep, moveStep } from '../molecules/transformation-editing';
 import { ReorderableList } from './ReorderableList';
 import type { ReorderState } from './reorderable-list-machine';
+import type { StepTrace } from '../../engine/transforms';
 
 export interface TransformationsListProps {
   steps: readonly Transformation[];
@@ -11,6 +12,10 @@ export interface TransformationsListProps {
   extractionVariables: readonly string[];
   /** One error message per invalid step, keyed by step id. */
   errors?: Readonly<Record<string, string>>;
+  /** Live debugger result per step id. */
+  previews?: Readonly<Record<string, StepTrace>>;
+  /** The debugger controls, shown above the steps. */
+  previewControls?: React.ReactNode;
   /** Called with the full new list after every add, edit, delete or reorder. */
   onChange: (steps: Transformation[]) => void;
   disabled?: boolean;
@@ -30,6 +35,8 @@ export const TransformationsList: React.FC<TransformationsListProps> = ({
   steps,
   extractionVariables,
   errors = {},
+  previews = {},
+  previewControls,
   onChange,
   disabled = false,
   initialReorderState,
@@ -66,6 +73,8 @@ export const TransformationsList: React.FC<TransformationsListProps> = ({
         </button>
       </div>
 
+      {count > 0 && previewControls}
+
       {count === 0 ? (
         <p className="stage-desc" style={{ marginTop: '6px' }}>
           No transformations or lookups applied.
@@ -87,6 +96,7 @@ export const TransformationsList: React.FC<TransformationsListProps> = ({
                 position={row.position + 1}
                 availableVariables={availableVariables(extractionVariables, steps, row.index)}
                 error={errors[step.id]}
+                preview={previews[step.id]}
                 disabled={disabled}
                 onChange={(updated) => replace(row.index, updated)}
                 onDelete={() => onChange(steps.filter((_, i) => i !== row.index))}
