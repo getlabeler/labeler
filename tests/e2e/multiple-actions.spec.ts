@@ -7,6 +7,8 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
   }) => {
     const popupPage = await context.newPage();
     await popupPage.goto(`chrome-extension://${extensionId}/index.html`);
+    // The side panel opens on the Current Tab View; this flow starts from Manage.
+    await popupPage.click('[data-testid="btn-header-manage"]');
 
     // Click "+ Add" button
     await popupPage.click('[data-testid="btn-header-add"]');
@@ -84,6 +86,8 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
 
     const popupPage = await context.newPage();
     await popupPage.goto(`chrome-extension://${extensionId}/index.html`);
+    // The side panel opens on the Current Tab View; this flow starts from Manage.
+    await popupPage.click('[data-testid="btn-header-manage"]');
 
     // Click on config card to edit
     const card = popupPage.locator('[data-testid^="config-card-"]');
@@ -140,6 +144,8 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
 
     const popupPage = await context.newPage();
     await popupPage.goto(`chrome-extension://${extensionId}/index.html`);
+    // The side panel opens on the Current Tab View; this flow starts from Manage.
+    await popupPage.click('[data-testid="btn-header-manage"]');
 
     await popupPage.click('[data-testid^="config-card-"]');
     await expect(popupPage.locator('[data-testid="view-add-config"]')).toBeVisible();
@@ -201,6 +207,8 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
 
     const popupPage = await context.newPage();
     await popupPage.goto(`chrome-extension://${extensionId}/index.html`);
+    // The side panel opens on the Current Tab View; this flow starts from Manage.
+    await popupPage.click('[data-testid="btn-header-manage"]');
 
     await popupPage.click('[data-testid^="config-card-"]');
     await expect(popupPage.locator('[data-testid="view-add-config"]')).toBeVisible();
@@ -265,6 +273,8 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
 
     const popupPage = await context.newPage();
     await popupPage.goto(`chrome-extension://${extensionId}/index.html`);
+    // The side panel opens on the Current Tab View; this flow starts from Manage.
+    await popupPage.click('[data-testid="btn-header-manage"]');
     await popupPage.click('[data-testid^="config-card-"]');
     await expect(popupPage.locator('[data-testid="view-add-config"]')).toBeVisible();
 
@@ -302,6 +312,8 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
 
     const popupPage = await context.newPage();
     await popupPage.goto(`chrome-extension://${extensionId}/index.html`);
+    // The side panel opens on the Current Tab View; this flow starts from Manage.
+    await popupPage.click('[data-testid="btn-header-manage"]');
     await popupPage.click('[data-testid^="config-card-"]');
     await expect(popupPage.locator('[data-testid="view-add-config"]')).toBeVisible();
 

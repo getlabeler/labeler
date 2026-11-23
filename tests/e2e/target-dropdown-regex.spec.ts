@@ -9,6 +9,8 @@ test.describe('Stage 1 Target Configuration: Target Dropdown & Domain Regex', ()
     // 1. Open Extension Popup UI
     const popupPage = await context.newPage();
     await popupPage.goto(`chrome-extension://${extensionId}/index.html`);
+    // The side panel opens on the Current Tab View; this flow starts from Manage.
+    await popupPage.click('[data-testid="btn-header-manage"]');
 
     // Initially, empty state is displayed
     await expect(popupPage.locator('[data-testid="empty-state"]')).toBeVisible();

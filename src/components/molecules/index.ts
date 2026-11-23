@@ -7,3 +7,4 @@ export * from './ActionListItem';
 export * from './ConfirmDialog';
 export * from '../EllipsisMenu';
 
+export * from './AppliedConfigCard';

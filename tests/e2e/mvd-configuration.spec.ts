@@ -9,6 +9,8 @@ test.describe('Minimum Viable Delivery: Configuration Management & Page Outline 
     // 1. Open Extension Popup UI
     const popupPage = await context.newPage();
     await popupPage.goto(`chrome-extension://${extensionId}/index.html`);
+    // The side panel opens on the Current Tab View; this flow starts from Manage.
+    await popupPage.click('[data-testid="btn-header-manage"]');
 
     // Initially, empty state should be displayed (no mocks)
     await expect(popupPage.locator('[data-testid="empty-state"]')).toBeVisible();

@@ -3,8 +3,11 @@ import { Header } from "./components/Header";
 import { SearchInput } from "./components/molecules/SearchInput";
 import { ConfirmDialog } from "./components/molecules/ConfirmDialog";
 import { ExtractionRow, type ExtractionData, type ExtractionSource } from "./components/molecules/ExtractionRow";
-import { ConfigurationCard, type ActionSummary } from "./components/organisms/ConfigurationCard";
+import { ConfigurationCard } from "./components/organisms/ConfigurationCard";
 import { ActionsList } from "./components/organisms/ActionsList";
+import { CurrentTabView } from "./components/organisms/CurrentTabView";
+import { toActionSummaries } from "./components/organisms/action-summary";
+import { useCurrentTabUrl } from "./hooks/useCurrentTabUrl";
 import {
   getConfigurations,
   addConfiguration,
@@ -58,7 +61,11 @@ function colorToHex(color: string): string {
 }
 
 export function App() {
-  const [view, setView] = useState<"manage" | "add">("manage");
+  // The side panel always opens on the Current Tab View; the last view is not remembered.
+  const [view, setView] = useState<"current-tab" | "manage" | "add">("current-tab");
+  // The view that opened the Add/Edit form; Save and Cancel return to it.
+  const [formReturnView, setFormReturnView] = useState<"current-tab" | "manage">("current-tab");
+  const currentTabUrl = useCurrentTabUrl();
   const [configs, setConfigs] = useState<Configuration[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -352,6 +359,11 @@ export function App() {
     setActionErrorMessage(null);
   };
 
+  const openForm = () => {
+    if (view !== "add") setFormReturnView(view);
+    setView("add");
+  };
+
   const handleNewClick = () => {
     setEditingId(null);
     setNameInput("");
@@ -378,7 +390,7 @@ export function App() {
     setEditingActionIndex(null);
     setIsActionEditorOpen(true);
     resetActionEditor("page_border");
-    setView("add");
+    openForm();
   };
 
   const handleEdit = (id: string) => {
@@ -431,7 +443,7 @@ export function App() {
     });
     setExtractionsList(loadedExtractions);
 
-    setView("add");
+    openForm();
   };
 
   const handleAddExtraction = () => {
@@ -497,7 +509,7 @@ export function App() {
     setEditingActionIndex(null);
     setIsActionEditorOpen(false);
     resetActionEditor("page_border");
-    setView("manage");
+    setView(formReturnView);
   };
 
   const handleColorPickerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -708,7 +720,7 @@ export function App() {
     setIsActionEditorOpen(false);
     resetActionEditor("page_border");
     await loadData();
-    setView("manage");
+    setView(formReturnView);
   };
 
   const filtered = configs.filter((c) => {
@@ -1499,6 +1511,10 @@ export function App() {
     <div className="labeler-app-root">
       <Header
         activeView={view}
+        onHomeClick={() => {
+          setEditingId(null);
+          setView("current-tab");
+        }}
         onManageClick={() => {
           setEditingId(null);
           setView("manage");
@@ -1507,6 +1523,14 @@ export function App() {
       />
 
       <main className="labeler-main-content">
+        {view === "current-tab" && (
+          <CurrentTabView
+            configurations={configs}
+            url={currentTabUrl}
+            onOpenConfiguration={handleEdit}
+          />
+        )}
+
         {view === "manage" && (
           <section className="view-manage" data-testid="view-manage">
             <div className="search-bar-wrap">
@@ -1553,17 +1577,7 @@ export function App() {
                     firstTrigger?.match ||
                     "app.labeler.test";
 
-                  const actionsSummary: ActionSummary[] = (config.actions || []).map((a) => ({
-                    type: (a.type === "page_border"
-                      ? "border"
-                      : a.type === "banner"
-                      ? "banner"
-                      : a.type === "tab" || a.type === "tab_title"
-                      ? "tab-title"
-                      : "ribbon") as ActionSummary["type"],
-                    isConditional: Boolean(a.predicate),
-                    label: a.type === "tab" ? "Tab" : a.type,
-                  }));
+                  const actionsSummary = toActionSummaries(config.actions);
 
                   return (
                     <ConfigurationCard

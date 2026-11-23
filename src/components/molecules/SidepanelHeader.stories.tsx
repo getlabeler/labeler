@@ -8,6 +8,7 @@ const meta: Meta<typeof SidepanelHeader> = {
   tags: ['autodocs'],
   args: {
     title: 'Labeler',
+    onHomeClick: fn(),
     onManageClick: fn(),
     onAddClick: fn(),
   },
@@ -20,6 +21,18 @@ export default meta;
 type Story = StoryObj<typeof SidepanelHeader>;
 
 export const Default: Story = {};
+
+export const OnCurrentTabView: Story = {
+  args: {
+    activeView: 'current-tab',
+  },
+};
+
+export const OnManageView: Story = {
+  args: {
+    activeView: 'manage',
+  },
+};
 
 export const WithVersionBadge: Story = {
   args: {
