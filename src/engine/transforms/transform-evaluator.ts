@@ -1,4 +1,5 @@
 import type { Transformation, TransformationOperation } from "../../schema/configuration";
+import { compilePattern } from "../regex";
 
 const LOG_PREFIX = "[Labeler] transform:";
 
@@ -40,6 +41,21 @@ function truncate(input: string, step: StepOf<"truncate">): string {
   const chars = graphemes(input);
   if (chars.length <= length) return input;
   return chars.slice(0, length).join("") + (step.suffix ?? "...");
+}
+
+/**
+ * regex-replace (specs/03-transform/find-replace/spec.md): runs on the linear-time engine.
+ * Default flags are "g"; a provided value replaces them. A pattern that does not compile,
+ * or uses an unsupported feature or flag, throws here, so the step output is cleared.
+ */
+function regexReplace(input: string, step: StepOf<"regex-replace">): string {
+  // Compile first, so an invalid flag clears the value even with an empty pattern.
+  const compiled = compilePattern(step.pattern ?? "", step.flags ?? "g");
+  if (!compiled.ok) throw new Error(`rejected pattern "${step.pattern}": ${compiled.reason}`);
+  if (!step.pattern) return input;
+  const out = compiled.matcher.replace(input, step.replacement ?? "", compiled.matcher.global);
+  if (out === undefined) throw new Error(`pattern "${step.pattern}" failed to run`);
+  return out;
 }
 
 /**
@@ -85,6 +101,7 @@ const OPERATIONS: Partial<Record<TransformationOperation, StringOperation>> = {
     const { search, replacement = "" } = step as StepOf<"replace-all">;
     return typeof search !== "string" || search === "" ? s : s.split(search).join(replacement);
   },
+  "regex-replace": (s, step) => regexReplace(s, step as StepOf<"regex-replace">),
   lookup: (s, step) => lookup(s, step as StepOf<"lookup">),
 };
 

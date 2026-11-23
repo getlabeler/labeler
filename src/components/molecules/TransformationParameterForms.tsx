@@ -176,6 +176,59 @@ export const ReplaceForm: React.FC<ParameterFormProps> = ({ step, onChange, disa
   );
 };
 
+export const RegexReplaceForm: React.FC<ParameterFormProps> = ({ step, onChange, disabled }) => {
+  const s = step as StepOf<'regex-replace'>;
+  return (
+    <>
+      <Field
+        id={`transformation-pattern-${s.id}`}
+        label="Pattern (regular expression)"
+        hint="Lookahead, lookbehind and \1 backreferences are not supported."
+      >
+        <input
+          id={`transformation-pattern-${s.id}`}
+          className="form-text-input form-text-input-mono"
+          value={s.pattern ?? ''}
+          spellCheck={false}
+          onChange={(e) => onChange({ ...s, pattern: e.target.value })}
+          disabled={disabled}
+          data-testid={`input-transformation-pattern-${s.id}`}
+        />
+      </Field>
+      <Field
+        id={`transformation-replacement-${s.id}`}
+        label="Replace with"
+        hint="$1, $2, $<name> and $& insert the match. Empty removes it."
+      >
+        <input
+          id={`transformation-replacement-${s.id}`}
+          className="form-text-input form-text-input-mono"
+          value={s.replacement ?? ''}
+          spellCheck={false}
+          onChange={(e) => onChange(withParam(s, 'replacement', e.target.value))}
+          disabled={disabled}
+          data-testid={`input-transformation-replacement-${s.id}`}
+        />
+      </Field>
+      <Field
+        id={`transformation-flags-${s.id}`}
+        label="Flags"
+        hint="g = all matches, i = ignore case, m, s, u. Empty = first match only."
+      >
+        <input
+          id={`transformation-flags-${s.id}`}
+          className="form-text-input form-text-input-mono"
+          value={s.flags ?? 'g'}
+          spellCheck={false}
+          onChange={(e) => onChange({ ...s, flags: e.target.value })}
+          disabled={disabled}
+          data-testid={`input-transformation-flags-${s.id}`}
+        />
+      </Field>
+    </>
+  );
+};
+
 /**
  * Lookup editor: key/value rows, a default and case sensitivity. The rows are kept
  * locally while the user types, because a JSON object cannot hold two equal keys.

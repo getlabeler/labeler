@@ -1,5 +1,6 @@
 import type { Transformation, TransformationOperation } from '../../schema/configuration';
 import { transformationSchema } from '../../schema/configuration';
+import { compilePattern } from '../../engine/regex';
 
 /**
  * Pure helpers for the Stage 3 transformation editor
@@ -29,6 +30,7 @@ export const EDITABLE_OPERATIONS: readonly OperationOption[] = [
   { value: 'truncate', label: 'Truncate' },
   { value: 'replace', label: 'Replace first (literal)' },
   { value: 'replace-all', label: 'Replace all (literal)' },
+  { value: 'regex-replace', label: 'Regex replace' },
   { value: 'lookup', label: 'Lookup table' },
 ];
 
@@ -136,7 +138,14 @@ export function validateSteps(
       return;
     }
     const parsed = transformationSchema.safeParse(step);
-    if (!parsed.success) errors[step.id] = parsed.error.issues[0]?.message ?? 'This step is not valid.';
+    if (!parsed.success) {
+      errors[step.id] = parsed.error.issues[0]?.message ?? 'This step is not valid.';
+      return;
+    }
+    if (step.operation === 'regex-replace') {
+      const compiled = compilePattern(step.pattern, step.flags ?? 'g');
+      if (!compiled.ok) errors[step.id] = `Invalid regular expression: ${compiled.reason}`;
+    }
   });
   return errors;
 }
