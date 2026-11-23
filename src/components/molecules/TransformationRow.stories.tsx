@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { fn, within, userEvent, expect } from '@storybook/test';
 import { TransformationRow } from './TransformationRow';
+import type { Transformation } from '../../schema/configuration';
 
 const meta = {
   title: 'Molecules/TransformationRow',
@@ -43,7 +44,7 @@ export const Trim: Story = {
 /** An operation without an editor form (for example from an imported file) is read-only. */
 export const NotEditableYet: Story = {
   args: {
-    step: { id: 't5', operation: 'url-decode', sourceVariable: 'CLUSTER' },
+    step: { id: 't5', operation: 'future-op', sourceVariable: 'CLUSTER' } as unknown as Transformation,
   },
 };
 

@@ -31,6 +31,8 @@ export const EDITABLE_OPERATIONS: readonly OperationOption[] = [
   { value: 'replace', label: 'Replace first (literal)' },
   { value: 'replace-all', label: 'Replace all (literal)' },
   { value: 'regex-replace', label: 'Regex replace' },
+  { value: 'url-decode', label: 'URL decode' },
+  { value: 'base64-decode', label: 'Base64 decode (also JWT parts)' },
   { value: 'lookup', label: 'Lookup table' },
 ];
 

@@ -141,9 +141,9 @@ describe("transform-stage spec: Linear Variable Transformation Engine", () => {
     expect(out.OK).toBe("FINE");
   });
 
-  test("an operation that is not implemented yet leaves the variables unchanged", () => {
+  test("an unknown operation (for example from a newer version) leaves the variables unchanged", () => {
     const out = executeTransformations(
-      [step({ operation: "url-decode", sourceVariable: "ENV", targetVariable: "NAME" } as never)],
+      [step({ operation: "future-op", sourceVariable: "ENV", targetVariable: "NAME" } as never)],
       { ENV: "dev" }
     );
     expect(out).toEqual({ ENV: "dev" });

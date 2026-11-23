@@ -229,6 +229,31 @@ export const RegexReplaceForm: React.FC<ParameterFormProps> = ({ step, onChange,
   );
 };
 
+export const UrlDecodeForm: React.FC<ParameterFormProps> = ({ step, onChange, disabled }) => {
+  const s = step as StepOf<'url-decode'>;
+  return (
+    <label className="form-checkbox-row">
+      <input
+        type="checkbox"
+        checked={Boolean(s.plusAsSpace)}
+        onChange={(e) => onChange(withParam(s, 'plusAsSpace', e.target.checked || undefined))}
+        disabled={disabled}
+        data-testid={`checkbox-transformation-plus-as-space-${s.id}`}
+      />{' '}
+      Treat + as a space (HTML form data)
+    </label>
+  );
+};
+
+/** base64-decode has no parameters; the note explains what a decoded JWT can be used for. */
+export const Base64DecodeNote: React.FC<ParameterFormProps> = ({ step }) => (
+  <small className="form-help-text" data-testid={`note-transformation-base64-${step.id}`}>
+    Accepts standard and URL-safe Base64, with or without padding. To read a JWT payload, first take
+    the middle part with two split steps on ".". The JWT signature is not verified, so use the decoded
+    payload for display only, never for security decisions.
+  </small>
+);
+
 /**
  * Lookup editor: key/value rows, a default and case sensitivity. The rows are kept
  * locally while the user types, because a JSON object cannot hold two equal keys.

@@ -84,6 +84,21 @@ describe('regex-replace form and validation', () => {
   });
 });
 
+describe('decoding forms', () => {
+  it('url-decode shows the plusAsSpace checkbox', () => {
+    const off = render({ id: 'u', operation: 'url-decode', sourceVariable: 'ENV' });
+    expect(off).toContain('data-testid="checkbox-transformation-plus-as-space-u"');
+    expect(off).not.toContain('data-testid="checkbox-transformation-plus-as-space-u" checked=""');
+    const on = render({ id: 'u', operation: 'url-decode', sourceVariable: 'ENV', plusAsSpace: true });
+    expect(on).toContain('data-testid="checkbox-transformation-plus-as-space-u" checked=""');
+  });
+  it('base64-decode explains that a JWT signature is not verified', () => {
+    const html = render({ id: 'b', operation: 'base64-decode', sourceVariable: 'ENV' });
+    expect(html).toContain('data-testid="note-transformation-base64-b"');
+    expect(html).toContain('signature is not verified');
+  });
+});
+
 describe('rowsToMap', () => {
   it('keeps row order and only the first row of an exact duplicate key', () => {
     const { map, duplicates } = rowsToMap([

@@ -1,12 +1,14 @@
 import type React from 'react';
 import type { TransformationOperation } from '../../schema/configuration';
 import {
+  Base64DecodeNote,
   LookupForm,
   RegexReplaceForm,
   ReplaceForm,
   SliceForm,
   SplitTakeForm,
   TruncateForm,
+  UrlDecodeForm,
   type ParameterFormProps,
 } from './TransformationParameterForms';
 
@@ -25,5 +27,7 @@ export const PARAMETER_FORMS: Partial<Record<TransformationOperation, React.FC<P
   replace: ReplaceForm,
   'replace-all': ReplaceForm,
   'regex-replace': RegexReplaceForm,
+  'url-decode': UrlDecodeForm,
+  'base64-decode': Base64DecodeNote,
   lookup: LookupForm,
 };
