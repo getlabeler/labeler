@@ -5,3 +5,4 @@ export * from './NotToggle';
 export * from './ToggleSwitch';
 export * from './Icons';
 
+export * from './ConfigStatusPill';

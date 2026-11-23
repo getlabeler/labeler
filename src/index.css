@@ -726,6 +726,124 @@ body {
   margin-right: 6px;
 }
 
+/* Current Tab View: Shadowed warning */
+.current-tab-shadowed {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--amber-color);
+  border-radius: 8px;
+  background: var(--amber-light);
+}
+
+.shadowed-warning-title {
+  color: var(--amber-color);
+}
+
+.shadowed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shadowed-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shadowed-item-text {
+  min-width: 0;
+}
+
+.shadowed-item-hidden-by,
+.all-config-hidden-by {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.all-config-hidden-by {
+  margin-left: 6px;
+}
+
+.shadowed-item-manage {
+  flex-shrink: 0;
+}
+
+/* Current Tab View: All Configurations */
+.all-config-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.all-config-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  background: var(--bg-card);
+  cursor: pointer;
+}
+
+.all-config-row:hover {
+  background: var(--bg-card-hover);
+}
+
+.all-config-row--disabled {
+  opacity: 0.65;
+}
+
+.all-config-row .card-top-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.all-config-row .card-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Status pill (reused by the Management View cards) */
+.config-status-pill {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-card);
+  color: var(--text-muted);
+  background: var(--bg-panel);
+  white-space: nowrap;
+}
+
+.config-status-pill--applied {
+  color: var(--green-badge-text);
+  background: var(--green-badge-bg);
+  border-color: var(--green-border);
+}
+
+.config-status-pill--shadowed {
+  color: var(--amber-color);
+  background: var(--amber-light);
+  border-color: var(--amber-color);
+}
+
+.config-status-pill--disabled {
+  color: var(--text-dim);
+}
+
 .panel-header-tools {
   display: flex;
   align-items: center;

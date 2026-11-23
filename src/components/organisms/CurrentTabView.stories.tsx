@@ -28,6 +28,24 @@ const configurations = [
     transformations: [],
     actions: [{ type: 'page_border', color: 'orange', width: '4px' }],
   },
+  {
+    id: 'config-all-prod',
+    name: 'All Prod',
+    isActive: true,
+    triggers: [{ type: 'domain', pattern: 'prod.example.com', matchType: 'subdomain' }],
+    extractions: [],
+    transformations: [],
+    actions: [{ type: 'banner', position: 'top', content: 'PROD' }],
+  },
+  {
+    id: 'config-old-prod',
+    name: 'Old prod rule',
+    isActive: false,
+    triggers: [{ type: 'domain', pattern: 'app.prod.example.com', matchType: 'exact' }],
+    extractions: [],
+    transformations: [],
+    actions: [],
+  },
 ] as unknown as Configuration[];
 
 const meta = {
@@ -38,6 +56,8 @@ const meta = {
     configurations,
     url: 'https://app.prod.example.com/dashboard',
     onOpenConfiguration: fn(),
+    onManageOrder: fn(),
+    onAddConfiguration: fn(),
   },
   parameters: { layout: 'padded' },
 } satisfies Meta<typeof CurrentTabView>;
@@ -45,12 +65,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Applied: Story = {};
+/** Applied plus one shadowed configuration (the warning is shown). */
+export const AppliedAndShadowed: Story = {};
 
-export const AppliedSecondPosition: Story = {
+/** Applied, nothing shadowed: the warning is absent. */
+export const AppliedNoShadowed: Story = {
   args: { url: 'https://app.staging.example.com/' },
 };
 
+/** No match: every row is No match or Disabled. */
 export const NothingApplies: Story = {
   args: { url: 'https://unrelated.example.org/' },
 };
@@ -59,6 +82,7 @@ export const NonWebPage: Story = {
   args: { url: 'chrome://extensions/' },
 };
 
+/** Empty: no stored configurations. */
 export const NoConfigurations: Story = {
   args: { configurations: [] },
 };
