@@ -3,3 +3,4 @@ export * from './ConfigurationCard';
 export * from './ActionsList';
 export * from './CurrentTabView';
 export * from './ReorderableList';
+export * from './ManagementView';
