@@ -7,6 +7,9 @@ const LOG_PREFIX = "[Labeler] transform:";
 export type Variables = Record<string, string | undefined>;
 
 type StringOperation = (input: string, step: Transformation) => string;
+
+/** An operation failure with a reason that the editor can show (debugger, spec §1.7). */
+export class StepError extends Error {}
 type StepOf<O extends TransformationOperation> = Extract<Transformation, { operation: O }>;
 
 const segmenter =
@@ -49,7 +52,11 @@ function truncate(input: string, step: StepOf<"truncate">): string {
  * step output is cleared.
  */
 function urlDecode(input: string, step: StepOf<"url-decode">): string {
-  return decodeURIComponent(step.plusAsSpace ? input.replace(/\+/g, " ") : input);
+  try {
+    return decodeURIComponent(step.plusAsSpace ? input.replace(/\+/g, " ") : input);
+  } catch {
+    throw new StepError("Invalid URL encoding");
+  }
 }
 
 const BASE64_RE = /^[A-Za-z0-9+/_-]*={0,2}$/;
@@ -62,15 +69,19 @@ const utf8 = new TextDecoder("utf-8", { fatal: true });
  * so the step output is cleared.
  */
 function base64Decode(input: string): string {
-  if (!BASE64_RE.test(input)) throw new Error("Invalid Base64: unexpected character or whitespace");
+  if (!BASE64_RE.test(input)) throw new StepError("Invalid Base64: unexpected character or whitespace");
   const body = input.replace(/=+$/, "");
   const padding = input.length - body.length;
-  if (padding > 0 && input.length % 4 !== 0) throw new Error("Invalid Base64: wrong padding");
-  if (body.length % 4 === 1) throw new Error("Invalid Base64: impossible length");
+  if (padding > 0 && input.length % 4 !== 0) throw new StepError("Invalid Base64: wrong padding");
+  if (body.length % 4 === 1) throw new StepError("Invalid Base64: impossible length");
   const standard = body.replace(/-/g, "+").replace(/_/g, "/");
   const binary = atob(standard + "=".repeat((4 - (standard.length % 4)) % 4));
   const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-  return utf8.decode(bytes);
+  try {
+    return utf8.decode(bytes);
+  } catch {
+    throw new StepError("Invalid Base64: the bytes are not UTF-8 text");
+  }
 }
 
 /**
@@ -81,10 +92,10 @@ function base64Decode(input: string): string {
 function regexReplace(input: string, step: StepOf<"regex-replace">): string {
   // Compile first, so an invalid flag clears the value even with an empty pattern.
   const compiled = compilePattern(step.pattern ?? "", step.flags ?? "g");
-  if (!compiled.ok) throw new Error(`rejected pattern "${step.pattern}": ${compiled.reason}`);
+  if (!compiled.ok) throw new StepError(`Invalid regular expression: ${compiled.reason}`);
   if (!step.pattern) return input;
   const out = compiled.matcher.replace(input, step.replacement ?? "", compiled.matcher.global);
-  if (out === undefined) throw new Error(`pattern "${step.pattern}" failed to run`);
+  if (out === undefined) throw new StepError("The regular expression failed to run");
   return out;
 }
 
@@ -156,6 +167,52 @@ export function readVariable(vars: Variables, name: string): string | undefined 
   return Object.prototype.hasOwnProperty.call(vars, name) ? vars[name] : undefined;
 }
 
+/** What one step did: its output variable, the new value and, when cleared, why. */
+export interface StepTrace {
+  id: string;
+  /** The variable the step wrote (its target, or its source in place). */
+  target: string;
+  /** The value written. Undefined when the step cleared the value or was skipped. */
+  value: string | undefined;
+  /** Why the value is undefined, for the editor's debugger. */
+  reason?: string;
+  /** True when the step did not run (operation not supported); the variables are unchanged. */
+  skipped?: boolean;
+}
+
+/** Runs one step on `vars` (changed in place) and reports what it did. Never throws. */
+function runStep(step: Transformation, vars: Variables): StepTrace {
+  const target = step.targetVariable || step.sourceVariable;
+  const operation = OPERATIONS[step.operation];
+  if (!operation) {
+    if (!warnedUnsupported.has(step.operation)) {
+      warnedUnsupported.add(step.operation);
+      console.warn(`${LOG_PREFIX} operation "${step.operation}" is not supported; step "${step.id}" is skipped`);
+    }
+    return { id: step.id, target, value: readVariable(vars, target), skipped: true, reason: "Operation not supported" };
+  }
+
+  const input = readVariable(vars, step.sourceVariable);
+  if (input === undefined) {
+    // A lookup with a default gives the default for a missing input (lookup spec rule 4).
+    const value = step.operation === "lookup" ? step.default : undefined;
+    vars[target] = value;
+    return value === undefined
+      ? { id: step.id, target, value, reason: "Input variable undefined" }
+      : { id: step.id, target, value };
+  }
+  try {
+    const value = operation(input, step);
+    vars[target] = value;
+    return { id: step.id, target, value };
+  } catch (err) {
+    console.warn(`${LOG_PREFIX} step "${step.id}" (${step.operation}) failed`, err);
+    vars[target] = undefined;
+    const reason = err instanceof StepError ? err.message : "The operation failed";
+    return { id: step.id, target, value: undefined, reason };
+  }
+}
+
 /**
  * Runs the transformation steps top to bottom (specs/03-transform/spec.md §1).
  * - Each step reads `sourceVariable` and writes `targetVariable`, or `sourceVariable`
@@ -163,39 +220,26 @@ export function readVariable(vars: Variables, name: string): string | undefined 
  * - An undefined (or never produced) input gives undefined, except a lookup with a
  *   default, which gives the default. An input of "" is a normal value. A step that
  *   throws gives undefined and is logged.
- * - An operation that this build does not implement yet leaves the variables unchanged.
+ * - An unknown operation leaves the variables unchanged.
  * Never throws; the input object is not changed. The result stores bare names only.
  */
 export function executeTransformations(
   steps: readonly Transformation[] | undefined,
   variables: Variables
 ): Variables {
+  return traceTransformations(steps, variables).variables;
+}
+
+/**
+ * The same as executeTransformations, and also reports each step's result. The editor's
+ * live debugger uses this, so the preview runs exactly the pipeline's code.
+ */
+export function traceTransformations(
+  steps: readonly Transformation[] | undefined,
+  variables: Variables
+): { variables: Variables; trace: StepTrace[] } {
   const vars = withBareNames(variables);
-  if (!steps || steps.length === 0) return vars;
-
-  for (const step of steps) {
-    const operation = OPERATIONS[step.operation];
-    if (!operation) {
-      if (!warnedUnsupported.has(step.operation)) {
-        warnedUnsupported.add(step.operation);
-        console.warn(`${LOG_PREFIX} operation "${step.operation}" is not supported yet; step "${step.id}" is skipped`);
-      }
-      continue;
-    }
-
-    const target = step.targetVariable || step.sourceVariable;
-    const input = readVariable(vars, step.sourceVariable);
-    if (input === undefined) {
-      // A lookup with a default gives the default for a missing input (lookup spec rule 4).
-      vars[target] = step.operation === "lookup" ? step.default : undefined;
-      continue;
-    }
-    try {
-      vars[target] = operation(input, step);
-    } catch (err) {
-      console.warn(`${LOG_PREFIX} step "${step.id}" (${step.operation}) failed`, err);
-      vars[target] = undefined;
-    }
-  }
-  return vars;
+  const trace: StepTrace[] = [];
+  for (const step of steps ?? []) trace.push(runStep(step, vars));
+  return { variables: vars, trace };
 }

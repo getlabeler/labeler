@@ -1,5 +1,8 @@
 export {
   executeTransformations,
+  traceTransformations,
+  StepError,
+  type StepTrace,
   graphemes,
   readVariable,
   withBareNames,
