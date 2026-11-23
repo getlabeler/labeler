@@ -468,6 +468,10 @@ body {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+.form-stack {
+  display: flex;
+  flex-direction: column;
+}
 .grid-3 {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;

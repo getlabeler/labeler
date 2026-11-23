@@ -77,7 +77,8 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
         </button>
       </div>
 
-      <div className="grid-2">
+      {/* Side panel is narrow: every field sits on its own line. */}
+      <div className="form-stack">
         <div className="form-group-block">
           <label className="form-label-title" htmlFor={`ext-source-${index}`}>
             Source
@@ -209,7 +210,7 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
         )}
       </div>
 
-      <div className="grid-2">
+      <div className="form-stack">
         <div className="form-group-block">
           <label className="form-label-title" htmlFor={`ext-target-${index}`}>
             Assign Variable
