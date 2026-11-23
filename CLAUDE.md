@@ -98,6 +98,7 @@ git worktree remove ../.worktrees/<name>                # after the branch is me
 - **The harness is self-contained:** Playwright's `webServer` starts the mock server. Each run gets a fresh Chromium profile, and `--host-resolver-rules` maps `*.test`, `*.internal` and `*.local` to 127.0.0.1, so e2e runs need no `/etc/hosts` changes.
 - **Manual inspection:** run `MOCK_BASE_PORT=<base> bun run test:mocks`. Opening `*.labeler.test` in a normal browser needs host entries, which you can set up with `bun run test:setup-hosts`.
 - **Playwright constraints:** it uses 1 worker, runs in headed/new-headless mode (extensions require it), and needs Chromium, which you install once with `bun run test:install-browsers`.
+- **No `git stash`:** do not use `git stash` while other worktrees are active. All worktrees share one stash list, so the changes of parallel sessions can cross. Save work in progress as a WIP commit or with `git diff > file.patch`.
 
 ## Workflow
 
