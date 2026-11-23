@@ -103,6 +103,7 @@ test.describe('Transformations editor (Stage 3)', () => {
     await panel.click('[data-testid="btn-add-transformation"]');
     await expect(panel.locator('[data-testid^="error-transformation-"]')).toContainText('Select a source variable.');
     await panel.click('[data-testid="btn-save-config"]');
+    await expect(panel.locator('[data-testid="error-config-general"]')).toContainText('Fix the transformation steps');
     await expect(panel.locator('[data-testid="view-add-config"]')).toBeVisible();
     await expect(panel.locator('[data-testid="view-manage"]')).toHaveCount(0);
     await panel.close();

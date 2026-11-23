@@ -46,6 +46,21 @@ export const BannerAction: Story = {
   },
 };
 
+/** An action with a predicate shows the "⚡ if" marker next to a long summary. */
+export const ConditionalAction: Story = {
+  args: {
+    action: {
+      type: 'banner',
+      position: 'top',
+      color: '#D32F2F',
+      textColor: '#FFFFFF',
+      content: 'CRITICAL: PRODUCTION DATABASE ACCESS FOR ADMINISTRATORS ONLY',
+      predicate: "$ROLE == 'admin' and $ENV != 'dev'",
+    },
+    index: 1,
+  },
+};
+
 export const TabTitleAction: Story = {
   args: {
     action: {
