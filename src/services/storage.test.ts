@@ -406,8 +406,11 @@ describe("Storage validation (legacy and existing shapes still load)", () => {
           ],
           transformations: [
             {
-              sourceVariable: "$REGION",
-              operations: [{ type: "lookup", map: { "eu-west": "EUROPE PRODUCTION" }, default: "GLOBAL PRODUCTION" }],
+              id: "t1",
+              operation: "lookup",
+              sourceVariable: "REGION",
+              map: { "eu-west": "EUROPE PRODUCTION" },
+              default: "GLOBAL PRODUCTION",
             },
           ],
           actions: [
