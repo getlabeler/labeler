@@ -111,6 +111,36 @@ describe("transform-stage spec: Linear Variable Transformation Engine", () => {
     expect(vars.ENV).toBe("dev");
   });
 
+  test("a $NAME input key is stored bare, so an in-place step leaves no stale copy", () => {
+    const out = executeTransformations([step({ operation: "to-upper", sourceVariable: "ENV" })], { $ENV: "staging" });
+    expect(out).toEqual({ ENV: "STAGING" });
+  });
+
+  test("names such as toString and constructor never read Object.prototype", () => {
+    const out = executeTransformations(
+      [
+        step({ id: "1", operation: "to-upper", sourceVariable: "toString", targetVariable: "A" }),
+        step({ id: "2", operation: "to-upper", sourceVariable: "constructor", targetVariable: "B" }),
+      ],
+      {}
+    );
+    expect(out.A).toBeUndefined();
+    expect(out.B).toBeUndefined();
+  });
+
+  test("a step that throws gives undefined, is logged and does not stop later steps", () => {
+    const out = executeTransformations(
+      [
+        step({ id: "1", operation: "to-upper", sourceVariable: "BAD", targetVariable: "R" }),
+        step({ id: "2", operation: "to-upper", sourceVariable: "OK" }),
+      ],
+      { BAD: 42 as unknown as string, R: "old", OK: "fine" }
+    );
+    expect("R" in out).toBe(true);
+    expect(out.R).toBeUndefined();
+    expect(out.OK).toBe("FINE");
+  });
+
   test("an operation that is not implemented yet leaves the variables unchanged", () => {
     const out = executeTransformations(
       [step({ operation: "lookup", sourceVariable: "ENV", targetVariable: "NAME", map: { dev: "Development" } } as never)],
@@ -176,6 +206,7 @@ describe("pipeline: transformations run after extraction for every indicator pat
     ["https://dev.example.com/?team=BILLING", "DEV / Billing", "[DEV] "],
     ["https://dev.example.com:8443/?team=billing", "DEV / Billing", "[DEV] "],
     ["http://10.0.0.5:3000/?team=ops", " / Ops", "[] "],
+    ["http://10.0.0.5/?team=ops", " / Ops", "[] "],
     ["http://localhost:4100/", " / ", "[] "],
   ];
   for (const [url, banner, tab] of cases) {
@@ -194,10 +225,14 @@ describe("pipeline: transformations run after extraction for every indicator pat
     expect("$TEAM" in vars).toBe(false);
   });
 
-  test("missing values stay undefined after the Transform stage", () => {
-    const ctx = urlContextFromUrl("http://10.0.0.5:3000/") as PageEvaluationContext;
-    const vars = resolveVariables(config, ctx);
-    expect(vars.ENV).toBeUndefined();
-    expect(vars.TEAM_NAME).toBeUndefined();
-  });
+  for (const url of ["http://10.0.0.5:3000/", "http://10.0.0.5/", "https://example.com/", "https://example.com:8443/"]) {
+    test(`missing values stay undefined, never "", after the Transform stage on ${url}`, () => {
+      const vars = resolveVariables(config, urlContextFromUrl(url) as PageEvaluationContext);
+      for (const name of ["ENV", "TEAM", "TEAM_NAME"]) {
+        expect(name in vars).toBe(true);
+        expect(vars[name]).toBeUndefined();
+        expect(vars[name]).not.toBe("");
+      }
+    });
+  }
 });

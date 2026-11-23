@@ -1,1 +1,7 @@
-export { executeTransformations, graphemes, type Variables } from "./transform-evaluator";
+export {
+  executeTransformations,
+  graphemes,
+  readVariable,
+  withBareNames,
+  type Variables,
+} from "./transform-evaluator";

@@ -7,11 +7,14 @@ export type Variables = Record<string, string | undefined>;
 
 type StringOperation = (input: string, step: Transformation) => string;
 
+const segmenter =
+  typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+    : undefined;
+
 /** Splits a string into user-perceived characters (Unicode extended grapheme clusters). */
 export function graphemes(input: string): string[] {
-  if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
-    return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(input), (s) => s.segment);
-  }
+  if (segmenter) return Array.from(segmenter.segment(input), (s) => s.segment);
   return Array.from(input);
 }
 
@@ -32,10 +35,21 @@ const OPERATIONS: Partial<Record<TransformationOperation, StringOperation>> = {
 
 const warnedUnsupported = new Set<string>();
 
-/** Reads a variable by its bare name; a `$`-prefixed key is accepted for older data. */
-function readVariable(vars: Variables, name: string): string | undefined {
-  if (Object.prototype.hasOwnProperty.call(vars, name)) return vars[name];
-  return vars[`$${name}`];
+/**
+ * Copies the variables with every name stored bare (no `$` prefix), so a step that
+ * changes a value in place never leaves an old `$NAME` copy behind.
+ */
+export function withBareNames(variables: Variables): Variables {
+  const out: Variables = {};
+  for (const [name, value] of Object.entries(variables)) {
+    out[name.startsWith("$") ? name.slice(1) : name] = value;
+  }
+  return out;
+}
+
+/** Reads an own property only, so names such as `toString` never read Object.prototype. */
+export function readVariable(vars: Variables, name: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(vars, name) ? vars[name] : undefined;
 }
 
 /**
@@ -45,13 +59,13 @@ function readVariable(vars: Variables, name: string): string | undefined {
  * - An undefined (or never produced) input gives undefined. An input of "" is a
  *   normal value. A step that throws gives undefined and is logged.
  * - An operation that this build does not implement yet leaves the variables unchanged.
- * Never throws; the input object is not changed.
+ * Never throws; the input object is not changed. The result stores bare names only.
  */
 export function executeTransformations(
   steps: readonly Transformation[] | undefined,
   variables: Variables
 ): Variables {
-  const vars: Variables = { ...variables };
+  const vars = withBareNames(variables);
   if (!steps || steps.length === 0) return vars;
 
   for (const step of steps) {

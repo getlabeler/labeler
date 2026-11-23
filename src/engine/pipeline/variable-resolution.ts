@@ -7,23 +7,12 @@ import { executeTransformations } from "../transforms";
 export type ResolvedVariables = Record<string, string | undefined>;
 
 /**
- * Stores every variable under its bare name (no `$` prefix), so transformation steps,
- * predicates and templates use one form of each name. Extraction targets may still be
- * written as `$NAME` in older configurations.
- */
-function withBareNames(variables: ResolvedVariables): ResolvedVariables {
-  const out: ResolvedVariables = {};
-  for (const [name, value] of Object.entries(variables)) {
-    out[name.startsWith("$") ? name.slice(1) : name] = value;
-  }
-  return out;
-}
-
-/**
  * The single variable-resolution entry point: Extract, then Transform. Every
  * indicator path (banners, borders, badges, tab titles; content script and
  * background worker) gets its variables from here. Pure: no chrome.* and no DOM.
- * Missing values stay undefined.
+ * Missing values stay undefined. Every name is stored bare (no `$` prefix), so steps,
+ * predicates and templates use one form of each name; extraction targets may still be
+ * written as `$NAME` in older configurations.
  */
 export function resolveVariables(
   config: Configuration,
@@ -33,8 +22,7 @@ export function resolveVariables(
     config.extractions && config.extractions.length > 0
       ? executeExtractions(config.extractions, ctx)
       : {};
-  const variables = withBareNames({ ...(ctx.variables ?? {}), ...extracted });
-  return executeTransformations(config.transformations, variables);
+  return executeTransformations(config.transformations, { ...(ctx.variables ?? {}), ...extracted });
 }
 
 /** Returns the context with the configuration's resolved variables added. */
