@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import type { Transformation } from '../../schema/configuration';
 import { rowsToMap, type LookupRow } from './transformation-editing';
 import { IconButton } from '../atoms/IconButton';
@@ -261,14 +261,19 @@ export const Base64DecodeNote: React.FC<ParameterFormProps> = ({ step }) => (
  * locally while the user types, because a JSON object cannot hold two equal keys.
  * Render it with `key={step.id}` so it starts again for another step.
  */
+/** A lookup row in the editor. `uid` is a stable React key; it is never saved. */
+type EditorRow = LookupRow & { uid: number };
+
 export const LookupForm: React.FC<ParameterFormProps> = ({ step, onChange, disabled }) => {
   const s = step as StepOf<'lookup'>;
-  const [rows, setRows] = useState<LookupRow[]>(() =>
-    Object.entries(s.map ?? {}).map(([key, value]) => ({ key, value }))
+  const nextUid = useRef(0);
+  const newRow = (key = '', value = ''): EditorRow => ({ key, value, uid: nextUid.current++ });
+  const [rows, setRows] = useState<EditorRow[]>(() =>
+    Object.entries(s.map ?? {}).map(([key, value]) => newRow(key, value))
   );
   const { duplicates } = rowsToMap(rows);
 
-  const update = (next: LookupRow[]) => {
+  const update = (next: EditorRow[]) => {
     setRows(next);
     onChange({ ...s, map: rowsToMap(next).map });
   };
@@ -278,7 +283,7 @@ export const LookupForm: React.FC<ParameterFormProps> = ({ step, onChange, disab
       <div className="form-group-block" data-testid={`lookup-table-${s.id}`}>
         <span className="form-label-title">Map (key → value)</span>
         {rows.map((row, i) => (
-          <div key={i} className="lookup-row" data-testid={`lookup-row-${s.id}-${i}`}>
+          <div key={row.uid} className="lookup-row" data-testid={`lookup-row-${s.id}-${i}`}>
             <input
               className="form-text-input form-text-input-mono"
               aria-label={`Key ${i + 1}`}
@@ -312,7 +317,7 @@ export const LookupForm: React.FC<ParameterFormProps> = ({ step, onChange, disab
           label="Add lookup row"
           variant="add"
           className="btn-icon-add-row"
-          onClick={() => update([...rows, { key: '', value: '' }])}
+          onClick={() => update([...rows, newRow()])}
           disabled={disabled}
           testId={`btn-add-lookup-row-${s.id}`}
         />
