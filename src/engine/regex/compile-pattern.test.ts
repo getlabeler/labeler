@@ -3,6 +3,7 @@ import { compilePattern } from "./compile-pattern";
 import { matchDomainTrigger, matchRegexTrigger } from "../triggers";
 import { executeExtractions } from "../extractions";
 import type { PageEvaluationContext } from "../context/page-context";
+import { urlContextFromUrl } from "../pipeline";
 
 function ok(pattern: string, flags = "") {
   const r = compilePattern(pattern, flags);
@@ -19,6 +20,11 @@ describe("compilePattern: accepted", () => {
   test("a group that did not take part is undefined, never empty", () => {
     const m = ok("a(b)?c").exec("ac");
     expect(m?.groups[0]).toBeUndefined();
+  });
+  test("a named group that did not take part is undefined, never empty", () => {
+    const m = ok("a(?<val>b)?c").exec("ac");
+    expect(m?.named.val).toBeUndefined();
+    expect(ok("a(?<val>b)?c").exec("abc")?.named.val).toBe("b");
   });
   test("flags i, m, s, u and g", () => {
     expect(ok("ABC", "i").test("abc")).toBe(true);
@@ -86,6 +92,27 @@ describe("callers fail safely", () => {
   test("IP host with port still matches a regex trigger", () => {
     expect(matchDomainTrigger("^10\\.0\\.0\\.5$", ctx("10.0.0.5"), "regex")).toBe(true);
     expect(matchRegexTrigger(":3000/", ctx("10.0.0.5:3000", { href: "http://10.0.0.5:3000/" }))).toBe(true);
+  });
+  test("IP hosts and localhost with ports, from real page URLs", () => {
+    const ip = urlContextFromUrl("http://10.0.0.5:3000/app") as PageEvaluationContext;
+    expect(matchDomainTrigger("^10\\.0\\.0\\.5$", ip, "regex")).toBe(true);
+    expect(matchDomainTrigger("^10\\.0\\.0\\.6$", ip, "regex")).toBe(false);
+    expect(matchRegexTrigger("^http://10\\.0\\.0\\.5:3000/app", ip)).toBe(true);
+    expect(matchRegexTrigger("10\\.0\\.0\\.5:4000", ip)).toBe(false);
+    const local = urlContextFromUrl("http://localhost:4100/x") as PageEvaluationContext;
+    expect(matchDomainTrigger("^localhost$", local, "regex")).toBe(true);
+    expect(matchRegexTrigger("localhost:4100/x", local)).toBe(true);
+  });
+  test("an extraction group that did not take part stays undefined, never empty", () => {
+    const run = (host: string) =>
+      executeExtractions(
+        [{ type: "url", key: "hostname", pattern: "^app(?:-([a-z]+))?\\.test$", targetVariable: "ENV" }] as never,
+        ctx(host),
+      );
+    const missing = run("app.test");
+    expect("ENV" in missing).toBe(true);
+    expect(missing.ENV).toBeUndefined();
+    expect(run("app-qa.test").ENV).toBe("qa");
   });
   test("rejected extraction pattern gives undefined or defaultValue", () => {
     const v = executeExtractions(

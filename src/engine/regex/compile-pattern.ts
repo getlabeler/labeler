@@ -45,10 +45,10 @@ const ACCEPTED_FLAGS = new Set(["g", "i", "m", "s", "u"]);
 /** Maps an engine error message to a short, clear reason for the user. */
 function describeSyntaxError(message: string): string {
   if (/`\(\?[=!]/.test(message)) {
-    return "Lookahead ((?= and (?!) is not supported.";
+    return "Lookahead (?= and (?! is not supported.";
   }
   if (/`\(\?<[=!]/.test(message)) {
-    return "Lookbehind ((?<= and (?<!) is not supported.";
+    return "Lookbehind (?<= and (?<! is not supported.";
   }
   if (/invalid escape sequence: `\\(\d|k)/.test(message)) {
     return "Backreferences (\\1 and \\k<name>) inside a pattern are not supported.";
