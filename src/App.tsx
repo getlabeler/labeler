@@ -1,16 +1,20 @@
 import { useState, useEffect, useCallback } from "react";
 import { Header } from "./components/Header";
-import { SearchInput } from "./components/molecules/SearchInput";
-import { ConfirmDialog } from "./components/molecules/ConfirmDialog";
 import { ExtractionRow, type ExtractionData, type ExtractionSource } from "./components/molecules/ExtractionRow";
-import { ConfigurationCard, type ActionSummary } from "./components/organisms/ConfigurationCard";
+import { ManagementView } from "./components/organisms/ManagementView";
 import { ActionsList } from "./components/organisms/ActionsList";
+import { CurrentTabView } from "./components/organisms/CurrentTabView";
+import { useCurrentTabUrl } from "./hooks/useCurrentTabUrl";
+import { moveItem, movedIndex } from "./components/organisms/reorderable-list-machine";
+import { triggerPattern } from "./components/organisms/trigger-pattern";
 import {
   getConfigurations,
   addConfiguration,
   updateConfiguration,
   cloneConfiguration,
   deleteConfiguration,
+  reorderConfigurations,
+  orderByIds,
   onStorageChange,
 } from "./services/storage";
 import type { Configuration, Action, Trigger, Extraction, DomainSourceVariable } from "./schema";
@@ -57,8 +61,15 @@ function colorToHex(color: string): string {
   return "#ff0000";
 }
 
+/** How long a card stays highlighted after "Manage order". */
+const HIGHLIGHT_MS = 2000;
+
 export function App() {
-  const [view, setView] = useState<"manage" | "add">("manage");
+  // The side panel always opens on the Current Tab View; the last view is not remembered.
+  const [view, setView] = useState<"current-tab" | "manage" | "add">("current-tab");
+  // The view that opened the Add/Edit form; Save and Cancel return to it.
+  const [formReturnView, setFormReturnView] = useState<"current-tab" | "manage">("current-tab");
+  const currentTabUrl = useCurrentTabUrl();
   const [configs, setConfigs] = useState<Configuration[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -67,7 +78,10 @@ export function App() {
   const [targetType, setTargetType] = useState<"domain">("domain");
   const [domainMatchType, setDomainMatchType] = useState<"exact" | "regex">("exact");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [pendingDeleteConfigId, setPendingDeleteConfigId] = useState<string | null>(null);
+  // Card to scroll to and highlight after "Manage order" on a shadowed item (cleared after a short time).
+  // Each "Manage order" click is a new request object, so asking for the same card
+  // again restarts the highlight timer even when the id is unchanged.
+  const [highlight, setHighlight] = useState<{ id: string } | null>(null);
 
   // Stage 2 Extractions State
   const [extractionsList, setExtractionsList] = useState<ExtractionData[]>([]);
@@ -118,6 +132,12 @@ export function App() {
     const data = await getConfigurations();
     setConfigs(data);
   }, []);
+
+  useEffect(() => {
+    if (!highlight) return;
+    const timer = setTimeout(() => setHighlight(null), HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [highlight]);
 
   useEffect(() => {
     void getConfigurations().then((data) => {
@@ -245,15 +265,15 @@ export function App() {
         groupTab,
       };
     } else if (actionType === "corner_badge") {
-      const textVal = (bannerText || badgeText).trim();
+      const textVal = badgeText.trim();
       return {
         type: "corner_badge",
         corner: badgeCorner,
         position: badgeCorner,
         text: textVal,
         content: textVal,
-        color: (bannerColor || badgeColor).trim() || "#b71c1c",
-        textColor: (bannerTextColor || badgeTextColor).trim() || "#ffffff",
+        color: badgeColor.trim() || "#b71c1c",
+        textColor: badgeTextColor.trim() || "#ffffff",
       };
     } else {
       const opacityNum = Math.min(1, Math.max(0, (parseFloat(outlineOpacity) || 100) / 100));
@@ -297,36 +317,12 @@ export function App() {
     }
   };
 
-  const handleMoveUpAction = (index: number) => {
-    if (index <= 0) return;
-    setActionsList((prev) => {
-      const copy = [...prev];
-      const temp = copy[index - 1];
-      copy[index - 1] = copy[index];
-      copy[index] = temp;
-      return copy;
-    });
-  };
-
-  const handleMoveDownAction = (index: number) => {
-    setActionsList((prev) => {
-      if (index >= prev.length - 1) return prev;
-      const copy = [...prev];
-      const temp = copy[index + 1];
-      copy[index + 1] = copy[index];
-      copy[index] = temp;
-      return copy;
-    });
-  };
-
-  const handleReorderActions = (sourceIndex: number, targetIndex: number) => {
-    if (sourceIndex === targetIndex) return;
-    setActionsList((prev) => {
-      const copy = [...prev];
-      const [moved] = copy.splice(sourceIndex, 1);
-      copy.splice(targetIndex, 0, moved);
-      return copy;
-    });
+  // A drop changes only the unsaved form; storage changes on Save Configuration.
+  const handleReorderActions = (from: number, to: number) => {
+    if (from === to) return;
+    setActionsList((prev) => moveItem(prev, from, to));
+    // Keep an open inline editor attached to the same action.
+    setEditingActionIndex((prev) => (prev === null ? null : movedIndex(prev, from, to)));
   };
 
   const handleSaveAction = () => {
@@ -350,6 +346,12 @@ export function App() {
     setIsActionEditorOpen(false);
     setEditingActionIndex(null);
     setActionErrorMessage(null);
+  };
+
+  const openForm = () => {
+    if (view !== "add") setFormReturnView(view);
+    setHighlight(null);
+    setView("add");
   };
 
   const handleNewClick = () => {
@@ -378,7 +380,7 @@ export function App() {
     setEditingActionIndex(null);
     setIsActionEditorOpen(true);
     resetActionEditor("page_border");
-    setView("add");
+    openForm();
   };
 
   const handleEdit = (id: string) => {
@@ -387,7 +389,7 @@ export function App() {
     setEditingId(id);
     setNameInput(target.name);
     const firstTrigger = target.triggers?.[0];
-    setDomainInput(firstTrigger?.pattern || firstTrigger?.match || "");
+    setDomainInput(triggerPattern(firstTrigger));
     setTargetType((firstTrigger?.type as "domain") || "domain");
     const mType =
       firstTrigger?.matchType === "regex" || firstTrigger?.type === "regex"
@@ -431,7 +433,7 @@ export function App() {
     });
     setExtractionsList(loadedExtractions);
 
-    setView("add");
+    openForm();
   };
 
   const handleAddExtraction = () => {
@@ -470,19 +472,22 @@ export function App() {
     await loadData();
   };
 
-  const handleDelete = (id: string) => {
-    setPendingDeleteConfigId(id);
-  };
-
-  const confirmDeleteConfig = async () => {
-    if (!pendingDeleteConfigId) return;
-    await deleteConfiguration(pendingDeleteConfigId);
-    setPendingDeleteConfigId(null);
+  // Delete removes at once; no confirmation dialog (configuration-management spec §1.4).
+  const handleDelete = async (id: string) => {
+    await deleteConfiguration(id);
     await loadData();
   };
 
-  const cancelDeleteConfig = () => {
-    setPendingDeleteConfigId(null);
+  // A drop saves the new evaluation order at once, in one write to both keys (reordering spec §1.3).
+  // The list shows the new order at once; chrome.storage.onChanged then confirms it.
+  const handleReorderConfigurations = async (orderedIds: string[]) => {
+    setConfigs((prev) => orderByIds(prev, orderedIds));
+    try {
+      await reorderConfigurations(orderedIds);
+    } catch (err) {
+      console.warn("[Labeler] Failed to save configuration order:", err);
+      await loadData();
+    }
   };
 
   const handleCancel = () => {
@@ -497,7 +502,7 @@ export function App() {
     setEditingActionIndex(null);
     setIsActionEditorOpen(false);
     resetActionEditor("page_border");
-    setView("manage");
+    setView(formReturnView);
   };
 
   const handleColorPickerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -602,14 +607,14 @@ export function App() {
         .replace(/:\d+$/, "");
     }
 
-    let finalActions = [...actionsList];
+    const finalActions = [...actionsList];
     if (isActionEditorOpen) {
       const pendingAction = buildActionFromForm();
       if (pendingAction) {
         if (editingActionIndex !== null && editingActionIndex < finalActions.length) {
           finalActions[editingActionIndex] = pendingAction;
-        } else if (finalActions.length === 0) {
-          finalActions = [pendingAction];
+        } else {
+          finalActions.push(pendingAction);
         }
       } else if (finalActions.length === 0) {
         return;
@@ -708,17 +713,8 @@ export function App() {
     setIsActionEditorOpen(false);
     resetActionEditor("page_border");
     await loadData();
-    setView("manage");
+    setView(formReturnView);
   };
-
-  const filtered = configs.filter((c) => {
-    const q = searchQuery.toLowerCase();
-    const nameMatch = c.name.toLowerCase().includes(q);
-    const domainMatch = c.triggers?.some((t) =>
-      (t.pattern || t.match || "").toLowerCase().includes(q)
-    );
-    return nameMatch || domainMatch;
-  });
 
   const renderActionEditor = () => (
     <div
@@ -1283,9 +1279,8 @@ export function App() {
                           type="text"
                           className="form-text-input"
                           placeholder="e.g. LIVE DB"
-                          value={bannerText || badgeText}
+                          value={badgeText}
                           onChange={(e) => {
-                            setBannerText(e.target.value);
                             setBadgeText(e.target.value);
                             if (actionErrorMessage) setActionErrorMessage(null);
                           }}
@@ -1303,9 +1298,8 @@ export function App() {
                             id="input-badge-color-picker"
                             type="color"
                             className="color-wheel-picker"
-                            value={bannerColorPicker || badgeColorPicker}
+                            value={badgeColorPicker}
                             onChange={(e) => {
-                              handleBannerColorPickerChange(e);
                               setBadgeColorPicker(e.target.value);
                               setBadgeColor(e.target.value);
                             }}
@@ -1315,10 +1309,14 @@ export function App() {
                             id="input-badge-color"
                             type="text"
                             className="form-text-input color-text-input"
-                            value={bannerColor || badgeColor}
+                            value={badgeColor}
                             onChange={(e) => {
-                              handleBannerColorTextChange(e);
-                              setBadgeColor(e.target.value);
+                              const val = e.target.value;
+                              setBadgeColor(val);
+                              const hex = colorToHex(val);
+                              if (hex.startsWith("#") && hex.length === 7) {
+                                setBadgeColorPicker(hex);
+                              }
                             }}
                             data-testid="input-banner-color"
                             placeholder="#b71c1c"
@@ -1402,8 +1400,8 @@ export function App() {
                       data-testid="preview-corner-badge"
                       style={{
                         display: "inline-block",
-                        backgroundColor: bannerColor || badgeColor || "#b71c1c",
-                        color: bannerTextColor || badgeTextColor || "#ffffff",
+                        backgroundColor: badgeColor || "#b71c1c",
+                        color: badgeTextColor || "#ffffff",
                         padding: "4px 10px",
                         borderRadius: "4px",
                         fontWeight: 700,
@@ -1411,7 +1409,7 @@ export function App() {
                         margin: "8px 0",
                       }}
                     >
-                      <span>{bannerText || badgeText || "LIVE DB"}</span>
+                      <span>{badgeText || "LIVE DB"}</span>
                     </div>
                   ) : (
                     <>
@@ -1499,92 +1497,50 @@ export function App() {
     <div className="labeler-app-root">
       <Header
         activeView={view}
+        onHomeClick={() => {
+          setEditingId(null);
+          setHighlight(null);
+          setView("current-tab");
+        }}
         onManageClick={() => {
           setEditingId(null);
+          setHighlight(null);
           setView("manage");
         }}
         onAddClick={handleNewClick}
       />
 
       <main className="labeler-main-content">
+        {view === "current-tab" && (
+          <CurrentTabView
+            configurations={configs}
+            url={currentTabUrl}
+            onOpenConfiguration={handleEdit}
+            onManageOrder={(id) => {
+              setEditingId(null);
+              // The target card must be visible, so the Management View search is cleared.
+              setSearchQuery("");
+              setHighlight({ id });
+              setView("manage");
+            }}
+            onAddConfiguration={handleNewClick}
+          />
+        )}
+
         {view === "manage" && (
-          <section className="view-manage" data-testid="view-manage">
-            <div className="search-bar-wrap">
-              <SearchInput
-                value={searchQuery}
-                onChange={setSearchQuery}
-                onClear={() => setSearchQuery("")}
-                placeholder="Search configurations or domains..."
-              />
-            </div>
-
-            <div className="section-header-row">
-              <span className="section-title">Active Configurations</span>
-              <span className="section-count" data-testid="config-count">
-                {filtered.length} Total
-              </span>
-            </div>
-
-            {filtered.length === 0 ? (
-              <div className="empty-state-box" data-testid="empty-state">
-                <span className="empty-state-icon">🏷️</span>
-                <p className="empty-state-text">
-                  {configs.length === 0
-                    ? "No configurations found. Click '+ Add' to create your first rule."
-                    : "No configurations match your search."}
-                </p>
-                {configs.length === 0 && (
-                  <button
-                    type="button"
-                    className="btn-primary-orange"
-                    onClick={handleNewClick}
-                    data-testid="btn-empty-add"
-                  >
-                    + Add Configuration
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="config-list-wrap" data-testid="config-list">
-                {filtered.map((config, index) => {
-                  const firstTrigger = config.triggers?.[0];
-                  const domainDisplay =
-                    firstTrigger?.pattern ||
-                    firstTrigger?.match ||
-                    "app.labeler.test";
-
-                  const actionsSummary: ActionSummary[] = (config.actions || []).map((a) => ({
-                    type: (a.type === "page_border"
-                      ? "border"
-                      : a.type === "banner"
-                      ? "banner"
-                      : a.type === "tab" || a.type === "tab_title"
-                      ? "tab-title"
-                      : "ribbon") as ActionSummary["type"],
-                    isConditional: Boolean(a.predicate),
-                    label: a.type === "tab" ? "Tab" : a.type,
-                  }));
-
-                  return (
-                    <ConfigurationCard
-                      key={config.id}
-                      id={config.id}
-                      name={config.name}
-                      pattern={domainDisplay}
-                      order={index + 1}
-                      isActive={config.isActive !== false}
-                      actions={actionsSummary}
-                      onClick={handleEdit}
-                      onEdit={handleEdit}
-                      onClone={handleClone}
-                      onDelete={handleDelete}
-                      onToggleActive={handleToggleActive}
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </section>
+          <ManagementView
+            configurations={configs}
+            url={currentTabUrl}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            highlightId={highlight?.id ?? null}
+            onAddConfiguration={handleNewClick}
+            onOpenConfiguration={handleEdit}
+            onClone={handleClone}
+            onDelete={handleDelete}
+            onToggleActive={handleToggleActive}
+            onReorder={handleReorderConfigurations}
+          />
         )}
 
         {view === "add" && (
@@ -1821,8 +1777,6 @@ export function App() {
                 onAddActionClick={handleAddActionClick}
                 onEditAction={handleEditAction}
                 onDeleteAction={handleDeleteAction}
-                onMoveUpAction={handleMoveUpAction}
-                onMoveDownAction={handleMoveDownAction}
                 onReorderActions={handleReorderActions}
               />
 
@@ -1848,16 +1802,6 @@ export function App() {
           </section>
         )}
 
-        <ConfirmDialog
-          isOpen={Boolean(pendingDeleteConfigId)}
-          title="Delete Configuration"
-          message="Are you sure? This cannot be undone."
-          confirmLabel="Delete"
-          cancelLabel="Cancel"
-          onConfirm={confirmDeleteConfig}
-          onCancel={cancelDeleteConfig}
-          testId="dialog-confirm-delete-config"
-        />
       </main>
     </div>
   );

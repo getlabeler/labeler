@@ -4,7 +4,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { RuleTreeGroup } from './RuleTreeGroup';
 import type { RuleTreeGroupData } from './RuleTreeGroup';
 import { ConfigurationCard } from './ConfigurationCard';
-import { ActionsList } from './ActionsList';
+import { ActionsList, type ActionsListProps } from './ActionsList';
+import { ReorderableList } from './ReorderableList';
+import { initialReorderState, type ReorderState } from './reorderable-list-machine';
+import type { Action } from '../../schema/configuration';
 
 describe('Organisms', () => {
   describe('RuleTreeGroup', () => {
@@ -214,18 +217,6 @@ describe('Organisms', () => {
       expect(html).toContain('data-testid="config-card-test-card-1"');
     });
 
-    it('renders winning active badge when isWinning is true', () => {
-      const html = renderToStaticMarkup(
-        <ConfigurationCard
-          id="test-card-2"
-          name="Active Match"
-          pattern="prefix: prod"
-          isWinning={true}
-        />
-      );
-      expect(html).toContain('#1 WINNING ACTIVE');
-    });
-
     it('renders disabled status when isActive is false', () => {
       const html = renderToStaticMarkup(
         <ConfigurationCard
@@ -233,9 +224,10 @@ describe('Organisms', () => {
           name="Disabled Card"
           pattern="exact: dev.local"
           isActive={false}
+          status="disabled"
         />
       );
-      expect(html).toContain('DISABLED');
+      expect(html).toContain('Disabled');
       expect(html).toContain('is-disabled');
     });
 
@@ -258,17 +250,36 @@ describe('Organisms', () => {
   });
 
   describe('ActionsList', () => {
-    it('renders empty state when actions array is empty', () => {
-      const html = renderToStaticMarkup(
+    const threeActions: Action[] = [
+      { type: 'page_border', color: '#ff0000', width: '4px' },
+      { type: 'banner', position: 'top', content: 'STAGING' },
+      { type: 'tab_title', mode: 'prefix', text: '[PROD] ' },
+    ];
+
+    const renderList = (props: Partial<ActionsListProps> = {}) =>
+      renderToStaticMarkup(
         <ActionsList
-          actions={[]}
+          actions={threeActions}
           onAddActionClick={() => {}}
           onEditAction={() => {}}
           onDeleteAction={() => {}}
-          onMoveUpAction={() => {}}
-          onMoveDownAction={() => {}}
+          onReorderActions={() => {}}
+          {...props}
         />
       );
+
+    const liftedAt = (key: string, order = ['0', '1', '2']): ReorderState => ({
+      ...initialReorderState,
+      lift: { key, originKeys: ['0', '1', '2'], order },
+      announcement: `Lifted Action #${Number(key) + 1}`,
+    });
+
+    /** Opening tag of the element with this test ID, or null. */
+    const tag = (html: string, id: string) =>
+      html.match(new RegExp(`<[a-z]+[^>]*data-testid="${id}"[^>]*>`))?.[0] ?? null;
+
+    it('renders empty state when actions array is empty', () => {
+      const html = renderList({ actions: [] });
       expect(html).toContain('data-testid="section-actions-list"');
       expect(html).toContain('data-testid="btn-add-action"');
       expect(html).toContain('data-testid="actions-list-empty"');
@@ -276,25 +287,77 @@ describe('Organisms', () => {
     });
 
     it('renders list of multiple actions in ordered sequence', () => {
-      const html = renderToStaticMarkup(
-        <ActionsList
-          actions={[
-            { type: 'page_border', color: '#ff0000', width: '4px' },
-            { type: 'banner', position: 'top', content: 'STAGING' },
-            { type: 'tab_title', mode: 'prefix', text: '[PROD] ' },
-          ]}
-          onAddActionClick={() => {}}
-          onEditAction={() => {}}
-          onDeleteAction={() => {}}
-          onMoveUpAction={() => {}}
-          onMoveDownAction={() => {}}
-        />
-      );
-      expect(html).toContain('data-testid="section-actions-list"');
+      const html = renderList();
       expect(html).toContain('3 Actions');
-      expect(html).toContain('data-testid="action-item-0"');
-      expect(html).toContain('data-testid="action-item-1"');
-      expect(html).toContain('data-testid="action-item-2"');
+      expect(html.indexOf('data-testid="action-item-0"')).toBeLessThan(html.indexOf('data-testid="action-item-1"'));
+      expect(html.indexOf('data-testid="action-item-1"')).toBeLessThan(html.indexOf('data-testid="action-item-2"'));
+    });
+
+    it('shows only a grip button per action at rest, keyed by array index', () => {
+      const html = renderList();
+      for (const index of [0, 1, 2]) {
+        expect(tag(html, `action-drag-handle-${index}`)).toStartWith('<button');
+        expect(tag(html, `btn-move-up-action-${index}`)).toBeNull();
+        expect(tag(html, `btn-move-down-action-${index}`)).toBeNull();
+      }
+      expect(tag(html, 'action-reorder-status')).toContain('aria-live="polite"');
+    });
+
+    it('does not make the whole action card draggable', () => {
+      const html = renderList();
+      for (const index of [0, 1, 2]) {
+        expect(tag(html, `action-item-${index}`)).not.toContain('draggable');
+      }
+    });
+
+    it('shows chevrons only on the lifted action, disabled at the first position', () => {
+      const html = renderList({ initialReorderState: liftedAt('0') });
+      expect(tag(html, 'btn-move-up-action-0')).toContain('disabled');
+      expect(tag(html, 'btn-move-down-action-0')).not.toContain('disabled');
+      expect(tag(html, 'btn-move-up-action-1')).toBeNull();
+      expect(html).toContain('Lifted Action #1');
+    });
+
+    it('disables the down chevron when the lifted action is last', () => {
+      const html = renderList({ initialReorderState: liftedAt('2') });
+      expect(tag(html, 'btn-move-up-action-2')).not.toContain('disabled');
+      expect(tag(html, 'btn-move-down-action-2')).toContain('disabled');
+    });
+
+    it('numbers actions by their shown position while one is lifted and moved', () => {
+      const html = renderList({ initialReorderState: liftedAt('0', ['1', '0', '2']) });
+      expect(html).toMatch(/data-testid="action-index-1"[^>]*>#1</);
+      expect(html).toMatch(/data-testid="action-index-0"[^>]*>#2</);
+    });
+
+    it('labels rows as "Action #N <type badge>" and forwards drops to onReorderActions', () => {
+      const onReorderActions = mock();
+      const rendered = ActionsList({
+        actions: threeActions,
+        onAddActionClick: () => {},
+        onEditAction: () => {},
+        onDeleteAction: () => {},
+        onReorderActions,
+      }) as React.ReactElement<any>;
+
+      const findList = (node: any): any => {
+        if (!node || typeof node !== 'object') return null;
+        if (node.type === ReorderableList) return node;
+        for (const child of React.Children.toArray(node.props?.children)) {
+          const found = findList(child);
+          if (found) return found;
+        }
+        return null;
+      };
+      const list = findList(rendered);
+      expect(list.props.entity).toBe('action');
+      expect(list.props.getKey(threeActions[1], 1)).toBe('1');
+      expect(list.props.getLabel(threeActions[0], 0)).toBe('Action #1 Page Border');
+      expect(list.props.getLabel(threeActions[1], 1)).toBe('Action #2 Top Banner');
+      expect(list.props.getLabel(threeActions[2], 2)).toBe('Action #3 Tab Title');
+
+      list.props.onReorder(0, 2);
+      expect(onReorderActions).toHaveBeenCalledWith(0, 2);
     });
 
     it('triggers onAddActionClick when add action button is clicked', () => {
@@ -304,8 +367,7 @@ describe('Organisms', () => {
         onAddActionClick,
         onEditAction: () => {},
         onDeleteAction: () => {},
-        onMoveUpAction: () => {},
-        onMoveDownAction: () => {},
+        onReorderActions: () => {},
       }) as React.ReactElement<any>;
 
       const children = React.Children.toArray(rendered.props.children) as any[];
@@ -316,75 +378,26 @@ describe('Organisms', () => {
     });
 
     it('renders expanded editor inside the edited action item when editingIndex matches', () => {
-      const html = renderToStaticMarkup(
-        <ActionsList
-          actions={[
-            { type: 'page_border', color: '#ff0000', width: '4px' },
-            { type: 'banner', position: 'top', content: 'STAGING' },
-          ]}
-          editingIndex={1}
-          editorContent={<div data-testid="inline-editing-tile">Inline Tile Editor</div>}
-          onAddActionClick={() => {}}
-          onEditAction={() => {}}
-          onDeleteAction={() => {}}
-          onMoveUpAction={() => {}}
-          onMoveDownAction={() => {}}
-        />
-      );
+      const html = renderList({
+        actions: threeActions.slice(0, 2),
+        editingIndex: 1,
+        editorContent: <div data-testid="inline-editing-tile">Inline Tile Editor</div>,
+      });
       expect(html).toContain('data-testid="action-item-0"');
       expect(html).toContain('data-testid="action-item-1"');
       expect(html).toContain('action-item-expanded');
       expect(html).toContain('data-testid="inline-editing-tile"');
-      expect(html).toContain('Inline Tile Editor');
     });
 
     it('renders new action editor tile when editingIndex is null and editorContent is provided', () => {
-      const html = renderToStaticMarkup(
-        <ActionsList
-          actions={[]}
-          editingIndex={null}
-          editorContent={<div data-testid="new-action-editor">New Action Editor</div>}
-          onAddActionClick={() => {}}
-          onEditAction={() => {}}
-          onDeleteAction={() => {}}
-          onMoveUpAction={() => {}}
-          onMoveDownAction={() => {}}
-        />
-      );
+      const html = renderList({
+        actions: [],
+        editingIndex: null,
+        editorContent: <div data-testid="new-action-editor">New Action Editor</div>,
+      });
       expect(html).toContain('data-testid="action-item-new"');
       expect(html).toContain('data-testid="new-action-editor"');
       expect(html).not.toContain('data-testid="actions-list-empty"');
-    });
-
-    it('triggers onReorderActions callback when an action item receives drop event', () => {
-      const onReorderActions = mock();
-      const rendered = ActionsList({
-        actions: [
-          { type: 'page_border', color: '#ff0000', width: '4px' },
-          { type: 'banner', position: 'top', content: 'TEST' },
-        ],
-        onAddActionClick: () => {},
-        onEditAction: () => {},
-        onDeleteAction: () => {},
-        onMoveUpAction: () => {},
-        onMoveDownAction: () => {},
-        onReorderActions,
-      }) as React.ReactElement<any>;
-
-      const children = React.Children.toArray(rendered.props.children) as any[];
-      const listContainer = children.find((c) => c?.props?.className === 'action-items-list');
-      const items = React.Children.toArray(listContainer.props.children) as any[];
-      const secondItem = items[1];
-
-      // Simulate drop of item 0 onto item 1
-      const mockEvent = {
-        preventDefault: mock(),
-        dataTransfer: {
-          getData: () => '0',
-        },
-      };
-      secondItem.props.onDrop(mockEvent, 1);
-      expect(onReorderActions).toHaveBeenCalledWith(0, 1);
     });
   });
 });

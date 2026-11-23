@@ -32,6 +32,11 @@ $$\mathbf{Trigger\ (1:m) \longrightarrow Extract\ (0:m) \longrightarrow Transfor
     * `tab_title`: Dynamic modification of the browser tab title (`prefix`, `suffix`, or `replace`).
   * **Predicate (Conditional Action)**: Boolean expression gating individual action execution using operators `and`, `or`, `xor`, `not`, and parentheses `(...)` for nested grouping (e.g. `($ROLE == 'admin' and not ($DEBUG == 'true'))`).
 * **Evaluation Precedence (First-Match-Wins)**: When multiple configurations match the active webpage, the first matching configuration in array order executes. Subsequent matching configurations are skipped.
+* **Enabled / Disabled**: The user-facing state of a configuration's `isActive` flag. A disabled configuration never matches any page. Do not use "active" for this state in UI text; reserve it for the JSON field name only.
+* **Match (Configuration Match)**: A configuration matches a page when it is enabled and at least one of its triggers matches the page URL. Predicates and actions play no part in matching; a configuration with zero actions, or with every action gated off by its predicate, still matches.
+* **Applied Configuration**: The single configuration that runs on the current page: the first matching configuration in array order. A page has zero or one applied configuration. Avoid "active configuration" for this concept.
+* **Shadowed Configuration**: A configuration that matches the current page but comes after the applied configuration in array order, so it does not run. A disabled configuration is never shadowed.
+* **Evaluation Order (Configuration Order)**: The position of each configuration in the configurations array, shown to users as `#1`, `#2`, … It decides which matching configuration is applied. Users change it by reordering in the Management View.
 
 ---
 
@@ -42,17 +47,27 @@ The extension interface runs inside the Chrome Side Panel and consists of dedica
 ### 1. Extension Shell & Header (`SidepanelHeader`)
 * **Role**: Persistent top chrome hosting the brand title (`🏷️ Labeler`) and primary navigation controls.
 * **Controls**:
+  * `🏷️ Labeler` brand title button (`data-testid="btn-header-home"`): Switches to the Current Tab View.
   * `⚙ Manage` button (`data-testid="btn-header-manage"`): Switches to the Management View.
   * `+ Add` button (`data-testid="btn-header-add"`): Switches to the Add Configuration View.
+
+### 1a. Current Tab View (`viewCurrentTab`)
+* **Alternative Names**: *Primary Page*, *Home*. Avoid "Active View".
+* **Test Identifier**: `data-testid="view-current-tab"`
+* **Purpose**: The view the side panel opens on. Shows how the stored configurations relate to the page in the active tab.
+* **Sections (in order)**:
+  * **Applied Configuration** (`data-testid="section-applied"`): The applied configuration for the current page, or an empty state when none applies.
+  * **Shadowed Configurations Warning** (`data-testid="section-shadowed"`): Lists shadowed configurations. Present only when at least one exists.
+  * **All Configurations** (`data-testid="section-all-configurations"`): Read-only list of every configuration in evaluation order, each with a status: `Applied`, `Shadowed`, `No match` or `Disabled`.
 
 ### 2. Management View (`viewManage` / `tab-manage`)
 * **Alternative Names**: *Configurations List View*, *Rules Manager Screen*, *Manage Configurations View*.
 * **Test Identifier**: `data-testid="view-manage"`
-* **Purpose**: Primary dashboard displaying all saved configurations.
+* **Purpose**: Workspace for maintaining configurations: list, add, edit, delete, enable/disable and reorder (evaluation order).
 * **Key Components**:
   * **Search Input** (`data-testid="search-input"`): Filter box querying configuration names and domain patterns.
   * **Configurations List** (`data-testid="config-list"`): Scrollable list of configuration cards.
-  * **Configuration Item Card** (`data-testid="config-item-${id}"`): Card presenting the rule name, target domain, action badge (`Red Outline`), and pipeline count pills (`0 Extractions`, `0 Transformations`, `1 Action`).
+  * **Configuration Card** (`data-testid="config-card-${id}"`): Card presenting the grip, evaluation position, rule name, trigger pattern, action summary, enable toggle and a status pill for the current page (`Applied`, `Shadowed`, `No match`, `Disabled`).
   * **Delete Button** (`data-testid="btn-delete-${id}"`): Immediate deletion trigger that updates persistent storage.
   * **Empty State** (`data-testid="empty-state"`): Prompt displayed when zero configurations exist, featuring an `+ Add Configuration` CTA button (`data-testid="btn-empty-add"`).
 
@@ -67,7 +82,7 @@ The extension interface runs inside the Chrome Side Panel and consists of dedica
   * **Transformations Summary** (`data-testid="section-transformations-summary"`): Stage 3 status indicator (defaults to `0 Configured`).
   * **Action Summary** (`data-testid="section-action-summary"`): Stage 4 action preview displaying the unconditional Red Page Outline box (`data-testid="preview-border"`).
   * **Save Button** (`data-testid="btn-save-config"`): Validates and persists the configuration.
-  * **Cancel Button** (`data-testid="btn-cancel"`): Aborts creation and returns to Management View.
+  * **Cancel Button** (`data-testid="btn-cancel"`): Aborts creation and returns to the view that opened the form.
 
 ### 4. Edit Configuration View (`viewEdit`)
 * **Alternative Names**: *Configuration Editor Screen*, *Rule Details Screen*.
@@ -78,6 +93,12 @@ The extension interface runs inside the Chrome Side Panel and consists of dedica
 * **Purpose**: Modal interface enabling team synchronization and rule transfer:
   * **Export Configuration**: Downloads stored rules as `labeler-config.json`.
   * **Import Configuration**: File picker (`📂 Choose .json File`) and raw JSON text paste with conflict resolution strategies (`overwrite`, `merge-skip`, `merge-replace`).
+
+### 5a. Reorderable List (design-system pattern)
+* **Purpose**: The one project-wide pattern for any list whose order matters (configurations, actions; later transformations and extractions).
+* **Grip (Drag Handle)**: The only control on a row at rest. Dragging it moves the row; clicking it lifts the row.
+* **Lifted Row**: A row picked up for keyboard or click moving. Arrow keys (or its up/down chevrons) move it, Home/End jump to the ends, Enter/Space/click-away drop it, Escape cancels and restores the original order. Only one row is lifted at a time.
+* **Drop**: The moment a move is committed. Each list decides what a drop does (configurations save immediately; actions update the unsaved form).
 
 ### 6. Visual Rule Tree Builder (`ruleTreeGroup`)
 * **Alternative Names**: *Predicate Tree Builder*, *Condition Logic Editor*.

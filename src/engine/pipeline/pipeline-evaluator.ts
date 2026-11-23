@@ -67,13 +67,29 @@ export function isLegacyLabel(item: Configuration | Label): boolean {
   return Array.isArray(c.rules) || c.uiLabels !== undefined;
 }
 
-function matchesConfigOrLabel(
+/** How one configuration relates to a page, before First-Match-Wins is applied. */
+export type ConfigurationMatch = "disabled" | "match" | "no-match";
+
+/** True when the user switched the configuration off (`isActive: false`, or legacy `enabled: false`). */
+export function isConfigurationDisabled(config: Configuration | Label): boolean {
+  const c = config as Partial<Configuration>;
+  return c.isActive === false || c.enabled === false;
+}
+
+/**
+ * The single per-configuration matching decision. findWinningConfiguration (content
+ * script, background worker) and getConfigurationStatuses (side panel) both use it,
+ * so they cannot disagree. Predicates and actions have no effect here.
+ */
+export function classifyConfiguration(
   config: Configuration | Label,
   ctx: PageEvaluationContext
-): boolean {
-  return isLegacyLabel(config)
+): ConfigurationMatch {
+  if (isConfigurationDisabled(config)) return "disabled";
+  const matches = isLegacyLabel(config)
     ? evaluateLabel(config as Label, ctx)
     : evaluateConfiguration(config as Configuration, ctx);
+  return matches ? "match" : "no-match";
 }
 
 /**
@@ -93,9 +109,13 @@ function toPageContext(ctx: UrlEvaluationContext): PageEvaluationContext {
   };
 }
 
+/** Protocols of pages that the content script runs on and that can be evaluated. */
+const EVALUABLE_PROTOCOLS = new Set(["http:", "https:", "file:"]);
+
 /**
  * Builds a page context from a URL only (no cookies or web storage).
- * Returns null when the URL cannot be parsed.
+ * Returns null when the URL cannot be parsed or is not an evaluable web page
+ * (for example chrome://, chrome-extension://, about: or view-source: URLs).
  */
 export function urlContextFromUrl(url: string): PageEvaluationContext | null {
   let u: URL;
@@ -104,6 +124,7 @@ export function urlContextFromUrl(url: string): PageEvaluationContext | null {
   } catch {
     return null;
   }
+  if (!EVALUABLE_PROTOCOLS.has(u.protocol)) return null;
   return toPageContext({
     href: u.href,
     hostname: u.hostname,
@@ -126,7 +147,7 @@ export function findWinningConfiguration<T extends Configuration | Label>(
 ): T | null {
   const pageCtx = toPageContext(ctx);
   for (const config of configs) {
-    if (matchesConfigOrLabel(config, pageCtx)) return config;
+    if (classifyConfiguration(config, pageCtx) === "match") return config;
   }
   return null;
 }

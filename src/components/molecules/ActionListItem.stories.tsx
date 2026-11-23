@@ -2,26 +2,22 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { fn, within, userEvent, expect } from '@storybook/test';
 import { ActionListItem } from './ActionListItem';
 
-const meta: Meta<typeof ActionListItem> = {
+const meta = {
   title: 'Molecules/ActionListItem',
   component: ActionListItem,
   tags: ['autodocs'],
   args: {
     index: 0,
-    isFirst: true,
-    isLast: false,
     onEdit: fn(),
     onDelete: fn(),
-    onMoveUp: fn(),
-    onMoveDown: fn(),
   },
   parameters: {
     layout: 'padded',
   },
-};
+} satisfies Meta<typeof ActionListItem>;
 
 export default meta;
-type Story = StoryObj<typeof ActionListItem>;
+type Story = StoryObj<typeof meta>;
 
 export const PageBorderAction: Story = {
   args: {
@@ -34,8 +30,6 @@ export const PageBorderAction: Story = {
       pulseDuration: 3,
     },
     index: 0,
-    isFirst: true,
-    isLast: false,
   },
 };
 
@@ -49,8 +43,6 @@ export const BannerAction: Story = {
       content: 'CRITICAL: PRODUCTION DATABASE ACCESS',
     },
     index: 1,
-    isFirst: false,
-    isLast: false,
   },
 };
 
@@ -63,8 +55,6 @@ export const TabTitleAction: Story = {
       color: '#06b6d4',
     },
     index: 2,
-    isFirst: false,
-    isLast: false,
   },
 };
 
@@ -77,8 +67,6 @@ export const CornerBadgeAction: Story = {
       color: '#B71C1C',
     },
     index: 3,
-    isFirst: false,
-    isLast: true,
   },
 };
 
@@ -92,8 +80,6 @@ export const ExpandedAction: Story = {
       content: 'CRITICAL: PRODUCTION DATABASE ACCESS',
     },
     index: 1,
-    isFirst: false,
-    isLast: false,
     isExpanded: true,
     children: (
       <div style={{ padding: '8px' }}>
@@ -115,8 +101,6 @@ export const DeleteWithAreYouSurePrompt: Story = {
       style: 'solid',
     },
     index: 0,
-    isFirst: true,
-    isLast: false,
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
@@ -142,23 +126,8 @@ export const DeleteWithAreYouSurePrompt: Story = {
   },
 };
 
-
-export const DraggingState: Story = {
-  args: {
-    action: {
-      type: 'page_border',
-      color: '#D32F2F',
-      width: '4px',
-      style: 'solid',
-    },
-    index: 0,
-    isFirst: true,
-    isLast: false,
-    isDragging: true,
-  },
-};
-
-export const DragOverTargetState: Story = {
+/** Shown position differs from the array index while a reorder is in progress. */
+export const PreviewPosition: Story = {
   args: {
     action: {
       type: 'tab_title',
@@ -166,9 +135,7 @@ export const DragOverTargetState: Story = {
       text: '[PROD] ',
       color: '#06b6d4',
     },
-    index: 1,
-    isFirst: false,
-    isLast: false,
-    isDragOver: true,
+    index: 0,
+    position: 2,
   },
 };

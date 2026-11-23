@@ -94,7 +94,16 @@ specs/
 │       └── github-sync/                         # GitHub API, Personal Access Tokens, & PRs
 │           └── spec.md
 └── 06-user-interface/                           # Side Panel UI & Management
-    ├── spec.md                                  # Chrome Side Panel, Management Tab, & MVD Flow
-    └── multiple-actions/                        # Multiple Actions Configuration & Ordering
-        └── spec.md
+    ├── spec.md                                  # Side Panel shell, navigation, default view, & MVD Add flow
+    ├── current-tab-view/                        # Primary page: applied, shadowed & all configurations
+    │   └── spec.md
+    ├── configuration-management/                # Management View: list, edit, delete, enable, search
+    │   ├── spec.md
+    │   └── reordering/                          # Configuration evaluation order (Reorderable List)
+    │       └── spec.md
+    ├── multiple-actions/                        # Multiple Actions Configuration & Ordering
+    │   └── spec.md
+    └── design-system/                           # Shared UI patterns (project style guide)
+        └── reorderable-list/                    # Lift-to-move & drag reorder pattern for ordered lists
+            └── spec.md
 ```

@@ -42,6 +42,8 @@ test.describe('Storage validation: invalid configurations are skipped', () => {
 
     const panel = await context.newPage();
     await panel.goto(`chrome-extension://${extensionId}/index.html`);
+    // The side panel opens on the Current Tab View; cards live in the Management View.
+    await panel.getByTestId('btn-header-manage').click();
     await expect(panel.getByTestId('config-card-valid-second')).toBeVisible();
     await expect(panel.getByTestId('config-card-invalid-first')).toHaveCount(0);
 

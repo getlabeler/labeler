@@ -12,6 +12,29 @@ export type ExtensionTestFixtures = {
   extensionId: string;
   page: Page;
   seedConfigurations: (configs: unknown[]) => Promise<void>;
+  currentTab: CurrentTabHarness;
+};
+
+/**
+ * TEST-ONLY "current tab" mechanism.
+ *
+ * In production the Current Tab View follows the active tab of the window that hosts
+ * the side panel. Tests open the side panel as a normal tab (index.html), so the active
+ * tab of its own window is the panel itself. To choose the "current tab":
+ *
+ * 1. `currentTab.openWindow(url)` opens the target page in a SEPARATE browser window.
+ * 2. `currentTab.openSidePanel(windowId)` opens `index.html?currentTabWindow=<windowId>`.
+ *    The `currentTabWindow` query parameter (src/services/current-tab.ts,
+ *    `currentTabWindowFromSearch`) makes the view follow the active tab of that window
+ *    instead of its own. Nothing else changes: the real chrome.tabs listeners run, so
+ *    tab switches (`openTab`, `activate`) and SPA navigation in the target window update
+ *    the view as they would in the real side panel.
+ */
+export type CurrentTabHarness = {
+  openWindow: (url: string) => Promise<{ page: Page; windowId: number; tabId: number }>;
+  openTab: (windowId: number, url: string) => Promise<{ page: Page; tabId: number }>;
+  activate: (tabId: number) => Promise<void>;
+  openSidePanel: (windowId?: number) => Promise<Page>;
 };
 
 export const test = base.extend<ExtensionTestFixtures>({
@@ -86,6 +109,70 @@ export const test = base.extend<ExtensionTestFixtures>({
       await page.close();
     };
     await use(seeder);
+  },
+
+  currentTab: async ({ context, extensionId }, use) => {
+    const panelUrl = `chrome-extension://${extensionId}/index.html`;
+    let helper: Page | undefined;
+    // An extension page that stays open to call chrome.windows / chrome.tabs.
+    const api = async () => {
+      if (!helper || helper.isClosed()) {
+        helper = await context.newPage();
+        await helper.goto(panelUrl);
+      }
+      return helper;
+    };
+    const waitForPage = async (url: string, create: () => Promise<number[]>) => {
+      // Nothing else opens pages meanwhile, so the next page event is the new tab.
+      const pagePromise = context.waitForEvent('page');
+      const ids = await create();
+      const page = await pagePromise;
+      await page.waitForURL((u) => u.href.startsWith(url));
+      await page.waitForLoadState('domcontentloaded');
+      return { page, ids };
+    };
+
+    const harness: CurrentTabHarness = {
+      openWindow: async (url) => {
+        const h = await api();
+        const { page, ids } = await waitForPage(url, () =>
+          h.evaluate(
+            (u) =>
+              new Promise<number[]>((resolve) =>
+                chrome.windows.create({ url: u, focused: false }, (w) => resolve([w!.id!, w!.tabs![0].id!]))
+              ),
+            url
+          )
+        );
+        return { page, windowId: ids[0], tabId: ids[1] };
+      },
+      openTab: async (windowId, url) => {
+        const h = await api();
+        const { page, ids } = await waitForPage(url, () =>
+          h.evaluate(
+            ([w, u]) =>
+              new Promise<number[]>((resolve) =>
+                chrome.tabs.create({ windowId: w as number, url: u as string, active: true }, (t) => resolve([t.id!]))
+              ),
+            [windowId, url] as const
+          )
+        );
+        return { page, tabId: ids[0] };
+      },
+      activate: async (tabId) => {
+        const h = await api();
+        await h.evaluate(
+          (id) => new Promise<void>((resolve) => chrome.tabs.update(id, { active: true }, () => resolve())),
+          tabId
+        );
+      },
+      openSidePanel: async (windowId) => {
+        const panel = await context.newPage();
+        await panel.goto(windowId === undefined ? panelUrl : `${panelUrl}?currentTabWindow=${windowId}`);
+        return panel;
+      },
+    };
+    await use(harness);
   },
 });
 

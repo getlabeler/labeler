@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Option E — Reorder mode · Labeler reorder patterns</title>
+  <!-- Clickable wireframe. Self-contained: no external files, opens from file://. -->
+  <style>
+    /* Tokens copied from wireframes/sidepanel-60-30-10.html (light mode) */
+    :root {
+      --bg-root: #f8fafc;
+      --bg-panel: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-card-hover: #f1f5f9;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+      --border-subtle: #e2e8f0;
+      --border-card: #cbd5e1;
+      --green-primary: #059669;
+      --green-dark: #047857;
+      --green-light: #ecfdf5;
+      --green-card-tint: #f0fdf4;
+      --green-border: #a7f3d0;
+      --green-text: #065f46;
+      --orange-accent: #ff6600;
+      --orange-hover: #ea580c;
+      --orange-light: #fff7ed;
+      --orange-border: #fed7aa;
+      --orange-glow: rgba(255, 102, 0, 0.25);
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --shadow-panel: 0 8px 32px rgba(15, 23, 42, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #e9eef4;
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+    }
+    :focus-visible {
+      outline: 2px solid var(--orange-accent);
+      outline-offset: 2px;
+    }
+    button { font-family: inherit; }
+
+    /* ---------- Page chrome (outside the panel) ---------- */
+    .page-nav {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 14px 16px 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .page-nav a { color: var(--green-dark); text-decoration: none; }
+    .page-nav a:hover { text-decoration: underline; }
+    .page-nav .nav-disabled { color: var(--text-dim); }
+    .howto {
+      max-width: 560px;
+      margin: 12px auto;
+      padding: 12px 14px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-left: 4px solid var(--orange-accent);
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .howto h1 { font-size: 15px; margin: 0 0 6px; }
+    .howto h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 8px 0 2px; }
+    .howto ul { margin: 0; padding-left: 18px; }
+    .howto kbd {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      border: 1px solid var(--border-card);
+      border-bottom-width: 2px;
+      border-radius: 3px;
+      padding: 0 4px;
+      background: var(--bg-card);
+    }
+    .howto button.reset-link {
+      margin-top: 8px;
+      background: none;
+      border: 1px solid var(--border-card);
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      cursor: pointer;
+      color: var(--text-muted);
+    }
+
+    /* ---------- Side panel frame ---------- */
+    .panel-frame {
+      width: 380px;
+      height: 640px;
+      margin: 0 auto 32px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-panel);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-panel);
+    }
+    .brand-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .header-btns { display: flex; gap: 6px; }
+    .btn-header {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-header.is-primary { background: var(--orange-accent); border-color: var(--orange-accent); color: #fff; }
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .view-title { font-size: 13px; font-weight: 800; margin: 0; }
+    .view-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; line-height: 1.4; }
+    .view-sub code { font-family: var(--font-mono); font-size: 10px; background: var(--green-light); color: var(--green-text); padding: 0 4px; border-radius: 3px; }
+
+    /* ---------- List and cards (based on .manage-drag-card) ---------- */
+    .config-list {
+      position: relative;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .config-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-sm);
+      padding: 5px 10px 5px 6px;
+      min-height: 50px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+      transition: box-shadow .15s ease, border-color .15s ease, background .15s ease, transform .15s ease;
+    }
+    .config-card:hover { background: var(--bg-card-hover); }
+    .config-card.is-dragging {
+      opacity: 0.35;
+      border: 1px dashed var(--orange-accent);
+      background: var(--orange-light);
+    }
+    .config-card.is-drag-over { border-color: var(--orange-accent); }
+    .config-card.is-flash { animation: flash 0.9s ease-out; }
+    @keyframes flash {
+      0% { background: #ffedd5; box-shadow: 0 0 0 3px var(--orange-glow); }
+      100% { background: var(--bg-card); box-shadow: 0 0 0 0 transparent; }
+    }
+    .config-card.is-lifted {
+      background: var(--bg-panel);
+      border-color: var(--orange-accent);
+      outline: 2px solid var(--orange-accent);
+      outline-offset: 0;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18), 0 2px 6px var(--orange-glow);
+      transform: scale(1.015);
+      z-index: 2;
+    }
+    .drop-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 3px;
+      margin-top: -1.5px;
+      background: var(--orange-accent);
+      border-radius: 2px;
+      pointer-events: none;
+      display: none;
+      z-index: 3;
+    }
+    .drop-line::before {
+      content: "";
+      position: absolute;
+      left: -3px;
+      top: -3px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--orange-accent);
+    }
+    .drop-line.is-visible { display: block; }
+
+    /* Grip column: [chevron up] [6-dot grip] [chevron down] */
+    .grip-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      flex: none;
+    }
+    .drag-grip {
+      background: none;
+      border: none;
+      padding: 2px 5px;
+      border-radius: 4px;
+      color: var(--text-dim);
+      cursor: grab;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .drag-grip:hover { color: var(--text-muted); background: var(--border-subtle); }
+    .drag-grip:active { cursor: grabbing; }
+    .is-lifted .drag-grip { color: var(--orange-accent); }
+    .chev {
+      width: 20px;
+      height: 13px;
+      padding: 0;
+      border: 1px solid transparent;
+      background: none;
+      border-radius: 3px;
+      color: var(--text-muted);
+      font-size: 11px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity .12s;
+    }
+    .chev:hover:not(:disabled) { color: var(--green-primary); border-color: var(--green-border); background: var(--green-light); }
+    .chev:disabled { color: var(--text-dim); opacity: .35; cursor: not-allowed; }
+    /* Arrow visibility modes */
+    .arrows-reveal .chev { opacity: 0; }
+    .arrows-reveal .config-card:hover .chev,
+    .arrows-reveal .config-card:focus-within .chev,
+    .arrows-reveal .config-card.is-lifted .chev { opacity: 1; }
+    .arrows-reveal .config-card:hover .chev:disabled,
+    .arrows-reveal .config-card:focus-within .chev:disabled,
+    .arrows-reveal .config-card.is-lifted .chev:disabled { opacity: .3; }
+    .arrows-lift .chev { visibility: hidden; }
+    .arrows-lift .config-card.is-lifted .chev { visibility: visible; }
+
+    /* Position pill (#N) based on .order-rank-pill */
+    .pos-pill {
+      font-size: 10px;
+      font-weight: 800;
+      min-width: 26px;
+      height: 22px;
+      padding: 0 4px;
+      border-radius: 4px;
+      background: var(--green-light);
+      color: var(--green-text);
+      border: 1px solid var(--green-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      flex: none;
+    }
+    button.pos-pill { cursor: pointer; }
+    button.pos-pill:hover { border-color: var(--green-primary); border-style: dashed; }
+    .pos-input {
+      width: 44px;
+      height: 22px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 800;
+      border: 1px solid var(--orange-accent);
+      border-radius: 4px;
+      padding: 0 2px 0 6px;
+      flex: none;
+    }
+
+    .card-details { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .card-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .card-name {
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .card-pattern {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card-pattern .kind { color: var(--text-dim); margin-right: 4px; }
+    .is-disabled .card-name, .is-disabled .card-pattern { color: var(--text-dim); }
+
+    /* Status pills (based on .badge-winner / .badge-shadowed) */
+    .status-pill {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 3px;
+      text-transform: uppercase;
+      white-space: nowrap;
+      border: 1px solid;
+      flex: none;
+    }
+    .status-applied { background: #ecfdf5; color: #059669; border-color: #a7f3d0; }
+    .status-shadowed { background: #fff7ed; color: #ea580c; border-color: #fed7aa; }
+    .status-nomatch { background: #f1f5f9; color: #64748b; border-color: #e2e8f0; }
+    .status-disabled { background: transparent; color: #94a3b8; border-color: #e2e8f0; border-style: dashed; }
+
+    /* Toggle (based on .switch-ui) */
+    .switch-ui { position: relative; display: inline-block; width: 30px; height: 18px; flex: none; }
+    .switch-ui input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+    .switch-slider {
+      position: absolute;
+      inset: 0;
+      background: var(--border-card);
+      transition: .2s;
+      border-radius: 18px;
+    }
+    .switch-slider::before {
+      position: absolute;
+      content: "";
+      height: 12px;
+      width: 12px;
+      left: 3px;
+      bottom: 3px;
+      background: white;
+      transition: .2s;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    .switch-ui input:checked + .switch-slider { background: var(--green-primary); }
+    .switch-ui input:checked + .switch-slider::before { transform: translateX(12px); background: var(--orange-accent); }
+    .switch-ui input:focus-visible + .switch-slider { outline: 2px solid var(--orange-accent); outline-offset: 2px; }
+
+    /* More (⋯) button and menu */
+    .menu-wrap { position: relative; flex: none; }
+    .btn-more {
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-panel);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-more:hover, .btn-more[aria-expanded="true"] { border-color: var(--green-primary); color: var(--green-primary); }
+    .row-menu {
+      position: absolute;
+      right: 0;
+      top: 28px;
+      min-width: 150px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-sm);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+      padding: 4px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+    }
+    .row-menu.opens-up { top: auto; bottom: 28px; }
+    .row-menu button {
+      text-align: left;
+      background: none;
+      border: none;
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .row-menu button .ico { width: 14px; text-align: center; color: var(--text-muted); }
+    .row-menu button:hover:not(:disabled), .row-menu button:focus-visible { background: var(--green-light); color: var(--green-text); }
+    .row-menu button:focus-visible { outline-offset: -2px; }
+    .row-menu button:disabled { color: var(--text-dim); cursor: not-allowed; }
+    .row-menu button:disabled .ico { color: var(--text-dim); }
+    .row-menu hr { border: none; border-top: 1px solid var(--border-subtle); margin: 3px 2px; }
+    .row-menu .danger { color: #dc2626; }
+
+    /* Lift hint chip */
+    .lift-hint {
+      position: absolute;
+      top: -9px;
+      right: 10px;
+      background: var(--orange-accent);
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      white-space: nowrap;
+      pointer-events: none;
+      box-shadow: 0 2px 6px var(--orange-glow);
+    }
+
+    /* Reorder mode toolbar (option E) */
+    .list-toolbar { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--text-muted); }
+    .btn-mode {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-mode:hover { border-color: var(--green-primary); color: var(--green-primary); }
+    .btn-mode.is-done { background: var(--orange-accent); border-color: var(--orange-accent); color: #fff; }
+    .mode-hidden { display: none !important; }
+    .btn-card-ctrl {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 700;
+      flex: none;
+    }
+    .btn-card-ctrl:hover:not(:disabled) { border-color: var(--green-primary); color: var(--green-primary); }
+    .btn-card-ctrl:disabled { opacity: 0.3; cursor: not-allowed; }
+    .reorder-mode .config-card { padding-top: 4px; padding-bottom: 4px; min-height: 0; border-style: dashed; }
+    .reorder-mode .card-pattern { display: none; }
+
+    /* aria-live status caption */
+    .reorder-status {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      background: var(--bg-card);
+      border: 1px dashed var(--border-card);
+      border-radius: 4px;
+      padding: 5px 8px;
+      min-height: 26px;
+      line-height: 1.4;
+    }
+    .reorder-status::before { content: "aria-live: "; color: var(--text-dim); font-family: var(--font-mono); font-size: 9.5px; }
+
+  </style>
+</head>
+<body>
+  <nav class="page-nav" aria-label="Option navigation">
+    <a href="option-d-edit-position.html">← D. Edit position</a>
+    <a href="index.html">All options</a>
+    <a href="option-abc-combined.html">A+B+C. Combined →</a>
+  </nav>
+
+  <section class="howto" aria-label="How to try it">
+    <h1>Option E — Reorder mode</h1>
+    <h2>Mouse</h2>
+    <ul>
+      <li>At rest there is no grip and no arrows. Click <b>⇅ Reorder</b>.</li>
+      <li>In reorder mode, rows are compact: drag the <b>⠿ grip</b> or click <b>▲ / ▼</b>.</li>
+      <li>Click <b>Done</b> to leave the mode.</li>
+    </ul>
+    <h2>Keyboard</h2>
+    <ul>
+      <li><kbd>Tab</kbd> to <b>⇅ Reorder</b>, press <kbd>Enter</kbd>. Tab to ▲/▼ and press <kbd>Enter</kbd>/<kbd>Space</kbd>.</li>
+    </ul>
+    <h2>Watch</h2>
+    <ul>
+      <li>Statuses recalculate after every move (first match wins on <code>app.prod.example.com</code>). Try moving "All Prod (wildcard)" above #1, or disable #1.</li>
+    </ul>
+    <button type="button" class="reset-link" id="btnReset" data-testid="btn-reset-mock">↺ Reset order</button>
+  </section>
+
+  <main class="panel-frame" aria-label="Labeler side panel mockup">
+    <header class="panel-header">
+      <div class="brand-title">🏷️ Labeler</div>
+      <div class="header-btns">
+        <button type="button" class="btn-header" data-testid="btn-manage">⚙ Manage</button>
+        <button type="button" class="btn-header is-primary" data-testid="btn-add">+ Add</button>
+      </div>
+    </header>
+    <div class="panel-body">
+      <div>
+        <h2 class="view-title">Configurations — evaluation order</h2>
+        <div class="view-sub">Current tab <code>app.prod.example.com</code>. Top to bottom; the first enabled match wins.</div>
+      </div>
+          <div class="list-toolbar">
+            <span id="modeHint">Evaluation order</span>
+            <button type="button" class="btn-mode" id="btnReorderMode" data-testid="btn-reorder-mode" aria-pressed="false">⇅ Reorder</button>
+          </div>
+      <ul class="config-list" id="configList" aria-label="Configurations in evaluation order"></ul>
+      <div class="reorder-status" id="reorderStatus" role="status" aria-live="polite" data-testid="config-reorder-status"></div>
+    </div>
+  </main>
+
+  <script>
+    const OPTION = {"arrows":"mode","lift":false,"menu":"basic","editPos":false,"reorderMode":true};
+    /* ============================================================
+       Shared mock engine (copied into every option file).
+       OPTION (defined above) switches the reorder controls on/off:
+         arrows: 'reveal' | 'lift' | 'mode' | 'none'
+         lift: true/false      (click/Space on grip lifts the row)
+         menu: 'basic' | 'full' | 'topbottom'
+         editPos: true/false   (click #N to type a position)
+         reorderMode: true/false (Reorder / Done toggle)
+       ============================================================ */
+    'use strict';
+
+    const CURRENT_HOST = 'app.prod.example.com';
+
+    const INITIAL = [
+      { id: 'prod-console', name: 'Prod Console Guard', kind: 'host', pattern: 'app.prod.example.com', enabled: true },
+      { id: 'all-prod', name: 'All Prod (wildcard)', kind: 'host', pattern: '*.prod.example.com', enabled: true },
+      { id: 'staging', name: 'Staging', kind: 'host', pattern: 'app.staging.example.com', enabled: true },
+      { id: 'local-dev', name: 'Local dev', kind: 'host', pattern: 'localhost:3000', enabled: true },
+      { id: 'old-prod', name: 'Old prod rule', kind: 'host', pattern: 'app.prod.example.com', enabled: false },
+      { id: 'qa-regex', name: 'QA regex', kind: 'regex', pattern: '^https://qa\\.', enabled: true },
+    ];
+
+    let configs = INITIAL.map(c => ({ ...c }));
+    let lifted = null;        // { id, originalOrder: [ids] } while a row is lifted
+    let openMenuId = null;    // id of the row whose ⋯ menu is open
+    let editingPosId = null;  // id of the row whose #N is being edited
+    let reorderMode = false;  // option E only
+    let dragId = null;        // id of the row being dragged
+
+    const listEl = document.getElementById('configList');
+    const statusEl = document.getElementById('reorderStatus');
+    const dropLine = document.createElement('div');
+    dropLine.className = 'drop-line';
+
+    /* ---------- First-match-wins evaluation (mock) ---------- */
+    function matches(c) {
+      if (c.kind === 'regex') return false; // the regex card never matches in this mock
+      if (c.pattern.startsWith('*.')) return CURRENT_HOST.endsWith(c.pattern.slice(1));
+      return c.pattern === CURRENT_HOST;
+    }
+
+    function evaluate() {
+      let winner = -1;
+      return configs.map((c, i) => {
+        if (!c.enabled) return { kind: 'disabled', label: 'Disabled' };
+        if (!matches(c)) return { kind: 'nomatch', label: 'No match' };
+        if (winner === -1) { winner = i; return { kind: 'applied', label: '✓ Applied' }; }
+        return { kind: 'shadowed', label: '⚠ Shadowed by #' + (winner + 1) };
+      });
+    }
+
+    /* ---------- Small helpers ---------- */
+    const GRIP_SVG =
+      '<svg width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true">' +
+      '<circle cx="2" cy="2" r="1.25" fill="currentColor"/><circle cx="6" cy="2" r="1.25" fill="currentColor"/>' +
+      '<circle cx="2" cy="7" r="1.25" fill="currentColor"/><circle cx="6" cy="7" r="1.25" fill="currentColor"/>' +
+      '<circle cx="2" cy="12" r="1.25" fill="currentColor"/><circle cx="6" cy="12" r="1.25" fill="currentColor"/></svg>';
+
+    const CHEV_UP = '<svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 5l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const CHEV_DOWN = '<svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    function indexOf(id) { return configs.findIndex(c => c.id === id); }
+    function byTestId(tid) { return document.querySelector('[data-testid="' + tid + '"]'); }
+
+    function announce(msg) {
+      // Clear first so screen readers re-announce identical messages.
+      statusEl.textContent = '';
+      setTimeout(() => { statusEl.textContent = msg; }, 30);
+    }
+
+    function flash(id) {
+      const card = byTestId('config-row-' + id);
+      if (!card) return;
+      card.classList.remove('is-flash');
+      void card.offsetWidth; // restart the animation
+      card.classList.add('is-flash');
+      setTimeout(() => card.classList.remove('is-flash'), 950);
+    }
+
+    /* ---------- Core move ---------- */
+    // Moves row `id` to index `to`. Returns true when the order changed.
+    function moveTo(id, to, opts) {
+      opts = opts || {};
+      const from = indexOf(id);
+      to = Math.max(0, Math.min(configs.length - 1, to));
+      if (from === -1 || from === to) return false;
+      const before = evaluate()[from].kind;
+      const [row] = configs.splice(from, 1);
+      configs.splice(to, 0, row);
+      const after = evaluate()[to];
+      render(opts.focus);
+      flash(id);
+      let msg = (opts.verb || 'Moved') + ' ' + row.name + ' to position ' + (to + 1) + ' of ' + configs.length + '.';
+      if (before !== after.kind) msg += ' Now: ' + after.label.replace(/^[✓⚠] /, '') + '.';
+      if (!opts.silent) announce(msg);
+      return true;
+    }
+
+    function moveBy(id, delta, focusTid) { return moveTo(id, indexOf(id) + delta, { focus: focusTid }); }
+
+    /* ---------- Rendering ---------- */
+    function render(focusTid) {
+      rendering = true;
+      try { renderInner(focusTid); } finally { rendering = false; }
+    }
+
+    function renderInner(focusTid) {
+      const statuses = evaluate();
+      const n = configs.length;
+      listEl.innerHTML = '';
+      listEl.className = 'config-list' +
+        (OPTION.arrows === 'reveal' ? ' arrows-reveal' : '') +
+        (OPTION.arrows === 'lift' ? ' arrows-lift' : '') +
+        (reorderMode ? ' reorder-mode' : '');
+
+      configs.forEach((c, i) => {
+        const st = statuses[i];
+        const li = document.createElement('li');
+        li.className = 'config-card' + (c.enabled ? '' : ' is-disabled') + (lifted && lifted.id === c.id ? ' is-lifted' : '');
+        li.dataset.id = c.id;
+        li.dataset.testid = 'config-row-' + c.id;
+        li.setAttribute('data-testid', 'config-row-' + c.id);
+
+        const showGrip = !OPTION.reorderMode || reorderMode;
+        const showChevInGrip = OPTION.arrows === 'reveal' || OPTION.arrows === 'lift';
+        let html = '';
+
+        if (showGrip) {
+          html += '<div class="grip-col">';
+          if (showChevInGrip) html += chev(c, 'up', i === 0);
+          const liftLabel = OPTION.lift
+            ? (lifted && lifted.id === c.id ? 'Drop ' : 'Lift to move ') + c.name
+            : 'Drag to reorder ' + c.name;
+          html += '<button type="button" class="drag-grip" draggable="true" data-act="grip"' +
+            ' data-testid="config-drag-handle-' + c.id + '"' +
+            ' title="' + (OPTION.lift ? 'Drag, or click to lift' : 'Drag to reorder') + '"' +
+            ' aria-label="' + liftLabel + ', position ' + (i + 1) + ' of ' + n + '"' +
+            (OPTION.lift ? ' aria-pressed="' + (lifted && lifted.id === c.id) + '"' : '') +
+            '>' + GRIP_SVG + '</button>';
+          if (showChevInGrip) html += chev(c, 'down', i === n - 1);
+          html += '</div>';
+        }
+
+        // Position pill (#N), editable in option D
+        if (OPTION.editPos && editingPosId === c.id) {
+          html += '<input type="number" class="pos-input" min="1" max="' + n + '" value="' + (i + 1) + '"' +
+            ' data-act="pos-input" data-testid="input-position-config-' + c.id + '"' +
+            ' aria-label="New position for ' + c.name + ', 1 to ' + n + '">';
+        } else if (OPTION.editPos) {
+          html += '<button type="button" class="pos-pill" data-act="pos" data-testid="btn-position-config-' + c.id + '"' +
+            ' title="Click to change position" aria-label="Position ' + (i + 1) + ' of ' + n + ', change position of ' + c.name + '">#' + (i + 1) + '</button>';
+        } else {
+          html += '<span class="pos-pill" data-testid="config-position-' + c.id + '">#' + (i + 1) + '</span>';
+        }
+
+        html += '<div class="card-details">' +
+          '<div class="card-name-row"><span class="card-name" title="' + c.name + '">' + c.name + '</span>' +
+          '<span class="status-pill status-' + st.kind + '" data-testid="config-status-' + c.id + '">' + st.label + '</span></div>' +
+          '<div class="card-pattern"><span class="kind">' + (c.kind === 'regex' ? 'regex' : 'host') + '</span>' + c.pattern + '</div>' +
+          '</div>';
+
+        if (reorderMode) {
+          // Option E: visible up/down buttons in compact reorder mode
+          html += '<button type="button" class="btn-card-ctrl" data-act="up" data-testid="btn-move-up-config-' + c.id + '"' +
+            ' aria-label="Move ' + c.name + ' up"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
+            '<button type="button" class="btn-card-ctrl" data-act="down" data-testid="btn-move-down-config-' + c.id + '"' +
+            ' aria-label="Move ' + c.name + ' down"' + (i === n - 1 ? ' disabled' : '') + '>▼</button>';
+        } else {
+          html += '<label class="switch-ui" title="' + (c.enabled ? 'Enabled' : 'Disabled') + '">' +
+            '<input type="checkbox" data-act="toggle" data-testid="toggle-config-' + c.id + '"' +
+            ' aria-label="Enable ' + c.name + '"' + (c.enabled ? ' checked' : '') + '>' +
+            '<span class="switch-slider"></span></label>';
+          html += '<div class="menu-wrap">' +
+            '<button type="button" class="btn-more" data-act="menu" data-testid="btn-menu-config-' + c.id + '"' +
+            ' aria-haspopup="menu" aria-expanded="' + (openMenuId === c.id) + '" aria-label="More actions for ' + c.name + '">⋯</button>' +
+            (openMenuId === c.id ? menuHtml(c, i, n) : '') +
+            '</div>';
+        }
+
+        if (lifted && lifted.id === c.id) {
+          html += '<span class="lift-hint" aria-hidden="true">↑↓ move · Enter drop · Esc cancel</span>';
+        }
+
+        li.innerHTML = html;
+        listEl.appendChild(li);
+      });
+
+      listEl.appendChild(dropLine);
+      if (OPTION.reorderMode) syncModeButton();
+
+      // Open menus near the bottom of the panel open upward so they stay visible.
+      const menu = listEl.querySelector('.row-menu');
+      if (menu) {
+        const scroller = document.querySelector('.panel-body').getBoundingClientRect();
+        const r = menu.getBoundingClientRect();
+        if (r.bottom > scroller.bottom - 4) menu.classList.add('opens-up');
+      }
+
+      if (focusTid) {
+        let el = byTestId(focusTid);
+        // A boundary button becomes disabled after the move: fall back to the grip.
+        if (!el || el.disabled) {
+          const id = focusTid.replace(/^.*config-/, '');
+          el = byTestId('config-drag-handle-' + id) || byTestId('btn-menu-config-' + id);
+        }
+        if (el) el.focus();
+      }
+    }
+
+    function chev(c, dir, disabled) {
+      return '<button type="button" class="chev" data-act="' + dir + '"' +
+        ' data-testid="btn-move-' + dir + '-config-' + c.id + '"' +
+        ' aria-label="Move ' + c.name + ' ' + dir + '" title="Move ' + dir + '"' +
+        (disabled ? ' disabled' : '') + '>' + (dir === 'up' ? CHEV_UP : CHEV_DOWN) + '</button>';
+    }
+
+    function menuHtml(c, i, n) {
+      const item = (act, ico, label, tid, disabled, cls) =>
+        '<button type="button" role="menuitem" data-act="' + act + '"' +
+        (tid ? ' data-testid="' + tid + '"' : '') +
+        (cls ? ' class="' + cls + '"' : '') +
+        (disabled ? ' disabled' : '') + '><span class="ico">' + ico + '</span>' + label + '</button>';
+      let h = '<div class="row-menu" role="menu" aria-label="Actions for ' + c.name + '">';
+      h += item('edit', '✎', 'Edit', 'btn-edit-config-' + c.id);
+      if (OPTION.menu === 'full' || OPTION.menu === 'topbottom') h += '<hr>';
+      if (OPTION.menu === 'full') {
+        h += item('up', '↑', 'Move up', 'btn-move-up-config-' + c.id, i === 0);
+        h += item('down', '↓', 'Move down', 'btn-move-down-config-' + c.id, i === n - 1);
+      }
+      if (OPTION.menu === 'full' || OPTION.menu === 'topbottom') {
+        h += item('top', '⤒', 'Move to top', 'btn-move-top-config-' + c.id, i === 0);
+        h += item('bottom', '⤓', 'Move to bottom', 'btn-move-bottom-config-' + c.id, i === n - 1);
+      }
+      h += '<hr>' + item('delete', '🗑', 'Delete', 'btn-delete-config-' + c.id, false, 'danger');
+      return h + '</div>';
+    }
+
+    /* ---------- Menu ---------- */
+    function openMenu(id) {
+      openMenuId = id;
+      render();
+      const first = listEl.querySelector('.row-menu button:not(:disabled)');
+      if (first) first.focus();
+    }
+    function closeMenu(returnFocus) {
+      const id = openMenuId;
+      openMenuId = null;
+      render(returnFocus && id ? 'btn-menu-config-' + id : undefined);
+    }
+
+    /* ---------- Lift (options B and ABC) ---------- */
+    function lift(id) {
+      lifted = { id, originalOrder: configs.map(c => c.id) };
+      render('config-drag-handle-' + id);
+      const i = indexOf(id);
+      announce('Lifted ' + configs[i].name + ', position ' + (i + 1) + ' of ' + configs.length + '. Arrow keys move, Enter drops, Escape cancels.');
+    }
+    function drop(keepFocus) {
+      if (!lifted) return;
+      const id = lifted.id;
+      lifted = null;
+      const i = indexOf(id);
+      render(keepFocus ? 'config-drag-handle-' + id : undefined);
+      announce('Dropped ' + configs[i].name + ' at position ' + (i + 1) + ' of ' + configs.length + '.');
+    }
+    function cancelLift() {
+      if (!lifted) return;
+      const { id, originalOrder } = lifted;
+      lifted = null;
+      configs = originalOrder.map(oid => configs.find(c => c.id === oid));
+      render('config-drag-handle-' + id);
+      flash(id);
+      const i = indexOf(id);
+      announce('Move cancelled. ' + configs[i].name + ' is back at position ' + (i + 1) + ' of ' + configs.length + '.');
+    }
+    function moveLifted(delta) {
+      const id = lifted.id;
+      const to = indexOf(id) + delta;
+      if (to < 0 || to >= configs.length) {
+        announce(configs[indexOf(id)].name + ' is already at the ' + (delta < 0 ? 'top' : 'bottom') + '.');
+        return;
+      }
+      moveTo(id, to, { focus: 'config-drag-handle-' + id });
+    }
+
+    /* ---------- Position editing (option D) ---------- */
+    function startEditPos(id) {
+      editingPosId = id;
+      render('input-position-config-' + id);
+      const input = byTestId('input-position-config-' + id);
+      if (input) input.select();
+    }
+    function commitEditPos(input) {
+      const id = editingPosId;
+      if (!id) return;
+      editingPosId = null;
+      const v = parseInt(input.value, 10);
+      const n = configs.length;
+      if (isNaN(v) || v < 1 || v > n) {
+        render('btn-position-config-' + id);
+        announce('Enter a position from 1 to ' + n + '.');
+        return;
+      }
+      if (!moveTo(id, v - 1, { focus: 'btn-position-config-' + id })) render('btn-position-config-' + id);
+    }
+    function cancelEditPos() {
+      const id = editingPosId;
+      editingPosId = null;
+      render('btn-position-config-' + id);
+    }
+
+    /* ---------- Reorder mode (option E) ---------- */
+    function syncModeButton() {
+      const b = document.getElementById('btnReorderMode');
+      if (!b) return;
+      b.textContent = reorderMode ? 'Done' : '⇅ Reorder';
+      b.classList.toggle('is-done', reorderMode);
+      b.setAttribute('aria-pressed', String(reorderMode));
+      document.getElementById('modeHint').textContent = reorderMode
+        ? 'Reordering: drag ⠿ or use ▲ ▼'
+        : 'Evaluation order';
+    }
+    function toggleReorderMode() {
+      reorderMode = !reorderMode;
+      openMenuId = null;
+      render();
+      document.getElementById('btnReorderMode').focus();
+      announce(reorderMode ? 'Reorder mode on. Use the up and down buttons or drag the grips.' : 'Reorder mode off.');
+    }
+
+    /* ---------- Click handling (event delegation) ---------- */
+    listEl.addEventListener('click', e => {
+      const btn = e.target.closest('[data-act]');
+      if (!btn || btn.disabled) return;
+      const card = btn.closest('.config-card');
+      const id = card.dataset.id;
+      const act = btn.dataset.act;
+      const inMenu = !!btn.closest('.row-menu');
+
+      if (act === 'toggle') return; // handled by 'change'
+
+      if (act === 'grip') {
+        if (!OPTION.lift) return; // only a drag handle in options without lift
+        if (lifted && lifted.id === id) drop(true);
+        else { if (lifted) drop(); lift(id); }
+        return;
+      }
+
+      // A click on any other row's control drops the lifted row first.
+      if (lifted && lifted.id !== id) drop();
+
+      if (act === 'menu') { openMenuId === id ? closeMenu(true) : openMenu(id); return; }
+
+      const focusAfter = inMenu ? 'btn-menu-config-' + id : btn.dataset.testid;
+      if (inMenu) openMenuId = null;
+
+      if (act === 'up' || act === 'down') {
+        const delta = act === 'up' ? -1 : 1;
+        if (lifted && lifted.id === id) { moveLifted(delta); return; }
+        moveBy(id, delta, focusAfter);
+      } else if (act === 'top') {
+        moveTo(id, 0, { focus: focusAfter });
+      } else if (act === 'bottom') {
+        moveTo(id, configs.length - 1, { focus: focusAfter });
+      } else if (act === 'edit' || act === 'delete') {
+        render(focusAfter);
+        announce((act === 'edit' ? 'Edit' : 'Delete') + ' is not part of this mockup.');
+      } else if (act === 'pos') {
+        startEditPos(id);
+      }
+    });
+
+    listEl.addEventListener('change', e => {
+      if (e.target.dataset.act !== 'toggle') return;
+      const id = e.target.closest('.config-card').dataset.id;
+      const c = configs[indexOf(id)];
+      c.enabled = e.target.checked;
+      render('toggle-config-' + id);
+      const st = evaluate()[indexOf(id)];
+      announce((c.enabled ? 'Enabled ' : 'Disabled ') + c.name + '. Status: ' + st.label.replace(/^[✓⚠] /, '') + '.');
+    });
+
+    /* ---------- Keyboard handling ---------- */
+    listEl.addEventListener('keydown', e => {
+      const t = e.target;
+      const act = t.dataset && t.dataset.act;
+
+      // Lifted row: arrows move, Enter/Space drop, Escape cancel.
+      if (OPTION.lift && lifted && act === 'grip' && t.closest('.config-card').dataset.id === lifted.id) {
+        if (e.key === 'ArrowUp') { e.preventDefault(); moveLifted(-1); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); moveLifted(1); }
+        else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); drop(true); }
+        else if (e.key === 'Escape') { e.preventDefault(); cancelLift(); }
+        return;
+      }
+
+      // Position input (option D)
+      if (act === 'pos-input') {
+        if (e.key === 'Enter') { e.preventDefault(); commitEditPos(t); }
+        else if (e.key === 'Escape') { e.preventDefault(); cancelEditPos(); }
+        return;
+      }
+
+      // Menu keyboard: ArrowUp/ArrowDown between items, Escape closes.
+      if (t.closest && t.closest('.row-menu')) {
+        const items = [...t.closest('.row-menu').querySelectorAll('button:not(:disabled)')];
+        const k = items.indexOf(t);
+        if (e.key === 'ArrowDown') { e.preventDefault(); items[(k + 1) % items.length].focus(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); items[(k - 1 + items.length) % items.length].focus(); }
+        else if (e.key === 'Escape') { e.preventDefault(); closeMenu(true); }
+        else if (e.key === 'Tab') { closeMenu(true); }
+      }
+    });
+
+    // Position input loses focus: commit the value.
+    listEl.addEventListener('focusout', e => {
+      if (e.target.dataset && e.target.dataset.act === 'pos-input' && editingPosId) {
+        const input = e.target;
+        setTimeout(() => { if (editingPosId) commitEditPos(input); }, 0);
+      }
+    });
+
+    // Click outside: close menus and drop a lifted row.
+    // These update the DOM in place (no re-render) so the click that follows
+    // still reaches the control the user pressed.
+    function closeMenuQuiet() {
+      const m = listEl.querySelector('.row-menu');
+      if (m) m.remove();
+      const b = openMenuId && byTestId('btn-menu-config-' + openMenuId);
+      if (b) b.setAttribute('aria-expanded', 'false');
+      openMenuId = null;
+    }
+    function dropQuiet() {
+      const id = lifted.id;
+      lifted = null;
+      const card = byTestId('config-row-' + id);
+      if (card) {
+        card.classList.remove('is-lifted');
+        const hint = card.querySelector('.lift-hint');
+        if (hint) hint.remove();
+        const grip = card.querySelector('[data-act="grip"]');
+        if (grip) grip.setAttribute('aria-pressed', 'false');
+      }
+      const i = indexOf(id);
+      announce('Dropped ' + configs[i].name + ' at position ' + (i + 1) + ' of ' + configs.length + '.');
+    }
+    document.addEventListener('mousedown', e => {
+      if (openMenuId && !e.target.closest('.menu-wrap')) closeMenuQuiet();
+      if (lifted && !e.target.closest('.config-card.is-lifted')) dropQuiet();
+    });
+    // Keyboard focus leaving the lifted row also drops it.
+    let rendering = false;
+    listEl.addEventListener('focusout', e => {
+      if (rendering || !lifted) return;
+      const card = byTestId('config-row-' + lifted.id);
+      if (card && card.contains(e.target) && !card.contains(e.relatedTarget)) dropQuiet();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (lifted) { e.preventDefault(); cancelLift(); }
+      else if (openMenuId) { e.preventDefault(); closeMenu(true); }
+    });
+
+    /* ---------- Native HTML5 drag and drop (grip is the only drag start) ---------- */
+    let dropIndex = null; // insertion index 0..n (gap before row i)
+
+    listEl.addEventListener('dragstart', e => {
+      const grip = e.target.closest && e.target.closest('[data-act="grip"]');
+      if (!grip) { e.preventDefault(); return; }
+      if (lifted) dropQuiet();
+      if (openMenuId) closeMenuQuiet();
+      const card = grip.closest('.config-card');
+      dragId = card.dataset.id;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', dragId);
+      const r = card.getBoundingClientRect();
+      e.dataTransfer.setDragImage(card, e.clientX - r.left, e.clientY - r.top);
+      // Mark the source after the browser has captured the drag image.
+      requestAnimationFrame(() => card.classList.add('is-dragging'));
+    });
+
+    listEl.addEventListener('dragover', e => {
+      if (!dragId) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const cards = [...listEl.querySelectorAll('.config-card')];
+      let idx = cards.length;
+      for (let i = 0; i < cards.length; i++) {
+        const r = cards[i].getBoundingClientRect();
+        if (e.clientY < r.top + r.height / 2) { idx = i; break; }
+      }
+      dropIndex = idx;
+      // Drop line sits in the 8px gap between cards.
+      const listTop = listEl.getBoundingClientRect().top;
+      let y;
+      if (idx === 0) y = cards[0].getBoundingClientRect().top - listTop - 4;
+      else if (idx === cards.length) y = cards[cards.length - 1].getBoundingClientRect().bottom - listTop + 4;
+      else y = (cards[idx - 1].getBoundingClientRect().bottom + cards[idx].getBoundingClientRect().top) / 2 - listTop;
+      dropLine.style.top = y + 'px';
+      dropLine.classList.add('is-visible');
+      const overCard = e.target.closest && e.target.closest('.config-card');
+      cards.forEach(c => c.classList.toggle('is-drag-over', c === overCard && c.dataset.id !== dragId));
+    });
+
+    listEl.addEventListener('dragleave', e => {
+      if (!listEl.contains(e.relatedTarget)) clearDragUi();
+    });
+
+    listEl.addEventListener('drop', e => {
+      if (!dragId) return;
+      e.preventDefault();
+      const from = indexOf(dragId);
+      let to = dropIndex == null ? from : dropIndex;
+      if (to > from) to -= 1;
+      const id = dragId;
+      dragId = null;
+      clearDragUi();
+      if (!moveTo(id, to, { focus: 'config-drag-handle-' + id })) {
+        render();
+        announce(configs[from].name + ' stayed at position ' + (from + 1) + ' of ' + configs.length + '.');
+      }
+    });
+
+    listEl.addEventListener('dragend', () => {
+      dragId = null;
+      clearDragUi();
+      listEl.querySelectorAll('.is-dragging').forEach(c => c.classList.remove('is-dragging'));
+    });
+
+    function clearDragUi() {
+      dropIndex = null;
+      dropLine.classList.remove('is-visible');
+      listEl.querySelectorAll('.is-drag-over').forEach(c => c.classList.remove('is-drag-over'));
+    }
+
+    /* ---------- Page wiring ---------- */
+    const modeBtn = document.getElementById('btnReorderMode');
+    if (modeBtn) modeBtn.addEventListener('click', toggleReorderMode);
+    document.getElementById('btnReset').addEventListener('click', () => {
+      configs = INITIAL.map(c => ({ ...c }));
+      lifted = null; openMenuId = null; editingPosId = null; reorderMode = false;
+      render();
+      announce('Reset to the original order.');
+    });
+
+    render();
+    statusEl.textContent = 'Ready. Prod Console Guard is applied to ' + CURRENT_HOST + '.';
+
+  </script>
+</body>
+</html>

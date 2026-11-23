@@ -2,25 +2,26 @@ import React from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import { fn } from '@storybook/test';
 import { ActionsList } from './ActionsList';
+import { initialReorderState, moveItem, type ReorderState } from './reorderable-list-machine';
 
-const meta: Meta<typeof ActionsList> = {
+const meta = {
   title: 'Organisms/ActionsList',
   component: ActionsList,
   tags: ['autodocs'],
   args: {
+    actions: [],
     onAddActionClick: fn(),
     onEditAction: fn(),
     onDeleteAction: fn(),
-    onMoveUpAction: fn(),
-    onMoveDownAction: fn(),
+    onReorderActions: fn(),
   },
   parameters: {
     layout: 'padded',
   },
-};
+} satisfies Meta<typeof ActionsList>;
 
 export default meta;
-type Story = StoryObj<typeof ActionsList>;
+type Story = StoryObj<typeof meta>;
 
 export const MultipleActions: Story = {
   args: {
@@ -117,7 +118,7 @@ export const EditingActionExpanded: Story = {
   },
 };
 
-export const InteractiveDragAndDropReorder: Story = {
+export const InteractiveReorder: Story = {
   render: () => {
     const [actions, setActions] = React.useState([
       {
@@ -153,35 +154,35 @@ export const InteractiveDragAndDropReorder: Story = {
         onAddActionClick={fn()}
         onEditAction={fn()}
         onDeleteAction={(idx) => setActions((prev) => prev.filter((_, i) => i !== idx))}
-        onMoveUpAction={(idx) => {
-          if (idx <= 0) return;
-          setActions((prev) => {
-            const copy = [...prev];
-            const temp = copy[idx - 1];
-            copy[idx - 1] = copy[idx];
-            copy[idx] = temp;
-            return copy;
-          });
-        }}
-        onMoveDownAction={(idx) => {
-          if (idx >= actions.length - 1) return;
-          setActions((prev) => {
-            const copy = [...prev];
-            const temp = copy[idx + 1];
-            copy[idx + 1] = copy[idx];
-            copy[idx] = temp;
-            return copy;
-          });
-        }}
-        onReorderActions={(src, tgt) => {
-          setActions((prev) => {
-            const copy = [...prev];
-            const [moved] = copy.splice(src, 1);
-            copy.splice(tgt, 0, moved);
-            return copy;
-          });
-        }}
+        onReorderActions={(from, to) => setActions((prev) => moveItem(prev, from, to))}
       />
     );
   },
+};
+
+const threeActions = [
+  { type: 'page_border' as const, color: '#D32F2F', width: '4px', style: 'solid' as const },
+  { type: 'banner' as const, position: 'top' as const, color: '#2563EB', content: 'PRODUCTION' },
+  { type: 'tab_title' as const, mode: 'prefix' as const, text: '[PROD] ', color: '#06b6d4' },
+];
+
+const liftedAt = (key: string, order = ['0', '1', '2']): ReorderState => ({
+  ...initialReorderState,
+  lift: { key, originKeys: ['0', '1', '2'], order },
+  announcement: `Lifted Action #${Number(key) + 1}, position ${order.indexOf(key) + 1} of 3`,
+});
+
+/** Action #1 is lifted and moved down one step (not yet dropped). */
+export const Lifted: Story = {
+  args: { actions: threeActions, initialReorderState: liftedAt('0', ['1', '0', '2']) },
+};
+
+/** The lifted action is first: the up chevron is disabled. */
+export const LiftedFirstRow: Story = {
+  args: { actions: threeActions, initialReorderState: liftedAt('0') },
+};
+
+/** The lifted action is last: the down chevron is disabled. */
+export const LiftedLastRow: Story = {
+  args: { actions: threeActions, initialReorderState: liftedAt('2') },
 };

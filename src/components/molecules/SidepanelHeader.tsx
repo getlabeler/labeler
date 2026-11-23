@@ -2,14 +2,17 @@ import React from 'react';
 
 export interface SidepanelHeaderProps {
   title?: string;
+  /** The brand title is a button that opens the Current Tab View. */
+  onHomeClick?: () => void;
   onManageClick?: () => void;
   onAddClick?: () => void;
   badge?: string;
-  activeView?: 'manage' | 'add';
+  activeView?: 'current-tab' | 'manage' | 'add';
 }
 
 export const SidepanelHeader: React.FC<SidepanelHeaderProps> = ({
   title = 'Labeler',
+  onHomeClick,
   onManageClick,
   onAddClick,
   badge,
@@ -18,8 +21,16 @@ export const SidepanelHeader: React.FC<SidepanelHeaderProps> = ({
   return (
     <div className="panel-header" data-testid="sidepanel-header">
       <div className="panel-header-title">
-        <span>🏷️</span>
-        <span>{title}</span>
+        <button
+          type="button"
+          className={`btn-header-home ${activeView === 'current-tab' ? 'active' : ''}`}
+          onClick={onHomeClick}
+          data-testid="btn-header-home"
+          aria-label="Show the Current Tab View"
+        >
+          <span>🏷️</span>
+          <span>{title}</span>
+        </button>
         {badge && (
           <span
             style={{

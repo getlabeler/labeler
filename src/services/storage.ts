@@ -200,11 +200,41 @@ async function writeItems(items: unknown[]): Promise<void> {
 }
 
 /**
- * Persists the complete list of configurations to storage.
+* Persists the complete list of configurations to storage.
  * Saves to both "configurations" and "labeler_rules" to guarantee cross-compatibility.
  */
 export async function saveConfigurations(configs: Configuration[]): Promise<void> {
   await enqueueMutation(() => writeItems(configs));
+}
+
+/**
+ * Saves a new evaluation order in one write to both storage keys
+ * (specs/06-user-interface/configuration-management/reordering/spec.md §1.3).
+ * Only array positions change: no order field is added. Stored items that are
+ * not in `ids` (including invalid stored items) keep their relative order after
+ * the ordered ones. Runs in the mutation queue, so it reads the latest stored list.
+ */
+export async function reorderConfigurations(ids: readonly string[]): Promise<void> {
+  await enqueueMutation(async () => {
+    const entries = await readEntriesForWrite();
+    const keyed = entries.map((entry, index) => ({
+      id: (entry.config ? entry.config.id : rawItemId(entry.raw)) ?? `\u0000unkeyed-${index}`,
+      entry,
+    }));
+    await writeItems(entriesToItems(orderByIds(keyed, ids).map((k) => k.entry)));
+  });
+}
+
+/**
+ * Sorts items into the order of `ids`. Items whose id is not listed keep their
+ * relative order after the listed ones. Pure; items are not changed.
+ */
+export function orderByIds<T extends { id: string }>(items: readonly T[], ids: readonly string[]): T[] {
+  const rank = new Map(ids.map((id, index) => [id, index]));
+  return items
+    .map((item, index) => ({ item, rank: rank.get(item.id) ?? ids.length + index }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ item }) => item);
 }
 
 /**

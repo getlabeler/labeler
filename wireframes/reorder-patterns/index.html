@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reorder patterns · Labeler wireframes</title>
+  <style>
+    :root {
+      --text-main: #0f172a; --text-muted: #475569; --border-card: #cbd5e1;
+      --green-dark: #047857; --green-light: #ecfdf5; --green-border: #a7f3d0;
+      --orange-accent: #ff6600; --orange-light: #fff7ed;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f8fafc; color: var(--text-main); font-family: var(--font-sans); font-size: 13px; }
+    main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    p.lead { color: var(--text-muted); line-height: 1.5; margin: 0 0 18px; }
+    .cards { display: grid; gap: 10px; }
+    a.opt {
+      display: block; text-decoration: none; color: inherit;
+      background: #fff; border: 1px solid var(--border-card); border-radius: 10px; padding: 12px 14px;
+    }
+    a.opt:hover { border-color: var(--green-dark); }
+    a.opt:focus-visible { outline: 2px solid var(--orange-accent); outline-offset: 2px; }
+    a.opt.rec { border: 2px solid var(--orange-accent); background: var(--orange-light); }
+    .opt h2 { font-size: 14px; margin: 0 0 4px; display: flex; gap: 8px; align-items: center; }
+    .tag { font-size: 9px; font-weight: 800; text-transform: uppercase; background: var(--orange-accent); color: #fff; padding: 2px 6px; border-radius: 3px; }
+    .opt p { margin: 2px 0; line-height: 1.45; font-size: 12px; }
+    .pro b { color: var(--green-dark); }
+    .con b { color: #b45309; }
+    code { background: var(--green-light); border: 1px solid var(--green-border); border-radius: 3px; padding: 0 4px; font-size: 11px; }
+    ul { color: var(--text-muted); line-height: 1.5; padding-left: 18px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>🏷️ Labeler — reorder patterns for the side panel</h1>
+    <p class="lead">Clickable wireframes of the Management View (6 configurations, 380×640 panel). Every option keeps the 6-dot drag grip with native drag and drop (the grip is the only drag start), an <code>aria-live</code> status line, and live first-match-wins statuses for <code>app.prod.example.com</code>. <b>Decision (2026-11-22): Option B is the project standard.</b> See <code>specs/06-user-interface/design-system/reorderable-list/spec.md</code>. The other options are kept as a record. Note: the chosen spec removes the reserved chevron space at rest.</p>
+    <div class="cards">
+      <a class="opt" href="option-a-hover-arrows.html">
+        <h2>Option A — Hover/focus arrows</h2>
+        <p class="pro"><b>Pros:</b> One click per step, discoverable on hover, no extra mode. Space for the arrows is reserved, so nothing shifts.</p>
+        <p class="con"><b>Cons:</b> Invisible on touch and until hover. Moving 5 places takes 5 clicks. Small 14px targets.</p>
+      </a>
+      <a class="opt" href="option-b-lift-to-move.html">
+        <h2>Option B — Lift to move <span class="tag">Chosen</span></h2>
+        <p class="pro"><b>Pros:</b> Best keyboard story (like a sortable-list pattern): arrows move, Escape undoes. Clear "picked up" state.</p>
+        <p class="con"><b>Cons:</b> Hidden until you click the grip; mouse users may not guess it. Two-step (lift, then move).</p>
+      </a>
+      <a class="opt" href="option-c-menu-items.html">
+        <h2>Option C — Move items in the ⋯ menu</h2>
+        <p class="pro"><b>Pros:</b> Zero visual cost at rest. Move to top/bottom handles long jumps. Familiar pattern.</p>
+        <p class="con"><b>Cons:</b> Slow for repeated small moves (open menu each time). Reordering is buried and hard to discover.</p>
+      </a>
+      <a class="opt" href="option-d-edit-position.html">
+        <h2>Option D — Edit the #N position</h2>
+        <p class="pro"><b>Pros:</b> Fastest for big jumps ("put this at #1"). Reuses the #N pill that is already there.</p>
+        <p class="con"><b>Cons:</b> Not discoverable; a number looks like a label. Typing numbers is a poor fit for small nudges.</p>
+      </a>
+      <a class="opt" href="option-e-reorder-mode.html">
+        <h2>Option E — Reorder mode</h2>
+        <p class="pro"><b>Pros:</b> Cleanest rest state. Large visible ▲/▼ buttons in the mode. Works on touch.</p>
+        <p class="con"><b>Cons:</b> Extra mode and click; toggles and menus disappear while in it. No reordering without entering the mode.</p>
+      </a>
+      <a class="opt rec" href="option-abc-combined.html">
+        <h2>Option A+B+C — Combined</h2>
+        <p class="pro"><b>Pros:</b> Grip is the only control at rest. Hover arrows for nudges, lift for keyboard, menu for long jumps.</p>
+        <p class="con"><b>Cons:</b> Three ways to do one thing; needs consistent tooltips/docs. Slightly more code and test surface.</p>
+      </a>
+    </div>
+    <ul>
+      <li>Each page has a "How to try it" box and a "Reset order" button.</li>
+      <li>Test IDs used: <code>config-drag-handle-&lt;id&gt;</code>, <code>btn-move-up/down/top/bottom-config-&lt;id&gt;</code>, <code>config-reorder-status</code>.</li>
+    </ul>
+  </main>
+</body>
+</html>

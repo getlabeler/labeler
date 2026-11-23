@@ -679,6 +679,175 @@ body {
   font-family: var(--font-sans);
 }
 
+.btn-header-home {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.btn-header-home:hover,
+.btn-header-home.active {
+  color: var(--green-dark);
+}
+
+/* Current Tab View */
+.view-current-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.applied-config-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+
+.applied-config-position {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted, inherit);
+  margin-right: 6px;
+}
+
+.applied-config-more,
+.applied-config-action-count {
+  font-size: 11px;
+  color: var(--text-muted, inherit);
+  margin-left: 6px;
+}
+
+.applied-config-action-count {
+  margin-left: 0;
+  margin-right: 6px;
+}
+
+/* Current Tab View: Shadowed warning */
+.current-tab-shadowed {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--amber-color);
+  border-radius: 8px;
+  background: var(--amber-light);
+}
+
+.shadowed-warning-title {
+  color: var(--amber-color);
+}
+
+.shadowed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shadowed-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shadowed-item-text {
+  min-width: 0;
+}
+
+.shadowed-item-hidden-by,
+.all-config-hidden-by {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.all-config-hidden-by {
+  margin-left: 6px;
+}
+
+.shadowed-item-manage {
+  flex-shrink: 0;
+}
+
+/* Current Tab View: All Configurations */
+.all-config-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.all-config-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  background: var(--bg-card);
+  cursor: pointer;
+}
+
+.all-config-row:hover {
+  background: var(--bg-card-hover);
+}
+
+.all-config-row--disabled {
+  opacity: 0.65;
+}
+
+.all-config-row .card-top-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.all-config-row .card-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Status pill (reused by the Management View cards) */
+.config-status-pill {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-card);
+  color: var(--text-muted);
+  background: var(--bg-panel);
+  white-space: nowrap;
+}
+
+.config-status-pill--applied {
+  color: var(--green-badge-text);
+  background: var(--green-badge-bg);
+  border-color: var(--green-border);
+}
+
+.config-status-pill--shadowed {
+  color: var(--amber-color);
+  background: var(--amber-light);
+  border-color: var(--amber-color);
+}
+
+.config-status-pill--disabled {
+  color: var(--text-dim);
+}
+
 .panel-header-tools {
   display: flex;
   align-items: center;
@@ -833,14 +1002,41 @@ body {
   gap: 5px;
 }
 
-.card-shadowed-banner {
-  font-size: 10px;
+.card-position {
+  font-family: var(--font-mono);
+  font-size: 11px;
   font-weight: 700;
+  color: var(--text-muted);
+}
+
+.card-hidden-by {
+  font-size: 11px;
   color: var(--amber-color);
-  margin-top: 6px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  font-weight: 600;
+}
+
+/* Arrival from a shadowed item's "Manage order" button. */
+.config-rule-card.is-highlighted {
+  box-shadow: 0 0 0 2px var(--amber-color);
+  animation: config-card-highlight 1s ease-in-out 2;
+}
+
+@keyframes config-card-highlight {
+  50% {
+    box-shadow: 0 0 0 4px var(--amber-color);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .config-rule-card.is-highlighted {
+    animation: none;
+  }
+}
+
+.hint-reorder-disabled {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: 0 0 8px;
 }
 
 /* ------------------------------------------------------------- */
@@ -1088,3 +1284,180 @@ body {
 
 
 
+
+/* ---------- Reorderable List (specs/06-user-interface/design-system/reorderable-list) ---------- */
+.reorderable-list {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.reorderable-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 6px;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.reorderable-row-content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The list gap spaces configuration cards in the Management View. */
+.reorderable-row-content > .config-rule-card {
+  margin-bottom: 0;
+}
+
+.reorderable-row.is-dragging {
+  opacity: 0.35;
+  outline: 1px dashed var(--orange-accent);
+  background: var(--orange-light);
+}
+
+.reorderable-row.is-drag-over {
+  outline: 1px solid var(--orange-accent);
+}
+
+.reorderable-row.is-lifted {
+  background: var(--bg-panel);
+  outline: 2px solid var(--orange-accent);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18), 0 2px 6px var(--orange-glow);
+  transform: scale(1.015);
+  z-index: 2;
+}
+
+.reorderable-drop-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--orange-accent);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.reorderable-drop-line.is-before {
+  top: -5.5px;
+}
+
+.reorderable-drop-line.is-after {
+  bottom: -5.5px;
+}
+
+.reorderable-drop-line::before {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--orange-accent);
+}
+
+.reorderable-grip-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+}
+
+.reorderable-grip {
+  background: none;
+  border: none;
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: var(--text-dim);
+  cursor: grab;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.reorderable-grip:hover:not(:disabled) {
+  color: var(--text-muted);
+  background: var(--border-subtle);
+}
+
+.reorderable-grip:active:not(:disabled) {
+  cursor: grabbing;
+}
+
+.reorderable-grip:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.reorderable-row.is-lifted .reorderable-grip {
+  color: var(--orange-accent);
+}
+
+.reorderable-chevron {
+  width: 20px;
+  height: 13px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: none;
+  border-radius: 3px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reorderable-chevron:hover:not(:disabled) {
+  color: var(--green-primary);
+  border-color: var(--green-border);
+  background: var(--green-light);
+}
+
+.reorderable-chevron:disabled {
+  color: var(--text-dim);
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.reorderable-hint {
+  position: absolute;
+  top: -9px;
+  right: 10px;
+  background: var(--orange-accent);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 2px 6px var(--orange-glow);
+}
+
+/* Live region: read by screen readers, not shown. */
+.reorderable-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.reorderable-list-wrap {
+  position: relative;
+}

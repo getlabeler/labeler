@@ -2,84 +2,85 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { fn } from '@storybook/test';
 import { ConfigurationCard } from './ConfigurationCard';
 
-const meta: Meta<typeof ConfigurationCard> = {
+const meta = {
   title: 'Organisms/ConfigurationCard',
   component: ConfigurationCard,
   tags: ['autodocs'],
   args: {
-    id: 'config-001',
-    name: 'Prod K8s Cluster Labeler',
-    pattern: 'prefix: prod-us-east-cluster.internal.k8s.io',
+    id: 'config-prod-console',
+    name: 'Prod Console Guard',
+    pattern: 'app.prod.example.com',
     order: 1,
-    isMatch: true,
-    isWinning: true,
-    isShadowed: false,
-    onClick: fn(),
+    isActive: true,
+    status: 'applied',
     actions: [
-      { type: 'banner', isConditional: false, result: true },
-      { type: 'border', isConditional: true, result: true },
-      { type: 'ribbon', isConditional: true, result: false },
+      { type: 'border', isConditional: false, result: true },
+      { type: 'banner', isConditional: true, result: true },
     ],
+    onClick: fn(),
+    onEdit: fn(),
+    onClone: fn(),
+    onDelete: fn(),
+    onToggleActive: fn(),
   },
   parameters: {
     layout: 'padded',
   },
-};
+} satisfies Meta<typeof ConfigurationCard>;
 
 export default meta;
-type Story = StoryObj<typeof ConfigurationCard>;
+type Story = StoryObj<typeof meta>;
 
-export const WinningActive: Story = {
-  args: {
-    order: 1,
-    isMatch: true,
-    isWinning: true,
-    isShadowed: false,
-  },
-};
+export const Applied: Story = {};
 
-export const ShadowedByPrecedence: Story = {
+export const Shadowed: Story = {
   args: {
-    id: 'config-002',
-    name: 'General Internal K8s Catch-All',
-    pattern: 'prefix: *.internal.k8s.io',
+    id: 'config-all-prod',
+    name: 'All Prod',
+    pattern: '*.prod.example.com',
     order: 2,
-    isMatch: true,
-    isWinning: false,
-    isShadowed: true,
-    shadowedBy: 1,
-    actions: [
-      { type: 'banner', isConditional: false },
-      { type: 'tab-title', isConditional: false },
-    ],
+    status: 'shadowed',
+    hiddenBy: { position: 1, name: 'Prod Console Guard' },
+    actions: [{ type: 'tab-title', isConditional: false }],
   },
 };
 
-export const InactiveStored: Story = {
+export const NoMatch: Story = {
   args: {
-    id: 'config-003',
-    name: 'Staging Environment Banner',
-    pattern: 'regex: ^staging-[a-z0-9]+\\.net',
+    id: 'config-staging',
+    name: 'Staging',
+    pattern: 'app.staging.example.com',
     order: 3,
-    isMatch: false,
-    isWinning: false,
-    isShadowed: false,
-    actions: [
-      { type: 'banner', isConditional: true, result: true },
-      { type: 'ribbon', isConditional: false },
-    ],
+    status: 'no-match',
   },
 };
 
-export const NoActionsEmpty: Story = {
+export const Disabled: Story = {
   args: {
-    id: 'config-004',
-    name: 'Draft URL Matcher',
-    pattern: 'exact: https://localhost:3000',
+    id: 'config-old-prod',
+    name: 'Old prod rule',
+    pattern: 'app.prod.example.com',
     order: 4,
-    isMatch: false,
-    isWinning: false,
-    isShadowed: false,
+    isActive: false,
+    status: 'disabled',
+  },
+};
+
+/** Arrival from a shadowed item's "Manage order" button. */
+export const Highlighted: Story = {
+  args: {
+    ...Shadowed.args,
+    isHighlighted: true,
+  },
+};
+
+export const NoActions: Story = {
+  args: {
+    id: 'config-draft',
+    name: 'Draft URL Matcher',
+    pattern: 'localhost:3000',
+    order: 5,
+    status: 'no-match',
     actions: [],
   },
 };

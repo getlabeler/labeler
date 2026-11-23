@@ -37,6 +37,9 @@ export {
 export {
   evaluateConfiguration,
   findWinningConfiguration,
+  getConfigurationStatuses,
+  type ConfigurationStatus,
+  type ConfigurationStatusEntry,
   resolveTabActions,
   urlContextFromUrl,
   type UrlEvaluationContext,
