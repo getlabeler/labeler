@@ -8,10 +8,10 @@ export interface IconProps {
 }
 
 /**
- * Edit icon: A precision gear with an overlapping wrench.
- * Represents settings, rule customization, and inline editing in the design system.
+ * Edit icon: a pen over an open square (Feather `edit`).
+ * Opens the action menu on action cards and marks the Edit menu item.
  */
-export const GearWrenchIcon: React.FC<IconProps> = ({
+export const EditIcon: React.FC<IconProps> = ({
   size = 14,
   className = '',
   style,
@@ -26,17 +26,14 @@ export const GearWrenchIcon: React.FC<IconProps> = ({
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
-    className={`icon-gear-wrench ${className}`.trim()}
+    className={`icon-edit ${className}`.trim()}
     style={{ display: 'inline-block', verticalAlign: 'middle', flexShrink: 0, ...style }}
     aria-hidden={!title}
     role={title ? 'img' : 'presentation'}
   >
     {title && <title>{title}</title>}
-    {/* Gear cogwheel */}
-    <path d="M8 4.5v1.2a3.8 3.8 0 0 1 1.4.6l.9-.9 1.4 1.4-.9.9a3.8 3.8 0 0 1 .6 1.4h1.2v2h-1.2a3.8 3.8 0 0 1-.6 1.4l.9.9-1.4 1.4-.9-.9a3.8 3.8 0 0 1-1.4.6v1.2H6v-1.2a3.8 3.8 0 0 1-1.4-.6l-.9.9-1.4-1.4.9-.9a3.8 3.8 0 0 1-.6-1.4H1.4v-2h1.2a3.8 3.8 0 0 1 .6-1.4l-.9-.9 1.4-1.4.9.9a3.8 3.8 0 0 1 1.4-.6V4.5h2z" />
-    <circle cx="7" cy="9.5" r="2" />
-    {/* Wrench with open jaw head and handle */}
-    <path d="M16.7 5.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l2.3-2.3c.3-.3.8-.2.9.2a5 5 0 0 1-6.8 5.8l-5.6 5.6a1 1 0 0 1-2.5-2.5l5.6-5.6a5 5 0 0 1 5.8-6.8c.4.1.5.6.2.9z" />
+    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
   </svg>
 );
 

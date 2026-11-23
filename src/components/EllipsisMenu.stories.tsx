@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { fn, within, userEvent, expect } from '@storybook/test';
 import { EllipsisMenu } from './EllipsisMenu';
 import { StatusBadge } from './atoms/StatusBadge';
+import { EditIcon, TrashIcon } from './atoms/Icons';
 
 const meta = {
   title: 'Molecules/EllipsisMenu',
@@ -133,5 +134,31 @@ export const OpenAndSelectOption: Story = {
     await expect(editOption).toBeVisible();
     await userEvent.click(editOption);
     await expect(args.options[0].onClick).toHaveBeenCalled();
+  },
+};
+
+/** Custom trigger with open-on-hover, as on action cards: the edit icon opens Edit, Clone, Disable, Delete. */
+export const EditIconTriggerOnHover: Story = {
+  args: {
+    testId: 'menu-trigger-hover',
+    ariaLabel: 'Action 1 menu',
+    trigger: <EditIcon size={14} />,
+    openOnHover: true,
+    options: [
+      { label: 'Edit', icon: <EditIcon size={14} />, onClick: fn() },
+      { label: 'Clone', onClick: fn() },
+      { label: 'Disable', onClick: fn() },
+      { label: 'Delete', icon: <TrashIcon size={14} />, onClick: fn(), variant: 'danger' },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByTestId('menu-trigger-hover');
+    await userEvent.hover(trigger);
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(canvas.getByRole('menu')).toBeVisible();
+    // A click pins the hover-opened menu, so it stays open.
+    await userEvent.click(trigger);
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   },
 };

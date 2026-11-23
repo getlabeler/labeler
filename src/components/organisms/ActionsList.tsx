@@ -13,6 +13,10 @@ export interface ActionsListProps {
   onAddActionClick: () => void;
   onEditAction: (index: number) => void;
   onDeleteAction: (index: number) => void;
+  /** Inserts a copy of the action at `index + 1`. Clone is hidden when this is missing. */
+  onCloneAction?: (index: number) => void;
+  /** Switches the action at `index` off or on (`isActive`). Disable/Enable is hidden when this is missing. */
+  onToggleActionActive?: (index: number) => void;
   /**
    * Called once per drop that changes the order, with indexes into `actions`.
    * The consumer moves the action in the unsaved form; it must not write to storage.
@@ -50,6 +54,8 @@ export const ActionsList: React.FC<ActionsListProps> = ({
   onAddActionClick,
   onEditAction,
   onDeleteAction,
+  onCloneAction,
+  onToggleActionActive,
   onReorderActions,
   initialReorderState,
 }) => {
@@ -95,6 +101,8 @@ export const ActionsList: React.FC<ActionsListProps> = ({
                 isExpanded={editingIndex === row.index}
                 onEdit={onEditAction}
                 onDelete={onDeleteAction}
+                onClone={onCloneAction}
+                onToggleActive={onToggleActionActive}
               >
                 {editingIndex === row.index ? editorContent : null}
               </ActionListItem>

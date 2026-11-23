@@ -681,6 +681,28 @@
   flex-shrink: 0;
 }
 
+/* A switched-off action (isActive: false) looks like a disabled configuration card. */
+.action-list-item-card.action-card-thumb.is-disabled {
+  border-style: dashed;
+}
+
+.action-list-item-card.action-card-thumb.is-disabled > :not(.action-card-head),
+.action-list-item-card.action-card-thumb.is-disabled .action-card-head > :not(.action-item-controls) {
+  opacity: 0.6;
+}
+
+.action-disabled-tag {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  border: 1px dashed var(--border-subtle);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+
 /* Action Editor Container */
 .action-editor-actions-row {
   display: flex;

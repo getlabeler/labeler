@@ -3,6 +3,8 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { fn } from '@storybook/test';
 import { ActionsList } from './ActionsList';
 import { initialReorderState, moveItem, type ReorderState } from './reorderable-list-machine';
+import type { Action } from '../../schema/configuration';
+import { withActiveState } from './action-draft';
 
 const meta = {
   title: 'Organisms/ActionsList',
@@ -13,6 +15,8 @@ const meta = {
     onAddActionClick: fn(),
     onEditAction: fn(),
     onDeleteAction: fn(),
+    onCloneAction: fn(),
+    onToggleActionActive: fn(),
     onReorderActions: fn(),
   },
   parameters: {
@@ -120,7 +124,7 @@ export const EditingActionExpanded: Story = {
 
 /** Stateful wrapper so the story can call hooks (a story `render` function is not a component). */
 function InteractiveReorderDemo() {
-  const [actions, setActions] = React.useState([
+  const [actions, setActions] = React.useState<Action[]>([
     {
       type: 'page_border' as const,
       color: '#D32F2F',
@@ -154,6 +158,10 @@ function InteractiveReorderDemo() {
       onAddActionClick={fn()}
       onEditAction={fn()}
       onDeleteAction={(idx) => setActions((prev) => prev.filter((_, i) => i !== idx))}
+      onCloneAction={(idx) => setActions((prev) => [...prev.slice(0, idx + 1), { ...prev[idx] }, ...prev.slice(idx + 1)])}
+      onToggleActionActive={(idx) =>
+        setActions((prev) => prev.map((a, i) => (i === idx ? withActiveState(a, a.isActive === false) : a)))
+      }
       onReorderActions={(from, to) => setActions((prev) => moveItem(prev, from, to))}
     />
   );
@@ -161,6 +169,16 @@ function InteractiveReorderDemo() {
 
 export const InteractiveReorder: Story = {
   render: () => <InteractiveReorderDemo />,
+};
+
+/** The second action is switched off (`isActive: false`). */
+export const WithDisabledAction: Story = {
+  args: {
+    actions: [
+      { type: 'page_border' as const, color: '#D32F2F', width: '4px', style: 'solid' as const },
+      { type: 'banner' as const, position: 'top' as const, color: '#2563EB', content: 'PRODUCTION', isActive: false },
+    ],
+  },
 };
 
 const threeActions = [

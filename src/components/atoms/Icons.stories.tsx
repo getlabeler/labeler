@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { GearWrenchIcon, TrashIcon } from './Icons';
+import { EditIcon, TrashIcon } from './Icons';
 
 const meta: Meta = {
   title: 'Atoms/Icons',
@@ -16,12 +16,12 @@ export const AllIcons: StoryObj = {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
         <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: 'var(--text-main)' }}>
-          Edit Icon (Gear with Wrench) & Delete Icon (Trash Can)
+          Edit Icon (Square and Pen) & Delete Icon (Trash Can)
         </h4>
         <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', border: '1px solid var(--border-card)', borderRadius: '6px' }}>
-            <GearWrenchIcon size={16} />
-            <span style={{ fontSize: '13px' }}>Edit (Gear with Wrench)</span>
+            <EditIcon size={16} />
+            <span style={{ fontSize: '13px' }}>Edit (Square and Pen)</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', border: '1px solid var(--border-card)', borderRadius: '6px', color: 'var(--danger-color)' }}>
             <TrashIcon size={16} />
@@ -36,19 +36,19 @@ export const AllIcons: StoryObj = {
         </h4>
         <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <GearWrenchIcon size={12} />
+            <EditIcon size={12} />
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>12px</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <GearWrenchIcon size={14} />
+            <EditIcon size={14} />
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>14px (default)</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <GearWrenchIcon size={18} />
+            <EditIcon size={18} />
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>18px</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <GearWrenchIcon size={24} />
+            <EditIcon size={24} />
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>24px</span>
           </div>
           <div style={{ width: '1px', height: '24px', background: 'var(--border-card)', margin: '0 8px' }} />
@@ -74,10 +74,10 @@ export const AllIcons: StoryObj = {
   ),
 };
 
-export const EditGearWithWrench: StoryObj = {
+export const EditSquarePen: StoryObj = {
   render: () => (
     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-      <GearWrenchIcon size={20} />
+      <EditIcon size={20} />
       <span>Edit Action / Configuration</span>
     </div>
   ),

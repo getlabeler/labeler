@@ -4,6 +4,12 @@ import { test, expect, BASE_PORT } from './fixtures/extension';
 type StoredAction = { type: string; content?: string; text?: string };
 type StoredConfig = { name: string; actions: StoredAction[] };
 
+/** Opens the action card's edit-icon menu, then clicks one of its items. */
+const pickActionMenuItem = async (page: Page, item: 'edit' | 'clone' | 'toggle' | 'delete', index: number) => {
+  await page.click(`[data-testid="btn-action-menu-${index}"]`);
+  await page.click(`[data-testid="btn-${item}-action-${index}"]`);
+};
+
 test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', () => {
   test('Scenario 1: Add multiple actions when creating a new configuration', async ({
     context,
@@ -98,8 +104,8 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await card.click();
     await expect(popupPage.locator('[data-testid="view-add-config"]')).toBeVisible();
 
-    // Click "btn-edit-action-1"
-    await popupPage.click('[data-testid="btn-edit-action-1"]');
+    // Open the edit-icon menu of action 1 and click Edit
+    await pickActionMenuItem(popupPage, 'edit', 1);
     await expect(popupPage.locator('[data-testid="input-banner-text"]')).toHaveValue('OLD TEXT');
 
     // Update banner text
@@ -179,7 +185,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('Top Banner');
     await expect(popupPage.locator('[data-testid="action-type-badge-1"]')).toContainText('Page Border');
     await expect(popupPage.locator('[data-testid="action-type-badge-2"]')).toContainText('Tab Title');
-    await expect(popupPage.locator('[data-testid="btn-edit-action-1"]')).toHaveAttribute('aria-label', 'Edit action 2');
+    await expect(popupPage.locator('[data-testid="btn-action-menu-1"]')).toHaveAttribute('aria-label', 'Action 2 menu');
     // Focus follows the moved action.
     await expect(popupPage.locator('[data-testid="action-drag-handle-1"]')).toBeFocused();
 
@@ -295,7 +301,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     const popupPage = await seedAndEdit({ context, extensionId, seedConfigurations }, threeActions);
 
     await popupPage.fill('[data-testid="input-config-name"]', 'Renamed Before Reorder');
-    await popupPage.click('[data-testid="btn-edit-action-1"]');
+    await pickActionMenuItem(popupPage, 'edit', 1);
     await popupPage.fill('[data-testid="input-banner-text"]', 'EDITED WHILE REORDERING');
 
     // Move the page border (action 0) below the banner that is being edited.
@@ -347,7 +353,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await expect(popupPage.locator('[data-testid="view-add-config"]')).toBeVisible();
 
     // Delete action 1 (banner)
-    await popupPage.click('[data-testid="btn-delete-action-1"]');
+    await pickActionMenuItem(popupPage, 'delete', 1);
 
     // List now has 2 actions
     await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('Page Border');
@@ -454,9 +460,9 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     ]);
 
     // Opening the banner editor first loads the banner fields into the form.
-    await popupPage.click('[data-testid="btn-edit-action-0"]');
+    await pickActionMenuItem(popupPage, 'edit', 0);
     await expect(popupPage.locator('[data-testid="input-banner-text"]')).toHaveValue('BANNER');
-    await popupPage.click('[data-testid="btn-edit-action-1"]');
+    await pickActionMenuItem(popupPage, 'edit', 1);
     await expect(popupPage.locator('[data-testid="input-banner-text"]')).toHaveValue('UAT');
     await popupPage.click('[data-testid="btn-save-action"]');
     await popupPage.click('[data-testid="btn-save-config"]');

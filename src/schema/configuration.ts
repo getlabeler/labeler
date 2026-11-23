@@ -40,6 +40,8 @@ export const actionSchema = z.object({
   mode: z.enum(["prefix", "suffix", "replace"]).optional(),
   groupTab: z.boolean().optional(),
   predicate: z.string().optional(),
+  /** `false` switches this one action off. Missing means on (multiple-actions spec §3, Disabling Actions). */
+  isActive: z.boolean().optional(),
   pulse: z.boolean().optional(),
   pulseDuration: z.number().positive().optional(),
   flash: z.boolean().optional(),

@@ -15,6 +15,7 @@ import {
   draftFromAction,
   type ActionDraft,
   type ActionDraftType,
+  withActiveState,
 } from "./components/organisms/action-draft";
 import { bareName, validateSteps } from "./components/molecules/transformation-editing";
 import { validatePredicate } from "./engine/predicates";
@@ -229,6 +230,23 @@ export function App() {
     }
   };
 
+  // Clone and Disable/Enable change only the unsaved form; storage changes on Save Configuration.
+  const handleCloneAction = (index: number) => {
+    const source = actionsList[index];
+    if (!source) return;
+    setActionsList((prev) => [...prev.slice(0, index + 1), { ...source }, ...prev.slice(index + 1)]);
+    // The copy goes in after the original, so an open editor below it moves down one place.
+    if (editingActionIndex !== null && editingActionIndex > index) {
+      setEditingActionIndex(editingActionIndex + 1);
+    }
+  };
+
+  const handleToggleActionActive = (index: number) => {
+    setActionsList((prev) =>
+      prev.map((action, i) => (i === index ? withActiveState(action, action.isActive === false) : action))
+    );
+  };
+
   // A drop changes only the unsaved form; storage changes on Save Configuration.
   const handleReorderActions = (from: number, to: number) => {
     if (from === to) return;
@@ -243,7 +261,8 @@ export function App() {
     if (editingActionIndex !== null) {
       setActionsList((prev) => {
         const copy = [...prev];
-        copy[editingActionIndex] = action;
+        // The editor has no on/off field, so keep the action's current state.
+        copy[editingActionIndex] = withActiveState(action, prev[editingActionIndex]?.isActive !== false);
         return copy;
       });
     } else {
@@ -491,7 +510,10 @@ export function App() {
       const pendingAction = buildActionFromForm();
       if (pendingAction) {
         if (editingActionIndex !== null && editingActionIndex < finalActions.length) {
-          finalActions[editingActionIndex] = pendingAction;
+          finalActions[editingActionIndex] = withActiveState(
+            pendingAction,
+            finalActions[editingActionIndex].isActive !== false
+          );
         } else {
           finalActions.push(pendingAction);
         }
@@ -718,6 +740,8 @@ export function App() {
                 onAddActionClick={handleAddActionClick}
                 onEditAction={handleEditAction}
                 onDeleteAction={handleDeleteAction}
+                onCloneAction={handleCloneAction}
+                onToggleActionActive={handleToggleActionActive}
                 onReorderActions={handleReorderActions}
               />
 

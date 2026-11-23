@@ -171,6 +171,7 @@ export function getActiveBanners(
 
   // 1. Process modern Configuration actions
   for (const action of conf.actions ?? []) {
+    if (action.isActive === false) continue;
     if (!actionPredicatePasses(action.predicate, conf, evalCtx.variables)) continue;
     const resolved = resolveActionToBanner(action, conf, evalCtx);
     if (resolved) {
@@ -216,6 +217,7 @@ export function resolveTabActions(
 
   // 1. Check modern configuration actions
   for (const action of conf.actions ?? []) {
+    if (action.isActive === false) continue;
     if (action.type === "tab" || action.type === "tab_title") {
       if (!actionPredicatePasses(action.predicate, conf, evalCtx.variables)) continue;
       const rawText = action.text || action.content || conf.name;

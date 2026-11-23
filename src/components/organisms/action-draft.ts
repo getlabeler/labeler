@@ -224,3 +224,13 @@ export function colorTextPatch(field: ColorField, text: string): Partial<ActionD
   }
   return patch;
 }
+
+/**
+ * Sets an action on or off. Off writes `isActive: false`. On removes the key,
+ * because a missing `isActive` means on (multiple-actions spec §3, Disabling Actions).
+ */
+export function withActiveState(action: Action, active: boolean): Action {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { isActive: _ignored, ...rest } = action;
+  return active ? rest : { ...rest, isActive: false };
+}
