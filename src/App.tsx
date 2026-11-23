@@ -1654,8 +1654,8 @@ export function App() {
             </h2>
             <p className="view-subtitle">
               {editingId
-                ? "Update your configuration details and targeting rules."
-                : "Minimum Viable Delivery: 1 exact domain trigger, 0 extractions, 0 transformations, and 1 unconditional red page outline action."}
+                ? "Change where this configuration applies and how it marks the page."
+                : "Choose the sites to match, read values from the URL if needed, and pick how the page is marked."}
             </p>
 
             <form onSubmit={handleSave} className="config-form">
