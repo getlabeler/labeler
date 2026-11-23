@@ -3,6 +3,7 @@ import { configurationSchema } from "../../schema/configuration";
 import { getActiveBanners, resolveTabActions, urlContextFromUrl } from "./pipeline-evaluator";
 import { resolveVariables } from "./variable-resolution";
 import type { PageEvaluationContext } from "../context/page-context";
+import { actionPredicatePasses } from "../predicates";
 
 /**
  * Worked example (specs/03-transform/lookup-table/spec.md rule 6 and scenario
@@ -39,8 +40,14 @@ describe("worked example: subdomain environments", () => {
       expect(resolveVariables(config, ctx).ENV).toBe(env);
       const shown = getActiveBanners([config], ctx);
       expect(shown).toHaveLength(1);
-      if (indicator === "banner") expect(shown[0].text).toBe(`${env} environment`);
-      else expect(shown[0].text).not.toContain("environment");
+      if (indicator === "banner") {
+        expect(shown[0].banner.type).toBe("top_banner");
+        expect(shown[0].text).toBe(`${env} environment`);
+      } else {
+        expect(shown[0].banner.type).toBe("page_border");
+        expect(shown[0].banner.color).toBe("#B71C1C");
+        expect(shown[0].banner.bannerSize).toBe("6px");
+      }
       expect(resolveTabActions(config, ctx)[0].text).toBe(`[${env}] `);
     });
   }
@@ -49,5 +56,14 @@ describe("worked example: subdomain environments", () => {
     expect("ENV_CODE" in vars).toBe(true);
     expect(vars.ENV_CODE).toBeUndefined();
     expect(vars.ENV).toBe("PROD");
+    // Missing, not empty: predicates can tell the difference.
+    expect(actionPredicatePasses("not defined $ENV_CODE", config, vars)).toBe(true);
+    expect(actionPredicatePasses("$ENV_CODE == ''", config, vars)).toBe(false);
+    expect(actionPredicatePasses("$ENV_CODE != 'dev'", config, vars)).toBe(true);
+  });
+  test("IP hosts never match the trigger: no indicator at all", () => {
+    for (const url of ["http://127.0.0.1:8080/", "http://10.0.0.5/"]) {
+      expect(getActiveBanners([config], urlContextFromUrl(url) as PageEvaluationContext)).toEqual([]);
+    }
   });
 });

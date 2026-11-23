@@ -22,7 +22,18 @@ const SITES: SiteConfig[] = [
     name: 'Vanilla MPA',
     port: BASE_PORT + 1,
     dir: path.join(MOCK_ROOT, 'vanilla-mpa'),
-    domains: ['app.labeler.test', 'mpa.labeler.test', 'acme.test', 'prod.acme.test', 'staging.acme.test'],
+    domains: [
+      'app.labeler.test',
+      'mpa.labeler.test',
+      'acme.test',
+      'prod.acme.test',
+      'staging.acme.test',
+      // Subdomain environments worked example (tests/e2e/subdomain-environments.spec.ts).
+      'labeler.test',
+      'dev.labeler.test',
+      'www.labeler.test',
+      'admin.labeler.test',
+    ],
   },
   {
     name: 'React SPA',

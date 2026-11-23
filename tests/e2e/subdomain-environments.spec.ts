@@ -34,6 +34,14 @@ const cases: Array<{ host: string; indicator: 'banner' | 'border' }> = [
 ];
 
 test.describe('Worked example: subdomain environments', () => {
+  test(`an IP host (127.0.0.1:${BASE_PORT}) shows no indicator`, async ({ page, seedConfigurations }) => {
+    await seedConfigurations([config]);
+    await page.goto(`http://127.0.0.1:${BASE_PORT}/`);
+    await expect(page.locator('h1')).toBeVisible();
+    await expect(page.locator('[data-testid="indicator-banner-top"]')).toHaveCount(0);
+    await expect(page.locator('[data-testid="indicator-border"]')).toHaveCount(0);
+  });
+
   for (const { host, indicator } of cases) {
     test(`${host}:${BASE_PORT} shows only the ${indicator}`, async ({ page, seedConfigurations }) => {
       await seedConfigurations([config]);

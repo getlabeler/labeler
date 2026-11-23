@@ -139,10 +139,13 @@ export function matchWildcardTrigger(
   const parsed = parseHostPort(pattern);
   const page = parseHostPort(ctx.hostname);
   if (!portMatches(parsed.port, ctx, page)) return false;
-  if (includeApex && parsed.host.startsWith("*.")) {
+  // IP hosts have no subdomains and no apex, so includeApex never applies to them.
+  if (includeApex && parsed.host.startsWith("*.") && !isIpLiteral(page.host)) {
     const apex = parsed.host.slice(2);
-    const host = caseSensitive ? page.host : page.host.toLowerCase();
-    if (host === (caseSensitive ? apex : apex.toLowerCase())) return true;
+    if (!isIpLiteral(apex)) {
+      const host = caseSensitive ? page.host : page.host.toLowerCase();
+      if (host === (caseSensitive ? apex : apex.toLowerCase())) return true;
+    }
   }
   const escaped = parsed.host
     .replace(/[.+?^${}()|[\]\\]/g, "\\$&")

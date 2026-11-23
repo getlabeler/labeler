@@ -29,12 +29,20 @@ describe("subdomains spec: Apex Domain Policy (includeApex)", () => {
     }
   });
   test("a pattern port still applies to the apex", () => {
-    const t = triggerSchema.parse({ type: "wildcard", pattern: "*.example.com:4100", includeApex: true });
+    const t = trig({ pattern: "*.example.com:4100", includeApex: true });
     expect(evaluateTrigger(t, at("http://example.com:4100/"))).toBe(true);
     expect(evaluateTrigger(t, at("http://example.com:4200/"))).toBe(false);
   });
+  test("includeApex never applies to IP hosts", () => {
+    expect(evaluateTrigger(trig({ pattern: "*.10.0.0.1", includeApex: true }), at("http://10.0.0.1/"))).toBe(false);
+    expect(evaluateTrigger(trig({ pattern: "*.10.0.0.1", includeApex: true }), at("http://10.0.0.1:3000/"))).toBe(false);
+  });
+  test("the legacy wildcard type behaves the same", () => {
+    const t = triggerSchema.parse({ type: "wildcard", pattern: "*.example.com", includeApex: true });
+    expect(evaluateTrigger(t, at("https://example.com/"))).toBe(true);
+  });
   test("includeApex has no effect without a leading *.", () => {
-    const t = triggerSchema.parse({ type: "wildcard", pattern: "pr-*.example.com", includeApex: true });
+    const t = trig({ pattern: "pr-*.example.com", includeApex: true });
     expect(evaluateTrigger(t, at("https://example.com/"))).toBe(false);
     expect(evaluateTrigger(t, at("https://pr-12.example.com/"))).toBe(true);
   });
