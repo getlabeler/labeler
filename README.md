@@ -119,17 +119,14 @@ Every configuration contains a mandatory user-provided `name` along with its tri
       ],
       "transformations": [
         {
-          "sourceVariable": "$REGION",
-          "operations": [
-            {
-              "type": "lookup",
-              "map": {
-                "eu-west": "EUROPE PRODUCTION",
-                "us-east": "US PRODUCTION"
-              },
-              "default": "GLOBAL PRODUCTION"
-            }
-          ]
+          "id": "t1",
+          "operation": "lookup",
+          "sourceVariable": "REGION",
+          "map": {
+            "eu-west": "EUROPE PRODUCTION",
+            "us-east": "US PRODUCTION"
+          },
+          "default": "GLOBAL PRODUCTION"
         }
       ],
       "actions": [

@@ -51,17 +51,14 @@ Every configuration must conform to this canonical JSON structure:
       ],
       "transformations": [
         {
-          "sourceVariable": "$CLUSTER",
-          "operations": [
-            {
-              "type": "lookup",
-              "map": {
-                "us-e1": "US East 1",
-                "eu-w1": "Europe West 1"
-              },
-              "default": "Global Cluster"
-            }
-          ]
+          "id": "t1",
+          "operation": "lookup",
+          "sourceVariable": "CLUSTER",
+          "map": {
+            "us-e1": "US East 1",
+            "eu-w1": "Europe West 1"
+          },
+          "default": "Global Cluster"
         }
       ],
       "actions": [

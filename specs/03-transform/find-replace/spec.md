@@ -5,14 +5,18 @@
 1. **Operations**:
    - `replace`: Replaces the **first occurrence** of a literal search string with a replacement string.
    - `replace-all`: Replaces **all occurrences** of a literal search string with a replacement string.
-   - `regex-replace`: Replaces patterns matching a regular expression with a replacement string.
+   - `regex-replace`: Replaces matches of a regular expression with a replacement string.
 2. **Parameters**:
-   - `searchPattern` (string, required): Literal string or regular expression pattern.
-   - `replacement` (string, optional, default: `""`): Substitution string. Supports capture group backreferences (`$1`, `$2`, `$&`) when using `regex-replace`.
-   - `regexFlags` (string, optional, default: `"g"`): Regex flags (e.g. `"g"`, `"i"`, `"gi"`).
+   - `replace` / `replace-all`:
+     - `search` (string, required): Literal text to find.
+     - `replacement` (string, optional, default: `""`): Literal substitution text. Character sequences such as `$1` or `$&` have no special meaning and are inserted as written.
+   - `regex-replace`:
+     - `pattern` (string, required): Regular expression pattern.
+     - `replacement` (string, optional, default: `""`): Substitution text. Supports capture group backreferences (`$1`, `$2`, `$&`).
+     - `flags` (string, optional, default: `"g"`): Regex flags (e.g. `"g"`, `"i"`, `"gi"`). A provided value replaces the default completely, so `"i"` replaces only the first match.
 3. **Failure Semantics**:
-   - If `regex-replace` receives an invalid regular expression syntax (e.g., unmatched parenthesis `[a-z(`), compilation fails $\rightarrow$ the optional is **cleared** (`undefined`). It must not crash the extension runtime.
-   - If `searchPattern` is empty, no substitution is performed and the original string is returned.
+   - If `regex-replace` receives an invalid regular expression (e.g. an unclosed group `([a-z`), compilation fails $\rightarrow$ the optional is **cleared** (`undefined`). It must not crash the extension runtime.
+   - If `search` (or `pattern`) is empty, no substitution is performed and the original string is returned.
 
 ---
 
@@ -21,28 +25,35 @@
 ```json
 [
   {
-    "sourceVariable": "$RAW_ID",
-    "targetVariable": "$CLEAN_ID",
+    "id": "t1",
     "operation": "replace",
-    "searchPattern": "id_",
+    "sourceVariable": "RAW_ID",
+    "targetVariable": "CLEAN_ID",
+    "search": "id_",
     "replacement": ""
   },
   {
-    "sourceVariable": "$SLUG",
+    "id": "t2",
     "operation": "replace-all",
-    "searchPattern": "_",
+    "sourceVariable": "SLUG",
+    "search": "_",
     "replacement": "-"
   },
   {
-    "sourceVariable": "$FULL_VERSION",
-    "targetVariable": "$MAJOR_VERSION",
+    "id": "t3",
     "operation": "regex-replace",
-    "searchPattern": "^v?(\\d+)\\..*",
+    "sourceVariable": "FULL_VERSION",
+    "targetVariable": "MAJOR_VERSION",
+    "pattern": "^v?(\\d+)\\..*",
     "replacement": "v$1",
-    "regexFlags": "i"
+    "flags": "i"
   }
 ]
 ```
+
+### JSON Compatibility Contract
+- `replace` / `replace-all`: `search` (string, required), `replacement` (string, default `""`).
+- `regex-replace`: `pattern` (string, required), `replacement` (string, default `""`), `flags` (string, default `"g"`).
 
 ---
 
@@ -58,32 +69,40 @@ Feature: Find and Replace Operations
   Scenario: Literal replace replaces first match only
     Given a variable "$TEXT" with value "foo-bar-foo"
     And a transformation step:
-      | operation | searchPattern | replacement |
-      | replace   | foo           | baz         |
+      | operation | search | replacement |
+      | replace   | foo    | baz         |
     When the transformation step is executed
     Then the result should equal "baz-bar-foo"
 
   Scenario: Literal replace-all replaces all matches
     Given a variable "$TEXT" with value "foo-bar-foo"
     And a transformation step:
-      | operation   | searchPattern | replacement |
-      | replace-all | foo           | baz         |
+      | operation   | search | replacement |
+      | replace-all | foo    | baz         |
     When the transformation step is executed
     Then the result should equal "baz-bar-baz"
+
+  Scenario: Literal replacement does not expand dollar patterns
+    Given a variable "$TEXT" with value "price"
+    And a transformation step:
+      | operation | search | replacement |
+      | replace   | price  | $&-$1       |
+    When the transformation step is executed
+    Then the result should equal "$&-$1"
 
   Scenario: Regex replace with capture group backreference
     Given a variable "$BRANCH" with value "feature/ISSUE-104-login-fix"
     And a transformation step:
-      | operation     | searchPattern             | replacement | regexFlags |
-      | regex-replace | ^feature\\/([A-Z]+-\\d+).*| [$1]        | i          |
+      | operation     | pattern                    | replacement | flags |
+      | regex-replace | ^feature\\/([A-Z]+-\\d+).* | [$1]        | i     |
     When the transformation step is executed
     Then the result should equal "[ISSUE-104]"
 
   Scenario: Invalid regular expression clears optional to undefined
     Given a variable "$TEXT" with value "some-input"
     And a transformation step:
-      | operation     | searchPattern | replacement |
-      | regex-replace | ([a-z         | new-val     |
+      | operation     | pattern | replacement |
+      | regex-replace | ([a-z   | new-val     |
     When the transformation step is executed
-    Then the target variable should not be defined
+    Then the result should not be defined
 ```

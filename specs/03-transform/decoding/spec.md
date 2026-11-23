@@ -5,7 +5,8 @@
 1. **Operations**:
    - `url-decode`: Decodes percent-encoded octets in a URI string (e.g. `hello%20world` $\rightarrow$ `hello world`).
    - `base64-decode`: Decodes standard Base64-encoded ASCII strings (e.g. `c3RhZ2luZw==` $\rightarrow$ `staging`).
-2. **Failure & Optional Clearing Semantics**:
+2. **Parameters**: None.
+3. **Failure & Optional Clearing Semantics**:
    - **Malformed URI**: If `url-decode` encounters an invalid escape sequence (e.g. `%E0%A4%A`), decoding fails $\rightarrow$ the optional is **cleared** (`undefined`).
    - **Malformed Base64**: If `base64-decode` encounters non-base64 characters or invalid padding, decoding fails $\rightarrow$ the optional is **cleared** (`undefined`).
    - Under no circumstances will a decoding failure throw an unhandled error or break the evaluation pipeline.
@@ -17,17 +18,23 @@
 ```json
 [
   {
-    "sourceVariable": "$QUERY_PARAM",
-    "targetVariable": "$DECODED_PARAM",
-    "operation": "url-decode"
+    "id": "t1",
+    "operation": "url-decode",
+    "sourceVariable": "QUERY_PARAM",
+    "targetVariable": "DECODED_PARAM"
   },
   {
-    "sourceVariable": "$JWT_PAYLOAD_B64",
-    "targetVariable": "$JWT_PAYLOAD_JSON",
-    "operation": "base64-decode"
+    "id": "t2",
+    "operation": "base64-decode",
+    "sourceVariable": "SESSION_B64",
+    "targetVariable": "SESSION_JSON"
   }
 ]
 ```
+
+### JSON Compatibility Contract
+- `operation` must be `"url-decode"` or `"base64-decode"`.
+- These operations take no parameters.
 
 ---
 

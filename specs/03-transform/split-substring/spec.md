@@ -3,20 +3,21 @@
 ## 1. Functional Requirements
 
 1. **Operations**:
-   - `split-take`: Splits the string by a delimiter and takes $N$ segments from either the left or right.
-     - `splitDelimiter`: Character or string to split by (default: `"-"`).
-     - `splitSide`: `"left"` or `"right"` (default: `"left"`).
-     - `splitTake`: Positive integer specifying the number of segments to retain (default: `1`).
+   - `split-take`: Splits the string by a delimiter, takes $N$ segments from the left or the right, and joins them again with the same delimiter.
+     - `delimiter`: Non-empty string to split by (default: `"-"`).
+     - `side`: `"left"` or `"right"` (default: `"left"`).
+     - `count`: Integer $\ge 1$, the number of segments to keep (default: `1`).
    - `slice`: Extracts a section of a string based on character index offsets.
-     - `sliceStart`: Starting index (0-based, supports negative numbers for offset from end, default: `0`).
-     - `sliceEnd`: Optional ending index (non-inclusive, supports negative numbers).
-   - `truncate`: Restricts the maximum character length of a string, appending an optional suffix.
-     - `truncateLength`: Maximum allowed character count before truncation (default: `20`).
-     - `truncateSuffix`: String appended when truncation occurs (default: `"..."`).
+     - `start`: Starting index (0-based, default: `0`). A negative number counts from the end of the string.
+     - `end`: Optional ending index (not included in the result). A negative number counts from the end of the string. If omitted, the slice continues to the end of the string.
+   - `truncate`: Restricts the maximum character length of a string and appends a suffix when it shortens the string.
+     - `length`: Maximum number of characters kept from the input (default: `20`). The suffix is not counted in this number.
+     - `suffix`: String appended when truncation occurs (default: `"..."`).
 2. **Failure & Boundary Semantics**:
-   - `split-take`: If the delimiter does not exist in the string and `splitTake` is 1, the entire string is returned. If taking segments beyond available boundaries, it returns all available segments without throwing. If the input is empty or null, the optional is cleared (`undefined`).
-   - `slice`: If index bounds are out of range, standard JavaScript slicing rules apply without throwing.
-   - `truncate`: If input length $\le$ `truncateLength`, the original string is returned unaltered.
+   - `split-take`: If the delimiter does not occur in the string, the entire string is returned. If `count` is larger than the number of segments, all segments are returned. Empty segments (e.g. from a leading delimiter) count as segments.
+   - `slice`: Indexes beyond the string length are clamped to the string length. If the resulting start is at or after the resulting end, the result is `""`. Slicing never fails.
+   - `truncate`: If the input length is $\le$ `length`, the original string is returned unaltered and no suffix is appended.
+   - For all three operations, an input of `""` returns `""`, and an `undefined` input returns `undefined`.
 
 ---
 
@@ -25,29 +26,38 @@
 ```json
 [
   {
-    "sourceVariable": "$HOSTNAME",
-    "targetVariable": "$SUBDOMAIN",
+    "id": "t1",
     "operation": "split-take",
-    "splitDelimiter": ".",
-    "splitSide": "left",
-    "splitTake": 1
+    "sourceVariable": "HOSTNAME",
+    "targetVariable": "SUBDOMAIN",
+    "delimiter": ".",
+    "side": "left",
+    "count": 1
   },
   {
-    "sourceVariable": "$COMMIT_HASH",
-    "targetVariable": "$SHORT_SHA",
+    "id": "t2",
     "operation": "slice",
-    "sliceStart": 0,
-    "sliceEnd": 7
+    "sourceVariable": "COMMIT_HASH",
+    "targetVariable": "SHORT_SHA",
+    "start": 0,
+    "end": 7
   },
   {
-    "sourceVariable": "$PAGE_TITLE",
-    "targetVariable": "$TAB_TITLE",
+    "id": "t3",
     "operation": "truncate",
-    "truncateLength": 15,
-    "truncateSuffix": "..."
+    "sourceVariable": "PAGE_TITLE",
+    "targetVariable": "TAB_TITLE",
+    "length": 15,
+    "suffix": "..."
   }
 ]
 ```
+
+### JSON Compatibility Contract
+- `split-take`: `delimiter` (string, non-empty, default `"-"`), `side` (`"left"` | `"right"`, default `"left"`), `count` (integer $\ge 1$, default `1`).
+- `slice`: `start` (integer, default `0`), `end` (integer, optional).
+- `truncate`: `length` (integer $\ge 1$, default `20`), `suffix` (string, default `"..."`).
+- A value outside these ranges fails schema validation.
 
 ---
 
@@ -63,40 +73,74 @@ Feature: Splitting and Substring Operations
   Scenario: Split and take from left side
     Given a variable "$CLUSTER" with value "k8s-prod-us-east-1"
     And a transformation step:
-      | operation  | splitDelimiter | splitSide | splitTake |
-      | split-take | -              | left      | 2         |
+      | operation  | delimiter | side | count |
+      | split-take | -         | left | 2     |
     When the transformation step is executed
     Then the result should equal "k8s-prod"
 
   Scenario: Split and take from right side
     Given a variable "$CLUSTER" with value "k8s-prod-us-east-1"
     And a transformation step:
-      | operation  | splitDelimiter | splitSide | splitTake |
-      | split-take | -              | right     | 2         |
+      | operation  | delimiter | side  | count |
+      | split-take | -         | right | 2     |
     When the transformation step is executed
     Then the result should equal "east-1"
+
+  Scenario: Delimiter not found returns the whole string
+    Given a variable "$CLUSTER" with value "standalone"
+    And a transformation step:
+      | operation  | delimiter | side | count |
+      | split-take | -         | left | 2     |
+    When the transformation step is executed
+    Then the result should equal "standalone"
+
+  Scenario: Leading delimiter produces an empty first segment
+    Given a variable "$PATH" with value "/apps/billing"
+    And a transformation step:
+      | operation  | delimiter | side | count |
+      | split-take | /         | left | 1     |
+    When the transformation step is executed
+    Then the result should equal ""
+    And the result should be defined
 
   Scenario: Slice character range
     Given a variable "$COMMIT" with value "a1b2c3d4e5f6"
     And a transformation step:
-      | operation  | sliceStart | sliceEnd |
-      | slice      | 0          | 7        |
+      | operation | start | end |
+      | slice     | 0     | 7   |
     When the transformation step is executed
     Then the result should equal "a1b2c3d"
+
+  Scenario: Slice with a negative start counts from the end
+    Given a variable "$COMMIT" with value "a1b2c3d4e5f6"
+    And a transformation step:
+      | operation | start |
+      | slice     | -4    |
+    When the transformation step is executed
+    Then the result should equal "e5f6"
 
   Scenario: Truncate string exceeding maximum length
     Given a variable "$TITLE" with value "Customer Dashboard - Billing Overview"
     And a transformation step:
-      | operation  | truncateLength | truncateSuffix |
-      | truncate   | 18             | ...            |
+      | operation | length | suffix |
+      | truncate  | 18     | ...    |
     When the transformation step is executed
     Then the result should equal "Customer Dashboard..."
 
   Scenario: Truncate string under maximum length remains unchanged
     Given a variable "$TITLE" with value "Short"
     And a transformation step:
-      | operation  | truncateLength | truncateSuffix |
-      | truncate   | 10             | ...            |
+      | operation | length | suffix |
+      | truncate  | 10     | ...    |
     When the transformation step is executed
     Then the result should equal "Short"
+
+  Scenario: Empty input stays an empty string
+    Given a variable "$CLUSTER" with value ""
+    And a transformation step:
+      | operation  | delimiter | side | count |
+      | split-take | -         | left | 1     |
+    When the transformation step is executed
+    Then the result should equal ""
+    And the result should be defined
 ```

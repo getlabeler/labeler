@@ -1,9 +1,11 @@
-# Specification: 03.1 - Lookup Table Mapping
+# Specification: 03.6 - Lookup Table Mapping
 
 ## 1. Functional Requirements
-1. **Dictionary Translation**: Compares variable values against keys in a map and substitutes the corresponding display value.
-2. **Case Handling**: Key lookups must be case-insensitive by default.
-3. **Catch-All Fallback**: If the variable's value does not match any key, the `default` value is applied. If no default is provided, the original value is preserved.
+
+1. **Dictionary Translation**: The `lookup` operation compares the input value against the keys of `map` and outputs the value of the matching key.
+2. **Case Handling**: Key matching is case-insensitive unless `caseSensitive` is `true`. When matching is case-insensitive and two keys differ only in case, the first key in `map` order wins.
+3. **Catch-All Fallback**: If the input value does not match any key, the step outputs `default`. If no `default` is provided, the input value is output unchanged.
+4. **Optional Safety**: If the input is `undefined`, the step outputs `undefined`. The `default` value is not applied, because an `undefined` input is a missing value, not an unmatched value. An input of `""` is a normal value: it matches a `""` key, or else receives `default`.
 
 ---
 
@@ -11,7 +13,10 @@
 
 ```json
 {
-  "type": "lookup",
+  "id": "t1",
+  "operation": "lookup",
+  "sourceVariable": "ENV_CODE",
+  "targetVariable": "ENV_NAME",
   "map": {
     "dev": "Development",
     "stage": "Staging Preview",
@@ -22,16 +27,17 @@
 ```
 
 ### JSON Compatibility Contract
-- `type` must equal `"lookup"`.
-- `map` is a JSON object with string keys and string values.
-- `default` is optional.
+- `operation` must equal `"lookup"`.
+- `map` (required) is a JSON object with string keys and string values.
+- `default` (string) is optional.
+- `caseSensitive` (boolean) is optional and defaults to `false`.
 
 ---
 
 ## 3. Acceptance Criteria & Validation
 
 ```gherkin
-@mapper @lookup
+@transform @lookup
 Feature: Lookup Table Dictionary Mapping
   As a rule creator
   I want dictionary mappings for extracted variables
@@ -39,19 +45,43 @@ Feature: Lookup Table Dictionary Mapping
 
   Scenario Outline: Mapping environment codes to display names
     Given a variable "$ENV_CODE" with value "<input>"
-    And a lookup table:
-      | Key      | Value            |
-      | dev      | Development      |
-      | stage    | Staging Preview  |
-      | prod     | Production (Live)|
-      | *        | Unknown Env      |
-    When the lookup table mapping is applied to "$ENV_CODE"
-    Then the variable "$ENV_CODE" should equal "<expected>"
+    And a lookup step on "ENV_CODE" with default "Unknown Env" and map:
+      | Key   | Value             |
+      | dev   | Development       |
+      | stage | Staging Preview   |
+      | prod  | Production (Live) |
+    When the transformation step is executed
+    Then variable "$ENV_CODE" should equal "<expected>"
 
     Examples:
-      | input | expected         |
-      | dev   | Development      |
-      | stage | Staging Preview  |
-      | prod  | Production (Live)|
-      | qa    | Unknown Env      |
+      | input | expected          |
+      | dev   | Development       |
+      | stage | Staging Preview   |
+      | prod  | Production (Live) |
+      | PROD  | Production (Live) |
+      | qa    | Unknown Env       |
+
+  Scenario: Case-sensitive lookup does not match a different case
+    Given a variable "$ENV_CODE" with value "PROD"
+    And a lookup step on "ENV_CODE" with caseSensitive true, default "Unknown Env" and map:
+      | Key  | Value             |
+      | prod | Production (Live) |
+    When the transformation step is executed
+    Then variable "$ENV_CODE" should equal "Unknown Env"
+
+  Scenario: No match and no default keeps the original value
+    Given a variable "$ENV_CODE" with value "qa"
+    And a lookup step on "ENV_CODE" without a default and map:
+      | Key  | Value             |
+      | prod | Production (Live) |
+    When the transformation step is executed
+    Then variable "$ENV_CODE" should equal "qa"
+
+  Scenario: Undefined input stays undefined
+    Given a variable "$ENV_CODE" that is undefined
+    And a lookup step on "ENV_CODE" with default "Unknown Env" and map:
+      | Key  | Value             |
+      | prod | Production (Live) |
+    When the transformation step is executed
+    Then variable "$ENV_CODE" should not be defined
 ```
