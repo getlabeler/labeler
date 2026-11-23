@@ -23,7 +23,7 @@
    - **Dictionary**: `lookup` (`lookup-table/spec.md`).
 6. **Internal Optional Storage Semantics (`undefined` vs. Empty `""`)**:
    - All user-defined variables are stored internally as optional (a string, or `undefined`).
-   - If an operation fails or operates on an `undefined` input, the step's output is **cleared** (`undefined`).
+   - If an operation fails or operates on an `undefined` input, the step's output is **cleared** (`undefined`). The only exception is a `lookup` step with a `default`, which outputs its `default` for an `undefined` input.
    - An empty string input is a valid value. Unless an operation spec says otherwise, an operation on `""` produces `""`.
    - Legitimate empty string outputs (e.g. `trim` of `"   "`, or replacing all characters) produce `""` (defined empty string), distinct from `undefined` (cleared optional).
 7. **In-Editor Live Transformation Debugger**:

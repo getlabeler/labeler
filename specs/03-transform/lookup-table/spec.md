@@ -5,7 +5,9 @@
 1. **Dictionary Translation**: The `lookup` operation compares the input value against the keys of `map` and outputs the value of the matching key.
 2. **Case Handling**: Key matching is case-insensitive unless `caseSensitive` is `true`. When matching is case-insensitive and two keys differ only in case, the first key in `map` order wins.
 3. **Catch-All Fallback**: If the input value does not match any key, the step outputs `default`. If no `default` is provided, the input value is output unchanged.
-4. **Optional Safety**: If the input is `undefined`, the step outputs `undefined`. The `default` value is not applied, because an `undefined` input is a missing value, not an unmatched value. An input of `""` is a normal value: it matches a `""` key, or else receives `default`.
+4. **Missing Input**: If the input is `undefined`, the step outputs `default`. If no `default` is provided, the step outputs `undefined`. A `default` is a value that the user selects, so this rule does not store a missing value as `""`. When the step writes to a `targetVariable`, the source variable stays `undefined`, so later checks can still tell a missing value from an empty value.
+5. **Empty Input**: An input of `""` is a normal value. It matches a `""` key, or else receives `default`.
+6. **Safe Default for Environment Labels**: When a lookup decides which environment a page belongs to, list only the lower environments in `map` and set `default` to the production name. A missing or unknown value then receives the strongest cue. This fails in the safe direction: a lower environment can look like production, but production never looks like a lower environment.
 
 ---
 
@@ -77,11 +79,42 @@ Feature: Lookup Table Dictionary Mapping
     When the transformation step is executed
     Then variable "$ENV_CODE" should equal "qa"
 
-  Scenario: Undefined input stays undefined
+  Scenario: Undefined input receives the default
     Given a variable "$ENV_CODE" that is undefined
-    And a lookup step on "ENV_CODE" with default "Unknown Env" and map:
+    And a lookup step from "ENV_CODE" to "ENV_NAME" with default "Unknown Env" and map:
+      | Key  | Value             |
+      | prod | Production (Live) |
+    When the transformation step is executed
+    Then variable "$ENV_NAME" should equal "Unknown Env"
+    And variable "$ENV_CODE" should not be defined
+
+  Scenario: Undefined input without a default stays undefined
+    Given a variable "$ENV_CODE" that is undefined
+    And a lookup step on "ENV_CODE" without a default and map:
       | Key  | Value             |
       | prod | Production (Live) |
     When the transformation step is executed
     Then variable "$ENV_CODE" should not be defined
+
+  # Worked example: lower environments use a subdomain, production uses the apex domain.
+  Scenario Outline: Apex and unknown subdomains receive the production cue
+    Given a configuration with a trigger "*.example.com" that includes the apex domain
+    And an extraction of "SUBDOMAIN_1" into "ENV_CODE" without defaultValue
+    And a lookup step from "ENV_CODE" to "ENV" with default "PROD" and map:
+      | Key     | Value   |
+      | dev     | DEV     |
+      | qa      | QA      |
+      | staging | STAGING |
+    And an action "banner" with content "{{$ENV}} environment" and predicate "$ENV != 'PROD'"
+    And an action "page_border" with color "#B71C1C" and predicate "$ENV == 'PROD'"
+    When the user opens "<url>"
+    Then variable "$ENV" should equal "<env>"
+    And the active indicator should be "<indicator>"
+
+    Examples:
+      | url                       | env  | indicator   |
+      | https://dev.example.com   | DEV  | banner      |
+      | https://example.com       | PROD | page_border |
+      | https://www.example.com   | PROD | page_border |
+      | https://admin.example.com | PROD | page_border |
 ```

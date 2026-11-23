@@ -9,7 +9,7 @@
      - **Set / Empty string** (`""`). An empty string is a valid user output.
      - **Unset / Cleared optional** (`undefined`). Indicates that an extraction was not found, that no step produced the variable, or that a transformation failed.
 2. **Failure Propagation Across Chained Steps**:
-   - If a step reads a variable whose value is `undefined`, the step skips computation and its output is `undefined`. When the step has a `targetVariable`, the target is set to `undefined`, replacing any value it held before.
+   - If a step reads a variable whose value is `undefined`, the step skips computation and its output is `undefined`. The only exception is a `lookup` step with a `default`, which outputs its `default` (see `lookup-table/spec.md`). When the step has a `targetVariable`, the target is set to `undefined`, replacing any value it held before.
    - If a step fails during computation (regex compilation error, decoding error), its output is cleared (`undefined`).
 3. **Stage 4 Action Resolution**:
    - In template interpolations (e.g. `{{$VAR}}`), a cleared optional (`undefined`) resolves to an empty string `""` without producing `"undefined"` or `"null"` literals on screen.
