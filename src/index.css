@@ -1306,6 +1306,11 @@ body {
   min-width: 0;
 }
 
+/* The list gap spaces configuration cards in the Management View. */
+.reorderable-row-content > .config-rule-card {
+  margin-bottom: 0;
+}
+
 .reorderable-row.is-dragging {
   opacity: 0.35;
   outline: 1px dashed var(--orange-accent);

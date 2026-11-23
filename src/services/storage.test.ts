@@ -8,6 +8,7 @@ import {
   cloneConfiguration,
   exportConfig,
   importConfig,
+  reorderConfigurations,
 } from "./storage";
 import type { Label } from "../schema/labeler-rules";
 
@@ -122,5 +123,35 @@ describe("Storage Service", () => {
 
     const all = await getLabels();
     expect(all.length).toBe(2);
+  });
+});
+
+describe("reorderConfigurations", () => {
+  const stored = [
+    { id: "config-prod-console", name: "Prod Console Guard", isActive: true, triggers: [{ type: "domain", pattern: "app.prod.example.com", matchType: "exact" }], extractions: [], transformations: [], actions: [] },
+    { id: "config-all-prod", name: "All Prod", isActive: true, triggers: [{ type: "domain", pattern: "prod.example.com", matchType: "subdomain" }], extractions: [], transformations: [], actions: [] },
+    { id: "config-staging", name: "Staging", isActive: false, triggers: [{ type: "domain", pattern: "app.staging.example.com", matchType: "exact" }], extractions: [], transformations: [], actions: [] },
+  ];
+
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem("configurations", JSON.stringify(stored));
+    localStorage.setItem("labeler_rules", JSON.stringify(stored));
+  });
+
+  it("saves the new order to both keys without adding an order field", async () => {
+    await reorderConfigurations(["config-all-prod", "config-prod-console", "config-staging"]);
+    for (const key of ["configurations", "labeler_rules"]) {
+      const saved = JSON.parse(localStorage.getItem(key)!);
+      expect(saved.map((c: { id: string }) => c.id)).toEqual(["config-all-prod", "config-prod-console", "config-staging"]);
+      expect(saved[0]).toEqual(stored[1]);
+      expect(saved[2]).toEqual(stored[2]);
+    }
+  });
+
+  it("keeps stored configurations that are not in the given order, after the ordered ones", async () => {
+    await reorderConfigurations(["config-staging", "config-prod-console"]);
+    const saved = JSON.parse(localStorage.getItem("configurations")!);
+    expect(saved.map((c: { id: string }) => c.id)).toEqual(["config-staging", "config-prod-console", "config-all-prod"]);
   });
 });
