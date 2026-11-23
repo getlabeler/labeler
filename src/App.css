@@ -117,9 +117,9 @@
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
-  background: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
+  background: var(--danger-light);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-border);
   text-transform: uppercase;
 }
 
@@ -181,9 +181,9 @@
 }
 
 .summary-pill.pill-action {
-  color: #dc2626;
-  background: #fff1f2;
-  border-color: #fecdd3;
+  color: var(--danger-text);
+  background: var(--danger-light);
+  border-color: var(--danger-border);
 }
 
 /* View: Add Configuration */
@@ -228,27 +228,6 @@
 
 .required-star {
   color: var(--danger-color);
-}
-
-.form-text-input {
-  background: var(--bg-input);
-  border: 1px solid var(--border-card);
-  border-radius: 6px;
-  padding: 8px 10px;
-  font-size: 13px;
-  color: var(--text-main);
-  outline: none;
-  font-family: var(--font-sans);
-  transition: border-color 0.15s ease;
-}
-
-.form-text-input:focus {
-  border-color: var(--orange-accent);
-}
-
-.form-text-input.input-invalid {
-  border-color: var(--danger-color);
-  background-color: var(--danger-light);
 }
 
 .form-field-error {
@@ -328,15 +307,15 @@
 }
 
 .badge-red {
-  background: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
+  background: var(--danger-light);
+  color: var(--danger-text);
+  border: 1px solid var(--danger-border);
 }
 
 .badge-cyan {
-  background: #ecfeff;
-  color: #0891b2;
-  border: 1px solid #a5f3fc;
+  background: var(--cyan-light);
+  color: var(--cyan-text);
+  border: 1px solid var(--cyan-border);
 }
 
 .stage-desc {
@@ -345,10 +324,7 @@
   margin: 0;
 }
 
-.stage-action-box {
-  border-left: 3px solid #dc2626;
-}
-
+/* The action previews copy the look of the injected indicators, so their colors are fixed on purpose. */
 .action-preview-frame {
   margin: 6px 0;
   padding: 12px;
@@ -599,7 +575,7 @@
   padding: 12px;
   background: var(--bg-card);
   border: 1px solid var(--border-card);
-  border-left: 3px solid #f97316;
+  border-left: 3px solid var(--orange-accent);
   border-radius: 8px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
@@ -656,39 +632,6 @@
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
-}
-
-.btn-action-tool {
-  padding: 3px 8px;
-  font-size: 11px;
-  font-weight: 600;
-  background: var(--bg-panel);
-  border: 1px solid var(--border-card);
-  border-radius: 4px;
-  color: var(--text-main);
-  cursor: pointer;
-  transition: all 0.12s ease;
-}
-
-.btn-action-tool:hover:not(:disabled) {
-  background: var(--bg-card-hover);
-  border-color: var(--orange-accent);
-  color: var(--orange-accent);
-}
-
-.btn-action-tool:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.btn-action-move {
-  font-size: 10px;
-  padding: 3px 6px;
-}
-
-.btn-action-delete:hover:not(:disabled) {
-  border-color: var(--danger-color);
-  color: var(--danger-color);
 }
 
 /* Action Editor Container */

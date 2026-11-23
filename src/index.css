@@ -45,6 +45,9 @@
 
   --danger-color: #ef4444;
   --danger-light: #fef2f2;
+  /* Text and borders on --danger-light: #ef4444 is too light for small text. */
+  --danger-text: #dc2626;
+  --danger-border: #fecaca;
   --amber-color: #d97706;
   --amber-light: #fffbeb;
   --purple-color: #8b5cf6;
@@ -54,6 +57,7 @@
   --cyan-color: #06b6d4;
   --cyan-light: #ecfeff;
   --cyan-border: #a5f3fc;
+  --cyan-text: #0e7490;
   --indigo-color: #6366f1;
   --indigo-light: #e0e7ff;
   --indigo-border: #c7d2fe;
@@ -91,6 +95,8 @@
 
   --danger-color: #f87171;
   --danger-light: #7f1d1d33;
+  --danger-text: #fca5a5;
+  --danger-border: #f8717155;
   --amber-color: #fbbf24;
   --amber-light: #78350f33;
   --purple-color: #a78bfa;
@@ -100,6 +106,7 @@
   --cyan-color: #22d3ee;
   --cyan-light: #164e6333;
   --cyan-border: #0891b255;
+  --cyan-text: #67e8f9;
   --indigo-color: #818cf8;
   --indigo-light: #312e8133;
   --indigo-border: #4f46e555;
@@ -496,22 +503,23 @@ body {
   background: var(--bg-input);
   border: 1px solid var(--border-card);
   border-radius: 6px;
-  padding: 6px 10px;
-  font-size: 12px;
+  padding: 8px 10px;
+  font-size: 13px;
   color: var(--text-main);
   outline: none;
   font-family: var(--font-sans);
   transition: border-color 0.15s ease;
 }
 .form-text-input:focus {
-  border-color: var(--green-primary);
+  border-color: var(--orange-accent);
 }
 .form-text-input-mono {
   font-family: var(--font-mono);
   font-weight: 600;
   color: var(--green-text);
 }
-.form-text-input.is-invalid {
+.form-text-input.is-invalid,
+.form-text-input.input-invalid {
   border-color: var(--danger-color) !important;
   background-color: var(--danger-light) !important;
 }
@@ -1291,14 +1299,14 @@ body {
 }
 
 .btn-confirm-delete {
-  background: var(--danger-color, #ef4444) !important;
-  border-color: var(--danger-color, #ef4444) !important;
+  background: var(--danger-color) !important;
+  border-color: var(--danger-color) !important;
   color: #ffffff !important;
 }
 
 .btn-confirm-delete:hover {
-  background: #dc2626 !important;
-  border-color: #dc2626 !important;
+  background: var(--danger-text) !important;
+  border-color: var(--danger-text) !important;
 }
 
 /* Action Controls & Icon Buttons */
@@ -1306,7 +1314,7 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 4px 6px;
+  padding: 3px 8px;
   font-size: 11px;
   font-weight: 600;
   background: var(--bg-panel);
@@ -1327,11 +1335,6 @@ body {
 .btn-action-tool:disabled {
   opacity: 0.35;
   cursor: not-allowed;
-}
-
-.btn-action-edit:hover:not(:disabled) {
-  border-color: var(--orange-accent);
-  color: var(--orange-accent);
 }
 
 .btn-action-delete:hover:not(:disabled) {
