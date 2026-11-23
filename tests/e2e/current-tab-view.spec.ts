@@ -181,3 +181,141 @@ test.describe('Current Tab View: Applied section', () => {
     await expect(panel.getByTestId('view-current-tab')).toBeVisible();
   });
 });
+
+/**
+ * Shadowed warning and All Configurations (spec §1.5, §1.7, §1.8).
+ * The spec Background mapped onto the mock hosts:
+ * prod console → app.labeler.test, all prod → regex on app.labeler.test, staging → spa.labeler.test.
+ */
+const BACKGROUND = [
+  config('config-prod-console', 'Prod Console Guard', 'app.labeler.test'),
+  config('config-all-prod', 'All Prod', `^http://app\\.labeler\\.test:${BASE_PORT}/`, {
+    triggers: [{ type: 'regex', pattern: `^http://app\\.labeler\\.test:${BASE_PORT}/` }],
+  }),
+  config('config-staging', 'Staging', 'spa.labeler.test'),
+  config('config-old-prod', 'Old prod rule', 'app.labeler.test', { isActive: false }),
+];
+
+const status = (panel: Page, id: string) => panel.getByTestId(`config-status-${id}`);
+
+test.describe('Current Tab View: Shadowed warning and All Configurations', () => {
+  test('sections are in order and show applied, shadowed, no match and disabled statuses', async ({
+    seedConfigurations,
+    currentTab,
+  }) => {
+    await seedConfigurations(BACKGROUND);
+    const { windowId } = await currentTab.openWindow(APP_URL);
+    const panel = await currentTab.openSidePanel(windowId);
+
+    const sectionIds = await panel
+      .getByTestId('view-current-tab')
+      .locator(':scope > [data-testid^="section-"]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+    expect(sectionIds).toEqual(['section-applied', 'section-shadowed', 'section-all-configurations']);
+
+    await expect(applied(panel)).toContainText('Prod Console Guard');
+    const shadowed = panel.getByTestId('section-shadowed');
+    await expect(shadowed).toContainText('⚠ 1 configuration matches this page but is hidden');
+    const item = panel.getByTestId('shadowed-item-config-all-prod');
+    await expect(item).toContainText('#2');
+    await expect(item).toContainText('All Prod');
+    await expect(item).toContainText('Hidden by #1 Prod Console Guard');
+    await expect(panel.getByTestId('btn-shadowed-manage-config-all-prod')).toHaveText('Manage order');
+    await expect(panel.getByTestId('shadowed-item-config-old-prod')).toHaveCount(0);
+
+    await expect(status(panel, 'config-prod-console')).toHaveText('Applied');
+    await expect(status(panel, 'config-all-prod')).toHaveText('⚠ Shadowed');
+    await expect(status(panel, 'config-all-prod')).toHaveAttribute('title', 'Hidden by #1 Prod Console Guard');
+    await expect(panel.getByTestId('all-config-row-config-all-prod')).toContainText('Hidden by #1 Prod Console Guard');
+    await expect(status(panel, 'config-staging')).toHaveText('No match');
+    await expect(status(panel, 'config-old-prod')).toHaveText('Disabled');
+    await expect(panel.getByTestId('all-config-row-config-old-prod')).toContainText('#4');
+  });
+
+  test('the shadowed warning is absent when nothing is shadowed', async ({ seedConfigurations, currentTab }) => {
+    await seedConfigurations(BACKGROUND);
+    const { windowId } = await currentTab.openWindow(SPA_URL);
+    const panel = await currentTab.openSidePanel(windowId);
+
+    await expect(applied(panel)).toContainText('Staging');
+    await expect(panel.getByTestId('section-shadowed')).toHaveCount(0);
+  });
+
+  test('no configuration applies: no warning and every configuration is listed', async ({
+    seedConfigurations,
+    currentTab,
+  }) => {
+    await seedConfigurations(BACKGROUND);
+    const { windowId } = await currentTab.openWindow(UNRELATED_URL);
+    const panel = await currentTab.openSidePanel(windowId);
+
+    await expect(panel.getByTestId('applied-empty')).toHaveText('No configuration applies to this page');
+    await expect(panel.getByTestId('section-shadowed')).toHaveCount(0);
+    await expect(
+      panel.getByTestId('section-all-configurations').locator('[data-testid^="all-config-row-"]')
+    ).toHaveCount(4);
+  });
+
+  test('a configuration with zero actions is still applied and shadows the next one', async ({
+    seedConfigurations,
+    currentTab,
+  }) => {
+    await seedConfigurations(BACKGROUND.map((c) => (c.id === 'config-prod-console' ? { ...c, actions: [] } : c)));
+    const { windowId } = await currentTab.openWindow(APP_URL);
+    const panel = await currentTab.openSidePanel(windowId);
+
+    await expect(applied(panel)).toContainText('Prod Console Guard');
+    await expect(panel.getByTestId('shadowed-item-config-all-prod')).toBeVisible();
+  });
+
+  test('storage changes update the shadowed warning', async ({ seedConfigurations, currentTab }) => {
+    await seedConfigurations(BACKGROUND);
+    const { windowId } = await currentTab.openWindow(APP_URL);
+    const panel = await currentTab.openSidePanel(windowId);
+    await expect(panel.getByTestId('section-shadowed')).toBeVisible();
+
+    await seedConfigurations(BACKGROUND.map((c) => (c.id === 'config-prod-console' ? { ...c, isActive: false } : c)));
+    await expect(applied(panel)).toContainText('All Prod');
+    await expect(panel.getByTestId('section-shadowed')).toHaveCount(0);
+    await expect(status(panel, 'config-prod-console')).toHaveText('Disabled');
+  });
+
+  test('Manage order opens the Management View', async ({ seedConfigurations, currentTab }) => {
+    await seedConfigurations(BACKGROUND);
+    const { windowId } = await currentTab.openWindow(APP_URL);
+    const panel = await currentTab.openSidePanel(windowId);
+
+    await panel.getByTestId('btn-shadowed-manage-config-all-prod').click();
+    await expect(panel.getByTestId('view-manage')).toBeVisible();
+    await expect(panel.getByTestId('config-card-config-all-prod')).toBeVisible();
+  });
+
+  test('rows are read-only, open Edit, and Cancel returns here', async ({ seedConfigurations, currentTab }) => {
+    await seedConfigurations(BACKGROUND);
+    const { windowId } = await currentTab.openWindow(APP_URL);
+    const panel = await currentTab.openSidePanel(windowId);
+
+    const section = panel.getByTestId('section-all-configurations');
+    await expect(section.locator('[data-testid^="toggle-"], [data-testid^="btn-delete"], [data-testid*="move"]')).toHaveCount(0);
+
+    await panel.getByTestId('all-config-row-config-staging').click();
+    await expect(panel.getByTestId('view-add-config')).toBeVisible();
+    await expect(panel.getByTestId('input-config-name')).toHaveValue('Staging');
+    await panel.getByTestId('btn-cancel').click();
+    await expect(panel.getByTestId('view-current-tab')).toBeVisible();
+  });
+
+  test('empty state when no configurations are stored', async ({ seedConfigurations, currentTab }) => {
+    await seedConfigurations([]);
+    const { windowId } = await currentTab.openWindow(APP_URL);
+    const panel = await currentTab.openSidePanel(windowId);
+
+    await expect(panel.getByTestId('applied-empty')).toBeVisible();
+    const section = panel.getByTestId('section-all-configurations');
+    await expect(section.getByTestId('empty-state')).toBeVisible();
+    await section.getByTestId('btn-empty-add').click();
+    await expect(panel.getByTestId('view-add-config')).toBeVisible();
+    await panel.getByTestId('btn-cancel').click();
+    await expect(panel.getByTestId('view-current-tab')).toBeVisible();
+  });
+});

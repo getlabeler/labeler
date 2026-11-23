@@ -1508,6 +1508,12 @@ export function App() {
             configurations={configs}
             url={currentTabUrl}
             onOpenConfiguration={handleEdit}
+            onManageOrder={() => {
+              // Scroll and highlight of the card are delivered in ticket 04.
+              setEditingId(null);
+              setView("manage");
+            }}
+            onAddConfiguration={handleNewClick}
           />
         )}
 
