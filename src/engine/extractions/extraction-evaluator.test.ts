@@ -241,6 +241,14 @@ describe("url extraction", () => {
     expect(run({ type: "url", key: "hash", targetVariable: "H" }, ctx).H).toBe("#c d");
   });
 
+  test("a URL without a fragment (or with an empty one) gives undefined for hash, never an empty string", () => {
+    for (const u of ["https://x.io/", "https://x.io/#", "http://127.0.0.1:4100/p?q=1"]) {
+      const vars = run({ type: "url", key: "hash", targetVariable: "H" }, ctxFromUrl(u));
+      expect("H" in vars).toBe(true);
+      expect(vars.H).toBeUndefined();
+    }
+  });
+
   test("missing port applies defaultValue", () => {
     const vars = run({ type: "url", key: "port", targetVariable: "P", defaultValue: "443" }, ctxFromUrl("https://x.io/"));
     expect(vars.P).toBe("443");
