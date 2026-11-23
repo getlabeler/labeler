@@ -35,7 +35,7 @@ Every dropdown in the side panel uses **one menu style**. This covers the action
 ## 2. UI Testability
 
 - `src/menu-style.test.ts` checks that the action menu and the select list read the same tokens.
-- `tests/e2e/dropdown-style.spec.ts` checks the rendered style in the side panel. The select test runs only in a browser with the customizable select. With the pinned Playwright Chromium (130) it is skipped with a reason.
+- `tests/e2e/dropdown-style.spec.ts` checks the rendered style in the side panel. The select test runs only in a browser with the customizable select. The pinned Playwright (1.62.1, Chromium 151) supports it, so the test runs. In an older browser the test is skipped with a reason.
 
 ## 3. Acceptance Criteria
 

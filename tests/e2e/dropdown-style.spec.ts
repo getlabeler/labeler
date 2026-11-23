@@ -89,7 +89,7 @@ test.describe('Dropdown menu style', () => {
     const supported = await page.evaluate(() => CSS.supports('appearance', 'base-select'));
     test.skip(
       !supported,
-      'This Chromium has no customizable select (needs Chrome 135+); the native list is shown. Upgrade @playwright/test to run this test.',
+      'This Chromium has no customizable select (needs Chrome 135+); the native list is shown. Run this test with @playwright/test 1.52 or later (Chromium 136+).',
     );
 
     // Item metrics of the action menu.
