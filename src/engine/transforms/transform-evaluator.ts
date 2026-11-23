@@ -6,6 +6,7 @@ const LOG_PREFIX = "[Labeler] transform:";
 export type Variables = Record<string, string | undefined>;
 
 type StringOperation = (input: string, step: Transformation) => string;
+type StepOf<O extends TransformationOperation> = Extract<Transformation, { operation: O }>;
 
 const segmenter =
   typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
@@ -18,10 +19,52 @@ export function graphemes(input: string): string[] {
   return Array.from(input);
 }
 
+/** split-take (specs/03-transform/split-substring/spec.md): keep N segments, joined again. */
+function splitTake(input: string, step: StepOf<"split-take">): string {
+  const delimiter = step.delimiter || "-";
+  const count = step.count ?? 1;
+  const parts = input.split(delimiter);
+  if (parts.length === 1) return input;
+  const kept = step.side === "right" ? parts.slice(-count) : parts.slice(0, count);
+  return kept.join(delimiter);
+}
+
+/** slice: grapheme indexes; negative values count from the end; never fails. */
+function sliceGraphemes(input: string, step: StepOf<"slice">): string {
+  return graphemes(input).slice(step.start ?? 0, step.end).join("");
+}
+
+/** truncate: keep at most `length` graphemes, then add the suffix (not counted in length). */
+function truncate(input: string, step: StepOf<"truncate">): string {
+  const length = step.length ?? 20;
+  const chars = graphemes(input);
+  if (chars.length <= length) return input;
+  return chars.slice(0, length).join("") + (step.suffix ?? "...");
+}
+
 /**
- * The implemented operations (specs/03-transform/string-transforms/spec.md).
- * `toUpperCase`/`toLowerCase` use the Unicode default case mappings and do not depend
- * on the user's locale. `trim` removes all Unicode whitespace, including U+00A0.
+ * lookup (specs/03-transform/lookup-table/spec.md): keys match case-insensitively unless
+ * caseSensitive is true; the first key in map order wins. No match gives `default`, or
+ * the input when there is no default. Only own keys of `map` are read.
+ */
+function lookup(input: string, step: StepOf<"lookup">): string {
+  const map = step.map ?? {};
+  if (step.caseSensitive) {
+    if (Object.prototype.hasOwnProperty.call(map, input)) return map[input];
+  } else {
+    const wanted = input.toLowerCase();
+    for (const [key, value] of Object.entries(map)) {
+      if (key.toLowerCase() === wanted) return value;
+    }
+  }
+  return step.default ?? input;
+}
+
+/**
+ * The implemented operations (specs/03-transform/). `toUpperCase`/`toLowerCase` use
+ * the Unicode default case mappings and do not depend on the user's locale. `trim`
+ * removes all Unicode whitespace, including U+00A0. Literal replace operations insert
+ * the replacement as written: `$&` and `$1` have no special meaning.
  */
 const OPERATIONS: Partial<Record<TransformationOperation, StringOperation>> = {
   "to-upper": (s) => s.toUpperCase(),
@@ -31,6 +74,18 @@ const OPERATIONS: Partial<Record<TransformationOperation, StringOperation>> = {
     return first.toUpperCase() + rest.join("").toLowerCase();
   },
   trim: (s) => s.trim(),
+  "split-take": (s, step) => splitTake(s, step as StepOf<"split-take">),
+  slice: (s, step) => sliceGraphemes(s, step as StepOf<"slice">),
+  truncate: (s, step) => truncate(s, step as StepOf<"truncate">),
+  replace: (s, step) => {
+    const { search, replacement = "" } = step as StepOf<"replace">;
+    return typeof search !== "string" || search === "" ? s : s.replace(search, () => replacement);
+  },
+  "replace-all": (s, step) => {
+    const { search, replacement = "" } = step as StepOf<"replace-all">;
+    return typeof search !== "string" || search === "" ? s : s.split(search).join(replacement);
+  },
+  lookup: (s, step) => lookup(s, step as StepOf<"lookup">),
 };
 
 const warnedUnsupported = new Set<string>();
@@ -56,8 +111,9 @@ export function readVariable(vars: Variables, name: string): string | undefined 
  * Runs the transformation steps top to bottom (specs/03-transform/spec.md §1).
  * - Each step reads `sourceVariable` and writes `targetVariable`, or `sourceVariable`
  *   in place when there is no target. The write replaces any earlier value.
- * - An undefined (or never produced) input gives undefined. An input of "" is a
- *   normal value. A step that throws gives undefined and is logged.
+ * - An undefined (or never produced) input gives undefined, except a lookup with a
+ *   default, which gives the default. An input of "" is a normal value. A step that
+ *   throws gives undefined and is logged.
  * - An operation that this build does not implement yet leaves the variables unchanged.
  * Never throws; the input object is not changed. The result stores bare names only.
  */
@@ -81,7 +137,8 @@ export function executeTransformations(
     const target = step.targetVariable || step.sourceVariable;
     const input = readVariable(vars, step.sourceVariable);
     if (input === undefined) {
-      vars[target] = undefined;
+      // A lookup with a default gives the default for a missing input (lookup spec rule 4).
+      vars[target] = step.operation === "lookup" ? step.default : undefined;
       continue;
     }
     try {

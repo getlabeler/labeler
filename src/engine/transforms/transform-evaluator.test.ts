@@ -143,7 +143,7 @@ describe("transform-stage spec: Linear Variable Transformation Engine", () => {
 
   test("an operation that is not implemented yet leaves the variables unchanged", () => {
     const out = executeTransformations(
-      [step({ operation: "lookup", sourceVariable: "ENV", targetVariable: "NAME", map: { dev: "Development" } } as never)],
+      [step({ operation: "url-decode", sourceVariable: "ENV", targetVariable: "NAME" } as never)],
       { ENV: "dev" }
     );
     expect(out).toEqual({ ENV: "dev" });

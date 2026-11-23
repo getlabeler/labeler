@@ -1,15 +1,27 @@
 import type React from 'react';
-import type { Transformation, TransformationOperation } from '../../schema/configuration';
+import type { TransformationOperation } from '../../schema/configuration';
+import {
+  LookupForm,
+  ReplaceForm,
+  SliceForm,
+  SplitTakeForm,
+  TruncateForm,
+  type ParameterFormProps,
+} from './TransformationParameterForms';
 
-export interface ParameterFormProps {
-  step: Transformation;
-  onChange: (updated: Transformation) => void;
-  disabled?: boolean;
-}
+export type { ParameterFormProps } from './TransformationParameterForms';
 
 /**
  * One parameter form per operation (specs/06-user-interface/spec.md "Stage 3").
- * An operation with no parameters (casing, trim) has no entry. A later ticket adds
- * an operation's form here and its option to EDITABLE_OPERATIONS.
+ * An operation with no parameters (casing, trim, decoding without options) has no
+ * entry. A later ticket adds an operation's form here and its option to
+ * EDITABLE_OPERATIONS.
  */
-export const PARAMETER_FORMS: Partial<Record<TransformationOperation, React.FC<ParameterFormProps>>> = {};
+export const PARAMETER_FORMS: Partial<Record<TransformationOperation, React.FC<ParameterFormProps>>> = {
+  'split-take': SplitTakeForm,
+  slice: SliceForm,
+  truncate: TruncateForm,
+  replace: ReplaceForm,
+  'replace-all': ReplaceForm,
+  lookup: LookupForm,
+};

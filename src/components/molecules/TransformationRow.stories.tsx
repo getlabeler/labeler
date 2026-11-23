@@ -43,7 +43,7 @@ export const Trim: Story = {
 /** An operation without an editor form (for example from an imported file) is read-only. */
 export const NotEditableYet: Story = {
   args: {
-    step: { id: 't5', operation: 'split-take', sourceVariable: 'CLUSTER', delimiter: '-', count: 2 },
+    step: { id: 't5', operation: 'url-decode', sourceVariable: 'CLUSTER' },
   },
 };
 
