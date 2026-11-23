@@ -1,0 +1,134 @@
+import type { Transformation, TransformationOperation } from '../../schema/configuration';
+import { transformationSchema } from '../../schema/configuration';
+
+/**
+ * Pure helpers for the Stage 3 transformation editor
+ * (specs/06-user-interface/spec.md "Stage 3: Transformations").
+ * No React, no chrome.*, no DOM.
+ */
+
+/** A step while it is being edited. The source may still be empty. */
+export type DraftStep = Transformation;
+
+export interface OperationOption {
+  value: TransformationOperation;
+  label: string;
+}
+
+/**
+ * Operations that have an editor form. An operation that is not listed is shown
+ * read-only and kept unchanged on save. Later tickets add their operations here.
+ */
+export const EDITABLE_OPERATIONS: readonly OperationOption[] = [
+  { value: 'to-upper', label: 'Uppercase (to-upper)' },
+  { value: 'to-lower', label: 'Lowercase (to-lower)' },
+  { value: 'capitalize', label: 'Capitalize' },
+  { value: 'trim', label: 'Trim whitespace' },
+];
+
+export function isEditableOperation(operation: string): boolean {
+  return EDITABLE_OPERATIONS.some((o) => o.value === operation);
+}
+
+export function operationLabel(operation: string): string {
+  return EDITABLE_OPERATIONS.find((o) => o.value === operation)?.label ?? operation;
+}
+
+const NAME_RE = /^[a-zA-Z][a-zA-Z0-9_]*$/;
+
+/** Removes one leading `$`. Variable names are stored bare. */
+export const bareName = (name: string): string => (name.startsWith('$') ? name.slice(1) : name);
+
+let counter = 0;
+/** A step id that is unique in practice and stable across edits and reorders. */
+export function newStepId(now: number = Date.now()): string {
+  counter = (counter + 1) % 1_000_000;
+  return `t-${now.toString(36)}-${counter.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+/**
+ * Variables that exist before the step at `index`: the extraction targets, then the
+ * output of every earlier step (its target, or its source when it changes in place).
+ */
+export function availableVariables(
+  extractionVariables: readonly string[],
+  steps: readonly DraftStep[],
+  index: number
+): string[] {
+  const names: string[] = [];
+  const add = (name: string | undefined) => {
+    const bare = name ? bareName(name.trim()) : '';
+    if (bare && NAME_RE.test(bare) && !names.includes(bare)) names.push(bare);
+  };
+  extractionVariables.forEach(add);
+  steps.slice(0, Math.max(0, index)).forEach((s) => add(s.targetVariable || s.sourceVariable));
+  return names;
+}
+
+/** A new step at the end of the list. Its source is the last available variable. */
+export function createStep(extractionVariables: readonly string[], steps: readonly DraftStep[]): DraftStep {
+  const available = availableVariables(extractionVariables, steps, steps.length);
+  return {
+    id: newStepId(),
+    operation: 'to-upper',
+    sourceVariable: available[available.length - 1] ?? '',
+  } as DraftStep;
+}
+
+/** Changes the operation and drops every parameter of the old operation. */
+export function changeOperation(step: DraftStep, operation: TransformationOperation): DraftStep {
+  const next: Record<string, unknown> = { id: step.id, operation, sourceVariable: step.sourceVariable };
+  if (step.targetVariable) next.targetVariable = step.targetVariable;
+  return next as DraftStep;
+}
+
+/** Sets or clears the target. An empty input means "change the source in place". */
+export function changeTarget(step: DraftStep, value: string): DraftStep {
+  const next: Record<string, unknown> = { ...step };
+  delete next.targetVariable;
+  const trimmed = value.trim();
+  if (trimmed) next.targetVariable = bareName(trimmed);
+  return next as DraftStep;
+}
+
+/**
+ * One error message per invalid step, keyed by step id. An empty object means the
+ * list can be saved.
+ */
+export function validateSteps(
+  extractionVariables: readonly string[],
+  steps: readonly DraftStep[]
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const seen = new Set<string>();
+  steps.forEach((step, index) => {
+    if (seen.has(step.id)) {
+      errors[step.id] = 'This step has the same id as another step.';
+      return;
+    }
+    seen.add(step.id);
+    if (!step.sourceVariable) {
+      errors[step.id] = 'Select a source variable.';
+      return;
+    }
+    if (!availableVariables(extractionVariables, steps, index).includes(step.sourceVariable)) {
+      errors[step.id] = `$${step.sourceVariable} does not exist at this position.`;
+      return;
+    }
+    if (step.targetVariable !== undefined && !NAME_RE.test(step.targetVariable)) {
+      errors[step.id] = 'The target name must start with a letter and use only letters, digits and _.';
+      return;
+    }
+    const parsed = transformationSchema.safeParse(step);
+    if (!parsed.success) errors[step.id] = parsed.error.issues[0]?.message ?? 'This step is not valid.';
+  });
+  return errors;
+}
+
+/** Moves one step, as the Reorderable List reports it. */
+export function moveStep(steps: readonly DraftStep[], from: number, to: number): DraftStep[] {
+  const next = [...steps];
+  const [moved] = next.splice(from, 1);
+  if (moved) next.splice(to, 0, moved);
+  return next;
+}

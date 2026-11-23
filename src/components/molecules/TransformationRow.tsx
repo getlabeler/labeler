@@ -1,209 +1,136 @@
 import React from 'react';
-
-export type TransformationOp = 'to-upper' | 'to-lower' | 'trim' | 'split-take' | 'custom-js';
-
-export interface TransformationData {
-  id?: string;
-  sourceVariable: string;
-  targetVariable?: string;
-  operation: TransformationOp;
-  splitDelimiter?: string;
-  splitSide?: 'left' | 'right';
-  splitTake?: number;
-  customJs?: string;
-}
+import type { Transformation, TransformationOperation } from '../../schema/configuration';
+import {
+  EDITABLE_OPERATIONS,
+  changeOperation,
+  changeTarget,
+  isEditableOperation,
+  operationLabel,
+} from './transformation-editing';
+import { PARAMETER_FORMS } from './transformation-parameter-forms';
 
 export interface TransformationRowProps {
-  index: number;
-  data: TransformationData;
-  availableVariables?: string[];
-  onChange: (updated: TransformationData) => void;
-  onRemove: () => void;
+  step: Transformation;
+  /** 1-based position shown as `Step #N`. */
+  position: number;
+  /** Variables that exist before this step, without `$`. */
+  availableVariables: readonly string[];
   error?: string;
   disabled?: boolean;
-  className?: string;
-  testId?: string;
+  onChange: (updated: Transformation) => void;
+  onDelete: () => void;
 }
 
+/**
+ * One transformation step in the Stage 3 editor. Pure: props and callbacks only.
+ * Each field sits on its own line because the side panel is narrow.
+ */
 export const TransformationRow: React.FC<TransformationRowProps> = ({
-  index,
-  data,
-  availableVariables = [],
-  onChange,
-  onRemove,
+  step,
+  position,
+  availableVariables,
   error,
   disabled = false,
-  className = '',
-  testId = 'transformation-row',
+  onChange,
+  onDelete,
 }) => {
-  const handleFieldChange = <K extends keyof TransformationData>(key: K, val: TransformationData[K]) => {
-    onChange({
-      ...data,
-      [key]: val,
-    });
-  };
+  const id = step.id;
+  const editable = isEditableOperation(step.operation);
+  const ParameterForm = PARAMETER_FORMS[step.operation];
+  const sourceKnown = availableVariables.includes(step.sourceVariable);
 
   return (
     <div
-      className={`repeater-subcard ${error ? 'has-error' : ''} ${className}`.trim()}
-      data-testid={`${testId}-${index}`}
+      className={`repeater-subcard transformation-step ${error ? 'has-error' : ''}`.trim()}
+      data-testid={`transformation-step-${id}`}
     >
       <div className="repeater-subcard-header">
-        <span>Transformation #{index + 1}</span>
+        <span>Step #{position}</span>
         <button
           type="button"
           className="btn-remove-subitem"
-          onClick={onRemove}
+          onClick={onDelete}
           disabled={disabled}
-          data-testid={`${testId}-remove-${index}`}
-          aria-label={`Remove transformation ${index + 1}`}
+          data-testid={`btn-delete-transformation-${id}`}
+          aria-label={`Delete step ${position}`}
         >
           Remove
         </button>
       </div>
 
-      <div className="grid-2">
-        <div className="form-group-block">
-          <label className="form-label-title" htmlFor={`trans-source-${index}`}>
-            Input Variable
-          </label>
-          {availableVariables.length > 0 ? (
-            <select
-              id={`trans-source-${index}`}
-              className={`form-text-input form-text-input-mono ${error ? 'is-invalid' : ''}`.trim()}
-              value={data.sourceVariable}
-              onChange={(e) => handleFieldChange('sourceVariable', e.target.value)}
-              disabled={disabled}
-              data-testid={`${testId}-sourceVariable-${index}`}
-            >
-              {availableVariables.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              id={`trans-source-${index}`}
-              type="text"
-              className={`form-text-input form-text-input-mono ${error ? 'is-invalid' : ''}`.trim()}
-              placeholder="$VAR"
-              value={data.sourceVariable}
-              onChange={(e) => handleFieldChange('sourceVariable', e.target.value)}
-              disabled={disabled}
-              data-testid={`${testId}-sourceVariable-${index}`}
-            />
-          )}
-          {error && (
-            <span className="form-error-msg" data-testid={`${testId}-error-${index}`}>
-              {error}
-            </span>
-          )}
-        </div>
-
-        <div className="form-group-block">
-          <label className="form-label-title" htmlFor={`trans-target-${index}`}>
-            Output Variable
-          </label>
-          <input
-            id={`trans-target-${index}`}
-            type="text"
-            className="form-text-input form-text-input-mono"
-            placeholder="Leave blank to overwrite"
-            value={data.targetVariable || ''}
-            onChange={(e) => handleFieldChange('targetVariable', e.target.value)}
+      <div className="form-group-block">
+        <label className="form-label-title" htmlFor={`transformation-operation-${id}`}>
+          Operation
+        </label>
+        {editable ? (
+          <select
+            id={`transformation-operation-${id}`}
+            className="form-text-input"
+            value={step.operation}
+            onChange={(e) => onChange(changeOperation(step, e.target.value as TransformationOperation))}
             disabled={disabled}
-            data-testid={`${testId}-targetVariable-${index}`}
-          />
-        </div>
+            data-testid={`select-transformation-operation-${id}`}
+          >
+            {EDITABLE_OPERATIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <p className="form-help-text" data-testid={`select-transformation-operation-${id}`}>
+            {operationLabel(step.operation)} — not editable here yet; it is kept unchanged on save.
+          </p>
+        )}
       </div>
 
       <div className="form-group-block">
-        <label className="form-label-title" htmlFor={`trans-op-${index}`}>
-          Operation
+        <label className="form-label-title" htmlFor={`transformation-source-${id}`}>
+          Source variable
         </label>
         <select
-          id={`trans-op-${index}`}
-          className="form-text-input"
-          value={data.operation}
-          onChange={(e) => handleFieldChange('operation', e.target.value as TransformationOp)}
-          disabled={disabled}
-          data-testid={`${testId}-operation-${index}`}
+          id={`transformation-source-${id}`}
+          className={`form-text-input form-text-input-mono ${error && !sourceKnown ? 'is-invalid' : ''}`.trim()}
+          value={step.sourceVariable}
+          onChange={(e) => onChange({ ...step, sourceVariable: e.target.value } as Transformation)}
+          disabled={disabled || !editable}
+          data-testid={`select-transformation-source-${id}`}
         >
-          <option value="to-upper">to-upper (Uppercase)</option>
-          <option value="to-lower">to-lower (Lowercase)</option>
-          <option value="trim">trim (Trim whitespace)</option>
-          <option value="split-take">split-take (Split & take segment)</option>
-          <option value="custom-js">custom-js (User provided JS)</option>
+          {!sourceKnown && (
+            <option value={step.sourceVariable}>
+              {step.sourceVariable ? `$${step.sourceVariable} (not available)` : 'Select a variable'}
+            </option>
+          )}
+          {availableVariables.map((name) => (
+            <option key={name} value={name}>
+              ${name}
+            </option>
+          ))}
         </select>
       </div>
 
-      {data.operation === 'split-take' && (
-        <div className="grid-3">
-          <div className="form-group-block">
-            <label className="form-label-title" htmlFor={`trans-delim-${index}`}>
-              Delimiter
-            </label>
-            <input
-              id={`trans-delim-${index}`}
-              type="text"
-              className="form-text-input form-text-input-mono"
-              value={data.splitDelimiter !== undefined ? data.splitDelimiter : '-'}
-              onChange={(e) => handleFieldChange('splitDelimiter', e.target.value)}
-              disabled={disabled}
-              data-testid={`${testId}-splitDelimiter-${index}`}
-            />
-          </div>
-          <div className="form-group-block">
-            <label className="form-label-title" htmlFor={`trans-side-${index}`}>
-              Side
-            </label>
-            <select
-              id={`trans-side-${index}`}
-              className="form-text-input"
-              value={data.splitSide || 'left'}
-              onChange={(e) => handleFieldChange('splitSide', e.target.value as 'left' | 'right')}
-              disabled={disabled}
-              data-testid={`${testId}-splitSide-${index}`}
-            >
-              <option value="left">Left</option>
-              <option value="right">Right</option>
-            </select>
-          </div>
-          <div className="form-group-block">
-            <label className="form-label-title" htmlFor={`trans-take-${index}`}>
-              Take Count
-            </label>
-            <input
-              id={`trans-take-${index}`}
-              type="number"
-              className="form-text-input"
-              min={1}
-              value={data.splitTake !== undefined ? data.splitTake : 1}
-              onChange={(e) => handleFieldChange('splitTake', parseInt(e.target.value, 10) || 1)}
-              disabled={disabled}
-              data-testid={`${testId}-splitTake-${index}`}
-            />
-          </div>
-        </div>
-      )}
+      <div className="form-group-block">
+        <label className="form-label-title" htmlFor={`transformation-target-${id}`}>
+          Target variable (optional)
+        </label>
+        <input
+          id={`transformation-target-${id}`}
+          type="text"
+          className="form-text-input form-text-input-mono"
+          placeholder={step.sourceVariable ? `Empty: change $${step.sourceVariable} in place` : 'NEW_NAME'}
+          value={step.targetVariable ?? ''}
+          onChange={(e) => onChange(changeTarget(step, e.target.value))}
+          disabled={disabled || !editable}
+          data-testid={`input-transformation-target-${id}`}
+        />
+      </div>
 
-      {data.operation === 'custom-js' && (
-        <div className="form-group-block">
-          <label className="form-label-title" htmlFor={`trans-js-${index}`}>
-            Custom JS Snippet
-          </label>
-          <input
-            id={`trans-js-${index}`}
-            type="text"
-            className="form-text-input form-text-input-mono"
-            placeholder="return value.slice(0, 4);"
-            value={data.customJs || ''}
-            onChange={(e) => handleFieldChange('customJs', e.target.value)}
-            disabled={disabled}
-            data-testid={`${testId}-customJs-${index}`}
-          />
-        </div>
+      {editable && ParameterForm && <ParameterForm step={step} onChange={onChange} disabled={disabled} />}
+
+      {error && (
+        <span className="form-error-msg" role="alert" data-testid={`error-transformation-${id}`}>
+          {error}
+        </span>
       )}
     </div>
   );

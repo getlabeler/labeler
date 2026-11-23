@@ -7,13 +7,14 @@ const meta = {
   component: TransformationRow,
   tags: ['autodocs'],
   args: {
-    index: 0,
-    availableVariables: ['$ENV', '$CLUSTER', '$ROLE', '$TENANT'],
+    position: 1,
+    availableVariables: ['ENV', 'CLUSTER', 'ROLE', 'TENANT'],
+    step: { id: 't1', operation: 'to-upper', sourceVariable: 'ENV' },
     onChange: fn(),
-    onRemove: fn(),
+    onDelete: fn(),
   },
   argTypes: {
-    index: { control: 'number' },
+    position: { control: 'number' },
     error: { control: 'text' },
     disabled: { control: 'boolean' },
   },
@@ -22,86 +23,56 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const ToUpper: Story = {
+export const ToUpperInPlace: Story = {};
+
+export const ToLowerWithTarget: Story = {
   args: {
-    index: 0,
-    data: {
-      sourceVariable: '$ENV',
-      targetVariable: '$ENV_UPPER',
-      operation: 'to-upper',
-    },
+    position: 2,
+    step: { id: 't2', operation: 'to-lower', sourceVariable: 'ROLE', targetVariable: 'ROLE_LOWER' },
   },
 };
 
-export const ToLower: Story = {
-  args: {
-    index: 1,
-    data: {
-      sourceVariable: '$ROLE',
-      operation: 'to-lower',
-    },
-  },
+export const Capitalize: Story = {
+  args: { step: { id: 't3', operation: 'capitalize', sourceVariable: 'TENANT' } },
 };
 
 export const Trim: Story = {
+  args: { step: { id: 't4', operation: 'trim', sourceVariable: 'CLUSTER' } },
+};
+
+/** An operation without an editor form (for example from an imported file) is read-only. */
+export const NotEditableYet: Story = {
   args: {
-    index: 2,
-    data: {
-      sourceVariable: '$TENANT',
-      operation: 'trim',
-    },
+    step: { id: 't5', operation: 'split-take', sourceVariable: 'CLUSTER', delimiter: '-', count: 2 },
   },
 };
 
-export const SplitTake: Story = {
+export const SourceNotAvailable: Story = {
   args: {
-    index: 3,
-    data: {
-      sourceVariable: '$CLUSTER',
-      targetVariable: '$REGION',
-      operation: 'split-take',
-      splitDelimiter: '-',
-      splitSide: 'left',
-      splitTake: 2,
-    },
+    step: { id: 't6', operation: 'to-upper', sourceVariable: 'GONE' },
+    error: '$GONE does not exist at this position.',
   },
 };
 
-export const CustomJs: Story = {
+export const InvalidTarget: Story = {
   args: {
-    index: 4,
-    data: {
-      sourceVariable: '$ENV',
-      targetVariable: '$PREFIX',
-      operation: 'custom-js',
-      customJs: 'return value.split(".")[0];',
-    },
+    step: { id: 't7', operation: 'to-upper', sourceVariable: 'ENV', targetVariable: '1BAD' },
+    error: 'The target name must start with a letter and use only letters, digits and _.',
   },
 };
 
-export const WithValidationError: Story = {
-  args: {
-    index: 0,
-    data: {
-      sourceVariable: '',
-      operation: 'to-upper',
-    },
-    error: 'Input variable cannot be blank.',
-  },
-};
-
-export const RemoveInteraction: Story = {
-  args: {
-    index: 0,
-    data: {
-      sourceVariable: '$ENV',
-      operation: 'to-upper',
-    },
-  },
+export const ChangeOperationDropsOldParameters: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const removeBtn = canvas.getByTestId('transformation-row-remove-0');
-    await userEvent.click(removeBtn);
-    await expect(args.onRemove).toHaveBeenCalled();
+    await userEvent.selectOptions(canvas.getByTestId('select-transformation-operation-t1'), 'trim');
+    await expect(args.onChange).toHaveBeenCalledWith({ id: 't1', operation: 'trim', sourceVariable: 'ENV' });
+  },
+};
+
+export const DeleteInteraction: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('btn-delete-transformation-t1'));
+    await expect(args.onDelete).toHaveBeenCalled();
   },
 };
