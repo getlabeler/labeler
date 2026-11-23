@@ -25,7 +25,7 @@ Every dropdown in the side panel uses **one menu style**. This covers the action
 
 2. **Native selects**:
    - Selects stay native `<select>` elements (keyboard, screen readers, form values and `selectOption` in tests are unchanged).
-   - In browsers that support the customizable select (`appearance: base-select`, Chrome 135+), the open list uses the menu style: same background, border, radius, shadow and padding as the action menu, and the same item padding, radius, font size and weight. The selected option has the selected background and text color. The browser checkmark is hidden. A chevron icon turns over while the list is open.
+   - In browsers that support the customizable select (`appearance: base-select`, Chrome 135+), the open list uses the menu style: same background, border, radius, shadow and padding as the action menu, and the same item padding, radius, font size and weight. The selected option has the selected background and text color. Keyboard focus shows the action menu focus ring (2px solid `--orange-accent`) on every option, the selected one included. The browser checkmark is hidden. A chevron icon turns over while the list is open.
    - The closed select keeps the look of its own class (`.form-select`, `.form-text-input`, `.tree-input`, `.tree-op-select`) and the height of the text inputs next to it.
    - Browsers without the customizable select show the native list. Nothing else changes.
 
@@ -53,4 +53,6 @@ Feature: One dropdown menu style
     When the user opens "select-action-type"
     Then the list must have the same background, radius and padding as the action menu
     And each option must have the same padding, radius, font size and font weight as an action menu item
+    And the selected option must have the --menu-item-selected-bg background and --menu-item-selected-text color
+    And the option with keyboard focus must show a 2px solid focus ring
     And picking an option must set the select value and close the list

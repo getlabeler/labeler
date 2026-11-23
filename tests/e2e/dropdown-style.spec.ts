@@ -38,6 +38,11 @@ const menuTokens = (page: Page) =>
     const probe = document.createElement('div');
     probe.style.cssText =
       'background: var(--menu-bg); border: 1px solid var(--menu-border); border-radius: var(--menu-radius); padding: var(--menu-padding)';
+    const selected = document.createElement('div');
+    selected.style.cssText = 'background: var(--menu-item-selected-bg); color: var(--menu-item-selected-text)';
+    const text = document.createElement('div');
+    text.style.cssText = 'color: var(--text-main)';
+    document.body.append(selected, text);
     document.body.appendChild(probe);
     const c = getComputedStyle(probe);
     const tokens = {
@@ -45,8 +50,13 @@ const menuTokens = (page: Page) =>
       border: c.borderTopColor,
       radius: c.borderTopLeftRadius,
       padding: c.paddingTop,
+      selectedBg: getComputedStyle(selected).backgroundColor,
+      selectedText: getComputedStyle(selected).color,
+      text: getComputedStyle(text).color,
     };
     probe.remove();
+    selected.remove();
+    text.remove();
     return tokens;
   });
 
@@ -101,15 +111,34 @@ test.describe('Dropdown menu style', () => {
     const tokens = await menuTokens(page);
     const picker = await select.evaluate((el) => {
       const c = getComputedStyle(el, '::picker(select)');
-      return { background: c.backgroundColor, radius: c.borderTopLeftRadius, padding: c.paddingTop };
+      return { background: c.backgroundColor, border: c.borderTopColor, radius: c.borderTopLeftRadius, padding: c.paddingTop };
     });
-    expect(picker).toEqual({ background: tokens.background, radius: tokens.radius, padding: tokens.padding });
+    expect(picker).toEqual({
+      background: tokens.background,
+      border: tokens.border,
+      radius: tokens.radius,
+      padding: tokens.padding,
+    });
+
+    // The selected option has the selected colors; the others have the normal text color.
+    const checked = select.locator('option:checked');
+    await expect(checked).toHaveCSS('background-color', tokens.selectedBg);
+    await expect(checked).toHaveCSS('color', tokens.selectedText);
+    await expect(select.locator('option:not(:checked)').first()).toHaveCSS('color', tokens.text);
 
     const option = await select.locator('option').first().evaluate(
       (el, props) => Object.fromEntries(props.map((p) => [p, getComputedStyle(el)[p]])),
       [...ITEM_PROPS],
     );
     expect(option).toEqual(menuItem);
+
+    // Keyboard focus shows the action menu focus ring, on the selected option too.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
+    const focused = select.locator('option:focus-visible');
+    await expect(focused).toHaveCount(1);
+    await expect(focused).toHaveCSS('outline-style', 'solid');
+    await expect(focused).toHaveCSS('outline-width', '2px');
 
     // Picking an option still works and closes the list.
     await select.locator('option[value="tab_title"]').click();

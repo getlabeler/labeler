@@ -1363,12 +1363,17 @@ body {
   select option:hover,
   select option:focus-visible {
     background: var(--menu-item-hover-bg);
-    outline: none;
   }
 
   select option:checked {
     background: var(--menu-item-selected-bg);
     color: var(--menu-item-selected-text);
+  }
+
+  /* Same focus ring as the action menu items. After :checked, so the selected option shows it too. */
+  select option:focus-visible {
+    outline: 2px solid var(--orange-accent);
+    outline-offset: -1px;
   }
 
   select option::checkmark {
