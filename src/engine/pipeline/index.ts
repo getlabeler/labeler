@@ -14,3 +14,8 @@ export {
   type ConfigurationStatus,
   type ConfigurationStatusEntry,
 } from "./configuration-status";
+export {
+  resolveVariables,
+  withResolvedVariables,
+  type ResolvedVariables,
+} from "./variable-resolution";
