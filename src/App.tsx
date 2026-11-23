@@ -6,6 +6,7 @@ import { ActionsList } from "./components/organisms/ActionsList";
 import { CurrentTabView } from "./components/organisms/CurrentTabView";
 import { useCurrentTabUrl } from "./hooks/useCurrentTabUrl";
 import { moveItem, movedIndex } from "./components/organisms/reorderable-list-machine";
+import { compilePattern, parseSlashPattern } from "./engine/regex";
 import { triggerPattern } from "./components/organisms/trigger-pattern";
 import {
   getConfigurations,
@@ -586,16 +587,12 @@ export function App() {
 
     let cleanDomain = trimmedDomain;
     if (domainMatchType === "regex") {
-      try {
-        const regexMatch = cleanDomain.match(/^\/(.+)\/([gimsuy]*)$/);
-        if (regexMatch) {
-          new RegExp(regexMatch[1], regexMatch[2]);
-        } else {
-          new RegExp(cleanDomain);
-        }
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : "Syntax error";
-        setErrorMessage(`Invalid regular expression: ${msg}`);
+      const slash = parseSlashPattern(cleanDomain);
+      const compiled = slash
+        ? compilePattern(slash.pattern, slash.flags)
+        : compilePattern(cleanDomain);
+      if (!compiled.ok) {
+        setErrorMessage(`Invalid regular expression: ${compiled.reason}`);
         return;
       }
     } else {
