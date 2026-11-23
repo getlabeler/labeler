@@ -998,14 +998,41 @@ body {
   gap: 5px;
 }
 
-.card-shadowed-banner {
-  font-size: 10px;
+.card-position {
+  font-family: var(--font-mono);
+  font-size: 11px;
   font-weight: 700;
+  color: var(--text-muted);
+}
+
+.card-hidden-by {
+  font-size: 11px;
   color: var(--amber-color);
-  margin-top: 6px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  font-weight: 600;
+}
+
+/* Arrival from a shadowed item's "Manage order" button. */
+.config-rule-card.is-highlighted {
+  box-shadow: 0 0 0 2px var(--amber-color);
+  animation: config-card-highlight 1s ease-in-out 2;
+}
+
+@keyframes config-card-highlight {
+  50% {
+    box-shadow: 0 0 0 4px var(--amber-color);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .config-rule-card.is-highlighted {
+    animation: none;
+  }
+}
+
+.hint-reorder-disabled {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin: 0 0 8px;
 }
 
 /* ------------------------------------------------------------- */

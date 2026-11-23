@@ -217,18 +217,6 @@ describe('Organisms', () => {
       expect(html).toContain('data-testid="config-card-test-card-1"');
     });
 
-    it('renders winning active badge when isWinning is true', () => {
-      const html = renderToStaticMarkup(
-        <ConfigurationCard
-          id="test-card-2"
-          name="Active Match"
-          pattern="prefix: prod"
-          isWinning={true}
-        />
-      );
-      expect(html).toContain('#1 WINNING ACTIVE');
-    });
-
     it('renders disabled status when isActive is false', () => {
       const html = renderToStaticMarkup(
         <ConfigurationCard
@@ -236,9 +224,10 @@ describe('Organisms', () => {
           name="Disabled Card"
           pattern="exact: dev.local"
           isActive={false}
+          status="disabled"
         />
       );
-      expect(html).toContain('DISABLED');
+      expect(html).toContain('Disabled');
       expect(html).toContain('is-disabled');
     });
 

@@ -1,5 +1,6 @@
 import React from 'react';
-import { StatusBadge } from '../atoms/StatusBadge';
+import { ConfigStatusPill } from '../atoms/ConfigStatusPill';
+import type { ConfigurationStatus } from '../../engine/pipeline/configuration-status';
 import { ActionChip } from '../atoms/ActionChip';
 import { GearWrenchIcon, TrashIcon } from '../atoms/Icons';
 import { EllipsisMenu } from '../EllipsisMenu';
@@ -15,12 +16,15 @@ export interface ConfigurationCardProps {
   id: string;
   name: string;
   pattern: string;
+  /** 1-based evaluation position (`#N`). */
   order?: number;
   isActive?: boolean;
-  isMatch?: boolean;
-  isWinning?: boolean;
-  isShadowed?: boolean;
-  shadowedBy?: number;
+  /** Status for the current page (specs/06-user-interface/configuration-management/spec.md §1.3). */
+  status?: ConfigurationStatus;
+  /** Shadowed only: e.g. "Hidden by #1 Prod Console Guard". Shown on the pattern line and as the pill tooltip. */
+  hiddenBy?: string;
+  /** Set briefly after arriving from a shadowed item's "Manage order" button. */
+  isHighlighted?: boolean;
   actions?: ActionSummary[];
   onClick?: (id: string) => void;
   onEdit?: (id: string) => void;
@@ -35,10 +39,9 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
   pattern,
   order = 1,
   isActive = true,
-  isMatch = false,
-  isWinning = false,
-  isShadowed = false,
-  shadowedBy = 1,
+  status = 'no-match',
+  hiddenBy,
+  isHighlighted = false,
   actions = [],
   onClick,
   onEdit,
@@ -49,8 +52,9 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
   const cardClassName = [
     'config-rule-card',
     !isActive ? 'is-disabled' : '',
-    isMatch ? 'is-active-match' : '',
-    isShadowed ? 'is-shadowed' : '',
+    status === 'applied' ? 'is-active-match' : '',
+    status === 'shadowed' ? 'is-shadowed' : '',
+    isHighlighted ? 'is-highlighted' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -80,23 +84,16 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
               {isActive ? '●' : '○'}
             </button>
           )}
+          <span className="card-position" data-testid={`config-position-${id}`}>
+            #{order}
+          </span>
           <span className="card-name" data-testid={`config-name-${id}`}>
             {name}
           </span>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          {!isActive ? (
-            <StatusBadge variant="inactive" label="DISABLED" />
-          ) : isWinning ? (
-            <StatusBadge variant="winning" label="#1 WINNING ACTIVE" />
-          ) : isShadowed ? (
-            <StatusBadge variant="shadowed" label={`⚠️ SHADOWED (BY #${shadowedBy})`} />
-          ) : isMatch ? (
-            <StatusBadge variant="matched" label={`#${order} MATCHED`} />
-          ) : (
-            <StatusBadge variant="inactive" order={order} />
-          )}
+          <ConfigStatusPill id={id} status={status} hiddenBy={hiddenBy} />
 
           {hasMenu && (
             <div
@@ -123,6 +120,7 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
                           icon: <TrashIcon size={14} />,
                           onClick: () => onDelete(id),
                           variant: 'danger' as const,
+                          testId: `btn-delete-${id}`,
                         },
                       ]
                     : []),
@@ -138,6 +136,11 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
         <span className="pattern-pill" data-testid={`config-pattern-${id}`}>
           {pattern}
         </span>
+        {status === 'shadowed' && hiddenBy && (
+          <span className="card-hidden-by" data-testid={`config-hidden-by-${id}`}>
+            {hiddenBy}
+          </span>
+        )}
       </div>
 
       <div className="card-actions-summary-strip" data-testid={`config-actions-${id}`}>
@@ -155,11 +158,6 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
         )}
       </div>
 
-      {isShadowed && (
-        <div className="card-shadowed-banner">
-          ⚠️ Precedence order #{order}: URL matches, but higher rule #{shadowedBy} runs first.
-        </div>
-      )}
     </div>
   );
 };

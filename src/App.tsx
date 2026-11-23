@@ -1,12 +1,9 @@
 import { useState, useEffect, useCallback } from "react";
 import { Header } from "./components/Header";
-import { SearchInput } from "./components/molecules/SearchInput";
-import { ConfirmDialog } from "./components/molecules/ConfirmDialog";
 import { ExtractionRow, type ExtractionData, type ExtractionSource } from "./components/molecules/ExtractionRow";
-import { ConfigurationCard } from "./components/organisms/ConfigurationCard";
+import { ManagementView } from "./components/organisms/ManagementView";
 import { ActionsList } from "./components/organisms/ActionsList";
 import { CurrentTabView } from "./components/organisms/CurrentTabView";
-import { toActionSummaries } from "./components/organisms/action-summary";
 import { useCurrentTabUrl } from "./hooks/useCurrentTabUrl";
 import { moveItem } from "./components/organisms/reorderable-list-machine";
 import {
@@ -61,6 +58,9 @@ function colorToHex(color: string): string {
   return "#ff0000";
 }
 
+/** How long a card stays highlighted after "Manage order". */
+const HIGHLIGHT_MS = 2000;
+
 export function App() {
   // The side panel always opens on the Current Tab View; the last view is not remembered.
   const [view, setView] = useState<"current-tab" | "manage" | "add">("current-tab");
@@ -75,7 +75,8 @@ export function App() {
   const [targetType, setTargetType] = useState<"domain">("domain");
   const [domainMatchType, setDomainMatchType] = useState<"exact" | "regex">("exact");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [pendingDeleteConfigId, setPendingDeleteConfigId] = useState<string | null>(null);
+  // Card to scroll to and highlight after "Manage order" on a shadowed item (cleared after a short time).
+  const [highlightId, setHighlightId] = useState<string | null>(null);
 
   // Stage 2 Extractions State
   const [extractionsList, setExtractionsList] = useState<ExtractionData[]>([]);
@@ -126,6 +127,12 @@ export function App() {
     const data = await getConfigurations();
     setConfigs(data);
   }, []);
+
+  useEffect(() => {
+    if (!highlightId) return;
+    const timer = setTimeout(() => setHighlightId(null), HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [highlightId]);
 
   useEffect(() => {
     void getConfigurations().then((data) => {
@@ -462,19 +469,10 @@ export function App() {
     await loadData();
   };
 
-  const handleDelete = (id: string) => {
-    setPendingDeleteConfigId(id);
-  };
-
-  const confirmDeleteConfig = async () => {
-    if (!pendingDeleteConfigId) return;
-    await deleteConfiguration(pendingDeleteConfigId);
-    setPendingDeleteConfigId(null);
+  // Delete removes at once; no confirmation dialog (configuration-management spec §1.4).
+  const handleDelete = async (id: string) => {
+    await deleteConfiguration(id);
     await loadData();
-  };
-
-  const cancelDeleteConfig = () => {
-    setPendingDeleteConfigId(null);
   };
 
   const handleCancel = () => {
@@ -702,15 +700,6 @@ export function App() {
     await loadData();
     setView(formReturnView);
   };
-
-  const filtered = configs.filter((c) => {
-    const q = searchQuery.toLowerCase();
-    const nameMatch = c.name.toLowerCase().includes(q);
-    const domainMatch = c.triggers?.some((t) =>
-      (t.pattern || t.match || "").toLowerCase().includes(q)
-    );
-    return nameMatch || domainMatch;
-  });
 
   const renderActionEditor = () => (
     <div
@@ -1497,6 +1486,7 @@ export function App() {
         }}
         onManageClick={() => {
           setEditingId(null);
+          setHighlightId(null);
           setView("manage");
         }}
         onAddClick={handleNewClick}
@@ -1508,9 +1498,9 @@ export function App() {
             configurations={configs}
             url={currentTabUrl}
             onOpenConfiguration={handleEdit}
-            onManageOrder={() => {
-              // Scroll and highlight of the card are delivered in ticket 04.
+            onManageOrder={(id) => {
               setEditingId(null);
+              setHighlightId(id);
               setView("manage");
             }}
             onAddConfiguration={handleNewClick}
@@ -1518,73 +1508,18 @@ export function App() {
         )}
 
         {view === "manage" && (
-          <section className="view-manage" data-testid="view-manage">
-            <div className="search-bar-wrap">
-              <SearchInput
-                value={searchQuery}
-                onChange={setSearchQuery}
-                onClear={() => setSearchQuery("")}
-                placeholder="Search configurations or domains..."
-              />
-            </div>
-
-            <div className="section-header-row">
-              <span className="section-title">Active Configurations</span>
-              <span className="section-count" data-testid="config-count">
-                {filtered.length} Total
-              </span>
-            </div>
-
-            {filtered.length === 0 ? (
-              <div className="empty-state-box" data-testid="empty-state">
-                <span className="empty-state-icon">🏷️</span>
-                <p className="empty-state-text">
-                  {configs.length === 0
-                    ? "No configurations found. Click '+ Add' to create your first rule."
-                    : "No configurations match your search."}
-                </p>
-                {configs.length === 0 && (
-                  <button
-                    type="button"
-                    className="btn-primary-orange"
-                    onClick={handleNewClick}
-                    data-testid="btn-empty-add"
-                  >
-                    + Add Configuration
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="config-list-wrap" data-testid="config-list">
-                {filtered.map((config, index) => {
-                  const firstTrigger = config.triggers?.[0];
-                  const domainDisplay =
-                    firstTrigger?.pattern ||
-                    firstTrigger?.match ||
-                    "app.labeler.test";
-
-                  const actionsSummary = toActionSummaries(config.actions);
-
-                  return (
-                    <ConfigurationCard
-                      key={config.id}
-                      id={config.id}
-                      name={config.name}
-                      pattern={domainDisplay}
-                      order={index + 1}
-                      isActive={config.isActive !== false}
-                      actions={actionsSummary}
-                      onClick={handleEdit}
-                      onEdit={handleEdit}
-                      onClone={handleClone}
-                      onDelete={handleDelete}
-                      onToggleActive={handleToggleActive}
-                    />
-                  );
-                })}
-              </div>
-            )}
-          </section>
+          <ManagementView
+            configurations={configs}
+            url={currentTabUrl}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            highlightId={highlightId}
+            onAddConfiguration={handleNewClick}
+            onOpenConfiguration={handleEdit}
+            onClone={handleClone}
+            onDelete={handleDelete}
+            onToggleActive={handleToggleActive}
+          />
         )}
 
         {view === "add" && (
@@ -1846,16 +1781,6 @@ export function App() {
           </section>
         )}
 
-        <ConfirmDialog
-          isOpen={Boolean(pendingDeleteConfigId)}
-          title="Delete Configuration"
-          message="Are you sure? This cannot be undone."
-          confirmLabel="Delete"
-          cancelLabel="Cancel"
-          onConfirm={confirmDeleteConfig}
-          onCancel={cancelDeleteConfig}
-          testId="dialog-confirm-delete-config"
-        />
       </main>
     </div>
   );
