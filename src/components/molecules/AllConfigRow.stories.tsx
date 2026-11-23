@@ -29,7 +29,7 @@ export const Shadowed: Story = {
     name: 'All Prod',
     pattern: 'prod.example.com',
     status: 'shadowed',
-    hiddenBy: 'Hidden by #1 Prod Console Guard',
+    hiddenBy: { position: 1, name: 'Prod Console Guard' },
   },
 };
 

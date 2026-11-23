@@ -482,8 +482,7 @@ describe('Molecules', () => {
       expect(html).toContain('data-testid="action-item-0"');
       expect(html).toContain('data-testid="action-index-0"');
       expect(html).toContain('#1');
-      expect(html).toContain('data-testid="action-type-badge-0"');
-      expect(html).toContain('page_border');
+      expect(html).toMatch(/data-testid="action-type-badge-0".*Page Border/);
       expect(html).toContain('data-testid="action-summary-0"');
       expect(html).toContain('4px solid, pulse: 3s');
       expect(html).toContain('icon-gear-wrench');
@@ -508,8 +507,7 @@ describe('Molecules', () => {
       expect(html).toContain('data-testid="action-item-1"');
       expect(html).toContain('data-testid="action-index-1"');
       expect(html).toContain('#2');
-      expect(html).toContain('data-testid="action-type-badge-1"');
-      expect(html).toContain('banner');
+      expect(html).toMatch(/data-testid="action-type-badge-1".*Top Banner/);
       expect(html).toContain("Top banner: &#x27;CRITICAL&#x27;");
       // The grip and chevrons belong to the ReorderableList row, not the card.
       expect(html).not.toContain('action-drag-handle');

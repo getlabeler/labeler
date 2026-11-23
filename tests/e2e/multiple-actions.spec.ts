@@ -42,11 +42,11 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
 
     const item0 = popupPage.locator('[data-testid="action-item-0"]');
     await expect(item0).toBeVisible();
-    await expect(item0.locator('[data-testid="action-type-badge-0"]')).toContainText('page_border');
+    await expect(item0.locator('[data-testid="action-type-badge-0"]')).toContainText('Page Border');
 
     const item1 = popupPage.locator('[data-testid="action-item-1"]');
     await expect(item1).toBeVisible();
-    await expect(item1.locator('[data-testid="action-type-badge-1"]')).toContainText('banner');
+    await expect(item1.locator('[data-testid="action-type-badge-1"]')).toContainText('Top Banner');
 
     // Save configuration
     await popupPage.click('[data-testid="btn-save-config"]');
@@ -173,12 +173,12 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     );
     await popupPage.keyboard.press('Enter');
     await expect(popupPage.locator('[data-testid="action-reorder-status"]')).toContainText(
-      'Dropped Action #1 page_border at position 2 of 3',
+      'Dropped Action #1 Page Border at position 2 of 3',
     );
 
-    await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('banner');
-    await expect(popupPage.locator('[data-testid="action-type-badge-1"]')).toContainText('page_border');
-    await expect(popupPage.locator('[data-testid="action-type-badge-2"]')).toContainText('tab_title');
+    await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('Top Banner');
+    await expect(popupPage.locator('[data-testid="action-type-badge-1"]')).toContainText('Page Border');
+    await expect(popupPage.locator('[data-testid="action-type-badge-2"]')).toContainText('Tab Title');
     await expect(popupPage.locator('[data-testid="action-index-1"]')).toHaveText('#2');
     // Focus follows the moved action.
     await expect(popupPage.locator('[data-testid="action-drag-handle-1"]')).toBeFocused();
@@ -212,8 +212,8 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
       grip.dispatchEvent(new DragEvent('dragend', at));
     });
 
-    await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('banner');
-    await expect(popupPage.locator('[data-testid="action-type-badge-1"]')).toContainText('page_border');
+    await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('Top Banner');
+    await expect(popupPage.locator('[data-testid="action-type-badge-1"]')).toContainText('Page Border');
 
     await popupPage.click('[data-testid="btn-save-config"]');
     await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
@@ -233,7 +233,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await expect(popupPage.locator('[data-testid="btn-move-up-action-0"]')).toBeDisabled();
     await expect(popupPage.locator('[data-testid="btn-move-down-action-0"]')).toBeEnabled();
     await expect(popupPage.locator('[data-testid="action-reorder-status"]')).toContainText(
-      'Lifted Action #1 page_border, position 1 of 2',
+      'Lifted Action #1 Page Border, position 1 of 2',
     );
 
     await popupPage.keyboard.press('Escape');
@@ -243,13 +243,44 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await expect(popupPage.locator('[data-testid="btn-move-down-action-1"]')).toBeDisabled();
   });
 
+  test('Scenario 4d: Lifting a second action starts from the order the first drop produced', async ({ context, extensionId, seedConfigurations }) => {
+    const popupPage = await seedAndEdit({ context, extensionId, seedConfigurations }, threeActions);
+    const status = popupPage.locator('[data-testid="action-reorder-status"]');
+
+    // Lift the page border (action 0) and move it down; then lift the banner, shown first.
+    await popupPage.click('[data-testid="action-drag-handle-0"]');
+    await popupPage.keyboard.press('ArrowDown');
+    await popupPage.click('[data-testid="action-drag-handle-1"]');
+
+    // The first drop is applied and the list is re-indexed: the banner is now action 0.
+    await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('Top Banner');
+    await expect(popupPage.locator('[data-testid="action-type-badge-1"]')).toContainText('Page Border');
+    await expect(popupPage.locator('[data-testid="action-type-badge-2"]')).toContainText('Tab Title');
+    await expect(popupPage.locator('[data-testid="action-row-0"]')).toHaveClass(/is-lifted/);
+    await expect(popupPage.locator('.reorderable-row.is-lifted')).toHaveCount(1);
+    await expect(status).toHaveText('Lifted Action #1 Top Banner, position 1 of 3');
+    await expect(popupPage.locator('[data-testid="action-drag-handle-0"]')).toBeFocused();
+
+    // Move the banner to the end and drop it.
+    await popupPage.keyboard.press('End');
+    await popupPage.keyboard.press('Enter');
+    await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('Page Border');
+    await expect(popupPage.locator('[data-testid="action-type-badge-1"]')).toContainText('Tab Title');
+    await expect(popupPage.locator('[data-testid="action-type-badge-2"]')).toContainText('Top Banner');
+
+    await popupPage.click('[data-testid="btn-save-config"]');
+    await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
+    const stored = await storedConfigs(popupPage);
+    expect(stored[0].actions.map((a) => a.type)).toEqual(['page_border', 'tab_title', 'banner']);
+  });
+
   test('Scenario 4b: Reordering actions does not save until the configuration is saved', async ({ context, extensionId, seedConfigurations }) => {
     const popupPage = await seedAndEdit({ context, extensionId, seedConfigurations }, threeActions.slice(0, 2));
 
     await popupPage.click('[data-testid="action-drag-handle-0"]');
     await popupPage.keyboard.press('ArrowDown');
     await popupPage.keyboard.press('Enter');
-    await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('banner');
+    await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('Top Banner');
 
     let stored = await storedConfigs(popupPage);
     expect(stored[0].actions.map((a) => a.type)).toEqual(['page_border', 'banner']);
@@ -275,9 +306,9 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await expect(popupPage.locator('[data-testid="input-config-name"]')).toHaveValue('Renamed Before Reorder');
     // The open editor stays on the banner, which is now action 0.
     await expect(popupPage.locator('[data-testid="input-banner-text"]')).toHaveValue('EDITED WHILE REORDERING');
-    await expect(popupPage.locator('[data-testid="action-type-badge-1"]')).toContainText('page_border');
+    await expect(popupPage.locator('[data-testid="action-type-badge-1"]')).toContainText('Page Border');
     await popupPage.click('[data-testid="btn-save-action"]');
-    await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('banner');
+    await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('Top Banner');
 
     await popupPage.click('[data-testid="btn-save-config"]');
     await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
@@ -319,8 +350,8 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await popupPage.click('[data-testid="btn-delete-action-1"]');
 
     // List now has 2 actions
-    await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('page_border');
-    await expect(popupPage.locator('[data-testid="action-type-badge-1"]')).toContainText('tab_title');
+    await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('Page Border');
+    await expect(popupPage.locator('[data-testid="action-type-badge-1"]')).toContainText('Tab Title');
 
     // Save
     await popupPage.click('[data-testid="btn-save-config"]');

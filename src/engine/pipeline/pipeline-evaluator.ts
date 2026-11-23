@@ -70,6 +70,12 @@ export function isLegacyLabel(item: Configuration | Label): boolean {
 /** How one configuration relates to a page, before First-Match-Wins is applied. */
 export type ConfigurationMatch = "disabled" | "match" | "no-match";
 
+/** True when the user switched the configuration off (`isActive: false`, or legacy `enabled: false`). */
+export function isConfigurationDisabled(config: Configuration | Label): boolean {
+  const c = config as Partial<Configuration>;
+  return c.isActive === false || c.enabled === false;
+}
+
 /**
  * The single per-configuration matching decision. findWinningConfiguration (content
  * script, background worker) and getConfigurationStatuses (side panel) both use it,
@@ -79,8 +85,7 @@ export function classifyConfiguration(
   config: Configuration | Label,
   ctx: PageEvaluationContext
 ): ConfigurationMatch {
-  const c = config as Partial<Configuration>;
-  if (c.isActive === false || c.enabled === false) return "disabled";
+  if (isConfigurationDisabled(config)) return "disabled";
   const matches = isLegacyLabel(config)
     ? evaluateLabel(config as Label, ctx)
     : evaluateConfiguration(config as Configuration, ctx);

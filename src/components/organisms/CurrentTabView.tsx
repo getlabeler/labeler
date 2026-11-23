@@ -5,12 +5,13 @@ import { AppliedConfigCard } from '../molecules/AppliedConfigCard';
 import { ShadowedConfigItem } from '../molecules/ShadowedConfigItem';
 import { AllConfigRow } from '../molecules/AllConfigRow';
 import { toActionSummaries } from './action-summary';
+import { firstTriggerPattern } from './trigger-pattern';
 
 export interface CurrentTabViewProps {
   /** Stored configurations in evaluation order. */
   configurations: readonly Configuration[];
   /** URL of the current page; null when the tab has no URL. */
-  url: string | null | undefined;
+  url: string | null;
   /** Opens the Edit Configuration View for a configuration. */
   onOpenConfiguration?: (id: string) => void;
   /** "Manage order" on a shadowed item: opens the Management View on that configuration. */
@@ -34,7 +35,6 @@ export const CurrentTabView: React.FC<CurrentTabViewProps> = ({
   const statuses = getConfigurationStatuses(configurations, url);
   const appliedIndex = statuses.findIndex((s) => s.status === 'applied');
   const applied = appliedIndex >= 0 ? configurations[appliedIndex] : undefined;
-  const hiddenBy = applied ? `Hidden by #${appliedIndex + 1} ${applied.name}` : undefined;
   const shadowed = statuses.filter((s) => s.status === 'shadowed');
 
   return (
@@ -48,7 +48,7 @@ export const CurrentTabView: React.FC<CurrentTabViewProps> = ({
             id={applied.id}
             position={appliedIndex + 1}
             name={applied.name}
-            pattern={firstPattern(applied)}
+            pattern={firstTriggerPattern(applied)}
             moreTriggers={Math.max(0, (applied.triggers?.length ?? 0) - 1)}
             actions={toActionSummaries(applied.actions)}
             onClick={onOpenConfiguration}
@@ -61,7 +61,7 @@ export const CurrentTabView: React.FC<CurrentTabViewProps> = ({
       </div>
 
       {shadowed.length > 0 && (
-        <div className="current-tab-section current-tab-shadowed" data-testid="section-shadowed" role="alert">
+        <div className="current-tab-section current-tab-shadowed" data-testid="section-shadowed">
           <div className="section-header-row">
             <span className="section-title shadowed-warning-title">
               {shadowed.length === 1
@@ -76,7 +76,7 @@ export const CurrentTabView: React.FC<CurrentTabViewProps> = ({
                 id={s.id}
                 position={s.position}
                 name={configurations[s.position - 1].name}
-                hiddenBy={hiddenBy ?? ''}
+                hiddenBy={s.shadowedBy!}
                 onManageOrder={onManageOrder}
               />
             ))}
@@ -105,16 +105,16 @@ export const CurrentTabView: React.FC<CurrentTabViewProps> = ({
         ) : (
           <div className="all-config-list">
             {configurations.map((config, index) => {
-              const status = statuses[index].status;
+              const { status, shadowedBy } = statuses[index];
               return (
                 <AllConfigRow
                   key={config.id}
                   id={config.id}
                   position={index + 1}
                   name={config.name}
-                  pattern={firstPattern(config)}
+                  pattern={firstTriggerPattern(config)}
                   status={status}
-                  hiddenBy={status === 'shadowed' ? hiddenBy : undefined}
+                  hiddenBy={shadowedBy}
                   onClick={onOpenConfiguration}
                 />
               );
@@ -125,8 +125,3 @@ export const CurrentTabView: React.FC<CurrentTabViewProps> = ({
     </section>
   );
 };
-
-function firstPattern(config: Configuration): string {
-  const t = config.triggers?.[0] as { pattern?: string; match?: string } | undefined;
-  return t?.pattern || t?.match || '';
-}

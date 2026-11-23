@@ -330,7 +330,7 @@ describe('Organisms', () => {
       expect(html).toMatch(/data-testid="action-index-0"[^>]*>#2</);
     });
 
-    it('labels rows as "Action #N <type>" and forwards drops to onReorderActions', () => {
+    it('labels rows as "Action #N <type badge>" and forwards drops to onReorderActions', () => {
       const onReorderActions = mock();
       const rendered = ActionsList({
         actions: threeActions,
@@ -352,7 +352,9 @@ describe('Organisms', () => {
       const list = findList(rendered);
       expect(list.props.entity).toBe('action');
       expect(list.props.getKey(threeActions[1], 1)).toBe('1');
-      expect(list.props.getLabel(threeActions[1], 1)).toBe('Action #2 banner');
+      expect(list.props.getLabel(threeActions[0], 0)).toBe('Action #1 Page Border');
+      expect(list.props.getLabel(threeActions[1], 1)).toBe('Action #2 Top Banner');
+      expect(list.props.getLabel(threeActions[2], 2)).toBe('Action #3 Tab Title');
 
       list.props.onReorder(0, 2);
       expect(onReorderActions).toHaveBeenCalledWith(0, 2);

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { fn } from '@storybook/test';
 import { SidepanelHeader } from './SidepanelHeader';
 
-const meta: Meta<typeof SidepanelHeader> = {
+const meta = {
   title: 'Molecules/SidepanelHeader',
   component: SidepanelHeader,
   tags: ['autodocs'],
@@ -15,10 +15,10 @@ const meta: Meta<typeof SidepanelHeader> = {
   parameters: {
     layout: 'padded',
   },
-};
+} satisfies Meta<typeof SidepanelHeader>;
 
 export default meta;
-type Story = StoryObj<typeof SidepanelHeader>;
+type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 

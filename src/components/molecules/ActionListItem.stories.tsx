@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { fn, within, userEvent, expect } from '@storybook/test';
 import { ActionListItem } from './ActionListItem';
 
-const meta: Meta<typeof ActionListItem> = {
+const meta = {
   title: 'Molecules/ActionListItem',
   component: ActionListItem,
   tags: ['autodocs'],
@@ -14,10 +14,10 @@ const meta: Meta<typeof ActionListItem> = {
   parameters: {
     layout: 'padded',
   },
-};
+} satisfies Meta<typeof ActionListItem>;
 
 export default meta;
-type Story = StoryObj<typeof ActionListItem>;
+type Story = StoryObj<typeof meta>;
 
 export const PageBorderAction: Story = {
   args: {

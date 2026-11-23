@@ -1,5 +1,6 @@
 import React from 'react';
 import { ConfigStatusPill } from '../atoms/ConfigStatusPill';
+import { hiddenByText, type HiddenBy } from '../atoms/hidden-by';
 import type { ConfigurationStatus } from '../../engine/pipeline/configuration-status';
 
 export interface AllConfigRowProps {
@@ -10,8 +11,8 @@ export interface AllConfigRowProps {
   /** First trigger pattern. */
   pattern: string;
   status: ConfigurationStatus;
-  /** Shadowed only: e.g. "Hidden by #1 Prod Console Guard". */
-  hiddenBy?: string;
+  /** Shadowed only: the Applied configuration that hides this one. */
+  hiddenBy?: HiddenBy;
   onClick?: (id: string) => void;
 }
 
@@ -42,7 +43,7 @@ export const AllConfigRow: React.FC<AllConfigRowProps> = ({
     </div>
     <div className="card-meta-row">
       <span className="pattern-pill">{pattern}</span>
-      {status === 'shadowed' && hiddenBy && <span className="all-config-hidden-by">{hiddenBy}</span>}
+      {status === 'shadowed' && hiddenBy && <span className="all-config-hidden-by">{hiddenByText(hiddenBy)}</span>}
     </div>
   </button>
 );

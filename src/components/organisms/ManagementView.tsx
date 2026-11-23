@@ -6,6 +6,7 @@ import { ConfigurationCard } from './ConfigurationCard';
 import { ReorderableList } from './ReorderableList';
 import { moveItem, previewOrder, type ReorderState } from './reorderable-list-machine';
 import { toActionSummaries } from './action-summary';
+import { firstTriggerPattern, triggerPattern } from './trigger-pattern';
 
 export interface ManagementViewProps {
   /** All stored configurations, in evaluation order. */
@@ -60,12 +61,11 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
   const shown = applyPreview(configurations, preview);
   const statuses = getConfigurationStatuses(shown, url);
   const positionById = new Map(shown.map((config, index) => [config.id, index]));
-  const appliedIndex = statuses.findIndex((s) => s.status === 'applied');
-  const hiddenBy =
-    appliedIndex >= 0 ? `Hidden by #${appliedIndex + 1} ${shown[appliedIndex].name}` : undefined;
 
   const query = searchQuery.trim().toLowerCase();
   const visible = configurations.filter((config) => !query || matchesSearch(config, query));
+  // Reordering is disabled while the search text is not empty (spaces count).
+  const isSearching = searchQuery !== '';
 
   useEffect(() => {
     if (!highlightId) return;
@@ -91,30 +91,28 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
         </span>
       </div>
 
-      {query && (
+      {isSearching && (
         <p className="hint-reorder-disabled" data-testid="hint-reorder-disabled">
           Clear search to reorder
         </p>
       )}
 
-      {visible.length === 0 ? (
+      {configurations.length === 0 ? (
         <div className="empty-state-box" data-testid="empty-state">
           <span className="empty-state-icon">🏷️</span>
-          <p className="empty-state-text">
-            {configurations.length === 0
-              ? "No configurations found. Click '+ Add' to create your first rule."
-              : 'No configurations match your search.'}
-          </p>
-          {configurations.length === 0 && (
-            <button
-              type="button"
-              className="btn-primary-orange"
-              onClick={() => onAddConfiguration?.()}
-              data-testid="btn-empty-add"
-            >
-              + Add Configuration
-            </button>
-          )}
+          <p className="empty-state-text">No configurations found. Click '+ Add' to create your first rule.</p>
+          <button
+            type="button"
+            className="btn-primary-orange"
+            onClick={() => onAddConfiguration?.()}
+            data-testid="btn-empty-add"
+          >
+            + Add Configuration
+          </button>
+        </div>
+      ) : visible.length === 0 ? (
+        <div className="empty-state-box" data-testid="search-no-results">
+          <p className="empty-state-text">No configurations match your search.</p>
         </div>
       ) : (
         <div className="config-list-wrap" data-testid="config-list">
@@ -123,24 +121,24 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
             entity="config"
             getKey={(config) => config.id}
             getLabel={(config) => config.name}
-            getRowTestId={(config) => `config-row-${config.id}`}
             ariaLabel="Configurations in evaluation order"
-            disabled={Boolean(query)}
+            disabled={isSearching}
+            changeToken={contentToken(configurations)}
             initialState={initialReorderState}
             onPreviewChange={(order) => setPreview(order && order.map((index) => visible[index].id))}
             onReorder={(from, to) => onReorder?.(moveItem(visible, from, to).map((config) => config.id))}
             renderRow={(config) => {
               const index = positionById.get(config.id) ?? 0;
-              const status = statuses[index].status;
+              const { status, shadowedBy } = statuses[index];
               return (
                 <ConfigurationCard
                   id={config.id}
                   name={config.name}
-                  pattern={firstPattern(config)}
+                  pattern={firstTriggerPattern(config)}
                   order={index + 1}
                   isActive={config.isActive !== false}
                   status={status}
-                  hiddenBy={status === 'shadowed' ? hiddenBy : undefined}
+                  hiddenBy={shadowedBy}
                   isHighlighted={highlightId === config.id}
                   actions={toActionSummaries(config.actions)}
                   onClick={onOpenConfiguration}
@@ -158,6 +156,15 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
   );
 };
 
+/**
+ * Order-independent summary of the stored configurations. Any change from another
+ * source (rename, toggle, edit) cancels a lift (reordering spec §1.4); order changes
+ * are detected by the list from the keys, so a drop in this panel does not cancel the next lift.
+ */
+function contentToken(configurations: Configuration[]): string {
+  return JSON.stringify([...configurations].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
+}
+
 /** The previewed order, or the stored order when the preview does not cover every configuration. */
 function applyPreview(configurations: Configuration[], preview: string[] | null): Configuration[] {
   if (!preview || preview.length !== configurations.length) return configurations;
@@ -166,15 +173,7 @@ function applyPreview(configurations: Configuration[], preview: string[] | null)
   return shown.every((config): config is Configuration => config !== undefined) ? shown : configurations;
 }
 
-function firstPattern(config: Configuration): string {
-  const t = config.triggers?.[0] as { pattern?: string; match?: string } | undefined;
-  return t?.pattern || t?.match || '';
-}
-
 function matchesSearch(config: Configuration, query: string): boolean {
   if (config.name.toLowerCase().includes(query)) return true;
-  return (config.triggers ?? []).some((t) => {
-    const trigger = t as { pattern?: string; match?: string };
-    return (trigger.pattern || trigger.match || '').toLowerCase().includes(query);
-  });
+  return (config.triggers ?? []).some((t) => triggerPattern(t).toLowerCase().includes(query));
 }

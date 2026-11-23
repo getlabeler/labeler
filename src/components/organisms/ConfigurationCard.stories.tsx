@@ -40,7 +40,7 @@ export const Shadowed: Story = {
     pattern: '*.prod.example.com',
     order: 2,
     status: 'shadowed',
-    hiddenBy: 'Hidden by #1 Prod Console Guard',
+    hiddenBy: { position: 1, name: 'Prod Console Guard' },
     actions: [{ type: 'tab-title', isConditional: false }],
   },
 };

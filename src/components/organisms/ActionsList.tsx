@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Action } from '../../schema/configuration';
 import { ActionListItem } from '../molecules/ActionListItem';
+import { getActionTypeLabel } from '../molecules/action-type-label';
 import { ReorderableList } from './ReorderableList';
 import type { ReorderState } from './reorderable-list-machine';
 
@@ -20,7 +21,7 @@ export interface ActionsListProps {
   initialReorderState?: ReorderState;
 }
 
-const actionRowLabel = (action: Action, index: number) => `Action #${index + 1} ${action.type}`;
+const actionRowLabel = (action: Action, index: number) => `Action #${index + 1} ${getActionTypeLabel(action)}`;
 
 /**
  * Keys are array indexes, so after a drop the moved action has a new key.

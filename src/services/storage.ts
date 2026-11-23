@@ -97,13 +97,19 @@ export async function saveConfigurations(configs: Configuration[]): Promise<void
  * that are not in `ids` keep their relative order after the ordered ones.
  */
 export async function reorderConfigurations(ids: readonly string[]): Promise<void> {
-  const existing = await getConfigurations();
+  await saveConfigurations(orderByIds(await getConfigurations(), ids));
+}
+
+/**
+ * Sorts items into the order of `ids`. Items whose id is not listed keep their
+ * relative order after the listed ones. Pure; items are not changed.
+ */
+export function orderByIds<T extends { id: string }>(items: readonly T[], ids: readonly string[]): T[] {
   const rank = new Map(ids.map((id, index) => [id, index]));
-  const ordered = existing
-    .map((config, index) => ({ config, rank: rank.get(config.id) ?? ids.length + index }))
+  return items
+    .map((item, index) => ({ item, rank: rank.get(item.id) ?? ids.length + index }))
     .sort((a, b) => a.rank - b.rank)
-    .map(({ config }) => config);
-  await saveConfigurations(ordered);
+    .map(({ item }) => item);
 }
 
 /**

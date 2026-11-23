@@ -2,6 +2,14 @@ import React from 'react';
 
 export type ActionChipType = 'banner' | 'border' | 'ribbon' | 'tab-title';
 
+/** One action as shown in a chip strip on configuration cards. */
+export interface ActionSummary {
+  type: ActionChipType;
+  isConditional?: boolean;
+  result?: boolean;
+  label?: string;
+}
+
 export interface ActionChipProps {
   type: ActionChipType;
   label?: string;

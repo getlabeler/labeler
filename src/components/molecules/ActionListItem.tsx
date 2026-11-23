@@ -2,6 +2,7 @@ import React from 'react';
 import type { Action } from '../../schema/configuration';
 import { ActionChip, type ActionChipType } from '../atoms/ActionChip';
 import { GearWrenchIcon, TrashIcon } from '../atoms/Icons';
+import { getActionTypeLabel } from './action-type-label';
 
 /**
  * One action card in the Add/Edit Configuration form.
@@ -102,7 +103,7 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
         </span>
         <ActionChip
           type={chipType}
-          label={action.type}
+          label={getActionTypeLabel(action)}
           testId={`action-type-badge-${index}`}
         />
         <span

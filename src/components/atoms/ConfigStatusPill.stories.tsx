@@ -15,7 +15,7 @@ type Story = StoryObj<typeof meta>;
 export const Applied: Story = {};
 
 export const Shadowed: Story = {
-  args: { status: 'shadowed', hiddenBy: 'Hidden by #1 Prod Console Guard' },
+  args: { status: 'shadowed', hiddenBy: { position: 1, name: 'Prod Console Guard' } },
 };
 
 export const NoMatch: Story = {

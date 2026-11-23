@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActionChip, type ActionChipType } from '../atoms/ActionChip';
+import { ActionChip, type ActionSummary } from '../atoms/ActionChip';
 
 export interface AppliedConfigCardProps {
   id: string;
@@ -10,7 +10,7 @@ export interface AppliedConfigCardProps {
   pattern: string;
   /** Number of triggers after the first one (`+N more`). */
   moreTriggers?: number;
-  actions?: { type: ActionChipType; isConditional?: boolean; label?: string }[];
+  actions?: ActionSummary[];
   onClick?: (id: string) => void;
 }
 

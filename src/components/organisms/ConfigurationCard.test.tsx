@@ -27,13 +27,19 @@ describe("ConfigurationCard: status pill", () => {
         pattern="*.prod.example.com"
         order={2}
         status="shadowed"
-        hiddenBy="Hidden by #1 Prod Console Guard"
+        hiddenBy={{ position: 1, name: "Prod Console Guard" }}
       />
     );
     expect(text(html)).toContain("⚠ Shadowed");
     expect(html).toContain('title="Hidden by #1 Prod Console Guard"');
     const patternLine = html.match(/<div class="card-meta-row"[\s\S]*?<\/div>/)?.[0] ?? "";
     expect(text(patternLine)).toContain("Hidden by #1 Prod Console Guard");
+  });
+
+  it("shows Disabled when no status is given and the configuration is disabled", () => {
+    const html = renderToStaticMarkup(<ConfigurationCard id="c5" name="X" pattern="x.test" isActive={false} />);
+    expect(html).toContain('data-status="disabled"');
+    expect(text(html)).toContain("Disabled");
   });
 
   it("shows the evaluation position", () => {

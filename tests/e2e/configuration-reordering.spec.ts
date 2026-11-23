@@ -237,4 +237,33 @@ test.describe('Management View: reorder configurations', () => {
     // Only the other window's write; this side panel wrote nothing.
     expect(await writes()).toBe(1);
   });
+
+  for (const [change, edit] of [
+    ['a rename', (c: (typeof BACKGROUND)[number]) => ({ ...c, name: `${c.name} (renamed)` })],
+    ['a toggle', (c: (typeof BACKGROUND)[number]) => ({ ...c, isActive: false })],
+  ] as const) {
+    test(`${change} elsewhere cancels the lift without a write`, async ({ seedConfigurations, currentTab }) => {
+      const { panel } = await openManage(seedConfigurations, currentTab);
+
+      await panel.getByTestId('config-drag-handle-config-all-prod').focus();
+      await panel.keyboard.press('Space');
+      await panel.keyboard.press('ArrowUp');
+      await expect(status(panel, 'config-all-prod')).toHaveText('Applied');
+
+      const writes = await countWrites(panel);
+      // Another window changes the staging configuration; the stored order stays the same.
+      await seedConfigurations(BACKGROUND.map((c) => (c.id === 'config-staging' ? edit(c) : c)));
+
+      await expect(panel.getByTestId('config-reorder-status')).toHaveText('Order changed elsewhere. Lift cancelled.');
+      await expect(panel.locator('.reorderable-row.is-lifted')).toHaveCount(0);
+      expect(await shownOrder(panel)).toEqual(IDS);
+      await expect(status(panel, 'config-prod-console')).toHaveText('Applied');
+
+      await panel.getByTestId('search-input').click();
+      expect(await storedOrder(panel)).toEqual(IDS);
+      // Only the other window's write; this side panel wrote nothing.
+      expect(await writes()).toBe(1);
+    });
+  }
 });
+

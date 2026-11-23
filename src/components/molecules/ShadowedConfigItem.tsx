@@ -1,12 +1,13 @@
 import React from 'react';
+import { hiddenByText, type HiddenBy } from '../atoms/hidden-by';
 
 export interface ShadowedConfigItemProps {
   id: string;
   /** 1-based evaluation position (`#N`). */
   position: number;
   name: string;
-  /** E.g. "Hidden by #1 Prod Console Guard". */
-  hiddenBy: string;
+  /** The Applied configuration that hides this one. */
+  hiddenBy: HiddenBy;
   onManageOrder?: (id: string) => void;
 }
 
@@ -24,7 +25,7 @@ export const ShadowedConfigItem: React.FC<ShadowedConfigItemProps> = ({
         <span className="applied-config-position">#{position}</span>
         <span className="card-name">{name}</span>
       </div>
-      <span className="shadowed-item-hidden-by">{hiddenBy}</span>
+      <span className="shadowed-item-hidden-by">{hiddenByText(hiddenBy)}</span>
     </div>
     <button
       type="button"
