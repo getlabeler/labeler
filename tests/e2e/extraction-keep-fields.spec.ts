@@ -85,11 +85,18 @@ test.describe('Save keeps stored fields of editable extractions', () => {
     expect(exts[2]).toEqual(seeded.extractions[2]);
     await panel.close();
 
+    const banner = page.locator('[data-testid="indicator-banner-top"]');
     await page.goto(`http://127.0.0.1:${BASE_PORT}/?env=staging`);
-    await expect(page.locator('[data-testid="indicator-banner-top"]')).toContainText('ENV staging');
+    await expect(banner).toContainText('ENV staging');
+
+    // No ?env and no fallback any more: the value is missing and shows as empty.
+    await page.goto(`http://127.0.0.1:${BASE_PORT}/`);
+    await expect(page.locator('h1')).toBeVisible();
+    await expect(banner).toHaveText('ENV');
   });
 
   test('changing the source keeps only the id: fields of the old source are not carried over', async ({
+    page,
     context,
     extensionId,
     seedConfigurations,
@@ -103,5 +110,8 @@ test.describe('Save keeps stored fields of editable extractions', () => {
     const exts = await save(panel);
     expect(exts[1]).toEqual({ id: 'ext-env', type: 'path', targetVariable: 'ENV', defaultValue: 'none' });
     await panel.close();
+
+    await page.goto(`http://127.0.0.1:${BASE_PORT}/`);
+    await expect(page.locator('[data-testid="indicator-banner-top"]')).toHaveText('ENV /');
   });
 });

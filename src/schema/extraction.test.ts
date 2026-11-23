@@ -25,4 +25,11 @@ describe("extraction schema keeps stored fields (specs/02-extract/url/regex-capt
     const parsed = extractionSchema.parse({ type: "url", key: "hash", targetVariable: "H" });
     expect("captureIndex" in parsed).toBe(false);
   });
+
+  test("captureIndex must be an integer >= 0", () => {
+    const base = { type: "url", pattern: "(a)", targetVariable: "A" };
+    expect(extractionSchema.safeParse({ ...base, captureIndex: 0 }).success).toBe(true);
+    expect(extractionSchema.safeParse({ ...base, captureIndex: -1 }).success).toBe(false);
+    expect(extractionSchema.safeParse({ ...base, captureIndex: 1.5 }).success).toBe(false);
+  });
 });

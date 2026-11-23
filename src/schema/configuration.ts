@@ -117,7 +117,10 @@ export const genericExtractionSchema = z.object({
   paramKey: z.string().optional(),
   key: z.string().optional(),
   pattern: z.string().optional(),
-  /** Regex capture group (specs/02-extract/url/regex-capture). Kept so a save never drops it. */
+  /**
+   * Regex capture group (specs/02-extract/url/regex-capture). Declared so that parsing a stored
+   * configuration does not strip it (Zod drops undeclared keys), and a later save keeps it.
+   */
   captureIndex: z.number().int().min(0).optional(),
   jsonPath: z.string().optional(),
   defaultValue: z.string().optional(),
