@@ -42,6 +42,7 @@
      - Reorder controls: see `design-system/reorderable-list/spec.md`
      - Add View: `view-add-config`, `input-config-name`, `input-config-domain`, `error-config-name`, `error-config-domain`, `section-extractions-summary`, `section-transformations-summary`, `section-action-summary`, `preview-border`, `btn-save-config`, `btn-cancel`
      - Stage 3 (Transformations): `badge-transformations-count`, `btn-add-transformation`, `transformation-row-<id>` (from the Reorderable List), `transformation-step-<id>`, `select-transformation-operation-<id>` (`text-transformation-operation-<id>` when the operation is read-only), `select-transformation-source-<id>`, `input-transformation-target-<id>`, `error-transformation-<id>`, `btn-delete-transformation-<id>`, plus the Reorderable List controls with entity `transformation`
+     - Stage 4 action predicate (text input; empty = unconditional; checked with the engine's parser, and an invalid predicate blocks saving): `input-action-predicate`, `help-action-predicate`, `error-action-predicate`, and `action-conditional-<index>` on each conditional action in the actions list
 
 ---
 

@@ -119,6 +119,15 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
         >
           {summary}
         </span>
+        {typeof action.predicate === 'string' && action.predicate.trim() !== '' && (
+          <span
+            className="action-conditional-marker"
+            data-testid={`action-conditional-${index}`}
+            title={`Runs only when: ${action.predicate}`}
+          >
+            ⚡ if
+          </span>
+        )}
       </div>
 
       <div className="action-item-controls">

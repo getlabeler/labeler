@@ -5,6 +5,8 @@ import { ManagementView } from "./components/organisms/ManagementView";
 import { ActionsList } from "./components/organisms/ActionsList";
 import { TransformationsList } from "./components/organisms/TransformationsList";
 import { bareName, validateSteps } from "./components/molecules/transformation-editing";
+import { PredicateInput } from "./components/molecules/PredicateInput";
+import { validatePredicate } from "./engine/predicates";
 import { CurrentTabView } from "./components/organisms/CurrentTabView";
 import { useCurrentTabUrl } from "./hooks/useCurrentTabUrl";
 import { moveItem, movedIndex } from "./components/organisms/reorderable-list-machine";
@@ -23,6 +25,9 @@ import {
 import type { Configuration, Action, Trigger, Extraction, DomainSourceVariable, Transformation } from "./schema";
 import { normaliseDomainSourceVariable } from "./schema";
 import "./App.css";
+
+/** A new configuration id. Outside the component, because ids are not render output. */
+const newConfigurationId = () => `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
 function hexToRgb(hex: string): string {
   const cleanHex = hex.replace("#", "").trim();
@@ -95,12 +100,21 @@ export function App() {
     .map((e) => bareName((e.targetVariable || "").trim()))
     .filter(Boolean);
   const transformationErrors = validateSteps(extractionVariables, transformationsList);
+  // Variables a predicate may use: extraction targets and step outputs (predicates spec rule 7).
+  const declaredVariableNames = [
+    ...new Set([
+      ...extractionVariables,
+      ...transformationsList.map((s) => s.targetVariable || s.sourceVariable).filter(Boolean),
+    ]),
+  ];
+  const declaredVariableSet = new Set(declaredVariableNames);
 
   // Stage 4 Actions Management State
   const [actionsList, setActionsList] = useState<Action[]>([]);
   const [editingActionIndex, setEditingActionIndex] = useState<number | null>(null);
   const [isActionEditorOpen, setIsActionEditorOpen] = useState<boolean>(false);
   const [actionErrorMessage, setActionErrorMessage] = useState<string | null>(null);
+  const [actionPredicate, setActionPredicate] = useState<string>("");
 
   // Stage 4 Action Configuration State
   const [actionType, setActionType] = useState<"page_border" | "banner" | "tab" | "tab_title" | "corner_badge">("page_border");
@@ -190,11 +204,13 @@ export function App() {
     setBadgeColor("#b71c1c");
     setBadgeColorPicker("#b71c1c");
     setBadgeTextColor("#ffffff");
+    setActionPredicate("");
     setActionErrorMessage(null);
   };
 
   const populateActionEditor = (act: Action) => {
     setActionErrorMessage(null);
+    setActionPredicate(typeof act.predicate === "string" ? act.predicate : "");
     if (act.type === "banner") {
       setActionType("banner");
       setBannerPosition(act.position === "bottom" ? "bottom" : "top");
@@ -241,7 +257,20 @@ export function App() {
     }
   };
 
+  /** Builds the action in the open editor, with its predicate. Null when the form is invalid. */
   const buildActionFromForm = (): Action | null => {
+    const problem = validatePredicate(actionPredicate, declaredVariableSet);
+    if (problem) {
+      setActionErrorMessage(problem.message);
+      return null;
+    }
+    const body = buildActionBody();
+    if (!body) return null;
+    const predicate = actionPredicate.trim();
+    return predicate ? { ...body, predicate } : body;
+  };
+
+  const buildActionBody = (): Action | null => {
     if (actionType === "banner") {
       if (!bannerText.trim()) {
         setActionErrorMessage("Banner text is required");
@@ -622,6 +651,23 @@ export function App() {
       return;
     }
 
+    if (isActionEditorOpen) {
+      const openProblem = validatePredicate(actionPredicate, declaredVariableSet);
+      if (openProblem) {
+        setErrorMessage(`Action predicate: ${openProblem.message}`);
+        return;
+      }
+    }
+    for (let i = 0; i < actionsList.length; i++) {
+      if (isActionEditorOpen && editingActionIndex === i) continue;
+      const stored = actionsList[i].predicate;
+      const problem = typeof stored === "string" ? validatePredicate(stored, declaredVariableSet) : null;
+      if (problem) {
+        setErrorMessage(`Action #${i + 1} predicate: ${problem.message}`);
+        return;
+      }
+    }
+
     const finalActions = [...actionsList];
     if (isActionEditorOpen) {
       const pendingAction = buildActionFromForm();
@@ -706,7 +752,7 @@ export function App() {
       }
     } else {
       const newConfig: Configuration = {
-        id: `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+        id: newConfigurationId(),
         name: trimmedName,
         isActive: true,
         triggers: [triggerItem],
@@ -791,6 +837,18 @@ export function App() {
                       <option value="corner_badge">Corner Badge</option>
                     </select>
                   </div>
+
+                  {/* Predicate: run this action only when it is true */}
+                  <PredicateInput
+                    value={actionPredicate}
+                    error={validatePredicate(actionPredicate, declaredVariableSet)?.message}
+                    declaredVariables={declaredVariableNames}
+                    onChange={(value) => {
+                      setActionPredicate(value);
+                      if (actionErrorMessage) setActionErrorMessage(null);
+                      if (errorMessage) setErrorMessage(null);
+                    }}
+                  />
 
                   {/* Outline Configuration Options */}
                   {(actionType === "page_border" || actionType === "border" as any) && (
