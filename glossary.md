@@ -22,7 +22,8 @@ $$\mathbf{Trigger\ (1:m) \longrightarrow Extract\ (0:m) \longrightarrow Transfor
   * **JSON Path**: Dot-notation path (e.g., `user.organization.tier`) used to traverse serialized JSON objects in web storage.
   * **Default Value**: Fallback string applied when an extraction source key does not exist or evaluates to null.
 * **Stage 3: Transform (`0:m`, Optional)**: Mutates, translates, or normalizes extracted variables before visual output.
-  * **Operations**: Individual transformation steps including `lookup` (dictionary key-value translation), `transform` (`uppercase`, `lowercase`, `capitalize`, `trim`), and `replace` (regex string replacement).
+  * **Transformation Step**: One entry in the flat `transformations` list. Each step has an `id`, exactly one `operation`, a `sourceVariable`, and an optional `targetVariable` (omitted means the step changes `sourceVariable` in place). Steps run in array order.
+  * **Operations**: `to-upper`, `to-lower`, `capitalize`, `trim`, `split-take`, `slice`, `truncate`, `replace`, `replace-all`, `regex-replace`, `url-decode`, `base64-decode`, and `lookup` (dictionary key-value translation).
 * **Stage 4: Action (`0:m`, Optional)**: Produces visual indicators and browser tab modifications. Zero actions are explicitly supported to allow drafting rules and performing maintenance.
   * **Action Types**:
     * `page_border`: Continuous colored border framing the entire viewport perimeter with `pointer-events: none` click-through transparency.

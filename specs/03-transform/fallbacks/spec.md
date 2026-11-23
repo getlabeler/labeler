@@ -3,22 +3,22 @@
 ## 1. Functional Requirements
 
 1. **Internal Optional Storage Standard**:
-   - Variables within the execution environment are typed as `string | undefined`.
-   - Distinct differentiation between:
+   - Variables within the execution environment hold either a string or `undefined`.
+   - The engine keeps three states distinct:
      - **Set / Defined string** (e.g. `"prod"`).
-     - **Set / Empty string** (e.g. `""`). An empty string is a valid user output.
-     - **Unset / Cleared optional** (`undefined`). Indicates an extraction was not found or a transformation failed.
+     - **Set / Empty string** (`""`). An empty string is a valid user output.
+     - **Unset / Cleared optional** (`undefined`). Indicates that an extraction was not found, that no step produced the variable, or that a transformation failed.
 2. **Failure Propagation Across Chained Steps**:
-   - If a step operates on a variable whose value is `undefined`, the step skips computation and its target variable remains `undefined`.
-   - If a step fails during computation (regex compilation error, decoding error), its target variable optional is cleared (`undefined`).
+   - If a step reads a variable whose value is `undefined`, the step skips computation and its output is `undefined`. The only exception is a `lookup` step with a `default`, which outputs its `default` (see `lookup-table/spec.md`). When the step has a `targetVariable`, the target is set to `undefined`, replacing any value it held before.
+   - If a step fails during computation (regex compilation error, decoding error), its output is cleared (`undefined`).
 3. **Stage 4 Action Resolution**:
    - In template interpolations (e.g. `{{$VAR}}`), a cleared optional (`undefined`) resolves to an empty string `""` without producing `"undefined"` or `"null"` literals on screen.
-   - In action predicates (e.g. `($VAR == "prod")`), an `undefined` variable evaluates to `false` in string comparisons.
+   - In action predicates, an `undefined` variable is equal to no string: `$VAR == "prod"` is false and `$VAR != "prod"` is true. `defined $VAR` tells a missing value from an empty value. See `specs/04-action/predicates/spec.md` rule 5.
 4. **Editor Debug Feedback**:
-   - The UI Configuration Editor must display live previews of each step with explicit state badges:
+   - The Add Configuration View and the Edit Configuration View must display live previews of each step with explicit state badges:
      - `✓ Defined`: Displays string value with quotes.
      - `✓ Empty String`: Displays `[Empty String]` pill.
-     - `⚠️ Cleared (undefined)`: Displays reason (e.g. "Decoding failed" or "Input variable undefined").
+     - `⚠️ Cleared (undefined)`: Displays reason (e.g. "Invalid Base64" or "Input variable undefined").
 
 ---
 
@@ -26,11 +26,15 @@
 
 ```json
 {
-  "sourceVariable": "$ENV",
-  "targetVariable": "$ENV_SAFE",
-  "operation": "to-upper"
+  "id": "t1",
+  "operation": "to-upper",
+  "sourceVariable": "ENV",
+  "targetVariable": "ENV_SAFE"
 }
 ```
+
+### JSON Compatibility Contract
+- This specification adds no fields. It defines how every operation treats `undefined` and `""`.
 
 ---
 
@@ -47,16 +51,25 @@ Feature: Optional Variable Semantics and Error Resilience
     Given a variable "$DATA" that is undefined
     And a transformation step:
       | sourceVariable | operation | targetVariable |
-      | $DATA          | to-upper  | $RESULT        |
-    When the transformation step executes
+      | DATA           | to-upper  | RESULT         |
+    When the transformation step is executed
+    Then variable "$RESULT" should not be defined
+
+  Scenario: Undefined input clears a target that already had a value
+    Given a variable "$DATA" that is undefined
+    And a variable "$RESULT" with value "old"
+    And a transformation step:
+      | sourceVariable | operation | targetVariable |
+      | DATA           | to-upper  | RESULT         |
+    When the transformation step is executed
     Then variable "$RESULT" should not be defined
 
   Scenario: Empty string is preserved through transformations
     Given a variable "$DATA" with value ""
     And a transformation step:
       | sourceVariable | operation | targetVariable |
-      | $DATA          | to-upper  | $RESULT        |
-    When the transformation step executes
+      | DATA           | to-upper  | RESULT         |
+    When the transformation step is executed
     Then variable "$RESULT" should equal ""
     And variable "$RESULT" should be defined
 

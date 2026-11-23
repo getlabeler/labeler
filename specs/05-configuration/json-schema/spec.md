@@ -82,7 +82,7 @@
               "type": "object",
               "required": ["targetVariable", "source"],
               "properties": {
-                "targetVariable": { "type": "string", "pattern": "^\\$[A-Za-z0-9_]+$" },
+                "targetVariable": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$" },
                 "source": { "type": "string", "enum": ["url", "query", "cookie", "localStorage", "sessionStorage"] },
                 "key": { "type": "string" },
                 "pattern": { "type": "string" },
@@ -96,26 +96,49 @@
             "default": [],
             "items": {
               "type": "object",
-              "required": ["sourceVariable", "operations"],
+              "required": ["id", "operation", "sourceVariable"],
               "properties": {
-                "sourceVariable": { "type": "string" },
-                "targetVariable": { "type": "string" },
-                "operations": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "required": ["type"],
-                    "properties": {
-                      "type": { "type": "string", "enum": ["lookup", "transform", "replace"] },
-                      "map": { "type": "object", "additionalProperties": { "type": "string" } },
-                      "action": { "type": "string", "enum": ["uppercase", "lowercase", "trim", "capitalize"] },
-                      "pattern": { "type": "string" },
-                      "replacement": { "type": "string" },
-                      "default": { "type": "string" }
-                    }
-                  }
-                }
-              }
+                "id": { "type": "string", "minLength": 1 },
+                "operation": {
+                  "type": "string",
+                  "enum": ["to-upper", "to-lower", "capitalize", "trim", "split-take", "slice", "truncate", "replace", "replace-all", "regex-replace", "url-decode", "base64-decode", "lookup"]
+                },
+                "sourceVariable": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$" },
+                "targetVariable": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$" },
+                "delimiter": { "type": "string", "minLength": 1, "default": "-" },
+                "side": { "type": "string", "enum": ["left", "right"], "default": "left" },
+                "count": { "type": "integer", "minimum": 1, "default": 1 },
+                "start": { "type": "integer", "default": 0 },
+                "end": { "type": "integer" },
+                "length": { "type": "integer", "minimum": 1, "default": 20 },
+                "suffix": { "type": "string", "default": "..." },
+                "search": { "type": "string" },
+                "pattern": { "type": "string" },
+                "replacement": { "type": "string", "default": "" },
+                "flags": { "type": "string", "pattern": "^[gimsu]*$", "default": "g" },
+                "map": { "type": "object", "additionalProperties": { "type": "string" } },
+                "default": { "type": "string" },
+                "caseSensitive": { "type": "boolean", "default": false },
+                "plusAsSpace": { "type": "boolean", "default": false }
+              },
+              "allOf": [
+                { "if": { "properties": { "operation": { "enum": ["to-upper", "to-lower", "capitalize", "trim", "base64-decode"] } } },
+                  "then": { "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable"] } } },
+                { "if": { "properties": { "operation": { "const": "url-decode" } } },
+                  "then": { "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "plusAsSpace"] } } },
+                { "if": { "properties": { "operation": { "const": "split-take" } } },
+                  "then": { "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "delimiter", "side", "count"] } } },
+                { "if": { "properties": { "operation": { "const": "slice" } } },
+                  "then": { "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "start", "end"] } } },
+                { "if": { "properties": { "operation": { "const": "truncate" } } },
+                  "then": { "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "length", "suffix"] } } },
+                { "if": { "properties": { "operation": { "enum": ["replace", "replace-all"] } } },
+                  "then": { "required": ["search"], "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "search", "replacement"] } } },
+                { "if": { "properties": { "operation": { "const": "regex-replace" } } },
+                  "then": { "required": ["pattern"], "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "pattern", "replacement", "flags"] } } },
+                { "if": { "properties": { "operation": { "const": "lookup" } } },
+                  "then": { "required": ["map"], "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "map", "default", "caseSensitive"] } } }
+              ]
             }
           },
           "actions": {
