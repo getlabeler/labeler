@@ -27,6 +27,12 @@ export interface CompiledPattern {
   test(input: string): boolean;
   /** First match, or undefined. Never throws. */
   exec(input: string): PatternMatch | undefined;
+  /**
+   * Replaces the first match, or every match when `all` is true. The replacement
+   * expands `$1`..`$99`, `$<name>`, `$&`, `` $` ``, `$'` and `$$` as in JavaScript; a group
+   * that did not take part inserts "". Returns undefined if the engine fails. Never throws.
+   */
+  replace(input: string, replacement: string, all: boolean): string | undefined;
 }
 
 export type CompileResult =
@@ -111,9 +117,36 @@ function compileUncached(pattern: string, flags: string): CompileResult {
       }
     };
 
+    const replace = (input: string, replacement: string, all: boolean): string | undefined => {
+      try {
+        const m = re.matcher(input);
+        let out = "";
+        let last = 0;
+        let from = 0;
+        while (from <= input.length && m.find(from)) {
+          const start = m.start();
+          const end = m.end();
+          const groups: (string | undefined)[] = [];
+          for (let i = 1; i <= count; i++) groups.push(m.group(i) ?? undefined);
+          const named: Record<string, string | undefined> = {};
+          for (const [name, idx] of names) named[name] = groups[idx - 1];
+          out += input.slice(last, start);
+          out += expandReplacement(replacement, input, start, end, groups, named, names.length > 0);
+          last = end;
+          if (!all) break;
+          // An empty match must still advance, by one whole code point.
+          from = end > start ? end : end + (input.codePointAt(end)! > 0xffff ? 2 : 1);
+        }
+        return out + input.slice(last);
+      } catch {
+        return undefined;
+      }
+    };
+
     return {
       ok: true,
       matcher: {
+        replace,
         source: pattern,
         flags,
         global: seen.has("g"),
@@ -130,6 +163,65 @@ function compileUncached(pattern: string, flags: string): CompileResult {
   } catch (err) {
     return { ok: false, reason: err instanceof Error ? err.message : "Invalid pattern." };
   }
+}
+
+/** Expands a JavaScript-style replacement string for one match. */
+function expandReplacement(
+  replacement: string,
+  input: string,
+  start: number,
+  end: number,
+  groups: readonly (string | undefined)[],
+  named: Readonly<Record<string, string | undefined>>,
+  hasNamedGroups: boolean
+): string {
+  let out = "";
+  for (let i = 0; i < replacement.length; i++) {
+    const ch = replacement[i];
+    if (ch !== "$" || i + 1 >= replacement.length) {
+      out += ch;
+      continue;
+    }
+    const next = replacement[i + 1];
+    if (next === "$") {
+      out += "$";
+      i++;
+    } else if (next === "&") {
+      out += input.slice(start, end);
+      i++;
+    } else if (next === "`") {
+      out += input.slice(0, start);
+      i++;
+    } else if (next === "'") {
+      out += input.slice(end);
+      i++;
+    } else if (next === "<" && hasNamedGroups) {
+      const close = replacement.indexOf(">", i + 2);
+      if (close === -1) {
+        out += ch;
+        continue;
+      }
+      const name = replacement.slice(i + 2, close);
+      out += Object.prototype.hasOwnProperty.call(named, name) ? (named[name] ?? "") : "";
+      i = close;
+    } else if (next >= "0" && next <= "9") {
+      // Two digits when that group exists, else one digit; $0 and unknown groups stay literal.
+      const two = replacement.slice(i + 1, i + 3);
+      const twoNum = /^\d\d$/.test(two) ? Number(two) : NaN;
+      if (twoNum >= 1 && twoNum <= groups.length) {
+        out += groups[twoNum - 1] ?? "";
+        i += 2;
+      } else if (Number(next) >= 1 && Number(next) <= groups.length) {
+        out += groups[Number(next) - 1] ?? "";
+        i += 1;
+      } else {
+        out += ch;
+      }
+    } else {
+      out += ch;
+    }
+  }
+  return out;
 }
 
 /** Splits `/pattern/flags` syntax. Returns undefined when the text is a plain pattern. */

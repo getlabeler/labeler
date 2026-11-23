@@ -60,6 +60,29 @@ describe('parameter forms', () => {
   });
 });
 
+describe('regex-replace form and validation', () => {
+  it('shows pattern, replacement and flags; flags show g when none are stored', () => {
+    const html = render({ id: 'x', operation: 'regex-replace', sourceVariable: 'ENV', pattern: '^v(\\d+)', replacement: 'v$1' });
+    expect(html).toContain('data-testid="input-transformation-pattern-x"');
+    expect(html).toContain('data-testid="input-transformation-replacement-x"');
+    expect(html).toContain('data-testid="input-transformation-flags-x" value="g"');
+    expect(html).toContain('Lookahead, lookbehind and \\1 backreferences');
+  });
+  it('an empty flags value is kept (first match only)', () => {
+    const html = render({ id: 'x', operation: 'regex-replace', sourceVariable: 'ENV', pattern: 'a', flags: '' });
+    expect(html).toContain('data-testid="input-transformation-flags-x" value=""');
+  });
+  it('validateSteps reports an invalid or unsupported pattern with its reason, and accepts a valid one', () => {
+    const step = (pattern: string, flags?: string) =>
+      ({ id: 'r', operation: 'regex-replace', sourceVariable: 'ENV', pattern, ...(flags === undefined ? {} : { flags }) }) as Transformation;
+    expect(validateSteps(['ENV'], [step('([a-z')]).r).toContain('Invalid regular expression');
+    expect(validateSteps(['ENV'], [step('a(?=b)')]).r).toContain('Lookahead');
+    expect(validateSteps(['ENV'], [step('a', 'y')]).r).toBeDefined();
+    expect(validateSteps(['ENV'], [step('^v(\\d+)')])).toEqual({});
+    expect(validateSteps(['ENV'], [step('')])).toEqual({});
+  });
+});
+
 describe('rowsToMap', () => {
   it('keeps row order and only the first row of an exact duplicate key', () => {
     const { map, duplicates } = rowsToMap([

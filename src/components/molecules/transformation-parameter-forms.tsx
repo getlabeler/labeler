@@ -2,6 +2,7 @@ import type React from 'react';
 import type { TransformationOperation } from '../../schema/configuration';
 import {
   LookupForm,
+  RegexReplaceForm,
   ReplaceForm,
   SliceForm,
   SplitTakeForm,
@@ -23,5 +24,6 @@ export const PARAMETER_FORMS: Partial<Record<TransformationOperation, React.FC<P
   truncate: TruncateForm,
   replace: ReplaceForm,
   'replace-all': ReplaceForm,
+  'regex-replace': RegexReplaceForm,
   lookup: LookupForm,
 };
