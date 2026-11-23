@@ -14,7 +14,7 @@
 {
   "extractors": [
     {
-      "targetVariable": "$MY_SUBDOMAIN",
+      "targetVariable": "MY_SUBDOMAIN",
       "source": "url",
       "pattern": "^([a-z0-9-]+)\\.service\\.com$",
       "key": "hostname",
@@ -47,7 +47,7 @@ Feature: URL Regex Capture Extraction
       | key            | hostname                     |
       | pattern        | ^([a-z0-9-]+)\.service\.com$ |
       | captureIndex   | 1                            |
-      | targetVariable | $MY_SUBDOMAIN                |
+      | targetVariable | MY_SUBDOMAIN                 |
     When the extractor processes the URL
     Then the variable "$MY_SUBDOMAIN" should equal "billing-uat"
 

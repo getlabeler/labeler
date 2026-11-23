@@ -19,7 +19,7 @@ Cookie extractions are declared as items within the configuration's `extractions
 {
   "extractions": [
     {
-      "targetVariable": "$MODE",
+      "targetVariable": "MODE",
       "source": "cookie",
       "key": "account_mode",
       "defaultValue": "standard"

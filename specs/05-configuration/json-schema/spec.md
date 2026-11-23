@@ -82,7 +82,7 @@
               "type": "object",
               "required": ["targetVariable", "source"],
               "properties": {
-                "targetVariable": { "type": "string", "pattern": "^\\$[A-Za-z0-9_]+$" },
+                "targetVariable": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$" },
                 "source": { "type": "string", "enum": ["url", "query", "cookie", "localStorage", "sessionStorage"] },
                 "key": { "type": "string" },
                 "pattern": { "type": "string" },

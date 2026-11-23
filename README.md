@@ -110,7 +110,7 @@ Every configuration contains a mandatory user-provided `name` along with its tri
       ],
       "extractions": [
         {
-          "targetVariable": "$REGION",
+          "targetVariable": "REGION",
           "source": "url",
           "pattern": "^https:\\/\\/([a-z0-9-]+)\\.company\\.io\\/.*",
           "captureIndex": 1,

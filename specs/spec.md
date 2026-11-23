@@ -42,7 +42,7 @@ Every configuration must conform to this canonical JSON structure:
       ],
       "extractions": [
         {
-          "targetVariable": "$CLUSTER",
+          "targetVariable": "CLUSTER",
           "source": "url",
           "pattern": "^https:\\/\\/([a-z0-9-]+)\\.prod\\.example\\.com\\/.*",
           "captureIndex": 1,

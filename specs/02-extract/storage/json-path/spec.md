@@ -13,7 +13,7 @@
 {
   "extractors": [
     {
-      "targetVariable": "$TIER",
+      "targetVariable": "TIER",
       "source": "localStorage",
       "key": "user_session",
       "jsonPath": "user.organization.tier",
