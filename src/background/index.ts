@@ -136,19 +136,10 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
   if (!tab || !tab.id || !tab.url) return;
   const url = tab.url;
 
-  // Skip browser internal and extension pages
-  if (
-    url.startsWith("chrome://") ||
-    url.startsWith("chrome-extension://") ||
-    url.startsWith("edge://") ||
-    url.startsWith("about:") ||
-    url.startsWith("view-source:")
-  ) {
-    return;
-  }
-
-  // Same First-Match-Wins winner as the content script (src/engine). The background
-  // has only the tab URL, so cookies and web storage are empty in this context.
+  // Same First-Match-Wins winner as the content script and the side panel status
+  // (src/engine). The background has only the tab URL, so cookies and web storage
+  // are empty. urlContextFromUrl returns null for browser-internal and extension
+  // pages (chrome://, chrome-extension://, edge://, about:, view-source:).
   const ctx = urlContextFromUrl(url);
   if (!ctx) return;
 

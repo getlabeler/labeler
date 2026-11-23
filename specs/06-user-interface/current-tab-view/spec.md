@@ -73,9 +73,6 @@ The **Current Tab View** is the view the side panel opens on. It shows how the s
     - Shadowed: `section-shadowed`, `shadowed-item-${id}`, `btn-shadowed-manage-${id}`
     - All: `section-all-configurations`, `all-config-row-${id}`, `config-status-${id}`, `empty-state`, `btn-empty-add`
 
-### Known follow-up (out of scope)
-- The background service worker has its own hostname-only first-match loop (`src/background/index.ts`). It ignores regex, wildcard and port semantics. It must be aligned with `specs/01-trigger/` in a separate change. This spec does not change background behavior.
-
 ---
 
 ## 2. Configuration Schema (JSON)
