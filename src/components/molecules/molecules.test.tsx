@@ -5,7 +5,7 @@ import { SearchInput } from './SearchInput';
 import { ExtractionRow } from './ExtractionRow';
 import type { ExtractionData } from './ExtractionRow';
 import { TransformationRow } from './TransformationRow';
-import type { TransformationData } from './TransformationRow';
+import type { Transformation } from '../../schema/configuration';
 import { RuleTreeConditionRow } from './RuleTreeConditionRow';
 import type { ConditionData } from './RuleTreeConditionRow';
 import { SidepanelHeader } from './SidepanelHeader';
@@ -251,74 +251,50 @@ describe('Molecules', () => {
   });
 
   describe('TransformationRow', () => {
-    const baseTrans: TransformationData = {
-      sourceVariable: '$ENV',
-      targetVariable: '$ENV_UPPER',
-      operation: 'to-upper',
-    };
-
-    it('renders to-upper operation', () => {
-      const onChange = mock();
-      const onRemove = mock();
-      const html = renderToStaticMarkup(
-        <TransformationRow index={0} data={baseTrans} onChange={onChange} onRemove={onRemove} />
-      );
-      expect(html).toContain('Transformation #1');
-      expect(html).toContain('to-upper (Uppercase)');
-      expect(html).toContain('value="$ENV"');
-      expect(html).toContain('value="$ENV_UPPER"');
-    });
-
-    it('renders split-take operation with delimiter, side, and count inputs', () => {
-      const onChange = mock();
-      const onRemove = mock();
-      const splitData: TransformationData = {
-        sourceVariable: '$CLUSTER',
-        operation: 'split-take',
-        splitDelimiter: '/',
-        splitSide: 'right',
-        splitTake: 2,
-      };
-      const html = renderToStaticMarkup(
-        <TransformationRow index={1} data={splitData} onChange={onChange} onRemove={onRemove} />
-      );
-      expect(html).toContain('Delimiter');
-      expect(html).toContain('value="/"');
-      expect(html).toContain('Side');
-      expect(html).toContain('Take Count');
-      expect(html).toContain('value="2"');
-    });
-
-    it('renders custom-js operation with snippet input', () => {
-      const onChange = mock();
-      const onRemove = mock();
-      const jsData: TransformationData = {
-        sourceVariable: '$ROLE',
-        operation: 'custom-js',
-        customJs: 'return value.toUpperCase();',
-      };
-      const html = renderToStaticMarkup(
-        <TransformationRow index={2} data={jsData} onChange={onChange} onRemove={onRemove} />
-      );
-      expect(html).toContain('Custom JS Snippet');
-      expect(html).toContain('value="return value.toUpperCase();"');
-    });
-
-    it('renders validation error state', () => {
-      const onChange = mock();
-      const onRemove = mock();
-      const html = renderToStaticMarkup(
+    const step: Transformation = { id: 't1', operation: 'to-upper', sourceVariable: 'ENV', targetVariable: 'ENV_UPPER' };
+    const render = (props: Partial<React.ComponentProps<typeof TransformationRow>> = {}) =>
+      renderToStaticMarkup(
         <TransformationRow
-          index={0}
-          data={baseTrans}
-          onChange={onChange}
-          onRemove={onRemove}
-          error="Input variable cannot be blank."
+          step={step}
+          position={1}
+          availableVariables={['ENV', 'ROLE']}
+          onChange={mock()}
+          onDelete={mock()}
+          {...props}
         />
       );
-      expect(html).toContain('is-invalid');
+
+    it('renders the step with $-prefixed variable names and test ids', () => {
+      const html = render();
+      expect(html).toContain('Step #1');
+      expect(html).toContain('data-testid="transformation-step-t1"');
+      expect(html).toContain('data-testid="select-transformation-operation-t1"');
+      expect(html).toContain('data-testid="select-transformation-source-t1"');
+      expect(html).toContain('data-testid="input-transformation-target-t1"');
+      expect(html).toContain('data-testid="btn-delete-transformation-t1"');
+      expect(html).toContain('>$ENV</option>');
+      expect(html).toContain('>$ROLE</option>');
+      expect(html).toContain('value="ENV_UPPER"');
+      expect(html).toContain('Uppercase (to-upper)');
+    });
+
+    it('marks a source that does not exist at this position', () => {
+      const html = render({ step: { id: 't1', operation: 'trim', sourceVariable: 'GONE' } });
+      expect(html).toContain('$GONE (not available)');
+    });
+
+    it('shows an operation without an editor form as read-only', () => {
+      const html = render({ step: { id: 't1', operation: 'split-take', sourceVariable: 'ENV', delimiter: '-' } });
+      expect(html).toContain('not editable here yet');
+      expect(html).toContain('data-testid="text-transformation-operation-t1"');
+      expect(html).not.toContain('<select id="transformation-operation-t1"');
+    });
+
+    it('renders the validation error state', () => {
+      const html = render({ error: 'Select a source variable.' });
       expect(html).toContain('has-error');
-      expect(html).toContain('Input variable cannot be blank.');
+      expect(html).toContain('data-testid="error-transformation-t1"');
+      expect(html).toContain('Select a source variable.');
     });
   });
 

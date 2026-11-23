@@ -3,6 +3,8 @@ import { Header } from "./components/Header";
 import { ExtractionRow, type ExtractionData, type ExtractionSource } from "./components/molecules/ExtractionRow";
 import { ManagementView } from "./components/organisms/ManagementView";
 import { ActionsList } from "./components/organisms/ActionsList";
+import { TransformationsList } from "./components/organisms/TransformationsList";
+import { bareName, validateSteps } from "./components/molecules/transformation-editing";
 import { CurrentTabView } from "./components/organisms/CurrentTabView";
 import { useCurrentTabUrl } from "./hooks/useCurrentTabUrl";
 import { moveItem, movedIndex } from "./components/organisms/reorderable-list-machine";
@@ -18,7 +20,7 @@ import {
   orderByIds,
   onStorageChange,
 } from "./services/storage";
-import type { Configuration, Action, Trigger, Extraction, DomainSourceVariable } from "./schema";
+import type { Configuration, Action, Trigger, Extraction, DomainSourceVariable, Transformation } from "./schema";
 import { normaliseDomainSourceVariable } from "./schema";
 import "./App.css";
 
@@ -86,6 +88,13 @@ export function App() {
 
   // Stage 2 Extractions State
   const [extractionsList, setExtractionsList] = useState<ExtractionData[]>([]);
+
+  // Stage 3 Transformations State
+  const [transformationsList, setTransformationsList] = useState<Transformation[]>([]);
+  const extractionVariables = extractionsList
+    .map((e) => bareName((e.targetVariable || "").trim()))
+    .filter(Boolean);
+  const transformationErrors = validateSteps(extractionVariables, transformationsList);
 
   // Stage 4 Actions Management State
   const [actionsList, setActionsList] = useState<Action[]>([]);
@@ -378,6 +387,7 @@ export function App() {
     setErrorMessage(null);
     setActionsList([]);
     setExtractionsList([]);
+    setTransformationsList([]);
     setEditingActionIndex(null);
     setIsActionEditorOpen(true);
     resetActionEditor("page_border");
@@ -433,6 +443,7 @@ export function App() {
       };
     });
     setExtractionsList(loadedExtractions);
+    setTransformationsList([...(target.transformations || [])]);
 
     openForm();
   };
@@ -500,6 +511,7 @@ export function App() {
     setErrorMessage(null);
     setActionsList([]);
     setExtractionsList([]);
+    setTransformationsList([]);
     setEditingActionIndex(null);
     setIsActionEditorOpen(false);
     resetActionEditor("page_border");
@@ -604,6 +616,12 @@ export function App() {
         .replace(/:\d+$/, "");
     }
 
+    const stepErrors = validateSteps(extractionVariables, transformationsList);
+    if (Object.keys(stepErrors).length > 0) {
+      setErrorMessage("Fix the transformation steps before you save.");
+      return;
+    }
+
     const finalActions = [...actionsList];
     if (isActionEditorOpen) {
       const pendingAction = buildActionFromForm();
@@ -682,6 +700,7 @@ export function App() {
             ...(existing.triggers?.slice(1) || []),
           ],
           extractions: finalExtractions,
+          transformations: transformationsList,
           actions: finalActions,
         });
       }
@@ -692,7 +711,7 @@ export function App() {
         isActive: true,
         triggers: [triggerItem],
         extractions: finalExtractions,
-        transformations: [],
+        transformations: transformationsList,
         actions: finalActions,
       };
       await addConfiguration(newConfig);
@@ -706,6 +725,7 @@ export function App() {
     setErrorMessage(null);
     setActionsList([]);
     setExtractionsList([]);
+    setTransformationsList([]);
     setEditingActionIndex(null);
     setIsActionEditorOpen(false);
     resetActionEditor("page_border");
@@ -1752,19 +1772,13 @@ export function App() {
                 )}
               </div>
 
-              {/* Pipeline Step 3: Transformations (0) */}
-              <div
-                className="pipeline-spec-box"
-                data-testid="section-transformations-summary"
-              >
-                <div className="pipeline-spec-header">
-                  <span className="stage-title">Stage 3: Transformations</span>
-                  <span className="stage-badge badge-neutral">0 Configured</span>
-                </div>
-                <p className="stage-desc">
-                  No transformations or lookups applied.
-                </p>
-              </div>
+              {/* Pipeline Step 3: Transformations */}
+              <TransformationsList
+                steps={transformationsList}
+                extractionVariables={extractionVariables}
+                errors={transformationErrors}
+                onChange={setTransformationsList}
+              />
 
               {/* Pipeline Step 4: Actions List */}
               <ActionsList

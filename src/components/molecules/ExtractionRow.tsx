@@ -1,5 +1,6 @@
 import React from 'react';
 import { normaliseDomainSourceVariable } from '../../schema/configuration';
+import { SOURCE_TYPES } from './extraction-source-types';
 
 export type ExtractionSource = 'domain' | 'path' | 'query' | 'hash';
 
@@ -52,9 +53,12 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
     'HOSTNAME';
 
   const handleSourceChange = (newSource: ExtractionSource) => {
+    // The type must follow the source: the save step reads `type`, so a stale
+    // "domain" type would save a domain extraction for a Query/Path/Hash row.
     onChange({
       ...data,
       source: newSource,
+      type: SOURCE_TYPES[newSource],
     });
   };
 

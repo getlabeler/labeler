@@ -24,7 +24,11 @@
      - **Target Domain (Exact Match)**: Mandatory text input. Automatically normalizes inputs by stripping protocols (`http://`, `https://`), trailing paths (`/.*`), and port numbers (`:3000`).
      - **Stage 2: Extractions Summary**: Displays static summary confirming 0 extractions configured.
      - **Stage 2: Extraction Rows**: Each extraction field (Source, Domain Level, Subdomain Index, Path Segment, Query Param Key, Hash Key, Assign Variable, Fallback Value) sits on its own line. Fields are never placed side by side, because the side panel is narrow.
-     - **Stage 3: Transformations Summary**: Displays static summary confirming 0 transformations configured.
+     - **Stage 3: Transformations**: Lists the transformation steps in evaluation order as a Reorderable List (entity `transformation`, key = step `id`). The badge shows the number of steps (`0 Configured`, `2 Configured`). `+ Add Step` appends a `to-upper` step. Each step row has, each on its own line: an operation select, a source variable select, an optional target name input, and the parameter fields of the selected operation (none for casing and trim). Changing the operation removes the parameters of the old operation.
+       - The source select offers only variables that exist at that position: extraction targets and the targets of earlier steps. Names are shown as `$NAME` and stored without `$`.
+       - A target name that does not match `^[a-zA-Z][a-zA-Z0-9_]*$`, or a source that does not exist at that position, shows an error on the step and blocks saving.
+       - An operation without an editor form yet (for example from an imported file) is shown read-only and kept unchanged on save.
+       - Editing a configuration keeps its stored steps; saving writes the edited list.
      - **Stage 4: Action Summary**: Displays static summary and visual preview confirming 1 unconditional Red Page Outline action (`type: "page_border"`, `color: "red"` / `#FF0000`, `width: "4px"`).
    - **Form Actions**:
      - `Save Configuration`: Validates input, builds the canonical configuration object, persists it to storage, and returns to the view that opened the form (Current Tab View or Management View).
@@ -37,6 +41,7 @@
      - Management View: see `configuration-management/spec.md` and `configuration-management/reordering/spec.md`
      - Reorder controls: see `design-system/reorderable-list/spec.md`
      - Add View: `view-add-config`, `input-config-name`, `input-config-domain`, `error-config-name`, `error-config-domain`, `section-extractions-summary`, `section-transformations-summary`, `section-action-summary`, `preview-border`, `btn-save-config`, `btn-cancel`
+     - Stage 3 (Transformations): `badge-transformations-count`, `btn-add-transformation`, `transformation-row-<id>` (from the Reorderable List), `transformation-step-<id>`, `select-transformation-operation-<id>` (`text-transformation-operation-<id>` when the operation is read-only), `select-transformation-source-<id>`, `input-transformation-target-<id>`, `error-transformation-<id>`, `btn-delete-transformation-<id>`, plus the Reorderable List controls with entity `transformation`
 
 ---
 
