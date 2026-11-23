@@ -13,7 +13,7 @@
    - If a step fails during computation (regex compilation error, decoding error), its output is cleared (`undefined`).
 3. **Stage 4 Action Resolution**:
    - In template interpolations (e.g. `{{$VAR}}`), a cleared optional (`undefined`) resolves to an empty string `""` without producing `"undefined"` or `"null"` literals on screen.
-   - In action predicates (e.g. `($VAR == "prod")`), an `undefined` variable evaluates to `false` in string comparisons.
+   - In action predicates, an `undefined` variable is equal to no string: `$VAR == "prod"` is false and `$VAR != "prod"` is true. `defined $VAR` tells a missing value from an empty value. See `specs/04-action/predicates/spec.md` rule 5.
 4. **Editor Debug Feedback**:
    - The Add Configuration View and the Edit Configuration View must display live previews of each step with explicit state badges:
      - `✓ Defined`: Displays string value with quotes.

@@ -36,7 +36,7 @@
 8. **Downstream Action Integration (Stage 4)**:
    - Transformed variables are passed to Stage 4 actions and evaluated in text templates and action predicates.
    - Template interpolation exclusively supports `{{$VAR_NAME}}` format (e.g., `{{$ENV_UPPER}}`).
-   - Cleared optionals (`undefined`) interpolate to empty strings in visual templates and evaluate as falsy in rule predicates.
+   - Cleared optionals (`undefined`) interpolate to empty strings in visual templates. In predicates, they follow `specs/04-action/predicates/spec.md` rule 5: equal to no string, so `==` is false and `!=` is true.
 
 ---
 
