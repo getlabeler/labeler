@@ -44,6 +44,36 @@ function truncate(input: string, step: StepOf<"truncate">): string {
 }
 
 /**
+ * url-decode (specs/03-transform/decoding/spec.md): percent-decoding. `+` stays `+`
+ * unless plusAsSpace is true; `%2B` always gives `+`. An invalid escape throws, so the
+ * step output is cleared.
+ */
+function urlDecode(input: string, step: StepOf<"url-decode">): string {
+  return decodeURIComponent(step.plusAsSpace ? input.replace(/\+/g, " ") : input);
+}
+
+const BASE64_RE = /^[A-Za-z0-9+/_-]*={0,2}$/;
+const utf8 = new TextDecoder("utf-8", { fatal: true });
+
+/**
+ * base64-decode: accepts the standard (+ /) and URL-safe (- _) alphabets, the URL-safe one
+ * being what JWTs use. Padding is optional, but must be correct when present. The bytes
+ * are read as UTF-8. Whitespace, other characters, a wrong length or invalid UTF-8 throw,
+ * so the step output is cleared.
+ */
+function base64Decode(input: string): string {
+  if (!BASE64_RE.test(input)) throw new Error("Invalid Base64: unexpected character or whitespace");
+  const body = input.replace(/=+$/, "");
+  const padding = input.length - body.length;
+  if (padding > 0 && input.length % 4 !== 0) throw new Error("Invalid Base64: wrong padding");
+  if (body.length % 4 === 1) throw new Error("Invalid Base64: impossible length");
+  const standard = body.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(standard + "=".repeat((4 - (standard.length % 4)) % 4));
+  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+  return utf8.decode(bytes);
+}
+
+/**
  * regex-replace (specs/03-transform/find-replace/spec.md): runs on the linear-time engine.
  * Default flags are "g"; a provided value replaces them. A pattern that does not compile,
  * or uses an unsupported feature or flag, throws here, so the step output is cleared.
@@ -102,6 +132,8 @@ const OPERATIONS: Partial<Record<TransformationOperation, StringOperation>> = {
     return typeof search !== "string" || search === "" ? s : s.split(search).join(replacement);
   },
   "regex-replace": (s, step) => regexReplace(s, step as StepOf<"regex-replace">),
+  "url-decode": (s, step) => urlDecode(s, step as StepOf<"url-decode">),
+  "base64-decode": (s) => base64Decode(s),
   lookup: (s, step) => lookup(s, step as StepOf<"lookup">),
 };
 
