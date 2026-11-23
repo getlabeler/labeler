@@ -14,6 +14,12 @@
    - `actions`: **`0:m`** (optional). While an active configuration normally has actions, allowing 0 actions enables authoring rules in drafts, performing maintenance, or disabling actions without deleting the configuration.
 4. **Backwards Compatibility**: All configurations must be backwards compatible across future versions. New schema additions must be optional with safe defaults.
 5. **Evaluation Precedence (First-Match-Wins)**: When multiple configurations have triggers that match the active webpage, the first matching configuration in the `configurations` array wins and executes. All subsequent matching configurations are skipped. Users control rule priority directly by ordering configurations in the JSON array or UI list.
+6. **Regular Expression Engine (all user patterns)**: Every user-written pattern (regex triggers, regex capture extraction and the `regex-replace` transformation) runs on a linear-time regular expression engine, so the run time grows only with the input length and a pattern cannot block the host page.
+   - Time budget: one regex evaluation must finish in less than 100 ms on an input of up to 10,000 characters.
+   - Supported: character classes, quantifiers, alternation, anchors, numbered and named capture groups (`(?<name>...)`), and `$1`, `$2`, `$<name>`, `$&` in replacements.
+   - Not supported: lookahead (`(?=`, `(?!`), lookbehind (`(?<=`, `(?<!`) and backreferences inside a pattern (`\1`, `\k<name>`).
+   - Allowed flags: `g`, `i`, `m`, `s`, `u`, each at most once.
+   - A pattern that does not compile, or that uses an unsupported feature or flag, fails validation. The editor shows the reason. If such a pattern reaches the engine (for example, from an imported file), it is logged, the trigger does not match, and an extraction or transformation output is cleared (`undefined`). It never breaks the host page.
 
 ---
 

@@ -93,8 +93,9 @@
 | `slice` | `start` (integer, default `0`), `end` (integer, optional) |
 | `truncate` | `length` (integer $\ge 1$, default `20`), `suffix` (string, default `"..."`) |
 | `replace`, `replace-all` | `search` (string, required), `replacement` (string, default `""`) |
-| `regex-replace` | `pattern` (string, required), `replacement` (string, default `""`), `flags` (string, default `"g"`) |
-| `url-decode`, `base64-decode` | none |
+| `regex-replace` | `pattern` (string, required), `replacement` (string, default `""`), `flags` (letters `g`, `i`, `m`, `s`, `u`, each at most once, default `"g"`) |
+| `url-decode` | `plusAsSpace` (boolean, default `false`) |
+| `base64-decode` | none |
 | `lookup` | `map` (object of string keys to string values, required), `default` (string, optional), `caseSensitive` (boolean, default `false`) |
 
 - A step with an unknown `operation`, a missing required field, a parameter of another operation, or a value outside the stated range fails schema validation.

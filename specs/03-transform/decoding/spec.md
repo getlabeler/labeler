@@ -4,11 +4,13 @@
 
 1. **Operations**:
    - `url-decode`: Decodes percent-encoded octets in a URI string (e.g. `hello%20world` $\rightarrow$ `hello world`).
+     - By default, `+` stays `+`. In paths, cookies and Base64 text, `+` is a normal character.
+     - `plusAsSpace` (boolean, optional, default `false`): When `true`, `+` changes to a space before percent-decoding, as in HTML form data. A `%2B` still decodes to `+`.
    - `base64-decode`: Decodes Base64 text (e.g. `c3RhZ2luZw==` $\rightarrow$ `staging`).
      - It accepts the standard alphabet (`+`, `/`) and the URL-safe alphabet (`-`, `_`). The URL-safe alphabet is the one that JSON Web Tokens (JWTs) use.
      - Padding (`=`) is optional. When padding is present, it must be correct.
      - The decoded bytes are read as UTF-8 text.
-2. **Parameters**: None.
+2. **Parameters**: `url-decode` takes `plusAsSpace`. `base64-decode` takes no parameters.
 3. **Reading a JWT Payload**: A JWT has three Base64url parts separated by `.` (`header.payload.signature`). To read the payload, use three steps: `split-take` with `delimiter` `.`, `side` `left`, `count` `2`; then `split-take` with `delimiter` `.`, `side` `right`, `count` `1`; then `base64-decode`. The result is the payload JSON text. The engine does not verify the signature, so the decoded payload is display information only and must not be trusted for security decisions.
 4. **Failure & Optional Clearing Semantics**:
    - **Malformed URI**: If `url-decode` encounters an invalid escape sequence (e.g. `%E0%A4%A`), decoding fails $\rightarrow$ the optional is **cleared** (`undefined`).
@@ -44,7 +46,8 @@
 
 ### JSON Compatibility Contract
 - `operation` must be `"url-decode"` or `"base64-decode"`.
-- These operations take no parameters.
+- `url-decode`: `plusAsSpace` (boolean, optional, default `false`).
+- `base64-decode` takes no parameters.
 
 ---
 
@@ -62,6 +65,17 @@ Feature: URL and Base64 Decoding Transformations
     And a transformation step with operation "url-decode"
     When the transformation step is executed
     Then the result should equal "admin/user portal?env=qa"
+
+  Scenario Outline: Plus sign handling
+    Given a variable "$PARAM" with value "a+b%2Bc"
+    And a "url-decode" step with plusAsSpace <plusAsSpace>
+    When the transformation step is executed
+    Then the result should equal "<expected>"
+
+    Examples:
+      | plusAsSpace | expected |
+      | false       | a+b+c    |
+      | true        | a b+c    |
 
   Scenario: Malformed URL sequence clears optional
     Given a variable "$PARAM" with value "%E0%A4%A"

@@ -5,6 +5,7 @@
 2. **Positional Group Extraction**: Numbered capture groups (e.g., group index `1`, `2`) extract the matched sub-pattern into the target variable.
 3. **Named Capture Groups**: Regex patterns containing named capture groups (e.g., `(?<subdomain>[a-z0-9-]+)`) can extract matches directly by name.
 4. **Unmatched Groups**: If the regular expression matches but an optional capture group is empty, the `defaultValue` must be applied.
+5. **Regex Engine**: Patterns run on the linear-time regular expression engine defined in `specs/spec.md` requirement 6.
 
 ---
 

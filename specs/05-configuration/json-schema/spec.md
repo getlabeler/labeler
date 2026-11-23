@@ -115,14 +115,17 @@
                 "search": { "type": "string" },
                 "pattern": { "type": "string" },
                 "replacement": { "type": "string", "default": "" },
-                "flags": { "type": "string", "default": "g" },
+                "flags": { "type": "string", "pattern": "^[gimsu]*$", "default": "g" },
                 "map": { "type": "object", "additionalProperties": { "type": "string" } },
                 "default": { "type": "string" },
-                "caseSensitive": { "type": "boolean", "default": false }
+                "caseSensitive": { "type": "boolean", "default": false },
+                "plusAsSpace": { "type": "boolean", "default": false }
               },
               "allOf": [
-                { "if": { "properties": { "operation": { "enum": ["to-upper", "to-lower", "capitalize", "trim", "url-decode", "base64-decode"] } } },
+                { "if": { "properties": { "operation": { "enum": ["to-upper", "to-lower", "capitalize", "trim", "base64-decode"] } } },
                   "then": { "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable"] } } },
+                { "if": { "properties": { "operation": { "const": "url-decode" } } },
+                  "then": { "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "plusAsSpace"] } } },
                 { "if": { "properties": { "operation": { "const": "split-take" } } },
                   "then": { "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "delimiter", "side", "count"] } } },
                 { "if": { "properties": { "operation": { "const": "slice" } } },

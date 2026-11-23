@@ -13,9 +13,10 @@
    - `regex-replace`:
      - `pattern` (string, required): Regular expression pattern.
      - `replacement` (string, optional, default: `""`): Substitution text. Supports capture group backreferences (`$1`, `$2`, `$&`).
-     - `flags` (string, optional, default: `"g"`): Regex flags (e.g. `"g"`, `"i"`, `"gi"`). A provided value replaces the default completely, so `"i"` replaces only the first match.
+     - `flags` (string, optional, default: `"g"`): Regex flags from the set `g`, `i`, `m`, `s`, `u`, each at most once (e.g. `"g"`, `"i"`, `"gi"`). A provided value replaces the default completely, so `"i"` replaces only the first match. Any other flag fails validation.
+   - The pattern runs on the linear-time regular expression engine defined in `specs/spec.md` requirement 6. Lookahead, lookbehind and backreferences inside the pattern are not supported.
 3. **Failure Semantics**:
-   - If `regex-replace` receives an invalid regular expression (e.g. an unclosed group `([a-z`), compilation fails $\rightarrow$ the optional is **cleared** (`undefined`). It must not crash the extension runtime.
+   - If `regex-replace` receives an invalid regular expression (e.g. an unclosed group `([a-z`), or a pattern or flag that the engine does not support, compilation fails $\rightarrow$ the optional is **cleared** (`undefined`). It must not crash the extension runtime.
    - If `search` (or `pattern`) is empty, no substitution is performed and the original string is returned.
 
 ---
@@ -53,7 +54,7 @@
 
 ### JSON Compatibility Contract
 - `replace` / `replace-all`: `search` (string, required), `replacement` (string, default `""`).
-- `regex-replace`: `pattern` (string, required), `replacement` (string, default `""`), `flags` (string, default `"g"`).
+- `regex-replace`: `pattern` (string, required), `replacement` (string, default `""`), `flags` (string of the letters `g`, `i`, `m`, `s`, `u`, each at most once, default `"g"`).
 
 ---
 
@@ -105,4 +106,21 @@ Feature: Find and Replace Operations
       | regex-replace | ([a-z   | new-val     |
     When the transformation step is executed
     Then the result should not be defined
+
+  Scenario: Unsupported lookahead clears optional to undefined
+    Given a variable "$TEXT" with value "prod-eu"
+    And a transformation step:
+      | operation     | pattern       | replacement |
+      | regex-replace | prod(?=-eu)   | live        |
+    When the transformation step is executed
+    Then the result should not be defined
+
+  Scenario: A catastrophic backtracking pattern finishes inside the time budget
+    Given a variable "$TEXT" with 10000 "a" characters followed by "!"
+    And a transformation step:
+      | operation     | pattern | replacement |
+      | regex-replace | (a+)+$  | x           |
+    When the transformation step is executed
+    Then the step should finish in less than 100 ms
+    And the result should equal the input unchanged
 ```

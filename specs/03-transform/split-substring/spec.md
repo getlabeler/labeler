@@ -13,7 +13,8 @@
    - `truncate`: Restricts the maximum character length of a string and appends a suffix when it shortens the string.
      - `length`: Maximum number of characters kept from the input (default: `20`). The suffix is not counted in this number.
      - `suffix`: String appended when truncation occurs (default: `"..."`).
-2. **Failure & Boundary Semantics**:
+2. **Character Counting**: `slice` and `truncate` count user-perceived characters (Unicode extended grapheme clusters). An emoji, a flag or a letter with a combining accent is one character, and these operations never cut one into parts.
+3. **Failure & Boundary Semantics**:
    - `split-take`: If the delimiter does not occur in the string, the entire string is returned. If `count` is larger than the number of segments, all segments are returned. Empty segments (e.g. from a leading delimiter) count as segments.
    - `slice`: Indexes beyond the string length are clamped to the string length. If the resulting start is at or after the resulting end, the result is `""`. Slicing never fails.
    - `truncate`: If the input length is $\le$ `length`, the original string is returned unaltered and no suffix is appended.
@@ -143,4 +144,20 @@ Feature: Splitting and Substring Operations
     When the transformation step is executed
     Then the result should equal ""
     And the result should be defined
+
+  Scenario: Truncate never cuts an emoji into parts
+    Given a variable "$LABEL" with value "🇩🇪 production"
+    And a transformation step:
+      | operation | length | suffix |
+      | truncate  | 1      | ...    |
+    When the transformation step is executed
+    Then the result should equal "🇩🇪..."
+
+  Scenario: Slice counts an emoji as one character
+    Given a variable "$LABEL" with value "👩‍💻dev"
+    And a transformation step:
+      | operation | start |
+      | slice     | 1     |
+    When the transformation step is executed
+    Then the result should equal "dev"
 ```
