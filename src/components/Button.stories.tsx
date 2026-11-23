@@ -39,7 +39,7 @@ export const EditIconButton: Story = {
   args: {
     children: <EditIcon size={14} />,
     variant: 'icon',
-    title: 'Edit (Gear with Wrench)',
+    title: 'Edit',
     ariaLabel: 'Edit',
   },
 };

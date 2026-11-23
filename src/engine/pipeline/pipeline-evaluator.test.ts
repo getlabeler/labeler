@@ -153,6 +153,22 @@ describe("Disabled actions (multiple-actions spec §3, Disabling Actions)", () =
     expect(getActiveTabActions([config], ctx).map((t) => t.text)).toEqual([" [ON]"]);
   });
 
+  it("skips page borders and corner badges with isActive: false", () => {
+    const visuals = configurationSchema.parse({
+      id: "visuals",
+      name: "VISUALS",
+      triggers: [{ type: "domain", pattern: "staging.example.com" }],
+      actions: [
+        { type: "page_border", color: "#F00", width: "4px", isActive: false },
+        { type: "corner_badge", corner: "top-right", text: "OFF BADGE", isActive: false },
+        { type: "corner_badge", corner: "bottom-left", text: "ON BADGE" },
+      ],
+    });
+    const resolved = getActiveBanners([visuals], ctx);
+    expect(resolved).toHaveLength(1);
+    expect(resolved[0].text).toBe("ON BADGE");
+  });
+
   it("keeps isActive missing when the stored action has no isActive key", () => {
     expect("isActive" in config.actions[1]).toBe(false);
   });

@@ -110,6 +110,47 @@ test.describe('Action card menu', () => {
     await expect(panel.locator('[data-testid="btn-edit-action-1"]')).toHaveCount(0);
   });
 
+  test('the keyboard opens the menu, arrow keys move between items, and Escape returns focus', async ({
+    context,
+    extensionId,
+    seedConfigurations,
+  }) => {
+    const panel = await seedAndEdit(context, extensionId, seedConfigurations, twoBanners);
+    const trigger = panel.locator('[data-testid="btn-action-menu-0"]');
+
+    await trigger.focus();
+    await panel.keyboard.press('Enter');
+    await expect(panel.locator('[data-testid="btn-edit-action-0"]')).toBeFocused();
+    await panel.keyboard.press('ArrowDown');
+    await expect(panel.locator('[data-testid="btn-clone-action-0"]')).toBeFocused();
+    await panel.keyboard.press('End');
+    await expect(panel.locator('[data-testid="btn-delete-action-0"]')).toBeFocused();
+    await panel.keyboard.press('ArrowDown');
+    await expect(panel.locator('[data-testid="btn-edit-action-0"]')).toBeFocused();
+    await panel.keyboard.press('Escape');
+    await expect(panel.locator('[data-testid="btn-edit-action-0"]')).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+
+    // Space opens it too; Tab past the last item closes it.
+    await panel.keyboard.press('Space');
+    await expect(panel.locator('[data-testid="btn-edit-action-0"]')).toBeFocused();
+    await panel.keyboard.press('End');
+    await panel.keyboard.press('Tab');
+    await expect(panel.locator('[data-testid="btn-delete-action-0"]')).toHaveCount(0);
+  });
+
+  test('only one action menu is open at a time', async ({ context, extensionId, seedConfigurations }) => {
+    const panel = await seedAndEdit(context, extensionId, seedConfigurations, twoBanners);
+    // Pin the lower menu with a click, then hover the upper trigger (the open menu covers the cards below it).
+    await panel.click('[data-testid="btn-action-menu-1"]');
+    await expect(panel.locator('[data-testid="btn-edit-action-1"]')).toBeVisible();
+
+    await panel.locator('[data-testid="btn-action-menu-0"]').hover();
+    await expect(panel.locator('[data-testid="btn-edit-action-0"]')).toBeVisible();
+    await expect(panel.locator('[data-testid="btn-edit-action-1"]')).toHaveCount(0);
+    await expect(panel.getByRole('menu')).toHaveCount(1);
+  });
+
   test('Edit from the menu opens the inline editor', async ({ context, extensionId, seedConfigurations }) => {
     const panel = await seedAndEdit(context, extensionId, seedConfigurations, twoBanners);
     await panel.locator('[data-testid="btn-action-menu-1"]').hover();

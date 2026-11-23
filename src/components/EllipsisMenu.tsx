@@ -33,6 +33,12 @@ export interface EllipsisMenuProps {
 /** Time the pointer may spend outside the menu before a hover-opened menu closes. */
 export const HOVER_CLOSE_DELAY_MS = 200;
 
+/** The one open menu on the page. Opening a menu closes the previous one. */
+let openMenuCloser: { current: (() => void) | null } | null = null;
+
+const menuItems = (root: HTMLElement | null) =>
+  Array.from(root?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []);
+
 export function EllipsisMenu({
   options,
   className = '',
@@ -46,6 +52,11 @@ export function EllipsisMenu({
 }: EllipsisMenuProps) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  /** Set when the keyboard opened the menu, so the first item gets focus after it renders. */
+  const focusFirstItemRef = useRef(false);
+  const selfCloserRef = useRef<(() => void) | null>(null);
   /** True while the menu is open only because of hover. A click or keyboard open pins it. */
   const hoverOpenRef = useRef(false);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -59,6 +70,12 @@ export function EllipsisMenu({
 
   const setMenuOpen = useCallback(
     (open: boolean) => {
+      if (open) {
+        if (openMenuCloser && openMenuCloser !== selfCloserRef) openMenuCloser.current?.();
+        openMenuCloser = selfCloserRef;
+      } else if (openMenuCloser === selfCloserRef) {
+        openMenuCloser = null;
+      }
       setIsOpen(open);
       onOpenChange?.(open);
     },
@@ -70,9 +87,21 @@ export function EllipsisMenu({
     setMenuOpen(false);
   }, [setMenuOpen]);
 
+  useEffect(() => {
+    selfCloserRef.current = closeMenu;
+  }, [closeMenu]);
+
   useEffect(() => () => {
     if (closeTimerRef.current !== null) clearTimeout(closeTimerRef.current);
+    if (openMenuCloser === selfCloserRef) openMenuCloser = null;
   }, []);
+
+  useEffect(() => {
+    if (isOpen && focusFirstItemRef.current) {
+      focusFirstItemRef.current = false;
+      menuItems(dropdownRef.current)[0]?.focus();
+    }
+  }, [isOpen]);
 
   const handleMouseEnter = () => {
     if (!openOnHover) return;
@@ -92,8 +121,9 @@ export function EllipsisMenu({
     }, HOVER_CLOSE_DELAY_MS);
   };
 
-  const handleTriggerClick = () => {
+  const handleTriggerClick = (fromKeyboard: boolean) => {
     cancelHoverClose();
+    if (fromKeyboard && !isOpen) focusFirstItemRef.current = true;
     if (isOpen && hoverOpenRef.current) {
       // The pointer opened the menu; the click keeps it open until a choice, Escape or an outside click.
       hoverOpenRef.current = false;
@@ -120,11 +150,31 @@ export function EllipsisMenu({
   useEffect(() => {
     if (!isOpen) return;
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeMenu();
+      if (event.key !== 'Escape') return;
+      // Focus was on an item that is about to disappear: give it back to the trigger.
+      const focusWasInside = menuRef.current?.contains(document.activeElement) ?? false;
+      closeMenu();
+      if (focusWasInside) triggerRef.current?.focus();
     };
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);
   }, [isOpen, closeMenu]);
+
+  /** Arrow keys, Home and End move focus between the items (WAI-ARIA menu button pattern). */
+  const handleMenuKeyDown = (event: React.KeyboardEvent) => {
+    const items = menuItems(dropdownRef.current);
+    if (items.length === 0) return;
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next =
+      event.key === 'ArrowDown' ? (current + 1) % items.length
+      : event.key === 'ArrowUp' ? (current - 1 + items.length) % items.length
+      : event.key === 'Home' ? 0
+      : event.key === 'End' ? items.length - 1
+      : null;
+    if (next === null) return;
+    event.preventDefault();
+    items[next].focus();
+  };
 
   const handleOptionClick = (onClick: () => void, disabled?: boolean) => {
     if (disabled) return;
@@ -149,13 +199,26 @@ export function EllipsisMenu({
       className={containerClassName}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
+      onBlur={(e) => {
+        // Tab moved focus out of the trigger and the items: close the menu.
+        const next = e.relatedTarget as Node | null;
+        if (isOpen && next && !e.currentTarget.contains(next)) closeMenu();
+      }}
     >
       <button
         type="button"
+        ref={triggerRef}
         className="ellipsis-menu-btn"
         onClick={(e) => {
           e.stopPropagation();
-          handleTriggerClick();
+          // detail is 0 when Enter or Space activated the button.
+          handleTriggerClick(e.detail === 0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' && isOpen) {
+            e.preventDefault();
+            menuItems(dropdownRef.current)[0]?.focus();
+          }
         }}
         aria-expanded={isOpen}
         aria-haspopup="menu"
@@ -167,9 +230,11 @@ export function EllipsisMenu({
       {isOpen && options.length > 0 && (
         <div
           className={dropdownClassName}
+          ref={dropdownRef}
           role="menu"
           aria-label={ariaLabel}
           onClick={(e) => e.stopPropagation()}
+          onKeyDown={handleMenuKeyDown}
         >
           {options.map(({ label, onClick, variant, icon, disabled, testId: optionTestId }, index) => {
             const isDanger = variant === 'danger' || label.toLowerCase() === 'delete';

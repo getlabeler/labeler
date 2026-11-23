@@ -232,9 +232,10 @@ export function App() {
 
   // Clone and Disable/Enable change only the unsaved form; storage changes on Save Configuration.
   const handleCloneAction = (index: number) => {
-    const source = actionsList[index];
-    if (!source) return;
-    setActionsList((prev) => [...prev.slice(0, index + 1), { ...source }, ...prev.slice(index + 1)]);
+    if (index < 0 || index >= actionsList.length) return;
+    setActionsList((prev) =>
+      prev[index] ? [...prev.slice(0, index + 1), { ...prev[index] }, ...prev.slice(index + 1)] : prev
+    );
     // The copy goes in after the original, so an open editor below it moves down one place.
     if (editingActionIndex !== null && editingActionIndex > index) {
       setEditingActionIndex(editingActionIndex + 1);

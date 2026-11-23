@@ -30,6 +30,8 @@
      - A menu opened by hover closes when the pointer leaves the trigger and the menu for more than 200 ms. A click on the trigger keeps it open until the user picks an item, presses Escape or clicks outside the menu.
      - The menu items, in order: `Edit` (with the Edit icon, `btn-edit-action-${index}`), `Clone` (`btn-clone-action-${index}`), `Disable` or `Enable` (`btn-toggle-action-${index}`), `Delete` (with the trash-can icon, danger style, `btn-delete-action-${index}`).
      - Picking an item closes the menu.
+     - Keyboard: Enter or Space on the trigger opens the menu and moves focus to the first item. ArrowDown/ArrowUp move between items (with wrap-around), Home/End go to the first/last item. Escape closes the menu and returns focus to the trigger. Tab out of the menu closes it.
+     - Only one menu is open at a time. Opening a menu closes any other open menu.
      - The card does not show an index number. The execution order is the list order, and the grip's accessible name gives the position (`"Reorder Action #N <type>…"`).
    - **Adding New Actions**:
      - The UI provides an explicit icon-only add button (`+`, accessible name `Add action`, `btn-add-action`).
