@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import type { Transformation } from '../../schema/configuration';
 import { rowsToMap, type LookupRow } from './transformation-editing';
+import { IconButton } from '../atoms/IconButton';
+import { PlusIcon, TrashIcon } from '../atoms/Icons';
 
 export interface ParameterFormProps {
   step: Transformation;
@@ -295,27 +297,25 @@ export const LookupForm: React.FC<ParameterFormProps> = ({ step, onChange, disab
               disabled={disabled}
               data-testid={`input-lookup-value-${s.id}-${i}`}
             />
-            <button
-              type="button"
-              className="btn-remove-subitem"
+            <IconButton
+              icon={<TrashIcon />}
+              label={`Remove row ${i + 1}`}
+              variant="danger"
               onClick={() => update(rows.filter((_, j) => j !== i))}
               disabled={disabled}
-              aria-label={`Remove row ${i + 1}`}
-              data-testid={`btn-delete-lookup-row-${s.id}-${i}`}
-            >
-              ×
-            </button>
+              testId={`btn-delete-lookup-row-${s.id}-${i}`}
+            />
           </div>
         ))}
-        <button
-          type="button"
-          className="btn-tool"
+        <IconButton
+          icon={<PlusIcon />}
+          label="Add lookup row"
+          variant="add"
+          className="btn-icon-add-row"
           onClick={() => update([...rows, { key: '', value: '' }])}
           disabled={disabled}
-          data-testid={`btn-add-lookup-row-${s.id}`}
-        >
-          + Add row
-        </button>
+          testId={`btn-add-lookup-row-${s.id}`}
+        />
         {duplicates.length > 0 && (
           <span className="form-error-msg" role="alert" data-testid={`error-lookup-${s.id}`}>
             Duplicate key {duplicates.map((k) => `"${k}"`).join(', ')}: only the first row is saved.

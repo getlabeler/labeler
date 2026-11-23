@@ -2,6 +2,7 @@ import React from 'react';
 import type { Action } from '../../schema/configuration';
 import { ActionListItem } from '../molecules/ActionListItem';
 import { getActionTypeLabel } from '../molecules/action-type-label';
+import { PipelineStage } from '../molecules/PipelineStage';
 import { ReorderableList } from './ReorderableList';
 import type { ReorderState } from './reorderable-list-machine';
 
@@ -60,35 +61,24 @@ export const ActionsList: React.FC<ActionsListProps> = ({
   };
 
   return (
-    <div
-      className="pipeline-spec-box stage-actions-list-box"
-      data-testid="section-actions-list"
+    <PipelineStage
+      title="Stage 4: Actions"
+      badge={`${actions.length} Configured`}
+      badgeTestId="badge-actions-count"
+      addLabel="Add action"
+      onAdd={onAddActionClick}
+      addTestId="btn-add-action"
+      testId="section-actions-list"
     >
-      <div className="pipeline-spec-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span className="stage-title">Stage 4: Actions</span>
-          <span className="stage-badge badge-blue">
-            {actions.length} {actions.length === 1 ? 'Action' : 'Actions'}
-          </span>
-        </div>
-        <button
-          type="button"
-          className="btn-primary-orange btn-add-action-pill"
-          data-testid="btn-add-action"
-          onClick={onAddActionClick}
-        >
-          + Add Action
-        </button>
-      </div>
 
       {actions.length === 0 && !isEditingNew ? (
         <div className="actions-list-empty-box" data-testid="actions-list-empty">
           <p className="actions-list-empty-text">
-            No actions configured. Click <strong>+ Add Action</strong> to define visual indicators.
+            No actions configured. Click <strong>+</strong> to add a visual indicator.
           </p>
         </div>
       ) : (
-        <div className="action-items-list">
+        <div className="stage-items">
           <ReorderableList<Action>
             items={actions}
             entity="action"
@@ -120,6 +110,6 @@ export const ActionsList: React.FC<ActionsListProps> = ({
           )}
         </div>
       )}
-    </div>
+    </PipelineStage>
   );
 };

@@ -10,3 +10,4 @@ export * from '../EllipsisMenu';
 export * from './AppliedConfigCard';
 export * from './ShadowedConfigItem';
 export * from './AllConfigRow';
+export * from './PipelineStage';

@@ -1,6 +1,8 @@
 import type { Preview } from '@storybook/react';
 import React from 'react';
 import '../src/index.css';
+// The Add/Edit Configuration form styles (stages, action editor) live in App.css.
+import '../src/App.css';
 
 // Polyfill/Mock Chrome extension APIs in Storybook when running outside an extension runtime
 if (typeof window !== 'undefined') {

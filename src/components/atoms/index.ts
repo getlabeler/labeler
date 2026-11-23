@@ -6,3 +6,4 @@ export * from './ToggleSwitch';
 export * from './Icons';
 
 export * from './ConfigStatusPill';
+export * from './IconButton';

@@ -9,6 +9,8 @@ import {
 } from './transformation-editing';
 import { PARAMETER_FORMS } from './transformation-parameter-forms';
 import { StepPreview } from './StepPreview';
+import { IconButton } from '../atoms/IconButton';
+import { TrashIcon } from '../atoms/Icons';
 import type { StepTrace } from '../../engine/transforms';
 
 export interface TransformationRowProps {
@@ -51,16 +53,14 @@ export const TransformationRow: React.FC<TransformationRowProps> = ({
     >
       <div className="repeater-subcard-header">
         <span>Step #{position}</span>
-        <button
-          type="button"
-          className="btn-remove-subitem"
+        <IconButton
+          icon={<TrashIcon />}
+          label={`Remove step ${position}`}
+          variant="danger"
           onClick={onDelete}
           disabled={disabled}
-          data-testid={`btn-delete-transformation-${id}`}
-          aria-label={`Delete step ${position}`}
-        >
-          Remove
-        </button>
+          testId={`btn-delete-transformation-${id}`}
+        />
       </div>
 
       <div className="form-group-block">

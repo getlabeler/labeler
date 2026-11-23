@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { Header } from "./components/Header";
-import { ExtractionRow, type ExtractionData } from "./components/molecules/ExtractionRow";
+import type { ExtractionData } from "./components/molecules/ExtractionRow";
+import { ExtractionsList } from "./components/organisms/ExtractionsList";
+import { TargetStage } from "./components/organisms/TargetStage";
 import { editorSourceOf } from "./components/molecules/extraction-source-types";
 import { mergeStoredExtraction } from "./components/molecules/extraction-merge";
 import { ManagementView } from "./components/organisms/ManagementView";
@@ -142,7 +144,6 @@ export function App() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState("");
   const [domainInput, setDomainInput] = useState("");
-  const [targetType, setTargetType] = useState<"domain">("domain");
   const [domainMatchType, setDomainMatchType] = useState<"exact" | "regex">("exact");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   // A save-blocking problem that has no field of its own (steps, predicates of closed actions).
@@ -467,7 +468,6 @@ export function App() {
     setEditingId(null);
     setNameInput("");
     setDomainInput("");
-    setTargetType("domain");
     setDomainMatchType("exact");
     if (typeof chrome !== "undefined" && chrome.tabs?.query) {
       chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
@@ -501,7 +501,6 @@ export function App() {
     setNameInput(target.name);
     const firstTrigger = target.triggers?.[0];
     setDomainInput(triggerPattern(firstTrigger));
-    setTargetType((firstTrigger?.type as "domain") || "domain");
     const mType =
       firstTrigger?.matchType === "regex" || firstTrigger?.type === "regex"
         ? "regex"
@@ -610,7 +609,6 @@ export function App() {
     setEditingId(null);
     setNameInput("");
     setDomainInput("");
-    setTargetType("domain");
     setDomainMatchType("exact");
     setErrorMessage(null);
     setFormError(null);
@@ -797,7 +795,6 @@ export function App() {
     setEditingId(null);
     setNameInput("");
     setDomainInput("");
-    setTargetType("domain");
     setDomainMatchType("exact");
     setErrorMessage(null);
     setFormError(null);
@@ -1692,175 +1689,32 @@ export function App() {
               </div>
 
               {/* Pipeline Step 1: Target */}
-              <div
-                className="pipeline-spec-box stage-target-box"
-                data-testid="section-target-summary"
-              >
-                <div className="pipeline-spec-header">
-                  <span className="stage-title">Stage 1: Target</span>
-                  <span className="stage-badge badge-blue">
-                    {targetType === "domain"
-                      ? domainMatchType === "regex"
-                        ? "Domain (Regex)"
-                        : "Domain (Exact)"
-                      : "Domain"}
-                  </span>
-                </div>
-
-                {/* Target Type Dropdown */}
-                <div className="form-field" style={{ marginTop: "8px" }}>
-                  <label htmlFor="select-target-type" className="form-label">
-                    Target Type
-                  </label>
-                  <select
-                    id="select-target-type"
-                    className="form-select"
-                    data-testid="select-target-type"
-                    value={targetType}
-                    onChange={(e) => setTargetType(e.target.value as "domain")}
-                  >
-                    <option value="domain">Domain</option>
-                  </select>
-                </div>
-
-                {/* Match Type Dropdown (when domain is selected) */}
-                {targetType === "domain" && (
-                  <div className="form-field">
-                    <label htmlFor="select-match-type" className="form-label">
-                      Match Type
-                    </label>
-                    <select
-                      id="select-match-type"
-                      className="form-select"
-                      data-testid="select-match-type"
-                      value={domainMatchType}
-                      onChange={(e) => {
-                        setDomainMatchType(e.target.value as "exact" | "regex");
-                        if (errorMessage) setErrorMessage(null);
-                      }}
-                    >
-                      <option value="exact">Exact Match</option>
-                      <option value="regex">Regular Expression</option>
-                    </select>
-                  </div>
-                )}
-
-                {/* Target Domain Input */}
-                <div className="form-field">
-                  <label htmlFor="config-domain-input" className="form-label">
-                    {domainMatchType === "regex"
-                      ? "Target Domain (Regular Expression)"
-                      : "Target Domain (Exact Match)"}{" "}
-                    <span className="required-star">*</span>
-                  </label>
-                  <input
-                    id="config-domain-input"
-                    type="text"
-                    className={`form-text-input ${
-                      errorMessage &&
-                      (!domainInput.trim() ||
-                        errorMessage.toLowerCase().includes("regular expression"))
-                        ? "input-invalid"
-                        : ""
-                    }`}
-                    placeholder={
-                      domainMatchType === "regex"
-                        ? "e.g. ^.*\\.labeler\\.test$ or .*\\.internal\\.net"
-                        : "e.g. app.labeler.test"
-                    }
-                    value={domainInput}
-                    onChange={(e) => {
-                      setDomainInput(e.target.value);
-                      if (errorMessage) setErrorMessage(null);
-                    }}
-                    data-testid="input-config-domain"
-                  />
-                  {errorMessage && !domainInput.trim() && (
-                    <span
-                      className="form-field-error"
-                      data-testid="error-config-domain"
-                    >
-                      {domainMatchType === "regex"
-                        ? "Regular expression is required"
-                        : "Target domain is required"}
-                    </span>
-                  )}
-                  {errorMessage &&
-                    domainInput.trim() &&
-                    errorMessage.toLowerCase().includes("regular expression") && (
-                      <span
-                        className="form-field-error"
-                        data-testid="error-config-domain-regex"
-                      >
-                        {errorMessage}
-                      </span>
-                    )}
-                  <small className="field-hint">
-                    {domainMatchType === "regex"
-                      ? "Evaluates a regular expression against the page domain/hostname."
-                      : "Matches exact hostname. Protocols (http://, https://) and paths are stripped automatically."}
-                  </small>
-                </div>
-              </div>
+              <TargetStage
+                domain={domainInput}
+                matchType={domainMatchType}
+                showRequiredError={!!errorMessage}
+                regexError={
+                  errorMessage?.toLowerCase().includes("regular expression")
+                    ? errorMessage
+                    : undefined
+                }
+                onDomainChange={(value) => {
+                  setDomainInput(value);
+                  if (errorMessage) setErrorMessage(null);
+                }}
+                onMatchTypeChange={(value) => {
+                  setDomainMatchType(value);
+                  if (errorMessage) setErrorMessage(null);
+                }}
+              />
 
               {/* Pipeline Step 2: Extractions */}
-              <div
-                className="pipeline-spec-box"
-                data-testid="section-extractions-summary"
-              >
-                <div
-                  className="pipeline-spec-header"
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                  }}
-                >
-                  <div>
-                    <span className="stage-title">Stage 2: Extractions</span>
-                    <span
-                      className="stage-badge badge-neutral"
-                      style={{ marginLeft: "8px" }}
-                    >
-                      {extractionsList.length === 0
-                        ? "0 Configured"
-                        : `${extractionsList.length} Configured`}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn-tool"
-                    style={{ fontSize: "11px", padding: "2px 8px" }}
-                    onClick={handleAddExtraction}
-                    data-testid="btn-add-extraction"
-                  >
-                    + Add Extraction
-                  </button>
-                </div>
-
-                {extractionsList.length === 0 ? (
-                  <p className="stage-desc" style={{ marginTop: "6px" }}>
-                    No variables extracted from domain, path, or query parameters.
-                  </p>
-                ) : (
-                  <div
-                    className="extractions-list-container"
-                    style={{ marginTop: "10px" }}
-                  >
-                    {extractionsList.map((ext, idx) => (
-                      <ExtractionRow
-                        key={ext.id || `ext-${idx}`}
-                        index={idx}
-                        data={ext}
-                        onChange={(updated) =>
-                          handleUpdateExtraction(idx, updated)
-                        }
-                        onRemove={() => handleRemoveExtraction(idx)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
+              <ExtractionsList
+                extractions={extractionsList}
+                onAdd={handleAddExtraction}
+                onChange={handleUpdateExtraction}
+                onRemove={handleRemoveExtraction}
+              />
 
               {/* Pipeline Step 3: Transformations */}
               <TransformationsList

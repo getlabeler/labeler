@@ -283,12 +283,12 @@ describe('Organisms', () => {
       expect(html).toContain('data-testid="section-actions-list"');
       expect(html).toContain('data-testid="btn-add-action"');
       expect(html).toContain('data-testid="actions-list-empty"');
-      expect(html).toContain('0 Actions');
+      expect(html).toContain('0 Configured');
     });
 
     it('renders list of multiple actions in ordered sequence', () => {
       const html = renderList();
-      expect(html).toContain('3 Actions');
+      expect(html).toContain('3 Configured');
       expect(html.indexOf('data-testid="action-item-0"')).toBeLessThan(html.indexOf('data-testid="action-item-1"'));
       expect(html.indexOf('data-testid="action-item-1"')).toBeLessThan(html.indexOf('data-testid="action-item-2"'));
     });
@@ -370,10 +370,9 @@ describe('Organisms', () => {
         onReorderActions: () => {},
       }) as React.ReactElement<any>;
 
-      const children = React.Children.toArray(rendered.props.children) as any[];
-      const header = children.find((c) => c?.props?.className?.includes('pipeline-spec-header'));
-      const addBtn = header.props.children[1];
-      addBtn.props.onClick();
+      // The list renders a PipelineStage, which owns the + button.
+      expect(rendered.props.addTestId).toBe('btn-add-action');
+      rendered.props.onAdd();
       expect(onAddActionClick).toHaveBeenCalled();
     });
 

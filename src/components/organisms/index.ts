@@ -5,3 +5,5 @@ export * from './CurrentTabView';
 export * from './ReorderableList';
 export * from './ManagementView';
 export * from './TransformationsList';
+export * from './TargetStage';
+export * from './ExtractionsList';
