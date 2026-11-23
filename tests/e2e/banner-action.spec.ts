@@ -9,6 +9,8 @@ test.describe('Banner Action: Top and Bottom Styled Banners', () => {
     // 1. Open Extension Popup UI
     const popupPage = await context.newPage();
     await popupPage.goto(`chrome-extension://${extensionId}/index.html`);
+    // The side panel opens on the Current Tab View; this flow starts from Manage.
+    await popupPage.click('[data-testid="btn-header-manage"]');
 
     // Initially empty state
     await expect(popupPage.locator('[data-testid="empty-state"]')).toBeVisible();
