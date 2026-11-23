@@ -34,6 +34,10 @@ export const PredicateInput: React.FC<PredicateInputProps> = ({
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled}
       aria-invalid={Boolean(error)}
+      spellCheck={false}
+      autoCapitalize="off"
+      autoCorrect="off"
+      autoComplete="off"
       aria-describedby="help-action-predicate"
       data-testid="input-action-predicate"
     />

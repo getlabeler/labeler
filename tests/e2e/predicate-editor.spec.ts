@@ -44,12 +44,45 @@ test.describe('Predicate field in the action editor', () => {
     await page.goto(`http://app.labeler.test:${BASE_PORT}/?role=viewer`);
     await expect(page.locator('h1')).toBeVisible();
     await expect(page.locator('[data-testid="indicator-banner-top"]')).toHaveCount(0);
+    // No ?role at all: $ROLE is missing, so == 'admin' is false.
+    await page.goto(`http://app.labeler.test:${BASE_PORT}/`);
+    await expect(page.locator('h1')).toBeVisible();
+    await expect(page.locator('[data-testid="indicator-banner-top"]')).toHaveCount(0);
 
     // The action list marks the action as conditional, and editing keeps the predicate.
     await panel.click('[data-testid="btn-header-manage"]');
     await panel.locator('[data-testid^="menu-trigger-"]').first().click();
     await panel.locator('[data-testid="menu-item-edit"], button:has-text("Edit")').first().click();
     await expect(panel.locator('[data-testid="input-action-predicate"]')).toHaveValue("$ROLE == 'admin'");
+    await panel.close();
+  });
+
+  test('a closed action whose predicate becomes invalid blocks saving with a visible message', async ({ context, extensionId }) => {
+    const panel = await context.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/index.html`);
+    await panel.click('[data-testid="btn-header-add"]');
+    await panel.fill('[data-testid="input-config-name"]', 'Gated');
+    await panel.fill('[data-testid="input-config-domain"]', 'app.labeler.test');
+    await panel.click('[data-testid="btn-add-extraction"]');
+    await panel.locator('[data-testid="extraction-row-source-0"]').selectOption('query');
+    await panel.fill('[data-testid="extraction-row-queryKey-0"]', 'role');
+    await panel.fill('[data-testid="extraction-row-targetVariable-0"]', 'ROLE');
+
+    await panel.locator('[data-testid="select-action-type"]').selectOption('banner');
+    await panel.fill('[data-testid="input-banner-text"]', 'ADMIN');
+    await panel.fill('[data-testid="input-action-predicate"]', "$ROLE == 'admin'");
+    await panel.click('[data-testid="btn-save-action"]');
+    await expect(panel.locator('[data-testid="action-conditional-0"]')).toBeVisible();
+    await expect(panel.locator('[data-testid="action-conditional-0"]')).toHaveText('⚡ if');
+
+    // Remove the extraction: $ROLE is now undeclared in a closed action.
+    await panel.click('[data-testid="extraction-row-remove-0"]');
+    await panel.click('[data-testid="btn-save-config"]');
+    const general = panel.locator('[data-testid="error-config-general"]');
+    await expect(general).toBeVisible();
+    await expect(general).toContainText('Action #1 predicate');
+    await expect(general).toContainText('$ROLE');
+    await expect(panel.locator('[data-testid="view-add-config"]')).toBeVisible();
     await panel.close();
   });
 });

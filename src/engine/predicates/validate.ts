@@ -9,8 +9,11 @@ export type PredicateProblem =
  * (specs/04-action/predicates/spec.md rule 7). An empty predicate is valid: the
  * action is unconditional. Returns null when the predicate is valid.
  */
-export function validatePredicate(source: string, declared: ReadonlySet<string>): PredicateProblem | null {
-  if (source.trim() === "") return null;
+export function validatePredicate(
+  source: string | null | undefined,
+  declared: ReadonlySet<string>
+): PredicateProblem | null {
+  if (typeof source !== "string" || source.trim() === "") return null;
   const parsed = parsePredicate(source);
   if (!parsed.ok) {
     return {

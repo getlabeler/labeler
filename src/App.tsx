@@ -86,6 +86,8 @@ export function App() {
   const [targetType, setTargetType] = useState<"domain">("domain");
   const [domainMatchType, setDomainMatchType] = useState<"exact" | "regex">("exact");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // A save-blocking problem that has no field of its own (steps, predicates of closed actions).
+  const [formError, setFormError] = useState<string | null>(null);
   // Card to scroll to and highlight after "Manage order" on a shadowed item (cleared after a short time).
   // Each "Manage order" click is a new request object, so asking for the same card
   // again restarts the highlight timer even when the id is unchanged.
@@ -414,6 +416,7 @@ export function App() {
       });
     }
     setErrorMessage(null);
+    setFormError(null);
     setActionsList([]);
     setExtractionsList([]);
     setTransformationsList([]);
@@ -437,6 +440,7 @@ export function App() {
         : "exact";
     setDomainMatchType(mType);
     setErrorMessage(null);
+    setFormError(null);
     const acts = target.actions || [];
     setActionsList([...acts]);
     if (acts.length === 1) {
@@ -538,6 +542,7 @@ export function App() {
     setTargetType("domain");
     setDomainMatchType("exact");
     setErrorMessage(null);
+    setFormError(null);
     setActionsList([]);
     setExtractionsList([]);
     setTransformationsList([]);
@@ -609,6 +614,7 @@ export function App() {
 
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    setFormError(null);
 
     const trimmedName = nameInput.trim();
     if (!trimmedName) {
@@ -647,14 +653,14 @@ export function App() {
 
     const stepErrors = validateSteps(extractionVariables, transformationsList);
     if (Object.keys(stepErrors).length > 0) {
-      setErrorMessage("Fix the transformation steps before you save.");
+      setFormError("Fix the transformation steps before you save.");
       return;
     }
 
     if (isActionEditorOpen) {
       const openProblem = validatePredicate(actionPredicate, declaredVariableSet);
       if (openProblem) {
-        setErrorMessage(`Action predicate: ${openProblem.message}`);
+        setFormError(`Action predicate: ${openProblem.message}`);
         return;
       }
     }
@@ -663,7 +669,7 @@ export function App() {
       const stored = actionsList[i].predicate;
       const problem = typeof stored === "string" ? validatePredicate(stored, declaredVariableSet) : null;
       if (problem) {
-        setErrorMessage(`Action #${i + 1} predicate: ${problem.message}`);
+        setFormError(`Action #${i + 1} predicate: ${problem.message}`);
         return;
       }
     }
@@ -769,6 +775,7 @@ export function App() {
     setTargetType("domain");
     setDomainMatchType("exact");
     setErrorMessage(null);
+    setFormError(null);
     setActionsList([]);
     setExtractionsList([]);
     setTransformationsList([]);
@@ -1848,6 +1855,12 @@ export function App() {
                 onDeleteAction={handleDeleteAction}
                 onReorderActions={handleReorderActions}
               />
+
+              {formError && (
+                <div className="form-error-msg" role="alert" data-testid="error-config-general">
+                  {formError}
+                </div>
+              )}
 
               {/* Buttons */}
               <div className="form-actions-row">

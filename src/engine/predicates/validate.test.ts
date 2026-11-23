@@ -7,6 +7,8 @@ describe("validatePredicate (editor check, same parser as the engine)", () => {
   test("an empty or blank predicate is valid: the action always runs", () => {
     expect(validatePredicate("", declared)).toBeNull();
     expect(validatePredicate("   ", declared)).toBeNull();
+    expect(validatePredicate(undefined, declared)).toBeNull();
+    expect(validatePredicate(null, declared)).toBeNull();
   });
 
   test("a valid predicate with declared variables has no problem", () => {
