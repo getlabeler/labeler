@@ -9,7 +9,7 @@
  * through the captured `tabs.onUpdated` listener.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
-import { getActiveTabActions } from "../engine/evaluator";
+import { getActiveTabActions, getConfigurationStatuses } from "../engine/evaluator";
 import type { PageEvaluationContext } from "../engine/context/page-context";
 import type { Configuration } from "../schema/configuration";
 
@@ -318,6 +318,36 @@ describe("parity: background tab action equals the content script's first tab ac
       } else {
         expect(result.grouped).toBe(false);
       }
+    });
+  }
+});
+
+describe("background tab actions agree with the side panel status (IP-only hosts and ports)", () => {
+  const configs = [
+    groupingTab("ip-port", { type: "domain", pattern: "127.0.0.1:4100" }, "IP-PORT"),
+    groupingTab("ip", { type: "domain", pattern: "127.0.0.1" }, "IP"),
+    groupingTab("lh", { type: "domain", pattern: "localhost:3000" }, "LH"),
+    groupingTab("re", { type: "regex", pattern: "^/admin" }, "ADMIN"),
+  ];
+  const titles: Record<string, string> = { "ip-port": "IP-PORT", ip: "IP", lh: "LH", re: "ADMIN" };
+  for (const [url, expected] of [
+    ["http://127.0.0.1:4100/", "ip-port"],
+    ["http://127.0.0.1:4101/", "ip"],
+    ["http://localhost:3000/x", "lh"],
+    ["http://localhost:3001/admin", "re"],
+    ["http://localhost:3001/", null],
+  ] as const) {
+    it(`${url} groups with ${expected ?? "nothing"}, the side panel's Applied configuration`, async () => {
+      const applied =
+        getConfigurationStatuses(configs as unknown as Configuration[], url).find((s) => s.status === "applied")
+          ?.id ?? null;
+      expect(applied).toBe(expected);
+
+      const result = await syncUrl(configs, url);
+
+      expect(result).toEqual(
+        expected ? { grouped: true, title: titles[expected] } : { grouped: false, title: undefined }
+      );
     });
   }
 });
