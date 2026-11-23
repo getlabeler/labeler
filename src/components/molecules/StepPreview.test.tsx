@@ -29,6 +29,17 @@ describe('StepPreview', () => {
   });
 });
 
+describe('StepPreview skipped state', () => {
+  it('a skipped step never shows Defined, and its reason appears once', () => {
+    const html = renderToStaticMarkup(
+      <StepPreview stepId="s" trace={{ id: 's', target: 'X', value: 'old', skipped: true, reason: 'Operation not supported' }} />
+    );
+    expect(html).toContain('data-state="skipped"');
+    expect(html).not.toContain('✓ Defined');
+    expect(html.split('Operation not supported').length - 1).toBe(1);
+  });
+});
+
 describe('PreviewControls', () => {
   const base = {
     activeUrl: 'https://qa.example.com/?env=qa',

@@ -71,6 +71,37 @@ describe("previewTransformations (live debugger, URL values)", () => {
     for (const s of r.steps) expect(s.value).toBe(real[s.target]);
   });
 
+  test("extractions run in declared order: a later extraction of the same name wins, listed once", () => {
+    const sameName = [
+      { type: "cookie", key: "env", targetVariable: "ENV" },
+      { type: "query_parameter", paramKey: "env", targetVariable: "ENV" },
+    ] as Extraction[];
+    const r = previewTransformations(sameName, [{ id: "u", operation: "to-upper", sourceVariable: "ENV" }], "https://a.example.com/?env=dev");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.inputs).toEqual([{ name: "ENV", value: "dev" }]);
+    expect(r.steps[0].value).toBe("DEV");
+    const reversed = previewTransformations([...sameName].reverse(), [], "https://a.example.com/?env=dev");
+    if (!reversed.ok) throw new Error(reversed.error);
+    expect(reversed.inputs).toEqual([{ name: "ENV", value: undefined, reason: "Not available in preview (cookie)" }]);
+  });
+
+  test("missing vs empty on IP hosts with ports, and HOSTNAME on an IP host", () => {
+    const exts = [
+      { type: "query_parameter", paramKey: "token", targetVariable: "TOKEN" },
+      { type: "domain", sourceVariable: "HOSTNAME", targetVariable: "HOST" },
+    ] as Extraction[];
+    const trim: Transformation[] = [{ id: "t", operation: "trim", sourceVariable: "TOKEN" }];
+    const missing = previewTransformations(exts, trim, "http://10.0.0.5:3000/");
+    if (!missing.ok) throw new Error(missing.error);
+    expect(missing.inputs.find((i) => i.name === "TOKEN")).toEqual({ name: "TOKEN", value: undefined });
+    expect(missing.steps[0]).toMatchObject({ value: undefined, reason: "Input variable undefined" });
+    expect(missing.inputs.find((i) => i.name === "HOST")?.value).toBe("10.0.0.5");
+    const empty = previewTransformations(exts, trim, "http://10.0.0.5:3000/?token=");
+    if (!empty.ok) throw new Error(empty.error);
+    expect(empty.steps[0].value).toBe("");
+    expect(empty.steps[0].reason).toBeUndefined();
+  });
+
   test("a URL that is not http or https gives a clear error, never a throw", () => {
     for (const url of ["", "   ", "chrome://extensions", "not a url", null, undefined]) {
       const r = previewTransformations(extractions, steps, url);

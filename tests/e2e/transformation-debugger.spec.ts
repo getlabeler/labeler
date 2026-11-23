@@ -1,4 +1,62 @@
-import { test, expect } from './fixtures/extension';
+import { test, expect, BASE_PORT } from './fixtures/extension';
+
+const seeded = {
+  id: 'debugger-config',
+  name: 'Debugger config',
+  triggers: [{ type: 'domain', pattern: 'app.labeler.test' }],
+  extractions: [
+    { type: 'cookie', key: 'session', targetVariable: 'SESSION' },
+    { type: 'query_parameter', paramKey: 'env', targetVariable: 'ENV' },
+  ],
+  transformations: [
+    { id: 'first', operation: 'to-upper', sourceVariable: 'ENV', targetVariable: 'LABEL' },
+    { id: 'second', operation: 'to-lower', sourceVariable: 'ENV', targetVariable: 'LABEL' },
+  ],
+  actions: [{ type: 'banner', position: 'top', color: '#000', content: '{{$LABEL}}' }],
+};
+
+test.describe('Live transformation debugger on the active tab', () => {
+  test('previews the active mock site, marks cookie inputs, follows reorders and input changes', async ({
+    seedConfigurations,
+    currentTab,
+  }) => {
+    await seedConfigurations([seeded]);
+    const site = `http://app.labeler.test:${BASE_PORT}/?env=Qa`;
+    const { windowId } = await currentTab.openWindow(site);
+    const panel = await currentTab.openSidePanel(windowId);
+
+    await panel.click('[data-testid="btn-header-manage"]');
+    await panel.locator('[data-testid^="menu-trigger-"]').first().click();
+    await panel.locator('[data-testid="menu-item-edit"], button:has-text("Edit")').first().click();
+    await expect(panel.locator('[data-testid="view-add-config"]')).toBeVisible();
+
+    // Tab mode follows the active tab of the window: the mock site.
+    await expect(panel.locator('[data-testid="preview-active-url"]')).toContainText('app.labeler.test');
+    await expect(panel.locator('[data-testid="preview-input-ENV"]')).toContainText('"Qa"');
+    await expect(panel.locator('[data-testid="preview-input-SESSION"]')).toContainText('Not available in preview (cookie)');
+    await expect(panel.locator('[data-testid="transformation-preview-first"]')).toContainText('"QA"');
+    await expect(panel.locator('[data-testid="transformation-preview-second"]')).toContainText('"qa"');
+
+    // Reorder: move "second" up; the preview follows the new order (same values, new positions).
+    await panel.locator('[data-testid="transformation-drag-handle-second"]').click();
+    await panel.keyboard.press('ArrowUp');
+    await panel.keyboard.press('Enter');
+    const steps = panel.locator('[data-testid^="transformation-step-"]');
+    await expect(steps.nth(0)).toHaveAttribute('data-testid', 'transformation-step-second');
+    await expect(panel.locator('[data-testid="transformation-preview-second"]')).toContainText('"qa"');
+
+    // Change a step: the preview updates at once.
+    await panel.locator('[data-testid="select-transformation-operation-first"]').selectOption('capitalize');
+    await expect(panel.locator('[data-testid="transformation-preview-first"]')).toContainText('"Qa"');
+
+    // Switch to a sample URL, then back to the tab.
+    await panel.locator('[data-testid="select-preview-source"]').selectOption('sample');
+    await panel.fill('[data-testid="input-preview-sample-url"]', 'http://10.0.0.5:3000/');
+    await expect(panel.locator('[data-testid="transformation-preview-first"]')).toHaveAttribute('data-state', 'cleared');
+    await panel.locator('[data-testid="select-preview-source"]').selectOption('tab');
+    await expect(panel.locator('[data-testid="transformation-preview-first"]')).toContainText('"Qa"');
+  });
+});
 
 /**
  * Live transformation debugger (specs/03-transform/spec.md §1.7, fallbacks/spec.md §1.4):

@@ -33,21 +33,25 @@ export function previewTransformations(
   const ctx = url ? urlContextFromUrl(url.trim()) : null;
   if (!ctx) return { ok: false, error: "Enter an http or https URL to preview." };
   try {
-    const urlOnly: Extraction[] = [];
-    const unavailable: PreviewInput[] = [];
-    for (const ext of extractions) {
-      const name = ext.targetVariable || (ext as { variable?: string }).variable;
-      if (!name) continue;
-      const type = String(ext.type || (ext as { source?: string }).source || "").toLowerCase();
-      if (URL_EXTRACTION_TYPES.has(type)) urlOnly.push(ext);
-      else unavailable.push({ name: bare(name), value: undefined, reason: `Not available in preview (${type || "unknown"})` });
-    }
     // A context without cookies or storage, so nothing outside the URL is read.
-    const extracted = executeExtractions(urlOnly, { ...ctx, cookies: {}, localStorage: {}, sessionStorage: {} });
-    const inputs: PreviewInput[] = [
-      ...Object.entries(extracted).map(([name, value]) => ({ name: bare(name), value })),
-      ...unavailable,
-    ];
+    const urlCtx = { ...ctx, cookies: {}, localStorage: {}, sessionStorage: {} };
+    // Run the extractions one by one in their declared order, as the pipeline does, so a
+    // later extraction of the same name wins. Each name appears once in `inputs`.
+    const byName = new Map<string, PreviewInput>();
+    for (const ext of extractions) {
+      const raw = ext.targetVariable || (ext as { variable?: string }).variable;
+      if (!raw) continue;
+      const name = bare(raw);
+      const type = String(ext.type || (ext as { source?: string }).source || "").toLowerCase();
+      byName.delete(name);
+      if (URL_EXTRACTION_TYPES.has(type)) {
+        const extracted = executeExtractions([ext], urlCtx);
+        byName.set(name, { name, value: extracted[raw] });
+      } else {
+        byName.set(name, { name, value: undefined, reason: `Not available in preview (${type || "unknown"})` });
+      }
+    }
+    const inputs = [...byName.values()];
     const variables = Object.fromEntries(inputs.map((i) => [i.name, i.value]));
     const { trace } = traceTransformations(steps, variables);
     return { ok: true, inputs, steps: trace };

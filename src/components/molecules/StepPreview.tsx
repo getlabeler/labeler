@@ -12,7 +12,7 @@ export interface StepPreviewProps {
  * an empty string pill, or a cleared value with the reason.
  */
 export const StepPreview: React.FC<StepPreviewProps> = ({ stepId, trace }) => {
-  const state = trace.value === undefined ? 'cleared' : trace.value === '' ? 'empty' : 'defined';
+  const state = trace.skipped ? 'skipped' : trace.value === undefined ? 'cleared' : trace.value === '' ? 'empty' : 'defined';
   return (
     <div
       className={`step-preview step-preview-${state}`}
@@ -45,7 +45,14 @@ export const StepPreview: React.FC<StepPreviewProps> = ({ stepId, trace }) => {
           </span>
         </>
       )}
-      {trace.skipped && <span className="step-preview-reason"> (skipped: {trace.reason})</span>}
+      {state === 'skipped' && (
+        <>
+          <span className="step-preview-badge">⏭ Skipped</span>{' '}
+          <span className="step-preview-reason" data-testid={`preview-reason-${stepId}`}>
+            {trace.reason ?? 'The step did not run'}
+          </span>
+        </>
+      )}
     </div>
   );
 };
