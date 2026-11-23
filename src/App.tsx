@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Header } from "./components/Header";
-import { ExtractionRow, type ExtractionData, type ExtractionSource } from "./components/molecules/ExtractionRow";
+import { ExtractionRow, type ExtractionData } from "./components/molecules/ExtractionRow";
+import { editorSourceOf } from "./components/molecules/extraction-source-types";
 import { ManagementView } from "./components/organisms/ManagementView";
 import { ActionsList } from "./components/organisms/ActionsList";
 import { TransformationsList } from "./components/organisms/TransformationsList";
@@ -32,9 +33,6 @@ import "./App.css";
 const newConfigurationId = () => `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
 /** Builds the stored extractions from the editor rows. Shared by Save and the live preview. */
-/** Extraction kinds (type or source) that the Stage 2 editor can edit. Others are kept read-only. */
-const EDITABLE_EXTRACTION_KINDS = new Set(["", "domain", "path", "query", "query_parameter", "hash"]);
-
 function buildExtractions(rows: ExtractionData[]): Extraction[] {
   return rows
     .filter((e) => Boolean(e.preserved) || Boolean(e.targetVariable && e.targetVariable.trim()))
@@ -76,9 +74,10 @@ function buildExtractions(rows: ExtractionData[]): Extraction[] {
           defaultValue: e.defaultValue || undefined,
         };
       } else {
+        // Hash: the URL fragment, read as a URL component (specs/02-extract/url/spec.md).
         return {
-          type: e.source,
-          source: e.source,
+          type: "url",
+          key: "hash",
           targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
           defaultValue: e.defaultValue || undefined,
         };
@@ -521,8 +520,8 @@ export function App() {
 
     const loadedExtractions: ExtractionData[] = (target.extractions || []).map((e, i) => {
       // Keep extractions that this editor cannot edit unchanged (read-only rows).
-      const kind = String(e.type || e.source || "").toLowerCase();
-      if (!EDITABLE_EXTRACTION_KINDS.has(kind)) {
+      const source = editorSourceOf(e);
+      if (!source) {
         return {
           id: e.id || `ext-${i}-${Date.now()}`,
           source: "domain",
@@ -531,15 +530,6 @@ export function App() {
           preserved: e,
         };
       }
-      const isDomain = e.type === "domain" || e.source === "domain";
-      const source: ExtractionSource = isDomain
-        ? "domain"
-        : e.type === "path" || e.source === "path"
-        ? "path"
-        : e.type === "query" || e.type === "query_parameter" || e.source === "query"
-        ? "query"
-        : (e.source as ExtractionSource) || "domain";
-
       return {
         id: e.id || `ext-${i}-${Date.now()}`,
         source,
@@ -547,7 +537,7 @@ export function App() {
         sourceVariable: e.sourceVariable,
         subdomainLevel: e.sourceVariable || (e as any).subdomainLevel,
         subdomainIndex: e.subdomainIndex,
-        queryKey: e.paramKey || e.key,
+        queryKey: source === "query" ? e.paramKey || e.key : undefined,
         targetVariable: e.targetVariable || e.variable || "",
         defaultValue: e.defaultValue,
       };
