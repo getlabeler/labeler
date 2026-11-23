@@ -12,4 +12,3 @@ export * from './AppliedConfigCard';
 export * from './ShadowedConfigItem';
 export * from './AllConfigRow';
 export * from './PipelineStage';
-export * from './action-display';
