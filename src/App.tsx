@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Header } from "./components/Header";
 import { ExtractionRow, type ExtractionData } from "./components/molecules/ExtractionRow";
 import { editorSourceOf } from "./components/molecules/extraction-source-types";
+import { mergeStoredExtraction } from "./components/molecules/extraction-merge";
 import { ManagementView } from "./components/organisms/ManagementView";
 import { ActionsList } from "./components/organisms/ActionsList";
 import { TransformationsList } from "./components/organisms/TransformationsList";
@@ -36,53 +37,55 @@ const newConfigurationId = () => `config-${Date.now()}-${Math.random().toString(
 function buildExtractions(rows: ExtractionData[]): Extraction[] {
   return rows
     .filter((e) => Boolean(e.preserved) || Boolean(e.targetVariable && e.targetVariable.trim()))
-    .map((e) => {
-      if (e.preserved) return e.preserved;
-      if (e.source === "domain" || e.type === "domain") {
-        // Same normaliser and default as ExtractionRow, so the saved value matches the option the user sees.
-        const srcVar: DomainSourceVariable =
-          normaliseDomainSourceVariable(e.sourceVariable) ??
-          normaliseDomainSourceVariable(e.subdomainLevel) ??
-          "HOSTNAME";
-        const res: {
-          type: "domain";
-          sourceVariable: DomainSourceVariable;
-          targetVariable: string;
-          defaultValue?: string;
-          subdomainIndex?: number;
-        } = {
-          type: "domain",
-          sourceVariable: srcVar,
-          targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
-          defaultValue: e.defaultValue || undefined,
-        };
-        if (srcVar === "SUBDOMAIN_N") {
-          res.subdomainIndex = e.subdomainIndex ?? 1;
-        }
-        return res;
-      } else if (e.source === "path") {
-        return {
-          type: "path",
-          targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
-          defaultValue: e.defaultValue || undefined,
-        };
-      } else if (e.source === "query") {
-        return {
-          type: "query_parameter",
-          paramKey: e.queryKey || "param",
-          targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
-          defaultValue: e.defaultValue || undefined,
-        };
-      } else {
-        // Hash: the URL fragment, read as a URL component (specs/02-extract/url/spec.md).
-        return {
-          type: "url",
-          key: "hash",
-          targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
-          defaultValue: e.defaultValue || undefined,
-        };
-      }
-    });
+    .map((e) => (e.preserved ? e.preserved : mergeStoredExtraction(e.stored, buildFormExtraction(e))));
+}
+
+/** The extraction that the form fields of one editable row describe (without stored-only fields). */
+function buildFormExtraction(e: ExtractionData): Extraction {
+  if (e.source === "domain" || e.type === "domain") {
+    // Same normaliser and default as ExtractionRow, so the saved value matches the option the user sees.
+    const srcVar: DomainSourceVariable =
+      normaliseDomainSourceVariable(e.sourceVariable) ??
+      normaliseDomainSourceVariable(e.subdomainLevel) ??
+      "HOSTNAME";
+    const res: {
+      type: "domain";
+      sourceVariable: DomainSourceVariable;
+      targetVariable: string;
+      defaultValue?: string;
+      subdomainIndex?: number;
+    } = {
+      type: "domain",
+      sourceVariable: srcVar,
+      targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
+      defaultValue: e.defaultValue || undefined,
+    };
+    if (srcVar === "SUBDOMAIN_N") {
+      res.subdomainIndex = e.subdomainIndex ?? 1;
+    }
+    return res;
+  } else if (e.source === "path") {
+    return {
+      type: "path",
+      targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
+      defaultValue: e.defaultValue || undefined,
+    };
+  } else if (e.source === "query") {
+    return {
+      type: "query_parameter",
+      paramKey: e.queryKey || "param",
+      targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
+      defaultValue: e.defaultValue || undefined,
+    };
+  } else {
+    // Hash: the URL fragment, read as a URL component (specs/02-extract/url/spec.md).
+    return {
+      type: "url",
+      key: "hash",
+      targetVariable: e.targetVariable.trim().replace(/^\$/, ""),
+      defaultValue: e.defaultValue || undefined,
+    };
+  }
 }
 
 function hexToRgb(hex: string): string {
@@ -540,6 +543,7 @@ export function App() {
         queryKey: source === "query" ? e.paramKey || e.key : undefined,
         targetVariable: e.targetVariable || e.variable || "",
         defaultValue: e.defaultValue,
+        stored: e,
       };
     });
     setExtractionsList(loadedExtractions);

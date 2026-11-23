@@ -1,0 +1,51 @@
+import type { Extraction } from '../../schema/configuration';
+
+/**
+ * Fields that the Stage 2 form owns for the kinds it can edit (domain, path, query, hash),
+ * including the legacy spellings it reads (`source`, `variable`, `subdomainLevel`, `key`).
+ * Save always writes these from the form; every other stored field is kept.
+ */
+const FORM_OWNED_FIELDS = [
+  'type',
+  'source',
+  'variable',
+  'sourceVariable',
+  'subdomainIndex',
+  'subdomainLevel',
+  'paramKey',
+  'key',
+  'targetVariable',
+  'defaultValue',
+] as const;
+
+/** The extraction kind as the engine reads it (`type` before `source`), with aliases folded. */
+function kindOf(e: Extraction): string {
+  const kind = String(e.type || e.source || '').toLowerCase();
+  if (kind === '') return 'domain';
+  if (kind === 'query') return 'query_parameter';
+  return kind;
+}
+
+/**
+ * Merges an extraction built from the form into the stored extraction it came from.
+ * - No stored extraction (a new row): the built extraction.
+ * - Same kind: the stored extraction without the form-owned fields, plus the built fields.
+ *   So `id`, `pattern`, `captureIndex` and other stored fields survive a save.
+ * - Different kind (the user changed the source): only the stored `id` is kept, because
+ *   fields such as `pattern` would change what the new kind extracts.
+ * Built fields that are undefined are left out, so a cleared value is missing, never "".
+ * Pure: never changes its inputs.
+ */
+export function mergeStoredExtraction(stored: Extraction | undefined, built: Extraction): Extraction {
+  const builtFields = Object.fromEntries(Object.entries(built).filter(([, v]) => v !== undefined));
+  if (!stored) return builtFields as Extraction;
+
+  let base: Record<string, unknown>;
+  if (kindOf(stored) === kindOf(built)) {
+    base = { ...stored };
+    for (const field of FORM_OWNED_FIELDS) delete base[field];
+  } else {
+    base = stored.id !== undefined ? { id: stored.id } : {};
+  }
+  return { ...base, ...builtFields } as Extraction;
+}
