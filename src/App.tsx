@@ -339,7 +339,7 @@ export function App() {
         source,
         type: e.type,
         sourceVariable: e.sourceVariable,
-        subdomainLevel: e.sourceVariable || (e as any).subdomainLevel,
+        subdomainLevel: e.sourceVariable || e.subdomainLevel,
         subdomainIndex: e.subdomainIndex,
         queryKey: source === "query" ? e.paramKey || e.key : undefined,
         targetVariable: e.targetVariable || e.variable || "",

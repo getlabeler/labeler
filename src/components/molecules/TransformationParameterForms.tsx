@@ -266,11 +266,12 @@ type EditorRow = LookupRow & { uid: number };
 
 export const LookupForm: React.FC<ParameterFormProps> = ({ step, onChange, disabled }) => {
   const s = step as StepOf<'lookup'>;
-  const nextUid = useRef(0);
-  const newRow = (key = '', value = ''): EditorRow => ({ key, value, uid: nextUid.current++ });
+  // Initial rows use their index as uid; the ref continues after them and is read only in handlers.
   const [rows, setRows] = useState<EditorRow[]>(() =>
-    Object.entries(s.map ?? {}).map(([key, value]) => newRow(key, value))
+    Object.entries(s.map ?? {}).map(([key, value], uid) => ({ key, value, uid }))
   );
+  const nextUid = useRef(rows.length);
+  const newRow = (key = '', value = ''): EditorRow => ({ key, value, uid: nextUid.current++ });
   const { duplicates } = rowsToMap(rows);
 
   const update = (next: EditorRow[]) => {

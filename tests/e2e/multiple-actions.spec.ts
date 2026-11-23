@@ -54,7 +54,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
 
     // Verify saved configuration in storage
     const stored = await popupPage.evaluate(() => {
-      return new Promise<any[]>((resolve) => {
+      return new Promise<StoredConfig[]>((resolve) => {
         chrome.storage.local.get('configurations', (res) => {
           resolve(res.configurations || []);
         });
@@ -112,7 +112,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
 
     // Verify storage
     const stored = await popupPage.evaluate(() => {
-      return new Promise<any[]>((resolve) => {
+      return new Promise<StoredConfig[]>((resolve) => {
         chrome.storage.local.get('configurations', (res) => {
           resolve(res.configurations || []);
         });
@@ -358,7 +358,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
 
     const stored = await popupPage.evaluate(() => {
-      return new Promise<any[]>((resolve) => {
+      return new Promise<StoredConfig[]>((resolve) => {
         chrome.storage.local.get('configurations', (res) => {
           resolve(res.configurations || []);
         });

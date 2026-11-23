@@ -6,16 +6,29 @@ import '../src/App.css';
 
 // Polyfill/Mock Chrome extension APIs in Storybook when running outside an extension runtime
 if (typeof window !== 'undefined') {
-  const memoryStore: Record<string, any> = {};
-  const anyWindow = window as any;
+  type StorageKeys = string | string[] | Record<string, unknown> | null;
+  type StorageItems = Record<string, unknown>;
+  type MockChrome = {
+    storage?: {
+      local: {
+        get: (keys: StorageKeys, callback?: (items: StorageItems) => void) => Promise<StorageItems>;
+        set: (items: StorageItems, callback?: () => void) => Promise<void>;
+        [key: string]: unknown;
+      };
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  };
+  const memoryStore: StorageItems = {};
+  const anyWindow = window as unknown as { chrome?: MockChrome; __MOCK_TAB_URL__?: string };
 
   if (!anyWindow.chrome?.storage) {
     anyWindow.chrome = {
       ...anyWindow.chrome,
       storage: {
         local: {
-          get: (keys: string | string[] | Record<string, any> | null, callback?: (items: any) => void) => {
-            const result: Record<string, any> = {};
+          get: (keys: StorageKeys, callback?: (items: StorageItems) => void) => {
+            const result: StorageItems = {};
             if (typeof keys === 'string') {
               result[keys] = memoryStore[keys];
             } else if (Array.isArray(keys)) {
@@ -30,7 +43,7 @@ if (typeof window !== 'undefined') {
             if (callback) callback(result);
             return Promise.resolve(result);
           },
-          set: (items: Record<string, any>, callback?: () => void) => {
+          set: (items: StorageItems, callback?: () => void) => {
             Object.assign(memoryStore, items);
             if (callback) callback();
             return Promise.resolve();
@@ -48,8 +61,8 @@ if (typeof window !== 'undefined') {
           },
         },
         sync: {
-          get: (keys: any, cb?: any) => anyWindow.chrome.storage.local.get(keys, cb),
-          set: (items: any, cb?: any) => anyWindow.chrome.storage.local.set(items, cb),
+          get: (keys: StorageKeys, cb?: (items: StorageItems) => void) => anyWindow.chrome!.storage!.local.get(keys, cb),
+          set: (items: StorageItems, cb?: () => void) => anyWindow.chrome!.storage!.local.set(items, cb),
         },
         onChanged: {
           addListener: () => {},
@@ -57,7 +70,7 @@ if (typeof window !== 'undefined') {
         },
       },
       tabs: {
-        query: (_queryInfo: any, callback?: (tabs: any[]) => void) => {
+        query: (_queryInfo: unknown, callback?: (tabs: Array<{ id: number; url: string; title: string }>) => void) => {
           const currentUrl = anyWindow.__MOCK_TAB_URL__ || 'https://prod-us-east-cluster.internal.k8s.io/dashboard';
           const tabs = [{ id: 101, url: currentUrl, title: 'Kubernetes Production Cluster' }];
           if (callback) callback(tabs);
@@ -65,7 +78,7 @@ if (typeof window !== 'undefined') {
         },
       },
       runtime: {
-        sendMessage: (_msg: any, callback?: any) => {
+        sendMessage: (_msg: unknown, callback?: (response: { success: boolean }) => void) => {
           if (callback) callback({ success: true });
           return Promise.resolve({ success: true });
         },
@@ -148,8 +161,7 @@ const preview: Preview = {
       const tabUrl = context.globals.simulatedTabUrl || 'https://prod-us-east-cluster.internal.k8s.io/dashboard';
 
       if (typeof window !== 'undefined') {
-        const anyWindow = window as any;
-        anyWindow.__MOCK_TAB_URL__ = tabUrl;
+        (window as unknown as { __MOCK_TAB_URL__?: string }).__MOCK_TAB_URL__ = tabUrl;
         document.documentElement.setAttribute('data-theme', theme);
       }
 
