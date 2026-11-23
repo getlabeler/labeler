@@ -21,6 +21,11 @@ export interface ExtractionData {
    * The row is read-only and Save writes this object back unchanged.
    */
   preserved?: Extraction;
+  /**
+   * The stored extraction this editable row was opened from. Save starts from it and
+   * overwrites only the fields the form owns, so other stored fields (id, pattern...) are kept.
+   */
+  stored?: Extraction;
 }
 
 export interface ExtractionRowProps {
