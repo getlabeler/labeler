@@ -212,8 +212,15 @@ export function parsePredicate(source: string): ParseResult {
 
 export type Variables = Record<string, string | undefined>;
 
+/** Reads an own string property only, so names such as `toString` never read Object.prototype. */
+function readVariable(vars: Variables, name: string): string | undefined {
+  if (!Object.prototype.hasOwnProperty.call(vars, name)) return undefined;
+  const value = vars[name];
+  return typeof value === "string" ? value : undefined;
+}
+
 function operandValue(op: Operand, vars: Variables): string | undefined {
-  return op.kind === "string" ? op.value : vars[op.name];
+  return op.kind === "string" ? op.value : readVariable(vars, op.name);
 }
 
 /** Evaluates a parsed predicate. A missing (undefined) value is equal to no string. */
@@ -228,7 +235,7 @@ export function evaluatePredicateAst(node: PredicateNode, vars: Variables): bool
     case "not":
       return !evaluatePredicateAst(node.operand, vars);
     case "defined":
-      return vars[node.name] !== undefined;
+      return readVariable(vars, node.name) !== undefined;
     case "truthy": {
       const v = operandValue(node.operand, vars);
       return v !== undefined && v !== "";

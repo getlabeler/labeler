@@ -35,11 +35,16 @@ export function declaredVariables(config: Pick<Configuration, "extractions" | "t
  * and never throws. A declared variable that holds undefined is a normal value.
  */
 export function actionPredicatePasses(
-  predicate: string | undefined,
+  predicate: unknown,
   config: Pick<Configuration, "extractions" | "transformations" | "name">,
   variables: Variables | undefined
 ): boolean {
-  if (predicate === undefined || predicate.trim() === "") return true;
+  if (predicate === undefined || predicate === null) return true;
+  if (typeof predicate !== "string") {
+    warnOnce(`type:${config.name}:${typeof predicate}`, `predicate in "${config.name}" is not a string (${typeof predicate})`);
+    return false;
+  }
+  if (predicate.trim() === "") return true;
   try {
     const parsed = parsePredicate(predicate);
     if (!parsed.ok) {

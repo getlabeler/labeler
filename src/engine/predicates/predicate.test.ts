@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { evaluatePredicateAst, parsePredicate } from "./predicate";
+import { evaluatePredicateAst, parsePredicate, undeclaredVariables } from "./predicate";
+import { resolveVariables } from "../pipeline/variable-resolution";
 import { actionPredicatePasses, declaredVariables } from "./action-gate";
 import { configurationSchema } from "../../schema/configuration";
 import { getActiveBanners, resolveTabActions, urlContextFromUrl } from "../pipeline/pipeline-evaluator";
@@ -15,6 +16,22 @@ function evaluate(source: string, vars: Vars): boolean {
 }
 
 describe("predicates spec: Action Predicate Evaluation", () => {
+  test("Unconditional action runs alongside conditional action", () => {
+    const conf = configurationSchema.parse({
+      id: "scenario-1",
+      name: "Scenario 1",
+      triggers: [{ type: "domain", pattern: "*" }],
+      extractions: [{ type: "query", targetVariable: "ROLE", paramKey: "role" }],
+      actions: [
+        { type: "tab_title", mode: "prefix", text: "[STAGING]" },
+        { type: "page_border", color: "#f00", width: "4px", predicate: "$ROLE == 'admin'" },
+      ],
+    });
+    const ctx = urlContextFromUrl("https://example.com/?role=viewer") as PageEvaluationContext;
+    expect(resolveTabActions(conf, ctx).map((a) => a.text)).toEqual(["[STAGING]"]);
+    expect(getActiveBanners([conf], ctx)).toEqual([]);
+  });
+
   test("Evaluating AND logic", () => {
     expect(evaluate("($ENV == 'prod' and $ROLE == 'admin')", { ENV: "prod", ROLE: "admin" })).toBe(true);
   });
@@ -169,6 +186,31 @@ describe("action gate", () => {
     expect(actionPredicatePasses("$EVN != 'dev'", config, { ENV: "PROD" })).toBe(false);
   });
 
+  test("undeclaredVariables names the undeclared variable without $", () => {
+    const parsed = parsePredicate("$EVN != 'dev' and $ENV == 'PROD'");
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(undeclaredVariables(parsed, declaredVariables(config))).toEqual(["EVN"]);
+  });
+
+  test("a null predicate runs; a predicate that is not a string is false and does not throw", () => {
+    expect(actionPredicatePasses(null, config, {})).toBe(true);
+    expect(actionPredicatePasses(42, config, {})).toBe(false);
+    expect(actionPredicatePasses({ op: "==" }, config, {})).toBe(false);
+  });
+
+  test("names such as toString and constructor never read Object.prototype", () => {
+    const protoConfig = configurationSchema.parse({
+      ...config,
+      extractions: [
+        { type: "query", targetVariable: "toString", paramKey: "a" },
+        { type: "query", targetVariable: "constructor", paramKey: "b" },
+      ],
+    });
+    expect(actionPredicatePasses("defined $toString", protoConfig, {})).toBe(false);
+    expect(actionPredicatePasses("$constructor contains 'x'", protoConfig, {})).toBe(false);
+    expect(actionPredicatePasses("$toString != 'x'", protoConfig, {})).toBe(true);
+  });
+
   test("a syntax error makes the predicate false and does not throw", () => {
     expect(actionPredicatePasses("$ENV = 'PROD'", config, { ENV: "PROD" })).toBe(false);
   });
@@ -204,6 +246,34 @@ describe("pipeline: predicates gate banners, borders, badges and tab titles", ()
       expect(missingIndicators.map((b) => b.text)).toEqual(["not admin"]);
     });
   }
+
+  describe("A declared but missing variable does not fail the whole predicate (full pipeline)", () => {
+    const subdomain = configurationSchema.parse({
+      id: "sub",
+      name: "Subdomain",
+      triggers: [{ type: "domain", pattern: "*" }],
+      extractions: [{ type: "domain", sourceVariable: "SUBDOMAIN_1", targetVariable: "ENV_CODE" }],
+      actions: [
+        { type: "tab_title", mode: "prefix", text: "[NOT DEV] ", predicate: "$ENV_CODE != 'dev'" },
+        { type: "tab_title", mode: "prefix", text: "[EMPTY] ", predicate: "$ENV_CODE == ''" },
+        { type: "tab_title", mode: "prefix", text: "[DEFINED] ", predicate: "defined $ENV_CODE" },
+        { type: "tab_title", mode: "prefix", text: "[MISSING] ", predicate: "not defined $ENV_CODE" },
+      ],
+    });
+    for (const url of ["https://example.com", "https://example.com:8443", "http://10.0.0.5:3000", "http://10.0.0.5"]) {
+      test(`ENV_CODE is missing, not empty, on ${url}`, () => {
+        const ctx = urlContextFromUrl(`${url}/`) as PageEvaluationContext;
+        const vars = resolveVariables(subdomain, ctx);
+        expect("ENV_CODE" in vars).toBe(true);
+        expect(vars.ENV_CODE).toBeUndefined();
+        expect(resolveTabActions(subdomain, ctx).map((a) => a.text)).toEqual(["[NOT DEV] ", "[MISSING] "]);
+      });
+    }
+    test("ENV_CODE is defined on dev.example.com:8443", () => {
+      const ctx = urlContextFromUrl("https://dev.example.com:8443/") as PageEvaluationContext;
+      expect(resolveTabActions(subdomain, ctx).map((a) => a.text)).toEqual(["[DEFINED] "]);
+    });
+  });
 
   test("gated-off actions do not change configuration status", () => {
     const allOff = configurationSchema.parse({ ...config, id: "off", actions: [config.actions[1]] });
