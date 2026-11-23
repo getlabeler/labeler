@@ -61,4 +61,32 @@ test.describe('String operation steps in the editor', () => {
     await expect(panel.locator(`[data-testid="input-lookup-default-${secondId}"]`)).toHaveValue('PROD');
     await panel.close();
   });
+
+  test('removing a lookup row keeps the DOM nodes of the rows after it', async ({ context, extensionId }) => {
+    const panel = await context.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/index.html`);
+    await panel.click('[data-testid="btn-header-add"]');
+    await panel.click('[data-testid="btn-add-extraction"]');
+    await panel.fill('[data-testid="extraction-row-targetVariable-0"]', 'ENV');
+    await panel.click('[data-testid="btn-add-transformation"]');
+    const step = panel.locator('[data-testid^="transformation-step-"]').first();
+    const id = ((await step.getAttribute('data-testid')) ?? '').replace('transformation-step-', '');
+    await step.locator('[data-testid^="select-transformation-operation-"]').selectOption('lookup');
+
+    for (const [i, key] of ['a', 'b', 'c'].entries()) {
+      await panel.click(`[data-testid="btn-add-lookup-row-${id}"]`);
+      await panel.fill(`[data-testid="input-lookup-key-${id}-${i}"]`, key);
+    }
+    // Mark the input of row "c". With index keys, React would reuse the "a" node for "b",
+    // and the "c" node would be removed.
+    await panel.locator(`[data-testid="input-lookup-key-${id}-2"]`).evaluate((el) => el.setAttribute('data-mark', 'c'));
+    await panel.click(`[data-testid="btn-delete-lookup-row-${id}-0"]`);
+
+    await expect(panel.locator(`[data-testid="input-lookup-key-${id}-0"]`)).toHaveValue('b');
+    const marked = panel.locator('[data-mark="c"]');
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveValue('c');
+    await expect(marked).toHaveAttribute('data-testid', `input-lookup-key-${id}-1`);
+    await panel.close();
+  });
 });
