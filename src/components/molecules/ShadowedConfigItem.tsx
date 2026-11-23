@@ -31,6 +31,7 @@ export const ShadowedConfigItem: React.FC<ShadowedConfigItemProps> = ({
       type="button"
       className="btn-tool shadowed-item-manage"
       onClick={() => onManageOrder?.(id)}
+      aria-label={`Manage order for ${name}`}
       data-testid={`btn-shadowed-manage-${id}`}
     >
       Manage order

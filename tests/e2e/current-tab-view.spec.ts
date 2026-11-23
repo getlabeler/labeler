@@ -290,6 +290,80 @@ test.describe('Current Tab View: Shadowed warning and All Configurations', () =>
     await expect(panel.getByTestId('config-card-config-all-prod')).toBeVisible();
   });
 
+  test('Manage order has an accessible name that includes the configuration name', async ({
+    seedConfigurations,
+    currentTab,
+  }) => {
+    await seedConfigurations(BACKGROUND);
+    const { windowId } = await currentTab.openWindow(APP_URL);
+    const panel = await currentTab.openSidePanel(windowId);
+
+    await expect(panel.getByTestId('btn-shadowed-manage-config-all-prod')).toHaveAttribute(
+      'aria-label',
+      'Manage order for All Prod',
+    );
+  });
+
+  test('two shadowed configurations: plural heading, in evaluation order', async ({ seedConfigurations, currentTab }) => {
+    const anyApp = config('config-any-app', 'Any App Page', `^http://app\\.labeler\\.test:${BASE_PORT}/\\?`, {
+      triggers: [{ type: 'regex', pattern: `^http://app\\.labeler\\.test:${BASE_PORT}/\\?` }],
+    });
+    await seedConfigurations([...BACKGROUND, anyApp]);
+    const { windowId } = await currentTab.openWindow(APP_URL);
+    const panel = await currentTab.openSidePanel(windowId);
+
+    const shadowed = panel.getByTestId('section-shadowed');
+    await expect(shadowed).toContainText('⚠ 2 configurations match this page but are hidden');
+    const ids = await shadowed
+      .locator('[data-testid^="shadowed-item-"]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+    expect(ids).toEqual(['shadowed-item-config-all-prod', 'shadowed-item-config-any-app']);
+    await expect(panel.getByTestId('shadowed-item-config-any-app')).toContainText('#5');
+    await expect(panel.getByTestId('shadowed-item-config-any-app')).toContainText('Hidden by #1 Prod Console Guard');
+  });
+
+  test('Manage order clears the Management View search so the card is shown and highlighted', async ({
+    seedConfigurations,
+    currentTab,
+  }) => {
+    await seedConfigurations(BACKGROUND);
+    const { windowId } = await currentTab.openWindow(APP_URL);
+    const panel = await currentTab.openSidePanel(windowId);
+
+    await panel.getByTestId('btn-header-manage').click();
+    await panel.getByTestId('search-input').fill('staging');
+    await expect(panel.getByTestId('config-card-config-all-prod')).toHaveCount(0);
+    await panel.getByTestId('btn-header-home').click();
+
+    await panel.getByTestId('btn-shadowed-manage-config-all-prod').click();
+    await expect(panel.getByTestId('view-manage')).toBeVisible();
+    await expect(panel.getByTestId('search-input')).toHaveValue('');
+    await expect(panel.getByTestId('config-card-config-all-prod')).toBeVisible();
+    await expect(panel.getByTestId('config-card-config-all-prod')).toHaveClass(/is-highlighted/);
+  });
+
+  test('Manage order for the same configuration again restarts the highlight', async ({
+    seedConfigurations,
+    currentTab,
+  }) => {
+    await seedConfigurations(BACKGROUND);
+    const { windowId } = await currentTab.openWindow(APP_URL);
+    const panel = await currentTab.openSidePanel(windowId);
+    const card = panel.getByTestId('config-card-config-all-prod');
+
+    await panel.getByTestId('btn-shadowed-manage-config-all-prod').click();
+    await expect(card).toHaveClass(/is-highlighted/);
+    // Leave before the highlight ends (2 s), then ask for the same card again.
+    await panel.waitForTimeout(1500);
+    await panel.getByTestId('btn-header-home').click();
+    await panel.getByTestId('btn-shadowed-manage-config-all-prod').click();
+    await expect(card).toHaveClass(/is-highlighted/);
+    // The first request would have ended by now; the second one is still running.
+    await panel.waitForTimeout(1000);
+    await expect(card).toHaveClass(/is-highlighted/);
+    await expect(card).not.toHaveClass(/is-highlighted/, { timeout: 3000 });
+  });
+
   test('rows are read-only, open Edit, and Cancel returns here', async ({ seedConfigurations, currentTab }) => {
     await seedConfigurations(BACKGROUND);
     const { windowId } = await currentTab.openWindow(APP_URL);

@@ -16,7 +16,7 @@ The chosen interaction is **lift to move** (Option B). The alternatives that wer
 2. **Row at rest**:
    - Each row shows one reorder control: the **grip** (drag handle, six-dot icon `⠿`) at the leading edge.
    - A row at rest shows no up/down chevrons and reserves no space for them.
-   - The grip is a button with `aria-label` and tooltip `"Drag, or click to move with arrow keys"`.
+   - The grip is a button. Its tooltip is `"Drag, or click to move with arrow keys"`. Its `aria-label` starts with the row label: `"Reorder <label>. Drag, or click to move with arrow keys"`.
    - The rest of the row keeps its own behavior (click to edit, toggles, menus). Only the grip starts a drag or a lift.
 
 3. **Drag (pointer)**:

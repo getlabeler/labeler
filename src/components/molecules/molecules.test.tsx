@@ -12,6 +12,8 @@ import { SidepanelHeader } from './SidepanelHeader';
 import { ActionListItem } from './ActionListItem';
 import { ConfirmDialog } from './ConfirmDialog';
 import { EllipsisMenu } from '../EllipsisMenu';
+import { AllConfigRow } from './AllConfigRow';
+import { AppliedConfigCard } from './AppliedConfigCard';
 
 describe('Molecules', () => {
   describe('SearchInput', () => {
@@ -643,5 +645,41 @@ describe('Molecules', () => {
       expect(html).toContain('Yes, Remove');
       expect(html).toContain('No, Keep');
     });
+  });
+});
+
+describe('Current Tab View rows are valid buttons (phrasing content only)', () => {
+  const insideButton = (html: string) => html.match(/<button[^>]*>([\s\S]*)<\/button>/)?.[1] ?? '';
+
+  it('AllConfigRow has no <div> inside its button', () => {
+    const html = renderToStaticMarkup(
+      <AllConfigRow
+        id="c1"
+        position={2}
+        name="Prod"
+        pattern="prod.example.com"
+        status="shadowed"
+        hiddenBy={{ position: 1, name: 'Guard' }}
+      />,
+    );
+    expect(html).toStartWith('<button');
+    expect(insideButton(html)).toContain('Prod');
+    expect(insideButton(html)).not.toContain('<div');
+  });
+
+  it('AppliedConfigCard has no <div> inside its button', () => {
+    const html = renderToStaticMarkup(
+      <AppliedConfigCard
+        id="c1"
+        position={1}
+        name="Prod"
+        pattern="prod.example.com"
+        moreTriggers={1}
+        actions={[{ type: 'banner' }]}
+      />,
+    );
+    expect(html).toStartWith('<button');
+    expect(insideButton(html)).toContain('Prod');
+    expect(insideButton(html)).not.toContain('<div');
   });
 });

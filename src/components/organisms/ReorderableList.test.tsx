@@ -45,7 +45,7 @@ describe('ReorderableList', () => {
     for (const key of ['A', 'B', 'C']) {
       const grip = tag(html, `item-drag-handle-${key}`);
       expect(grip).toStartWith('<button');
-      expect(attr(grip, 'aria-label')).toBe('Drag, or click to move with arrow keys');
+      expect(attr(grip, 'aria-label')).toBe(`Reorder ${key}. Drag, or click to move with arrow keys`);
       expect(attr(grip, 'title')).toBe('Drag, or click to move with arrow keys');
       expect(attr(grip, 'aria-pressed')).toBe('false');
       expect(tag(html, `btn-move-up-item-${key}`)).toBeNull();

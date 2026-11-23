@@ -6,6 +6,7 @@ import { ConfigurationCard } from './ConfigurationCard';
 import { ReorderableList } from './ReorderableList';
 import { moveItem, previewOrder, type ReorderState } from './reorderable-list-machine';
 import { toActionSummaries } from './action-summary';
+import { contentToken, makePreview, shownOrder, type ManagementPreview } from './management-preview';
 import { firstTriggerPattern, triggerPattern } from './trigger-pattern';
 
 export interface ManagementViewProps {
@@ -52,13 +53,16 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
   initialReorderState,
 }) => {
   const rootRef = useRef<HTMLElement>(null);
-  // Configuration ids in the shown (uncommitted) order while a card is lifted.
-  const [preview, setPreview] = useState<string[] | null>(() =>
-    initialReorderState?.lift ? previewOrder(initialReorderState, configurations.map((c) => c.id)) : null,
+  // The shown (uncommitted) order while a card is lifted, tied to the stored list it was made from.
+  const [preview, setPreview] = useState<ManagementPreview | null>(() =>
+    initialReorderState?.lift
+      ? makePreview(previewOrder(initialReorderState, configurations.map((c) => c.id)), configurations)
+      : null,
   );
 
   // Positions and statuses follow the previewed order while a card is lifted (reordering spec §1.2).
-  const shown = applyPreview(configurations, preview);
+  // A preview from another stored list is ignored in this render, before the list reports the cancel.
+  const shown = shownOrder(configurations, preview);
   const statuses = getConfigurationStatuses(shown, url);
   const positionById = new Map(shown.map((config, index) => [config.id, index]));
 
@@ -125,7 +129,9 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
             disabled={isSearching}
             changeToken={contentToken(configurations)}
             initialState={initialReorderState}
-            onPreviewChange={(order) => setPreview(order && order.map((index) => visible[index].id))}
+            onPreviewChange={(order) =>
+              setPreview(order && makePreview(order.map((index) => visible[index].id), configurations))
+            }
             onReorder={(from, to) => onReorder?.(moveItem(visible, from, to).map((config) => config.id))}
             renderRow={(config) => {
               const index = positionById.get(config.id) ?? 0;
@@ -155,23 +161,6 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
     </section>
   );
 };
-
-/**
- * Order-independent summary of the stored configurations. Any change from another
- * source (rename, toggle, edit) cancels a lift (reordering spec §1.4); order changes
- * are detected by the list from the keys, so a drop in this panel does not cancel the next lift.
- */
-function contentToken(configurations: Configuration[]): string {
-  return JSON.stringify([...configurations].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)));
-}
-
-/** The previewed order, or the stored order when the preview does not cover every configuration. */
-function applyPreview(configurations: Configuration[], preview: string[] | null): Configuration[] {
-  if (!preview || preview.length !== configurations.length) return configurations;
-  const byId = new Map(configurations.map((config) => [config.id, config]));
-  const shown = preview.map((id) => byId.get(id));
-  return shown.every((config): config is Configuration => config !== undefined) ? shown : configurations;
-}
 
 function matchesSearch(config: Configuration, query: string): boolean {
   if (config.name.toLowerCase().includes(query)) return true;

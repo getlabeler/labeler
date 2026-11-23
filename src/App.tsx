@@ -79,7 +79,9 @@ export function App() {
   const [domainMatchType, setDomainMatchType] = useState<"exact" | "regex">("exact");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   // Card to scroll to and highlight after "Manage order" on a shadowed item (cleared after a short time).
-  const [highlightId, setHighlightId] = useState<string | null>(null);
+  // Each "Manage order" click is a new request object, so asking for the same card
+  // again restarts the highlight timer even when the id is unchanged.
+  const [highlight, setHighlight] = useState<{ id: string } | null>(null);
 
   // Stage 2 Extractions State
   const [extractionsList, setExtractionsList] = useState<ExtractionData[]>([]);
@@ -132,10 +134,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (!highlightId) return;
-    const timer = setTimeout(() => setHighlightId(null), HIGHLIGHT_MS);
+    if (!highlight) return;
+    const timer = setTimeout(() => setHighlight(null), HIGHLIGHT_MS);
     return () => clearTimeout(timer);
-  }, [highlightId]);
+  }, [highlight]);
 
   useEffect(() => {
     void getConfigurations().then((data) => {
@@ -263,15 +265,15 @@ export function App() {
         groupTab,
       };
     } else if (actionType === "corner_badge") {
-      const textVal = (bannerText || badgeText).trim();
+      const textVal = badgeText.trim();
       return {
         type: "corner_badge",
         corner: badgeCorner,
         position: badgeCorner,
         text: textVal,
         content: textVal,
-        color: (bannerColor || badgeColor).trim() || "#b71c1c",
-        textColor: (bannerTextColor || badgeTextColor).trim() || "#ffffff",
+        color: badgeColor.trim() || "#b71c1c",
+        textColor: badgeTextColor.trim() || "#ffffff",
       };
     } else {
       const opacityNum = Math.min(1, Math.max(0, (parseFloat(outlineOpacity) || 100) / 100));
@@ -348,6 +350,7 @@ export function App() {
 
   const openForm = () => {
     if (view !== "add") setFormReturnView(view);
+    setHighlight(null);
     setView("add");
   };
 
@@ -604,14 +607,14 @@ export function App() {
         .replace(/:\d+$/, "");
     }
 
-    let finalActions = [...actionsList];
+    const finalActions = [...actionsList];
     if (isActionEditorOpen) {
       const pendingAction = buildActionFromForm();
       if (pendingAction) {
         if (editingActionIndex !== null && editingActionIndex < finalActions.length) {
           finalActions[editingActionIndex] = pendingAction;
-        } else if (finalActions.length === 0) {
-          finalActions = [pendingAction];
+        } else {
+          finalActions.push(pendingAction);
         }
       } else if (finalActions.length === 0) {
         return;
@@ -1276,9 +1279,8 @@ export function App() {
                           type="text"
                           className="form-text-input"
                           placeholder="e.g. LIVE DB"
-                          value={bannerText || badgeText}
+                          value={badgeText}
                           onChange={(e) => {
-                            setBannerText(e.target.value);
                             setBadgeText(e.target.value);
                             if (actionErrorMessage) setActionErrorMessage(null);
                           }}
@@ -1296,9 +1298,8 @@ export function App() {
                             id="input-badge-color-picker"
                             type="color"
                             className="color-wheel-picker"
-                            value={bannerColorPicker || badgeColorPicker}
+                            value={badgeColorPicker}
                             onChange={(e) => {
-                              handleBannerColorPickerChange(e);
                               setBadgeColorPicker(e.target.value);
                               setBadgeColor(e.target.value);
                             }}
@@ -1308,10 +1309,14 @@ export function App() {
                             id="input-badge-color"
                             type="text"
                             className="form-text-input color-text-input"
-                            value={bannerColor || badgeColor}
+                            value={badgeColor}
                             onChange={(e) => {
-                              handleBannerColorTextChange(e);
-                              setBadgeColor(e.target.value);
+                              const val = e.target.value;
+                              setBadgeColor(val);
+                              const hex = colorToHex(val);
+                              if (hex.startsWith("#") && hex.length === 7) {
+                                setBadgeColorPicker(hex);
+                              }
                             }}
                             data-testid="input-banner-color"
                             placeholder="#b71c1c"
@@ -1395,8 +1400,8 @@ export function App() {
                       data-testid="preview-corner-badge"
                       style={{
                         display: "inline-block",
-                        backgroundColor: bannerColor || badgeColor || "#b71c1c",
-                        color: bannerTextColor || badgeTextColor || "#ffffff",
+                        backgroundColor: badgeColor || "#b71c1c",
+                        color: badgeTextColor || "#ffffff",
                         padding: "4px 10px",
                         borderRadius: "4px",
                         fontWeight: 700,
@@ -1404,7 +1409,7 @@ export function App() {
                         margin: "8px 0",
                       }}
                     >
-                      <span>{bannerText || badgeText || "LIVE DB"}</span>
+                      <span>{badgeText || "LIVE DB"}</span>
                     </div>
                   ) : (
                     <>
@@ -1494,11 +1499,12 @@ export function App() {
         activeView={view}
         onHomeClick={() => {
           setEditingId(null);
+          setHighlight(null);
           setView("current-tab");
         }}
         onManageClick={() => {
           setEditingId(null);
-          setHighlightId(null);
+          setHighlight(null);
           setView("manage");
         }}
         onAddClick={handleNewClick}
@@ -1512,7 +1518,9 @@ export function App() {
             onOpenConfiguration={handleEdit}
             onManageOrder={(id) => {
               setEditingId(null);
-              setHighlightId(id);
+              // The target card must be visible, so the Management View search is cleared.
+              setSearchQuery("");
+              setHighlight({ id });
               setView("manage");
             }}
             onAddConfiguration={handleNewClick}
@@ -1525,7 +1533,7 @@ export function App() {
             url={currentTabUrl}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
-            highlightId={highlightId}
+            highlightId={highlight?.id ?? null}
             onAddConfiguration={handleNewClick}
             onOpenConfiguration={handleEdit}
             onClone={handleClone}

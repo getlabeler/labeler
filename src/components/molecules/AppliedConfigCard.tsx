@@ -31,21 +31,21 @@ export const AppliedConfigCard: React.FC<AppliedConfigCardProps> = ({
     data-testid="applied-config-card"
     data-config-id={id}
   >
-    <div className="card-top-row">
+    <span className="card-top-row">
       <span className="applied-config-position">#{position}</span>
       <span className="card-name">{name}</span>
-    </div>
-    <div className="card-meta-row">
+    </span>
+    <span className="card-meta-row">
       <span className="pattern-pill">{pattern}</span>
       {moreTriggers > 0 && <span className="applied-config-more">+{moreTriggers} more</span>}
-    </div>
-    <div className="card-actions-summary-strip">
+    </span>
+    <span className="card-actions-summary-strip">
       <span className="applied-config-action-count">
         {actions.length} {actions.length === 1 ? 'action' : 'actions'}
       </span>
       {actions.map((act, index) => (
         <ActionChip key={`${act.type}-${index}`} type={act.type} isConditional={act.isConditional} />
       ))}
-    </div>
+    </span>
   </button>
 );

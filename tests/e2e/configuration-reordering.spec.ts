@@ -112,6 +112,33 @@ test.describe('Management View: reorder configurations', () => {
     expect(await shownOrder(panel)).toEqual(expected);
   });
 
+  test('End and Home move a lifted card to the last and first positions', async ({ seedConfigurations, currentTab }) => {
+    const { panel } = await openManage(seedConfigurations, currentTab);
+    const writes = await countWrites(panel);
+
+    await panel.getByTestId('config-drag-handle-config-all-prod').focus();
+    await panel.keyboard.press('Space');
+    await expect(panel.getByTestId('btn-move-up-config-config-all-prod')).toBeVisible();
+
+    await panel.keyboard.press('End');
+    await expect(panel.getByTestId('config-position-config-all-prod')).toHaveText('#3');
+    expect(await shownOrder(panel)).toEqual(['config-prod-console', 'config-staging', 'config-all-prod']);
+    await expect(panel.getByTestId('btn-move-down-config-config-all-prod')).toBeDisabled();
+
+    await panel.keyboard.press('Home');
+    await expect(panel.getByTestId('config-position-config-all-prod')).toHaveText('#1');
+    expect(await shownOrder(panel)).toEqual(['config-all-prod', 'config-prod-console', 'config-staging']);
+    await expect(status(panel, 'config-all-prod')).toHaveText('Applied');
+    await expect(status(panel, 'config-prod-console')).toHaveText('⚠ Shadowed');
+    await expect(panel.getByTestId('btn-move-up-config-config-all-prod')).toBeDisabled();
+    expect(await storedOrder(panel)).toEqual(IDS);
+    expect(await writes()).toBe(0);
+
+    await panel.keyboard.press('Enter');
+    await expect.poll(() => storedOrder(panel)).toEqual(['config-all-prod', 'config-prod-console', 'config-staging']);
+    expect(await writes()).toBe(1);
+  });
+
   test('a drop changes the page indicators and the Current Tab View', async ({ seedConfigurations, currentTab }) => {
     const { page, panel } = await openManage(seedConfigurations, currentTab);
     await expect(page.locator('[data-testid="indicator-border"]')).toHaveCount(1);
