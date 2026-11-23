@@ -249,6 +249,13 @@ describe("url extraction", () => {
     }
   });
 
+  test("an empty or missing fragment applies the hash defaultValue", () => {
+    for (const u of ["https://x.io/#", "http://127.0.0.1:4100/"]) {
+      const vars = run({ type: "url", key: "hash", targetVariable: "H", defaultValue: "fallback" }, ctxFromUrl(u));
+      expect(vars.H).toBe("fallback");
+    }
+  });
+
   test("missing port applies defaultValue", () => {
     const vars = run({ type: "url", key: "port", targetVariable: "P", defaultValue: "443" }, ctxFromUrl("https://x.io/"));
     expect(vars.P).toBe("443");

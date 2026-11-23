@@ -34,7 +34,8 @@ export function editorSourceOf(e: Extraction): ExtractionSource | undefined {
       return 'hash';
     case 'url': {
       const { key, pattern } = e as { key?: string; pattern?: string };
-      return key?.toLowerCase() === 'hash' && !pattern ? 'hash' : undefined;
+      // Exact match, as in the engine: any other spelling stays a read-only row.
+      return key === 'hash' && !pattern ? 'hash' : undefined;
     }
     default:
       return undefined;

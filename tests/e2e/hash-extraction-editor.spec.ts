@@ -9,6 +9,7 @@ import { test, expect, BASE_PORT } from './fixtures/extension';
 async function addHashConfiguration(
   panel: import('@playwright/test').Page,
   domain: string,
+  fallback?: string,
 ): Promise<void> {
   await panel.click('[data-testid="btn-header-add"]');
   await expect(panel.locator('[data-testid="view-add-config"]')).toBeVisible();
@@ -18,7 +19,7 @@ async function addHashConfiguration(
   await panel.click('[data-testid="btn-add-extraction"]');
   await panel.locator('[data-testid="extraction-row-source-0"]').selectOption('hash');
   await panel.fill('[data-testid="extraction-row-targetVariable-0"]', 'SECTION');
-  await panel.fill('[data-testid="extraction-row-defaultValue-0"]', 'no-section');
+  if (fallback !== undefined) await panel.fill('[data-testid="extraction-row-defaultValue-0"]', fallback);
 
   await panel.locator('[data-testid="select-action-type"]').selectOption('banner');
   await panel.fill('[data-testid="input-banner-text"]', 'AT {{$SECTION}}');
@@ -39,7 +40,7 @@ test.describe('Hash extraction built in the editor', () => {
   }) => {
     const panel = await context.newPage();
     await panel.goto(`chrome-extension://${extensionId}/index.html`);
-    await addHashConfiguration(panel, 'app.labeler.test');
+    await addHashConfiguration(panel, 'app.labeler.test', 'no-section');
 
     const [ext] = await storedExtractions(panel);
     expect(ext).toMatchObject({ type: 'url', key: 'hash', targetVariable: 'SECTION', defaultValue: 'no-section' });
@@ -63,17 +64,29 @@ test.describe('Hash extraction built in the editor', () => {
     await panel.close();
   });
 
-  test(`decodes the fragment on an IP-only host with a port (127.0.0.1:${BASE_PORT})`, async ({
+  test(`decodes the fragment on an IP-only host with a port (127.0.0.1:${BASE_PORT}), no fallback`, async ({
     page,
     context,
     extensionId,
   }) => {
     const panel = await context.newPage();
     await panel.goto(`chrome-extension://${extensionId}/index.html`);
-    await addHashConfiguration(panel, '127.0.0.1');
+    // The domain input strips the port, so the trigger is the bare IP.
+    await addHashConfiguration(panel, `127.0.0.1:${BASE_PORT}`);
+    const [ext] = await storedExtractions(panel);
+    expect(ext).toEqual({ type: 'url', key: 'hash', targetVariable: 'SECTION' });
     await panel.close();
 
+    const banner = page.locator('[data-testid="indicator-banner-top"]');
     await page.goto(`http://127.0.0.1:${BASE_PORT}/#team%20a`);
-    await expect(page.locator('[data-testid="indicator-banner-top"]')).toContainText('AT #team a');
+    await expect(banner).toContainText('AT #team a');
+
+    // No fragment, then an empty one: the value is missing and the banner shows it as empty.
+    for (const path of ['/', '/#']) {
+      await page.goto(`http://127.0.0.1:${BASE_PORT}${path}`);
+      await expect(page.locator('h1')).toBeVisible();
+      await expect(banner).toHaveText('AT');
+      await expect(banner).not.toContainText('undefined');
+    }
   });
 });

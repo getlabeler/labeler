@@ -16,7 +16,7 @@ describe('editorSourceOf', () => {
     [{ type: 'query_parameter', paramKey: 'env', targetVariable: 'A' }, 'query'],
     [{ source: 'query', key: 'env', targetVariable: 'A' }, 'query'],
     [{ type: 'url', key: 'hash', targetVariable: 'A' }, 'hash'],
-    [{ type: 'url', key: 'HASH', targetVariable: 'A' }, 'hash'],
+    [{ source: 'url', key: 'hash', targetVariable: 'A' }, 'hash'],
     // Legacy rows saved by older editor builds.
     [{ type: 'hash', targetVariable: 'A' }, 'hash'],
     [{ source: 'hash', targetVariable: 'A' }, 'hash'],
@@ -27,6 +27,9 @@ describe('editorSourceOf', () => {
   test.each<Extraction>([
     { type: 'url', key: 'hash', pattern: '#(\\w+)', targetVariable: 'A' },
     { type: 'url', key: 'hostname', targetVariable: 'A' },
+    // The engine reads only the exact key "hash"; other spellings are kept unchanged.
+    { type: 'url', key: 'HASH', targetVariable: 'A' },
+    { type: 'url', key: 'hash ', targetVariable: 'A' },
     { type: 'url', targetVariable: 'A' },
     { type: 'cookie', key: 'session', targetVariable: 'A' },
     { type: 'localStorage', key: 'k', targetVariable: 'A' },
