@@ -79,6 +79,26 @@ test.describe('Management View: status pills', () => {
     expect(stored.configurations.find((c) => c.id === 'config-prod-console')?.isActive).toBe(false);
   });
 
+  test('the edit icon opens the configuration menu on hover', async ({ seedConfigurations, currentTab }) => {
+    const { panel } = await openManage(seedConfigurations, currentTab);
+    const trigger = panel.getByTestId('menu-trigger-config-prod-console');
+
+    await expect(trigger.locator('svg.icon-edit')).toHaveCount(1);
+    await expect(trigger).not.toHaveText('⋮');
+    await trigger.hover();
+    await expect(panel.getByTestId('menu-wrapper-config-prod-console').getByRole('menuitem')).toHaveText([
+      'Edit',
+      'Clone',
+      'Disable',
+      'Delete',
+    ]);
+    // Hover does not open the Edit Configuration View; only a card-body click does.
+    await expect(panel.getByTestId('view-manage')).toBeVisible();
+
+    await panel.getByTestId('search-input').hover();
+    await expect(panel.getByTestId('btn-delete-config-prod-console')).toHaveCount(0);
+  });
+
   test('delete removes the configuration at once and updates status', async ({ seedConfigurations, currentTab }) => {
     const { panel } = await openManage(seedConfigurations, currentTab);
 

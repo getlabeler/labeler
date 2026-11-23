@@ -246,6 +246,10 @@ describe('Organisms', () => {
       );
       expect(html).toContain('data-testid="toggle-active-test-card-4"');
       expect(html).toContain('data-testid="menu-trigger-test-card-4"');
+      // The trigger shows the Edit icon, not the ⋮ glyph.
+      expect(html).toMatch(/data-testid="menu-trigger-test-card-4"[^>]*><svg[^>]*class="icon-edit"/);
+      expect(html).toContain('aria-label="Configuration Menu Card menu"');
+      expect(html).not.toContain('⋮');
     });
   });
 

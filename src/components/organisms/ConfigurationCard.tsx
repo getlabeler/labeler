@@ -101,6 +101,9 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
             >
               <EllipsisMenu
                 testId={`menu-trigger-${id}`}
+                ariaLabel={`Configuration ${name} menu`}
+                trigger={<EditIcon size={14} />}
+                openOnHover
                 options={[
                   ...(onEdit ? [{ label: 'Edit', icon: <EditIcon size={14} />, onClick: () => onEdit(id) }] : []),
                   ...(onClone ? [{ label: 'Clone', onClick: () => onClone(id) }] : []),
