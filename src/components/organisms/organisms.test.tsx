@@ -326,8 +326,8 @@ describe('Organisms', () => {
 
     it('numbers actions by their shown position while one is lifted and moved', () => {
       const html = renderList({ initialReorderState: liftedAt('0', ['1', '0', '2']) });
-      expect(html).toMatch(/data-testid="action-index-1"[^>]*>#1</);
-      expect(html).toMatch(/data-testid="action-index-0"[^>]*>#2</);
+      expect(tag(html, 'btn-edit-action-1')).toContain('aria-label="Edit action 1"');
+      expect(tag(html, 'btn-edit-action-0')).toContain('aria-label="Edit action 2"');
     });
 
     it('labels rows as "Action #N <type badge>" and forwards drops to onReorderActions', () => {

@@ -1,5 +1,6 @@
 import type { Action } from '../../schema/configuration';
 import type { ActionChipType } from '../atoms/ActionChip';
+import type { ActionThumbnailProps, ThumbnailCorner } from '../atoms/ActionThumbnail';
 
 /**
  * Display helpers for an action card. They are in a plain .ts file, so that
@@ -50,4 +51,20 @@ export function getActionSummary(action: Action): string {
     return `Corner badge (${corner}): '${text}'`;
   }
   return action.text || action.content || action.type;
+}
+
+const CORNERS: readonly ThumbnailCorner[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+
+/** What the action card's thumbnail draws. Legacy type names map to the editor types. */
+export function getActionThumbnail(action: Action): Omit<ActionThumbnailProps, 'testId'> {
+  const color = getActionColor(action);
+  if (action.type === 'banner') {
+    return { kind: 'banner', color, position: action.position === 'bottom' ? 'bottom' : 'top' };
+  }
+  if (action.type === 'tab' || action.type === 'tab_title') return { kind: 'tab_title', color };
+  if (action.type === 'corner_badge' || action.type === 'badge') {
+    const corner = (action.corner || action.position || 'top-right') as ThumbnailCorner;
+    return { kind: 'corner_badge', color, corner: CORNERS.includes(corner) ? corner : 'top-right' };
+  }
+  return { kind: 'page_border', color };
 }

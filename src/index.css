@@ -50,6 +50,7 @@
   --danger-border: #fecaca;
   --amber-color: #d97706;
   --amber-light: #fffbeb;
+  --amber-text: #92400e;
   --purple-color: #8b5cf6;
   --purple-light: #f5f3ff;
   --blue-color: #2563eb;
@@ -99,6 +100,7 @@
   --danger-border: #f8717155;
   --amber-color: #fbbf24;
   --amber-light: #78350f33;
+  --amber-text: #fcd34d;
   --purple-color: #a78bfa;
   --purple-light: #581c8733;
   --blue-color: #60a5fa;
@@ -386,6 +388,31 @@ body {
 .search-clear-btn:hover {
   color: var(--text-main);
   background: var(--bg-card-hover);
+}
+
+/* ActionThumbnail: a 48 x 36 drawing of a page with one indicator on it. */
+.action-thumbnail {
+  display: block;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.action-thumbnail-page {
+  fill: var(--bg-panel);
+  stroke: var(--border-card);
+}
+.action-thumbnail-line {
+  fill: var(--border-subtle);
+}
+.action-thumbnail-line-dark {
+  fill: var(--text-dim);
+}
+.action-thumbnail-tab {
+  fill: var(--bg-card-hover);
+  stroke: var(--border-card);
+}
+.action-thumbnail-on-color {
+  fill: #ffffff;
+  opacity: 0.9;
 }
 
 /* IconButton: square, icon-only buttons (add "+", remove trash, edit). */
