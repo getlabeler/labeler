@@ -49,9 +49,10 @@ function truncate(input: string, step: StepOf<"truncate">): string {
  * or uses an unsupported feature or flag, throws here, so the step output is cleared.
  */
 function regexReplace(input: string, step: StepOf<"regex-replace">): string {
-  if (step.pattern === "") return input;
-  const compiled = compilePattern(step.pattern, step.flags ?? "g");
+  // Compile first, so an invalid flag clears the value even with an empty pattern.
+  const compiled = compilePattern(step.pattern ?? "", step.flags ?? "g");
   if (!compiled.ok) throw new Error(`rejected pattern "${step.pattern}": ${compiled.reason}`);
+  if (!step.pattern) return input;
   const out = compiled.matcher.replace(input, step.replacement ?? "", compiled.matcher.global);
   if (out === undefined) throw new Error(`pattern "${step.pattern}" failed to run`);
   return out;

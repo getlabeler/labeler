@@ -25,14 +25,17 @@ test.describe('Regex replace step in the editor', () => {
 
     await panel.fill(`[data-testid="input-transformation-pattern-${id}"]`, 'feature(?=/)');
     await expect(panel.locator(`[data-testid="error-transformation-${id}"]`)).toContainText('Lookahead');
+    // The invalid pattern blocks saving.
+    await panel.locator('[data-testid="select-action-type"]').selectOption('banner');
+    await panel.fill('[data-testid="input-banner-text"]', 'Ticket {{$BRANCH}}');
+    await panel.click('[data-testid="btn-save-config"]');
+    await expect(panel.locator('[data-testid="view-add-config"]')).toBeVisible();
 
     await panel.fill(`[data-testid="input-transformation-pattern-${id}"]`, '^feature/([A-Z]+-\\d+).*');
     await panel.fill(`[data-testid="input-transformation-replacement-${id}"]`, '[$1]');
     await panel.fill(`[data-testid="input-transformation-flags-${id}"]`, 'i');
     await expect(panel.locator(`[data-testid="error-transformation-${id}"]`)).toHaveCount(0);
 
-    await panel.locator('[data-testid="select-action-type"]').selectOption('banner');
-    await panel.fill('[data-testid="input-banner-text"]', 'Ticket {{$BRANCH}}');
     await panel.click('[data-testid="btn-save-config"]');
     await expect(panel.locator('[data-testid="view-add-config"]')).toHaveCount(0);
 

@@ -142,7 +142,7 @@ export function validateSteps(
       errors[step.id] = parsed.error.issues[0]?.message ?? 'This step is not valid.';
       return;
     }
-    if (step.operation === 'regex-replace' && step.pattern !== '') {
+    if (step.operation === 'regex-replace') {
       const compiled = compilePattern(step.pattern, step.flags ?? 'g');
       if (!compiled.ok) errors[step.id] = `Invalid regular expression: ${compiled.reason}`;
     }

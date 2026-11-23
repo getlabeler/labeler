@@ -32,6 +32,22 @@ describe("find-replace spec: regex-replace", () => {
   test("a backreference inside the pattern or an invalid flag clears the value", () => {
     expect(run({ pattern: "(a)\\1", replacement: "x" }, "aa")).toBeUndefined();
     expect(run({ pattern: "a", replacement: "x", flags: "y" }, "a")).toBeUndefined();
+    expect(run({ pattern: "a", replacement: "x", flags: "gg" }, "a")).toBeUndefined();
+  });
+  test("an invalid flag clears the value even when the pattern is empty", () => {
+    expect(run({ pattern: "", replacement: "x", flags: "y" }, "hello")).toBeUndefined();
+  });
+  test("unsupported lookbehind clears the value", () => {
+    expect(run({ pattern: "(?<=a)b", replacement: "x" }, "ab")).toBeUndefined();
+    expect(run({ pattern: "(?<!a)b", replacement: "x" }, "cb")).toBeUndefined();
+  });
+  test("a missing input clears a target that already had a value", () => {
+    const out = executeTransformations(
+      [{ id: "t", operation: "regex-replace", sourceVariable: "TEXT", targetVariable: "TARGET", pattern: "a", replacement: "b" }],
+      { TEXT: undefined, TARGET: "initial" }
+    );
+    expect("TARGET" in out).toBe(true);
+    expect(out.TARGET).toBeUndefined();
   });
   test("A catastrophic backtracking pattern finishes inside the time budget", () => {
     const input = "a".repeat(10_000) + "!";

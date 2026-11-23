@@ -80,6 +80,7 @@ describe('regex-replace form and validation', () => {
     expect(validateSteps(['ENV'], [step('a', 'y')]).r).toBeDefined();
     expect(validateSteps(['ENV'], [step('^v(\\d+)')])).toEqual({});
     expect(validateSteps(['ENV'], [step('')])).toEqual({});
+    expect(validateSteps(['ENV'], [step('', 'y')]).r).toBeDefined();
   });
 });
 

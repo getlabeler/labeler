@@ -188,7 +188,7 @@ export const RegexReplaceForm: React.FC<ParameterFormProps> = ({ step, onChange,
         <input
           id={`transformation-pattern-${s.id}`}
           className="form-text-input form-text-input-mono"
-          value={s.pattern}
+          value={s.pattern ?? ''}
           spellCheck={false}
           onChange={(e) => onChange({ ...s, pattern: e.target.value })}
           disabled={disabled}

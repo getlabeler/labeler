@@ -38,6 +38,11 @@ export const RegexReplace: Story = {
     step: { id: 's7', operation: 'regex-replace', sourceVariable: 'BRANCH', pattern: '^feature\\/([A-Z]+-\\d+).*', replacement: '[$1]', flags: 'i' },
   },
   render: (args) => <RegexReplaceForm {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(canvas.getByTestId('input-transformation-flags-s7'), 'g');
+    await expect(args.onChange).toHaveBeenCalledWith(expect.objectContaining({ operation: 'regex-replace', flags: 'ig' }));
+  },
 };
 
 export const Lookup: Story = {
