@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "psl": "^1.15.0",
+    "re2js": "^2.10.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "vite-plugin-extension-reloader": "^1.1.6",

@@ -1,5 +1,21 @@
 import type { Trigger } from "../../schema/configuration";
 import type { PageEvaluationContext } from "../context/page-context";
+import { compilePattern, parseSlashPattern, type CompiledPattern } from "../regex";
+
+const warned = new Set<string>();
+
+/** Compiles a user pattern. A rejected pattern is logged once and yields undefined (it never matches). */
+function compileOrWarn(pattern: string, flags: string): CompiledPattern | undefined {
+  const result = compilePattern(pattern, flags);
+  if (result.ok) return result.matcher;
+  const key = `${flags}/${pattern}`;
+  if (!warned.has(key)) {
+    if (warned.size > 200) warned.clear();
+    warned.add(key);
+    console.warn(`[Labeler] trigger: rejected pattern "${pattern}": ${result.reason}`);
+  }
+  return undefined;
+}
 
 interface HostPort {
   /** Hostname without IPv6 brackets or port. */
@@ -73,22 +89,16 @@ export function matchDomainTrigger(
   const pageIsIp = isIpLiteral(page.host);
 
   if (matchType === "regex") {
-    try {
-      let regex: RegExp;
-      const regexMatch = pattern.match(/^\/(.+)\/([gimsuy]*)$/);
-      if (regexMatch) {
-        regex = new RegExp(regexMatch[1], regexMatch[2] || (caseSensitive ? "" : "i"));
-      } else {
-        regex = new RegExp(pattern, caseSensitive ? "" : "i");
-      }
-      const host = ctx.hostname;
-      if (pageIsIp) return regex.test(host);
-      const hostWithoutWww = host.startsWith("www.") ? host.replace(/^www\./, "") : host;
-      const hostWithWww = host.startsWith("www.") ? host : `www.${host}`;
-      return regex.test(host) || regex.test(hostWithoutWww) || regex.test(hostWithWww);
-    } catch {
-      return false;
-    }
+    const slash = parseSlashPattern(pattern);
+    const regex = slash
+      ? compileOrWarn(slash.pattern, slash.flags || (caseSensitive ? "" : "i"))
+      : compileOrWarn(pattern, caseSensitive ? "" : "i");
+    if (!regex) return false;
+    const host = ctx.hostname;
+    if (pageIsIp) return regex.test(host);
+    const hostWithoutWww = host.startsWith("www.") ? host.replace(/^www\./, "") : host;
+    const hostWithWww = host.startsWith("www.") ? host : `www.${host}`;
+    return regex.test(host) || regex.test(hostWithoutWww) || regex.test(hostWithWww);
   }
 
   const parsed = parseHostPort(pattern);
@@ -141,16 +151,13 @@ export function matchRegexTrigger(
   ctx: PageEvaluationContext,
   caseSensitive = false
 ): boolean {
-  try {
-    const regex = new RegExp(pattern, caseSensitive ? "" : "i");
-    return (
-      regex.test(ctx.href || "") ||
-      regex.test(ctx.pathname) ||
-      regex.test(`${ctx.hostname}${ctx.pathname}${ctx.search}`)
-    );
-  } catch {
-    return false;
-  }
+  const regex = compileOrWarn(pattern, caseSensitive ? "" : "i");
+  if (!regex) return false;
+  return (
+    regex.test(ctx.href || "") ||
+    regex.test(ctx.pathname) ||
+    regex.test(`${ctx.hostname}${ctx.pathname}${ctx.search}`)
+  );
 }
 
 /**

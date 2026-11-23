@@ -1,5 +1,6 @@
 import type { Extraction } from "../../schema/configuration";
 import { extractValue, type PageEvaluationContext } from "../context/page-context";
+import { compilePattern } from "../regex";
 import { extractDomainVariable, type DomainExtractionConfig } from "./domain-extractor";
 
 type GenericExtraction = Extraction & {
@@ -26,16 +27,14 @@ function safeDecode(value: string): string {
  * otherwise the whole match. Invalid patterns are logged and yield undefined.
  */
 function applyPattern(value: string, pattern: string, targetVar: string): string | undefined {
-  let re: RegExp;
-  try {
-    re = new RegExp(pattern);
-  } catch (err) {
-    console.warn(`${LOG_PREFIX} invalid pattern for "${targetVar}":`, pattern, err);
+  const result = compilePattern(pattern);
+  if (!result.ok) {
+    console.warn(`${LOG_PREFIX} rejected pattern for "${targetVar}":`, pattern, result.reason);
     return undefined;
   }
-  const m = re.exec(value);
+  const m = result.matcher.exec(value);
   if (!m) return undefined;
-  return m.length > 1 ? m[1] : m[0];
+  return m.groups.length > 0 ? m.groups[0] : m.match;
 }
 
 /**
