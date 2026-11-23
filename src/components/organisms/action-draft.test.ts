@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import type { Action } from '../../schema/configuration';
 import {
   buildActionFromDraft,
+  withActiveState,
   colorPickerPatch,
   colorTextPatch,
   createActionDraft,
@@ -69,5 +70,23 @@ describe('action-draft', () => {
     expect(colorTextPatch('tabColor', 'rgb(0, 0, 255)')).toEqual({ tabColor: 'rgb(0, 0, 255)', tabColorPicker: '#0000ff' });
     // Text that is not a color: colorToHex falls back to red, so the picker shows red.
     expect(colorTextPatch('tabColor', '#12')).toEqual({ tabColor: '#12', tabColorPicker: '#ff0000' });
+  });
+});
+
+describe('withActiveState', () => {
+  it('writes isActive: false to switch an action off', () => {
+    expect(withActiveState({ type: 'banner', content: 'X' }, false)).toEqual({ type: 'banner', content: 'X', isActive: false });
+  });
+
+  it('removes the key to switch an action on, because missing means on', () => {
+    const on = withActiveState({ type: 'banner', content: 'X', isActive: false }, true);
+    expect(on).toEqual({ type: 'banner', content: 'X' });
+    expect('isActive' in on).toBe(false);
+  });
+
+  it('does not change the action it is given', () => {
+    const original = { type: 'banner' as const, isActive: false };
+    withActiveState(original, true);
+    expect(original.isActive).toBe(false);
   });
 });

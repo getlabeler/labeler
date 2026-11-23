@@ -1,8 +1,8 @@
 import React from 'react';
 import type { Action } from '../../schema/configuration';
 import { ActionThumbnail } from '../atoms/ActionThumbnail';
-import { IconButton } from '../atoms/IconButton';
-import { GearWrenchIcon, TrashIcon } from '../atoms/Icons';
+import { EditIcon, TrashIcon } from '../atoms/Icons';
+import { EllipsisMenu } from '../EllipsisMenu';
 import { getActionTypeLabel } from './action-type-label';
 import { displayColor } from '../color';
 import { getActionColor, getActionSummary, getActionThumbnail } from './action-display';
@@ -21,6 +21,10 @@ export interface ActionListItemProps {
   isExpanded?: boolean;
   children?: React.ReactNode;
   onEdit: (index: number) => void;
+  /** Inserts a copy of the action directly after it. The menu hides Clone when this is missing. */
+  onClone?: (index: number) => void;
+  /** Switches the action off or on. The menu hides Disable/Enable when this is missing. */
+  onToggleActive?: (index: number) => void;
   onDelete: (index: number) => void;
 }
 
@@ -31,6 +35,8 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
   isExpanded = false,
   children,
   onEdit,
+  onClone,
+  onToggleActive,
   onDelete,
 }) => {
   const color = getActionColor(action);
@@ -48,9 +54,14 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
   }
 
   const predicate = typeof action.predicate === 'string' ? action.predicate.trim() : '';
+  const isActive = action.isActive !== false;
+  const n = position + 1;
 
   return (
-    <div className="action-list-item-card action-card-thumb" data-testid={`action-item-${index}`}>
+    <div
+      className={`action-list-item-card action-card-thumb${isActive ? '' : ' is-disabled'}`}
+      data-testid={`action-item-${index}`}
+    >
       {/* Line 1: what the indicator looks like, its type and color, and the controls. */}
       <div className="action-card-head">
         <ActionThumbnail {...getActionThumbnail(action)} testId={`action-thumbnail-${index}`} />
@@ -60,19 +71,44 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
             {displayColor(color)}
           </span>
         </div>
+        {!isActive && (
+          <span className="action-disabled-tag" data-testid={`action-disabled-${index}`}>
+            Disabled
+          </span>
+        )}
         <div className="action-item-controls">
-          <IconButton
-            icon={<GearWrenchIcon />}
-            label={`Edit action ${position + 1}`}
-            onClick={() => onEdit(index)}
-            testId={`btn-edit-action-${index}`}
-          />
-          <IconButton
-            icon={<TrashIcon />}
-            label={`Remove action ${position + 1}`}
-            variant="danger"
-            onClick={() => onDelete(index)}
-            testId={`btn-delete-action-${index}`}
+          <EllipsisMenu
+            testId={`btn-action-menu-${index}`}
+            ariaLabel={`Action ${n} menu`}
+            trigger={<EditIcon size={14} />}
+            openOnHover
+            options={[
+              {
+                label: 'Edit',
+                icon: <EditIcon size={14} />,
+                onClick: () => onEdit(index),
+                testId: `btn-edit-action-${index}`,
+              },
+              ...(onClone
+                ? [{ label: 'Clone', onClick: () => onClone(index), testId: `btn-clone-action-${index}` }]
+                : []),
+              ...(onToggleActive
+                ? [
+                    {
+                      label: isActive ? 'Disable' : 'Enable',
+                      onClick: () => onToggleActive(index),
+                      testId: `btn-toggle-action-${index}`,
+                    },
+                  ]
+                : []),
+              {
+                label: 'Delete',
+                icon: <TrashIcon size={14} />,
+                onClick: () => onDelete(index),
+                variant: 'danger' as const,
+                testId: `btn-delete-action-${index}`,
+              },
+            ]}
           />
         </div>
       </div>

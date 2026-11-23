@@ -9,6 +9,8 @@ const meta = {
   args: {
     index: 0,
     onEdit: fn(),
+    onClone: fn(),
+    onToggleActive: fn(),
     onDelete: fn(),
   },
   parameters: {
@@ -107,37 +109,51 @@ export const ExpandedAction: Story = {
   },
 };
 
-export const DeleteWithAreYouSurePrompt: Story = {
+/** Hovering the edit icon opens the menu: Edit, Clone, Disable, Delete. The trash can is only in the menu. */
+export const MenuOpensOnHover: Story = {
   args: {
-    action: {
-      type: 'page_border',
-      color: '#D32F2F',
-      width: '4px',
-      style: 'solid',
-    },
+    action: { type: 'page_border', color: '#D32F2F', width: '4px', style: 'solid' },
     index: 0,
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    // Find delete button with trash can icon
-    const deleteBtn = canvas.getByTestId('btn-delete-action-0');
-    await expect(deleteBtn).toBeVisible();
+    await expect(canvas.queryByTestId('btn-delete-action-0')).toBeNull();
 
-    // Click trash can delete button
-    await userEvent.click(deleteBtn);
+    await userEvent.hover(canvas.getByTestId('btn-action-menu-0'));
+    const items = await canvas.findAllByRole('menuitem');
+    await expect(items.map((item) => item.textContent)).toEqual(['Edit', 'Clone', 'Disable', 'Delete']);
 
-    // Verify "Are you sure?" pop-up appears in the DOM
-    const body = within(canvasElement.ownerDocument.body);
-    const dialog = body.getByTestId('dialog-confirm-delete-0');
-    await expect(dialog).toBeVisible();
-    await expect(body.getByText('Are you sure?')).toBeVisible();
+    await userEvent.click(canvas.getByTestId('btn-clone-action-0'));
+    await expect(args.onClone).toHaveBeenCalledWith(0);
+  },
+};
 
-    // Confirm the delete action in the pop-up
-    const confirmBtn = body.getByTestId('btn-confirm-delete');
-    await userEvent.click(confirmBtn);
-
-    // Assert that the onDelete callback was executed with index 0
+/** A click on the edit icon also opens the menu. Delete runs onDelete. */
+export const MenuOpensOnClick: Story = {
+  args: {
+    action: { type: 'banner', position: 'top', color: '#D32F2F', content: 'PROD' },
+    index: 0,
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('btn-action-menu-0'));
+    await expect(canvas.getByTestId('btn-delete-action-0')).toBeVisible();
+    await userEvent.click(canvas.getByTestId('btn-delete-action-0'));
     await expect(args.onDelete).toHaveBeenCalledWith(0);
+  },
+};
+
+/** A switched-off action (`isActive: false`): dashed border, a "Disabled" tag, and "Enable" in the menu. */
+export const DisabledAction: Story = {
+  args: {
+    action: { type: 'banner', position: 'top', color: '#D32F2F', content: 'PROD', isActive: false },
+    index: 0,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('action-disabled-0')).toHaveTextContent('Disabled');
+    await userEvent.click(canvas.getByTestId('btn-action-menu-0'));
+    await expect(canvas.getByTestId('btn-toggle-action-0')).toHaveTextContent('Enable');
   },
 };
 

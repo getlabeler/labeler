@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { fn } from '@storybook/test';
+import { fn, within, userEvent, expect } from '@storybook/test';
 import { ConfigurationCard } from './ConfigurationCard';
 
 const meta = {
@@ -82,5 +82,17 @@ export const NoActions: Story = {
     order: 5,
     status: 'no-match',
     actions: [],
+  },
+};
+
+/** Hovering the edit icon opens Edit, Clone, Disable, Delete. Hover does not open the card. */
+export const MenuOpensOnHover: Story = {
+  decorators: [(Story) => <div style={{ minHeight: 200 }}><Story /></div>],
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.hover(canvas.getByTestId('menu-trigger-config-prod-console'));
+    const items = await canvas.findAllByRole('menuitem');
+    await expect(items.map((item) => item.textContent)).toEqual(['Edit', 'Clone', 'Disable', 'Delete']);
+    await expect(args.onClick).not.toHaveBeenCalled();
   },
 };

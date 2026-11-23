@@ -23,6 +23,15 @@
        - The action type label (e.g. `Page Border`, `Top Banner`, `Bottom Banner`, `Tab Title`, `Corner Badge`), followed by the action's color as text (e.g. `#dc2626`).
        - A concise summary of parameters (e.g. `"4px solid, pulse: 3s"`, `"Top banner: 'PROD - SENSITIVE'"`, `"Prefix: '[PROD] '"`). The summary wraps to at most 2 lines and is never cut to a few characters. The full summary is in its tooltip.
        - For a conditional action, a predicate line: `⚡ if` followed by the full predicate expression in a monospace font.
+       - For a disabled action (`isActive: false`), a dashed card border, dimmed content and a `Disabled` tag (`action-disabled-${index}`).
+       - One control at the right of line 1: the action menu trigger (`btn-action-menu-${index}`, accessible name `Action <n> menu`). The trigger shows the Edit icon (a pen over an open square, Feather `edit`). The card has no other top-level buttons: there is no top-level trash can.
+   - **Action Menu**:
+     - The menu opens when the pointer rests on the trigger, and when the user clicks the trigger (or presses Enter/Space on it).
+     - A menu opened by hover closes when the pointer leaves the trigger and the menu for more than 200 ms. A click on the trigger keeps it open until the user picks an item, presses Escape or clicks outside the menu.
+     - The menu items, in order: `Edit` (with the Edit icon, `btn-edit-action-${index}`), `Clone` (`btn-clone-action-${index}`), `Disable` or `Enable` (`btn-toggle-action-${index}`), `Delete` (with the trash-can icon, danger style, `btn-delete-action-${index}`).
+     - Picking an item closes the menu.
+     - Keyboard: Enter or Space on the trigger opens the menu and moves focus to the first item. ArrowDown/ArrowUp move between items (with wrap-around), Home/End go to the first/last item. Escape closes the menu and returns focus to the trigger. Tab out of the menu closes it.
+     - Only one menu is open at a time. Opening a menu closes any other open menu.
      - The card does not show an index number. The execution order is the list order, and the grip's accessible name gives the position (`"Reorder Action #N <type>…"`).
    - **Adding New Actions**:
      - The UI provides an explicit icon-only add button (`+`, accessible name `Add action`, `btn-add-action`).
@@ -31,7 +40,7 @@
      - Confirming adds the new action to the end of the configuration's `actions` array.
      - Users can configure multiple actions of different types, or multiple actions of the same type (e.g. both a top banner and a bottom banner).
    - **Editing Existing Actions**:
-     - Each action card in the list provides an `Edit` control (`btn-edit-action-${index}`).
+     - The `Edit` item of each action card's menu (`btn-edit-action-${index}`) is the edit control.
      - Triggering edit opens or expands inline editing controls for that specific action.
      - Modifying parameters immediately updates the visual preview and form state.
      - Changes are committed to the configuration form upon saving the edit.
@@ -40,8 +49,17 @@
      - All interaction (grip drag, lift to move with ↑/↓, Home/End, drop, cancel), boundaries and announcements follow that spec. A row at rest shows only the grip; the up/down chevrons exist only while the row is lifted.
      - A drop moves the action to its new position in the form's `actions` array and re-indexes the list. It does not write to storage; the order is saved with `Save Configuration`.
      - Reordering immediately updates the form's JSON order, which controls runtime evaluation order and visual stacking once saved.
+   - **Cloning Actions**:
+     - The `Clone` menu item (`btn-clone-action-${index}`) inserts a copy of the action directly after it (at `index + 1`) and re-indexes the actions after it. The copy keeps every field, including `predicate` and `isActive`.
+     - Cloning changes only the unsaved form. It is saved with `Save Configuration`.
+   - **Disabling Actions**:
+     - The `Disable` menu item (`btn-toggle-action-${index}`) sets `isActive: false` on the action. On a disabled action the item reads `Enable`, and it removes the `isActive` key.
+     - A missing `isActive` means the action is enabled. Older configurations without the field keep working unchanged.
+     - At runtime, a disabled action is skipped as if its predicate were false. The configuration still matches and still shadows lower configurations.
+     - Editing a disabled action keeps it disabled.
+     - Disabling changes only the unsaved form. It is saved with `Save Configuration`.
    - **Deleting Actions**:
-     - Each action card provides a trash-can remove button (`btn-delete-action-${index}`, accessible name `Remove action <n>`).
+     - The `Delete` menu item (`btn-delete-action-${index}`, trash-can icon) removes the action.
      - Triggering delete removes that specific action from the array and re-indexes all subsequent actions.
      - Deleting an action does not discard unsaved edits on other actions or fields.
 
@@ -60,8 +78,12 @@
    - Action Color Text: `data-testid="action-swatch-${index}"`
    - Action Summary Text: `data-testid="action-summary-${index}"`
    - Action Predicate Line (conditional actions only): `data-testid="action-conditional-${index}"`
-   - Action Edit Button: `data-testid="btn-edit-action-${index}"`
-   - Action Delete Button: `data-testid="btn-delete-action-${index}"`
+   - Action Disabled Tag (disabled actions only): `data-testid="action-disabled-${index}"`
+   - Action Menu Trigger (Edit icon): `data-testid="btn-action-menu-${index}"`
+   - Action Menu Edit Item: `data-testid="btn-edit-action-${index}"`
+   - Action Menu Clone Item: `data-testid="btn-clone-action-${index}"`
+   - Action Menu Disable/Enable Item: `data-testid="btn-toggle-action-${index}"`
+   - Action Menu Delete Item: `data-testid="btn-delete-action-${index}"`
    - Action Drag Handle (grip): `data-testid="action-drag-handle-${index}"`
    - Action Move Up Chevron (only while lifted): `data-testid="btn-move-up-action-${index}"`
    - Action Move Down Chevron (only while lifted): `data-testid="btn-move-down-action-${index}"`
@@ -132,6 +154,7 @@ An example configuration exhibiting multiple ordered actions:
   - `actions[0]` executes first, followed by `actions[1]`, `actions[2]`, etc.
 - Legacy configurations with single action properties (e.g. `border`, `banners`, `cornerBadge`, `tabTitle`) or a single item in `actions` continue to parse and normalize into the canonical `actions` array without data loss.
 - An empty array (`"actions": []`) is valid and indicates zero actions.
+- `isActive` (optional boolean) switches one action off when `false`. A missing value means on.
 - Action properties must conform to their respective action type schemas (`page_border`, `banner`, `tab_title`, `corner_badge`).
 
 ---
@@ -166,6 +189,7 @@ Feature: Multiple Actions Configuration and Sequential Ordering
       | 0     | page_border | #FF0000 |          |
       | 1     | banner      | #FF0000 | OLD TEXT |
     When the user edits the configuration in the UI
+    And opens the menu "btn-action-menu-1"
     And clicks "btn-edit-action-1"
     And updates the banner content to "NEW PRODUCTION TEXT"
     And clicks "btn-save-action"
@@ -218,12 +242,50 @@ Feature: Multiple Actions Configuration and Sequential Ordering
       | 0     | page_border |
       | 1     | banner      |
       | 2     | tab_title   |
-    When the user clicks "btn-delete-action-1"
+    When the user opens the menu "btn-action-menu-1"
+    And clicks "btn-delete-action-1"
     Then the action list must display 2 actions
     And "action-item-0" must be type "page_border"
     And "action-item-1" must be type "tab_title"
     When the user clicks "btn-save-config"
     Then the stored configuration "actions" array must contain 2 items
+
+  Scenario: The edit icon opens the action menu on hover and on click
+    Given a configuration with 1 action in the action list
+    Then "action-item-0" must show "btn-action-menu-0" with the Edit icon
+    And "action-item-0" must not show a top-level "btn-delete-action-0" button
+    When the user hovers over "btn-action-menu-0"
+    Then the menu must list "Edit", "Clone", "Disable" and "Delete" in that order
+    When the pointer leaves the trigger and the menu
+    Then the menu must close
+    When the user clicks "btn-action-menu-0"
+    Then the menu must open and stay open
+
+  Scenario: Clone an action
+    Given a configuration with actions:
+      | Index | Type        |
+      | 0     | page_border |
+      | 1     | banner      |
+    When the user opens the menu "btn-action-menu-0" and clicks "btn-clone-action-0"
+    Then the action list must display 3 actions
+    And "action-item-0" and "action-item-1" must be type "page_border"
+    And "action-item-2" must be type "banner"
+    When the user clicks "btn-save-config"
+    Then the stored "actions" array must contain 3 items with the copy at index 1
+
+  Scenario: Disable and enable an action
+    Given a matched configuration with actions:
+      | Index | Type   | Content |
+      | 0     | banner | ONE     |
+      | 1     | banner | TWO     |
+    When the user opens the menu "btn-action-menu-0" and clicks "btn-toggle-action-0"
+    Then "action-disabled-0" must be visible
+    And the menu item "btn-toggle-action-0" must read "Enable"
+    When the user clicks "btn-save-config"
+    Then the stored action 0 must have "isActive": false
+    And the matched page must show the banner "TWO" and not the banner "ONE"
+    When the user enables action 0 again and saves
+    Then the stored action 0 must not have an "isActive" key
 
   Scenario: Multiple actions execute concurrently on matched page in configured order
     Given a matched configuration with actions configured in order:

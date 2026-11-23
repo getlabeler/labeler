@@ -6,7 +6,7 @@ import { ActionChip } from './ActionChip';
 import { OperatorSelect } from './OperatorSelect';
 import { NotToggle } from './NotToggle';
 import { ToggleSwitch } from './ToggleSwitch';
-import { GearWrenchIcon, TrashIcon } from './Icons';
+import { EditIcon, TrashIcon } from './Icons';
 
 describe('Atoms', () => {
   describe('StatusBadge', () => {
@@ -168,9 +168,11 @@ describe('Atoms', () => {
   });
 
   describe('Icons', () => {
-    it('renders GearWrenchIcon with icon-gear-wrench class, gear paths, and wrench paths', () => {
-      const html = renderToStaticMarkup(<GearWrenchIcon size={16} title="Edit Item" />);
-      expect(html).toContain('icon-gear-wrench');
+    it('renders EditIcon with icon-edit class, the open square and the pen', () => {
+      const html = renderToStaticMarkup(<EditIcon size={16} title="Edit Item" />);
+      expect(html).toContain('icon-edit');
+      expect(html).toContain('M11 4H4a2 2 0 0 0-2 2v14');
+      expect(html).toContain('M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15');
       expect(html).toContain('width="16"');
       expect(html).toContain('height="16"');
       expect(html).toContain('<title>Edit Item</title>');

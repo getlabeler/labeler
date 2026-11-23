@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { fn, within, userEvent, expect } from '@storybook/test';
 import { Button } from './Button';
-import { GearWrenchIcon, TrashIcon } from './atoms/Icons';
+import { EditIcon, TrashIcon } from './atoms/Icons';
 
 const meta: Meta<typeof Button> = {
   title: 'Atoms/Button',
@@ -37,9 +37,9 @@ export const ToolButton: Story = {
 
 export const EditIconButton: Story = {
   args: {
-    children: <GearWrenchIcon size={14} />,
+    children: <EditIcon size={14} />,
     variant: 'icon',
-    title: 'Edit (Gear with Wrench)',
+    title: 'Edit',
     ariaLabel: 'Edit',
   },
 };

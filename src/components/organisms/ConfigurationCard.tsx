@@ -3,7 +3,7 @@ import { ConfigStatusPill } from '../atoms/ConfigStatusPill';
 import { hiddenByText, type HiddenBy } from '../atoms/hidden-by';
 import type { ConfigurationStatus } from '../../engine/pipeline/configuration-status';
 import { ActionChip, type ActionSummary } from '../atoms/ActionChip';
-import { GearWrenchIcon, TrashIcon } from '../atoms/Icons';
+import { EditIcon, TrashIcon } from '../atoms/Icons';
 import { EllipsisMenu } from '../EllipsisMenu';
 
 export type { ActionSummary };
@@ -101,8 +101,11 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
             >
               <EllipsisMenu
                 testId={`menu-trigger-${id}`}
+                ariaLabel={`Configuration ${name} menu`}
+                trigger={<EditIcon size={14} />}
+                openOnHover
                 options={[
-                  ...(onEdit ? [{ label: 'Edit', icon: <GearWrenchIcon size={14} />, onClick: () => onEdit(id) }] : []),
+                  ...(onEdit ? [{ label: 'Edit', icon: <EditIcon size={14} />, onClick: () => onEdit(id) }] : []),
                   ...(onClone ? [{ label: 'Clone', onClick: () => onClone(id) }] : []),
                   ...(onToggleActive
                     ? [

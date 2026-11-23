@@ -246,6 +246,10 @@ describe('Organisms', () => {
       );
       expect(html).toContain('data-testid="toggle-active-test-card-4"');
       expect(html).toContain('data-testid="menu-trigger-test-card-4"');
+      // The trigger shows the Edit icon, not the ⋮ glyph.
+      expect(html).toMatch(/data-testid="menu-trigger-test-card-4"[^>]*><svg[^>]*class="icon-edit"/);
+      expect(html).toContain('aria-label="Configuration Menu Card menu"');
+      expect(html).not.toContain('⋮');
     });
   });
 
@@ -326,8 +330,8 @@ describe('Organisms', () => {
 
     it('numbers actions by their shown position while one is lifted and moved', () => {
       const html = renderList({ initialReorderState: liftedAt('0', ['1', '0', '2']) });
-      expect(tag(html, 'btn-edit-action-1')).toContain('aria-label="Edit action 1"');
-      expect(tag(html, 'btn-edit-action-0')).toContain('aria-label="Edit action 2"');
+      expect(tag(html, 'btn-action-menu-1')).toContain('aria-label="Action 1 menu"');
+      expect(tag(html, 'btn-action-menu-0')).toContain('aria-label="Action 2 menu"');
     });
 
     it('labels rows as "Action #N <type badge>" and forwards drops to onReorderActions', () => {

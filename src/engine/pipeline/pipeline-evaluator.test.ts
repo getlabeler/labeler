@@ -131,3 +131,55 @@ describe("Backwards compatibility: legacy labeler_rules labels", () => {
     expect(getActiveBanners([{ ...legacyLabel, isActive: false }], ctx)).toEqual([]);
   });
 });
+
+describe("Disabled actions (multiple-actions spec §3, Disabling Actions)", () => {
+  const config = configurationSchema.parse({
+    id: "partly-off",
+    name: "PARTLY OFF",
+    triggers: [{ type: "domain", pattern: "staging.example.com" }],
+    actions: [
+      { type: "banner", position: "top", color: "#F00", content: "OFF BANNER", isActive: false },
+      { type: "banner", position: "bottom", color: "#0F0", content: "ON BANNER" },
+      { type: "tab_title", mode: "prefix", text: "[OFF] ", isActive: false },
+      { type: "tab_title", mode: "suffix", text: " [ON]", isActive: true },
+    ],
+  });
+
+  it("skips banners with isActive: false and keeps the others", () => {
+    expect(getActiveBanners([config], ctx).map((b) => b.text)).toEqual(["ON BANNER"]);
+  });
+
+  it("skips tab titles with isActive: false and keeps the others", () => {
+    expect(getActiveTabActions([config], ctx).map((t) => t.text)).toEqual([" [ON]"]);
+  });
+
+  it("skips page borders and corner badges with isActive: false", () => {
+    const visuals = configurationSchema.parse({
+      id: "visuals",
+      name: "VISUALS",
+      triggers: [{ type: "domain", pattern: "staging.example.com" }],
+      actions: [
+        { type: "page_border", color: "#F00", width: "4px", isActive: false },
+        { type: "corner_badge", corner: "top-right", text: "OFF BADGE", isActive: false },
+        { type: "corner_badge", corner: "bottom-left", text: "ON BADGE" },
+      ],
+    });
+    const resolved = getActiveBanners([visuals], ctx);
+    expect(resolved).toHaveLength(1);
+    expect(resolved[0].text).toBe("ON BADGE");
+  });
+
+  it("keeps isActive missing when the stored action has no isActive key", () => {
+    expect("isActive" in config.actions[1]).toBe(false);
+  });
+
+  it("a configuration whose actions are all off still wins and shadows lower configurations", () => {
+    const allOff = configurationSchema.parse({
+      id: "all-off",
+      name: "ALL OFF",
+      triggers: [{ type: "domain", pattern: "staging.example.com" }],
+      actions: [{ type: "banner", position: "top", color: "#F00", content: "X", isActive: false }],
+    });
+    expect(getActiveBanners([allOff, stagingConfig], ctx)).toEqual([]);
+  });
+});

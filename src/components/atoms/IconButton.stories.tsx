@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { fn, within, userEvent, expect } from '@storybook/test';
 import { IconButton } from './IconButton';
-import { GearWrenchIcon, PlusIcon, TrashIcon } from './Icons';
+import { EditIcon, PlusIcon, TrashIcon } from './Icons';
 
 const meta = {
   title: 'Atoms/IconButton',
@@ -25,7 +25,7 @@ export const Danger: Story = {
 };
 
 export const Neutral: Story = {
-  args: { variant: 'neutral', icon: <GearWrenchIcon />, label: 'Edit action' },
+  args: { variant: 'neutral', icon: <EditIcon />, label: 'Edit action' },
 };
 
 export const Disabled: Story = {

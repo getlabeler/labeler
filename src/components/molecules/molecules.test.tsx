@@ -394,6 +394,14 @@ describe('Molecules', () => {
   });
 
   describe('EllipsisMenu', () => {
+    it('renders a custom trigger in place of the ⋮ glyph', () => {
+      const html = renderToStaticMarkup(
+        <EllipsisMenu testId="t" trigger={<span className="custom-trigger">E</span>} options={[]} />
+      );
+      expect(html).toContain('<span class="custom-trigger">E</span>');
+      expect(html).not.toContain('⋮');
+    });
+
     it('renders trigger button with aria attributes and testId', () => {
       const html = renderToStaticMarkup(
         <EllipsisMenu
@@ -458,6 +466,17 @@ describe('Molecules', () => {
   });
 
   describe('ActionListItem', () => {
+    /** Finds the EllipsisMenu element in a rendered (not mounted) ActionListItem tree. */
+    const findMenu = (node: any): any => {
+      if (!node || typeof node !== 'object') return null;
+      if (node.type === EllipsisMenu) return node;
+      for (const child of React.Children.toArray(node.props?.children)) {
+        const hit = findMenu(child);
+        if (hit) return hit;
+      }
+      return null;
+    };
+
     it('renders the thumbnail, type, color text and summary', () => {
       const html = renderToStaticMarkup(
         <ActionListItem
@@ -483,10 +502,55 @@ describe('Molecules', () => {
       expect(html).toMatch(/data-testid="action-swatch-0"[^>]*>#D32F2F</);
       expect(html).toContain('data-testid="action-summary-0"');
       expect(html).toContain('4px solid, pulse: 3s');
-      expect(html).toContain('icon-gear-wrench');
-      expect(html).toContain('icon-trash');
+      // At rest the card shows only the edit-icon menu trigger; the trash can is in the menu.
+      expect(html).toContain('data-testid="btn-action-menu-0"');
+      expect(html).toContain('icon-edit');
+      expect(html).not.toContain('icon-trash');
+      expect(html).not.toContain('icon-gear-wrench');
+      expect(html).not.toContain('data-testid="btn-delete-action-0"');
+      expect(html).not.toContain('is-disabled');
+      expect(html).not.toContain('action-disabled-0');
+    });
+
+    it('marks a switched-off action as disabled', () => {
+      const html = renderToStaticMarkup(
+        <ActionListItem
+          action={{ type: 'banner', content: 'OFF', isActive: false }}
+          index={2}
+          onEdit={() => {}}
+          onDelete={() => {}}
+        />
+      );
+      expect(html).toContain('action-card-thumb is-disabled');
+      expect(html).toMatch(/data-testid="action-disabled-2"[^>]*>Disabled</);
+    });
+
+    it('lists Edit, Clone, Disable and Delete in the open menu', () => {
+      const html = renderToStaticMarkup(
+        <EllipsisMenu
+          defaultOpen
+          options={
+            findMenu(
+              ActionListItem({
+                action: { type: 'banner', content: 'X' },
+                index: 0,
+                onEdit: () => {},
+                onClone: () => {},
+                onToggleActive: () => {},
+                onDelete: () => {},
+              })
+            ).props.options
+          }
+        />
+      );
+      const labels = [...html.matchAll(/role="menuitem"[^>]*>(?:<span[^>]*>.*?<\/span>)?([A-Za-z]+)</g)].map((m) => m[1]);
+      expect(labels).toEqual(['Edit', 'Clone', 'Disable', 'Delete']);
       expect(html).toContain('data-testid="btn-edit-action-0"');
+      expect(html).toContain('data-testid="btn-clone-action-0"');
+      expect(html).toContain('data-testid="btn-toggle-action-0"');
       expect(html).toContain('data-testid="btn-delete-action-0"');
+      expect(html).toContain('icon-edit');
+      expect(html).toContain('icon-trash');
     });
 
     it('renders a banner action without its own reorder controls or native drag', () => {
@@ -512,7 +576,7 @@ describe('Molecules', () => {
       expect(html).not.toContain('draggable');
     });
 
-    it('names the edit and remove buttons by the shown position when one is given', () => {
+    it('names the menu trigger by the shown position when one is given', () => {
       const html = renderToStaticMarkup(
         <ActionListItem
           action={{ type: 'banner', content: 'MOVED' }}
@@ -523,39 +587,50 @@ describe('Molecules', () => {
         />
       );
       expect(html).toContain('data-testid="action-item-0"');
-      expect(html).toContain('aria-label="Edit action 3"');
-      expect(html).toContain('aria-label="Remove action 3"');
+      expect(html).toContain('aria-label="Action 3 menu"');
     });
 
-    it('triggers edit and delete handlers', () => {
+    it('wires Edit, Clone, Disable/Enable and Delete to their handlers', () => {
       const onEdit = mock();
+      const onClone = mock();
+      const onToggleActive = mock();
       const onDelete = mock();
+      const render = (isActive?: boolean) =>
+        findMenu(
+          ActionListItem({
+            action: { type: 'tab_title', text: '[PROD] ', mode: 'prefix', ...(isActive === undefined ? {} : { isActive }) },
+            index: 1,
+            onEdit,
+            onClone,
+            onToggleActive,
+            onDelete,
+          })
+        );
 
-      const rendered = ActionListItem({
-        action: { type: 'tab_title', text: '[PROD] ', mode: 'prefix' },
-        index: 1,
-        onEdit,
-        onDelete,
-      }) as React.ReactElement<any>;
-
-      // The controls are IconButton elements; the test ID is their `testId` prop.
-      const find = (node: any, testId: string): any => {
-        if (!node || typeof node !== 'object') return null;
-        if (node.props?.testId === testId) return node;
-        for (const child of React.Children.toArray(node.props?.children)) {
-          const hit = find(child, testId);
-          if (hit) return hit;
-        }
-        return null;
-      };
-      const editBtn = find(rendered, 'btn-edit-action-1');
-      const deleteBtn = find(rendered, 'btn-delete-action-1');
-
-      editBtn.props.onClick();
+      const menu = render();
+      expect(menu.props.openOnHover).toBe(true);
+      expect(menu.props.testId).toBe('btn-action-menu-1');
+      const option = (testId: string) => menu.props.options.find((o: any) => o.testId === testId);
+      option('btn-edit-action-1').onClick();
       expect(onEdit).toHaveBeenCalledWith(1);
-
-      deleteBtn.props.onClick();
+      option('btn-clone-action-1').onClick();
+      expect(onClone).toHaveBeenCalledWith(1);
+      expect(option('btn-toggle-action-1').label).toBe('Disable');
+      option('btn-toggle-action-1').onClick();
+      expect(onToggleActive).toHaveBeenCalledWith(1);
+      expect(option('btn-delete-action-1').variant).toBe('danger');
+      option('btn-delete-action-1').onClick();
       expect(onDelete).toHaveBeenCalledWith(1);
+
+      const offMenu = render(false);
+      expect(offMenu.props.options.find((o: any) => o.testId === 'btn-toggle-action-1').label).toBe('Enable');
+    });
+
+    it('hides Clone and Disable when their handlers are missing', () => {
+      const menu = findMenu(
+        ActionListItem({ action: { type: 'banner' }, index: 0, onEdit: () => {}, onDelete: () => {} })
+      );
+      expect(menu.props.options.map((o: any) => o.label)).toEqual(['Edit', 'Delete']);
     });
 
     it('renders expanded tile view with children when isExpanded is true', () => {
