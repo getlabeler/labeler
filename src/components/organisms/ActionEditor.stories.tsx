@@ -1,0 +1,69 @@
+import type { Meta, StoryObj } from '@storybook/react';
+import { fn, within, userEvent, expect } from '@storybook/test';
+import { ActionEditor } from './ActionEditor';
+import { createActionDraft, draftFromAction } from './action-draft';
+
+const meta = {
+  title: 'Organisms/ActionEditor',
+  component: ActionEditor,
+  tags: ['autodocs'],
+  args: {
+    draft: createActionDraft(),
+    editingIndex: null,
+    declaredVariables: ['ENV', 'TENANT'],
+    onDraftChange: fn(),
+    onClearActionError: fn(),
+    onClearFormError: fn(),
+    onSave: fn(),
+    onCancel: fn(),
+  },
+} satisfies Meta<typeof ActionEditor>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const NewPageBorder: Story = {};
+
+export const PulsingBorder: Story = {
+  args: { draft: { ...createActionDraft(), outlinePulse: true, outlineFlash: true, outlineThickness: '8' } },
+};
+
+export const EditBanner: Story = {
+  args: {
+    editingIndex: 1,
+    draft: draftFromAction({
+      type: 'banner', position: 'top', content: 'PRODUCTION – read only', color: '#b91c1c', predicate: "$ENV == 'prod'",
+    }),
+  },
+};
+
+export const BannerTextRequired: Story = {
+  args: { draft: createActionDraft('banner'), errorMessage: 'Banner text is required' },
+};
+
+export const TabTitle: Story = {
+  args: { draft: draftFromAction({ type: 'tab_title', mode: 'prefix', text: '[PROD] ', groupTab: true }) },
+};
+
+export const CornerBadgeLongText: Story = {
+  args: {
+    draft: draftFromAction({ type: 'corner_badge', corner: 'bottom-left', text: '{{$TENANT}}-eu-west-1-very-long-name' }),
+  },
+};
+
+export const InvalidPredicate: Story = {
+  args: {
+    draft: { ...createActionDraft(), actionPredicate: '$EVN == x' },
+    predicateError: 'Unknown variable $EVN',
+  },
+};
+
+export const ChangeTypeAndSave: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.selectOptions(canvas.getByTestId('select-action-type'), 'banner');
+    await expect(args.onDraftChange).toHaveBeenCalledWith({ actionType: 'banner' });
+    await userEvent.click(canvas.getByTestId('btn-save-action'));
+    await expect(args.onSave).toHaveBeenCalledTimes(1);
+  },
+};

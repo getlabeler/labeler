@@ -1,0 +1,853 @@
+import React, { useState } from 'react';
+import { PredicateInput } from '../molecules/PredicateInput';
+import {
+  colorPickerPatch,
+  colorTextPatch,
+  colorToHex,
+  type ActionDraft,
+  type ActionDraftType,
+  type BadgeCorner,
+} from './action-draft';
+
+export interface ActionEditorProps {
+  draft: ActionDraft;
+  /** Index of the action being edited, or null for a new action. */
+  editingIndex: number | null;
+  /** The message from the last failed Save Action (for example "Banner text is required"). */
+  errorMessage?: string | null;
+  /** The form-level message from the last failed Save Configuration. */
+  formErrorMessage?: string | null;
+  /** The predicate problem, when the predicate is not valid. */
+  predicateError?: string;
+  /** Variables the predicate may use, without `$`. */
+  declaredVariables: readonly string[];
+  /** Called with the changed fields only. */
+  onDraftChange: (patch: Partial<ActionDraft>) => void;
+  onClearActionError: () => void;
+  /** Clears the form-level message. With `onlyIf`, only when the message is that text. */
+  onClearFormError: (onlyIf?: string) => void;
+  onSave: () => void;
+  onCancel: () => void;
+}
+
+/**
+ * The inline Stage 4 action editor (specs/06-user-interface/multiple-actions/spec.md).
+ * Pure: it holds only the preview flash state and reports every edit through its callbacks.
+ */
+export const ActionEditor: React.FC<ActionEditorProps> = ({
+  draft,
+  editingIndex,
+  errorMessage,
+  formErrorMessage,
+  predicateError,
+  declaredVariables,
+  onDraftChange,
+  onClearActionError,
+  onClearFormError,
+  onSave,
+  onCancel,
+}) => {
+  const [previewFlashing, setPreviewFlashing] = useState(false);
+
+  const pickColor = (field: Parameters<typeof colorPickerPatch>[0]) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    onDraftChange(colorPickerPatch(field, e.target.value));
+  const typeColor = (field: Parameters<typeof colorTextPatch>[0]) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    onDraftChange(colorTextPatch(field, e.target.value));
+  const handleColorPickerChange = pickColor('outlineColor');
+  const handleColorTextChange = typeColor('outlineColor');
+  const handleBannerColorPickerChange = pickColor('bannerColor');
+  const handleBannerColorTextChange = typeColor('bannerColor');
+  const handleBannerTextColorPickerChange = pickColor('bannerTextColor');
+  const handleBannerTextColorTextChange = typeColor('bannerTextColor');
+  const handleTabColorPickerChange = pickColor('tabColor');
+  const handleTabColorTextChange = typeColor('tabColor');
+
+  return (
+    <div
+      className="pipeline-spec-box"
+      data-testid="section-action-summary"
+    >
+      <div className="pipeline-spec-header">
+        <span className="stage-title">
+          {editingIndex !== null
+            ? `Edit Action #${editingIndex + 1}`
+            : "Configure New Action"}
+        </span>
+        <span
+          className={`stage-badge ${
+            draft.actionType === "tab" || draft.actionType === "tab_title"
+              ? "badge-cyan"
+              : draft.actionType === "banner"
+              ? "badge-red"
+              : draft.actionType === "corner_badge"
+              ? "badge-neutral"
+              : "badge-blue"
+          }`}
+        >
+          {draft.actionType === "tab" || draft.actionType === "tab_title"
+            ? "Browser Tab"
+            : draft.actionType === "banner"
+            ? draft.bannerPosition === "bottom"
+              ? "Bottom Banner"
+              : "Top Banner"
+            : draft.actionType === "corner_badge"
+            ? "Corner Badge"
+            : "Page Outline"}
+        </span>
+      </div>
+
+      {/* Action Type Dropdown */}
+      <div className="form-field" style={{ marginTop: "8px" }}>
+        <label htmlFor="select-action-type" className="form-label">
+          Action Type
+        </label>
+        <select
+          id="select-action-type"
+          className="form-select"
+          data-testid="select-action-type"
+          value={draft.actionType}
+          onChange={(e) => {
+            const val = e.target.value as ActionDraftType;
+            onDraftChange({ actionType: val });
+            onClearActionError();
+            onClearFormError();
+          }}
+        >
+          <option value="page_border">Page Border</option>
+          <option value="banner">Banner</option>
+          <option value="tab_title">Tab Title</option>
+          <option value="tab">Tab</option>
+          <option value="corner_badge">Corner Badge</option>
+        </select>
+      </div>
+
+      {/* Predicate: run this action only when it is true */}
+      <PredicateInput
+        value={draft.actionPredicate}
+        error={predicateError}
+        declaredVariables={declaredVariables}
+        onChange={(value) => {
+          onDraftChange({ actionPredicate: value });
+          onClearActionError();
+          onClearFormError();
+        }}
+      />
+
+      {/* Outline Configuration Options */}
+      {draft.actionType === "page_border" && (
+        <div className="action-config-options" data-testid="outline-options">
+          {/* Thickness */}
+          <div className="form-field">
+            <label htmlFor="input-outline-thickness" className="form-label">
+              Thickness (px)
+            </label>
+            <div className="input-with-unit">
+              <input
+                id="input-outline-thickness"
+                type="number"
+                min="1"
+                max="50"
+                className="form-text-input"
+                value={draft.outlineThickness}
+                onChange={(e) => onDraftChange({ outlineThickness: e.target.value })}
+                data-testid="input-outline-thickness"
+                placeholder="4"
+              />
+              <span className="unit-label">px</span>
+            </div>
+          </div>
+
+          {/* Color */}
+          <div className="form-field">
+            <label htmlFor="input-outline-color" className="form-label">
+              Outline Color (RGB)
+            </label>
+            <div className="color-picker-row">
+              <input
+                id="input-outline-color-picker"
+                type="color"
+                className="color-wheel-picker"
+                value={draft.outlineColorPicker}
+                onChange={handleColorPickerChange}
+                data-testid="input-outline-color-picker"
+                title="Select RGB color from wheel"
+              />
+              <input
+                id="input-outline-color"
+                type="text"
+                className="form-text-input color-text-input"
+                value={draft.outlineColor}
+                onChange={handleColorTextChange}
+                data-testid="input-outline-color"
+                placeholder="rgb(255, 0, 0)"
+              />
+            </div>
+          </div>
+
+          {/* Opacity */}
+          <div className="form-field">
+            <label htmlFor="input-outline-opacity" className="form-label">
+              Opacity (%)
+            </label>
+            <div className="input-with-unit">
+              <input
+                id="input-outline-opacity"
+                type="number"
+                min="0"
+                max="100"
+                className="form-text-input"
+                value={draft.outlineOpacity}
+                onChange={(e) => onDraftChange({ outlineOpacity: e.target.value })}
+                data-testid="input-outline-opacity"
+                placeholder="100"
+              />
+              <span className="unit-label">%</span>
+            </div>
+          </div>
+
+          {/* Pulse Option */}
+          <div className="form-field">
+            <label className="checkbox-label" htmlFor="input-outline-pulse">
+              <input
+                id="input-outline-pulse"
+                type="checkbox"
+                checked={draft.outlinePulse}
+                onChange={(e) => onDraftChange({ outlinePulse: e.target.checked })}
+                data-testid="toggle-outline-pulse"
+              />
+              <span>Pulse outline</span>
+            </label>
+          </div>
+
+          {draft.outlinePulse && (
+            <div className="form-field" data-testid="outline-pulse-options">
+              <label htmlFor="input-outline-pulse-duration" className="form-label">
+                Pulse Duration (seconds)
+              </label>
+              <div className="input-with-unit">
+                <input
+                  id="input-outline-pulse-duration"
+                  type="number"
+                  min="0.5"
+                  max="60"
+                  step="0.5"
+                  className="form-text-input"
+                  value={draft.outlinePulseDuration}
+                  onChange={(e) => onDraftChange({ outlinePulseDuration: e.target.value })}
+                  data-testid="input-outline-pulse-duration"
+                  placeholder="3"
+                />
+                <span className="unit-label">s</span>
+              </div>
+            </div>
+          )}
+
+          {/* Flash Option */}
+          <div className="form-field">
+            <label className="checkbox-label" htmlFor="input-outline-flash">
+              <input
+                id="input-outline-flash"
+                type="checkbox"
+                checked={draft.outlineFlash}
+                onChange={(e) => {
+                  onDraftChange({ outlineFlash: e.target.checked });
+                  if (e.target.checked) {
+                    setPreviewFlashing(false);
+                    setTimeout(() => {
+                      setPreviewFlashing(true);
+                      setTimeout(() => setPreviewFlashing(false), 800);
+                    }, 20);
+                  }
+                }}
+                data-testid="toggle-outline-flash"
+              />
+              <span>Flash color change when tab becomes active</span>
+            </label>
+          </div>
+        </div>
+      )}
+
+      {/* Banner Configuration Options */}
+      {draft.actionType === "banner" && (
+        <div className="action-config-options" data-testid="banner-options">
+          {/* Banner Position */}
+          <div className="form-field">
+            <label htmlFor="select-banner-position" className="form-label">
+              Banner Position
+            </label>
+            <select
+              id="select-banner-position"
+              className="form-select"
+              data-testid="select-banner-position"
+              value={draft.bannerPosition}
+              onChange={(e) =>
+                onDraftChange({ bannerPosition: e.target.value as "top" | "bottom" })
+              }
+            >
+              <option value="top">Top of page</option>
+              <option value="bottom">Bottom of page</option>
+            </select>
+          </div>
+
+          {/* Banner Text (Required) */}
+          <div className="form-field">
+            <label htmlFor="input-banner-text" className="form-label">
+              Banner Text <span className="required-star">*</span>
+            </label>
+            <input
+              id="input-banner-text"
+              type="text"
+              className={`form-text-input ${
+                (errorMessage === "Banner text is required" ||
+                  (formErrorMessage && !draft.bannerText.trim()))
+                  ? "input-invalid"
+                  : ""
+              }`}
+              placeholder="e.g. STAGING ENVIRONMENT"
+              value={draft.bannerText}
+              onChange={(e) => {
+                onDraftChange({ bannerText: e.target.value });
+                onClearActionError();
+                onClearFormError();
+              }}
+              data-testid="input-banner-text"
+            />
+            {(errorMessage === "Banner text is required" ||
+              (formErrorMessage && !draft.bannerText.trim())) && (
+              <span className="form-field-error" data-testid="error-banner-text">
+                Banner text is required
+              </span>
+            )}
+          </div>
+
+          {/* Banner Height */}
+          <div className="form-field">
+            <label htmlFor="input-banner-height" className="form-label">
+              Height (px)
+            </label>
+            <div className="input-with-unit">
+              <input
+                id="input-banner-height"
+                type="number"
+                min="16"
+                max="200"
+                className="form-text-input"
+                value={draft.bannerHeight}
+                onChange={(e) => onDraftChange({ bannerHeight: e.target.value })}
+                data-testid="input-banner-height"
+                placeholder="36"
+              />
+              <span className="unit-label">px</span>
+            </div>
+          </div>
+
+          {/* Banner Background Color */}
+          <div className="form-field">
+            <label htmlFor="input-banner-color" className="form-label">
+              Background Color
+            </label>
+            <div className="color-picker-row">
+              <input
+                id="input-banner-color-picker"
+                type="color"
+                className="color-wheel-picker"
+                value={draft.bannerColorPicker}
+                onChange={handleBannerColorPickerChange}
+                data-testid="input-banner-color-picker"
+                title="Pick background color"
+              />
+              <input
+                id="input-banner-color"
+                type="text"
+                className="form-text-input color-text-input"
+                value={draft.bannerColor}
+                onChange={handleBannerColorTextChange}
+                data-testid="input-banner-color"
+                placeholder="#dc2626"
+              />
+            </div>
+          </div>
+
+          {/* Banner Opacity */}
+          <div className="form-field">
+            <label htmlFor="input-banner-opacity" className="form-label">
+              Opacity (%)
+            </label>
+            <div className="input-with-unit">
+              <input
+                id="input-banner-opacity"
+                type="number"
+                min="0"
+                max="100"
+                className="form-text-input"
+                value={draft.bannerOpacity}
+                onChange={(e) => onDraftChange({ bannerOpacity: e.target.value })}
+                data-testid="input-banner-opacity"
+                placeholder="100"
+              />
+              <span className="unit-label">%</span>
+            </div>
+          </div>
+
+          {/* Banner Text Color */}
+          <div className="form-field">
+            <label htmlFor="input-banner-text-color" className="form-label">
+              Text Color
+            </label>
+            <div className="color-picker-row">
+              <input
+                id="input-banner-text-color-picker"
+                type="color"
+                className="color-wheel-picker"
+                value={draft.bannerTextColorPicker}
+                onChange={handleBannerTextColorPickerChange}
+                data-testid="input-banner-text-color-picker"
+                title="Pick text color"
+              />
+              <input
+                id="input-banner-text-color"
+                type="text"
+                className="form-text-input color-text-input"
+                value={draft.bannerTextColor}
+                onChange={handleBannerTextColorTextChange}
+                data-testid="input-banner-text-color"
+                placeholder="#ffffff"
+              />
+            </div>
+          </div>
+
+          {/* Banner Font */}
+          <div className="form-field">
+            <label htmlFor="select-banner-font" className="form-label">
+              Text Font
+            </label>
+            <select
+              id="select-banner-font"
+              className="form-select"
+              data-testid="select-banner-font"
+              value={draft.bannerFont}
+              onChange={(e) => onDraftChange({ bannerFont: e.target.value })}
+            >
+              <option value="sans-serif">Sans-serif</option>
+              <option value="serif">Serif</option>
+              <option value="monospace">Monospace</option>
+              <option value="system-ui">System UI</option>
+            </select>
+          </div>
+        </div>
+      )}
+
+      {/* Tab Configuration Options */}
+      {(draft.actionType === "tab" || draft.actionType === "tab_title") && (
+        <div className="action-config-options" data-testid="tab-options">
+          {/* Tab Text (Required) */}
+          <div className="form-field">
+            <label htmlFor="input-tab-text" className="form-label">
+              Tab Text / Name <span className="required-star">*</span>
+            </label>
+            <input
+              id="input-tab-text"
+              type="text"
+              className={`form-text-input ${
+                (errorMessage === "Tab text is required" ||
+                  formErrorMessage === "Tab text is required")
+                  ? "input-invalid"
+                  : ""
+              }`}
+              placeholder="e.g. [PROD] Acme Console"
+              value={draft.tabText}
+              onChange={(e) => {
+                onDraftChange({ tabText: e.target.value });
+                onClearActionError();
+                onClearFormError("Tab text is required");
+              }}
+              data-testid="input-tab-text"
+            />
+            {(errorMessage === "Tab text is required" ||
+              formErrorMessage === "Tab text is required") && (
+              <span className="error-hint" data-testid="error-tab-text">
+                Tab text is required
+              </span>
+            )}
+          </div>
+
+          {/* Tab Title Mode */}
+          <div className="form-field">
+            <label htmlFor="select-tab-mode" className="form-label">
+              Title Modification Mode
+            </label>
+            <select
+              id="select-tab-mode"
+              className="form-select"
+              data-testid="select-tab-mode"
+              value={draft.tabMode}
+              onChange={(e) =>
+                onDraftChange({ tabMode: e.target.value as "prefix" | "suffix" | "replace" })
+              }
+            >
+              <option value="replace">Replace Title</option>
+              <option value="prefix">Prefix (Prepend to Title)</option>
+              <option value="suffix">Suffix (Append to Title)</option>
+            </select>
+          </div>
+
+          {/* Tab Color */}
+          <div className="form-field">
+            <label htmlFor="input-tab-color" className="form-label">
+              Tab Color (Chrome Tab Group & Favicon)
+            </label>
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "8px" }}>
+              {[
+                { name: "Cyan", hex: "#06b6d4" },
+                { name: "Blue", hex: "#3b82f6" },
+                { name: "Red", hex: "#ef4444" },
+                { name: "Green", hex: "#10b981" },
+                { name: "Yellow", hex: "#eab308" },
+                { name: "Orange", hex: "#f97316" },
+                { name: "Purple", hex: "#a855f7" },
+                { name: "Pink", hex: "#ec4899" },
+                { name: "Grey", hex: "#6b7280" },
+              ].map((preset) => (
+                <button
+                  key={preset.name}
+                  type="button"
+                  style={{
+                    backgroundColor: preset.hex,
+                    width: "22px",
+                    height: "22px",
+                    borderRadius: "50%",
+                    border: (draft.tabColorPicker || "").toLowerCase() === preset.hex.toLowerCase()
+                      ? "2px solid #ffffff"
+                      : "1px solid rgba(0,0,0,0.2)",
+                    boxShadow: (draft.tabColorPicker || "").toLowerCase() === preset.hex.toLowerCase()
+                      ? "0 0 0 2px #0891b2"
+                      : "none",
+                    cursor: "pointer",
+                    padding: 0,
+                  }}
+                  title={`Chrome ${preset.name}`}
+                  onClick={() => {
+                    onDraftChange({ tabColor: preset.hex });
+                    onDraftChange({ tabColorPicker: preset.hex });
+                  }}
+                />
+              ))}
+            </div>
+            <div className="color-picker-row">
+              <input
+                id="input-tab-color-picker"
+                type="color"
+                className="color-wheel-picker"
+                value={draft.tabColorPicker}
+                onChange={handleTabColorPickerChange}
+                data-testid="input-tab-color-picker"
+                title="Select tab color from wheel"
+              />
+              <input
+                id="input-tab-color"
+                type="text"
+                className="form-text-input color-text-input"
+                value={draft.tabColor}
+                onChange={handleTabColorTextChange}
+                data-testid="input-tab-color"
+                placeholder="#06b6d4"
+              />
+            </div>
+          </div>
+
+          {/* Optional Chrome Tab Group Toggle */}
+          <div
+            className="form-field"
+            style={{
+              marginTop: "10px",
+              padding: "8px 10px",
+              background: "var(--bg-root, #f8fafc)",
+              borderRadius: "6px",
+              border: "1px solid var(--border-subtle, #e2e8f0)",
+            }}
+          >
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
+                cursor: "pointer",
+                fontSize: "12px",
+                fontWeight: 600,
+                color: "var(--text-main, #0f172a)",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={draft.groupTab}
+                onChange={(e) => onDraftChange({ groupTab: e.target.checked })}
+                data-testid="checkbox-group-tab"
+                style={{
+                  width: "16px",
+                  height: "16px",
+                  cursor: "pointer",
+                  accentColor: "#0891b2",
+                }}
+              />
+              <span>Group tab in Chrome tab strip</span>
+            </label>
+            <small
+              className="field-hint"
+              style={{ display: "block", marginLeft: "24px", marginTop: "2px" }}
+            >
+              {draft.groupTab
+                ? "Enabled: Creates a native colored Chrome Tab Group around matching tabs."
+                : "Disabled: Only updates the page title and paints the tab icon; leaves the tab ungrouped."}
+            </small>
+          </div>
+        </div>
+      )}
+
+      {/* Corner Badge Configuration Options */}
+      {draft.actionType === "corner_badge" && (
+        <div className="action-config-options" data-testid="corner-badge-options">
+          {/* Corner Position */}
+          <div className="form-field">
+            <label htmlFor="select-badge-corner" className="form-label">
+              Corner Position
+            </label>
+            <select
+              id="select-badge-corner"
+              className="form-select"
+              data-testid="select-badge-corner"
+              value={draft.badgeCorner}
+              onChange={(e) =>
+                onDraftChange({ badgeCorner: e.target.value as BadgeCorner })
+              }
+            >
+              <option value="top-right">Top Right</option>
+              <option value="top-left">Top Left</option>
+              <option value="bottom-right">Bottom Right</option>
+              <option value="bottom-left">Bottom Left</option>
+            </select>
+          </div>
+
+          {/* Badge Text */}
+          <div className="form-field">
+            <label htmlFor="input-badge-text" className="form-label">
+              Badge Text <span className="required-star">*</span>
+            </label>
+            <input
+              id="input-badge-text"
+              type="text"
+              className="form-text-input"
+              placeholder="e.g. LIVE DB"
+              value={draft.badgeText}
+              onChange={(e) => {
+                onDraftChange({ badgeText: e.target.value });
+                onClearActionError();
+              }}
+              data-testid="input-banner-text"
+            />
+          </div>
+
+          {/* Badge Color */}
+          <div className="form-field">
+            <label htmlFor="input-badge-color" className="form-label">
+              Badge Background Color
+            </label>
+            <div className="color-picker-row">
+              <input
+                id="input-badge-color-picker"
+                type="color"
+                className="color-wheel-picker"
+                value={draft.badgeColorPicker}
+                onChange={(e) => {
+                  onDraftChange({ badgeColorPicker: e.target.value });
+                  onDraftChange({ badgeColor: e.target.value });
+                }}
+                data-testid="input-banner-color-picker"
+              />
+              <input
+                id="input-badge-color"
+                type="text"
+                className="form-text-input color-text-input"
+                value={draft.badgeColor}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  onDraftChange({ badgeColor: val });
+                  const hex = colorToHex(val);
+                  if (hex.startsWith("#") && hex.length === 7) {
+                    onDraftChange({ badgeColorPicker: hex });
+                  }
+                }}
+                data-testid="input-banner-color"
+                placeholder="#b71c1c"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Action Preview */}
+      {draft.actionType === "tab" || draft.actionType === "tab_title" ? (
+        <div className="tab-preview-frame" data-testid="preview-tab">
+          {draft.groupTab && (
+            <div
+              className="simulated-tab-group-pill"
+              data-testid="preview-tab-group-pill"
+              style={{
+                backgroundColor: draft.tabColor || "#06b6d4",
+                color: "#ffffff",
+                fontSize: "11px",
+                fontWeight: 700,
+                padding: "2px 8px",
+                borderRadius: "4px",
+                marginRight: "6px",
+                letterSpacing: "0.4px",
+                textTransform: "uppercase",
+              }}
+            >
+              {draft.tabText || "Group"}
+            </div>
+          )}
+          <div
+            className="simulated-browser-tab"
+            style={{ borderTopColor: draft.tabColor || "#06b6d4" }}
+          >
+            <span
+              className="tab-color-dot"
+              data-testid="preview-tab-color-dot"
+              style={{ backgroundColor: draft.tabColor || "#06b6d4" }}
+            />
+            <span className="preview-tab-title" data-testid="preview-tab-title">
+              {draft.tabMode === "prefix"
+                ? `${draft.tabText || "[ENV] "}Acme Console`
+                : draft.tabMode === "suffix"
+                ? `Acme Console ${draft.tabText || "[ENV]"}`
+                : draft.tabText || "(Enter tab name...)"}
+            </span>
+          </div>
+        </div>
+      ) : draft.actionType === "banner" ? (
+        <div
+          className="banner-preview-frame"
+          data-testid="preview-banner"
+          style={{
+            backgroundColor: draft.bannerColor || "#dc2626",
+            color: draft.bannerTextColor || "#ffffff",
+            fontFamily: draft.bannerFont || "sans-serif",
+            opacity: (parseFloat(draft.bannerOpacity) || 100) / 100,
+            minHeight: `${draft.bannerHeight || 36}px`,
+            height: `${draft.bannerHeight || 36}px`,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontWeight: 700,
+            letterSpacing: "0.5px",
+            borderRadius: "4px",
+            margin: "8px 0",
+            padding: "0 12px",
+            boxSizing: "border-box",
+            boxShadow: "0 2px 6px rgba(0, 0, 0, 0.25)",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          <span>{draft.bannerText || "(Enter banner text...)"}</span>
+        </div>
+      ) : draft.actionType === "corner_badge" ? (
+        <div
+          className="corner-badge-preview-frame"
+          data-testid="preview-corner-badge"
+          style={{
+            display: "inline-block",
+            backgroundColor: draft.badgeColor || "#b71c1c",
+            color: draft.badgeTextColor || "#ffffff",
+            padding: "4px 10px",
+            borderRadius: "4px",
+            fontWeight: 700,
+            fontSize: "12px",
+            margin: "8px 0",
+          }}
+        >
+          <span>{draft.badgeText || "LIVE DB"}</span>
+        </div>
+      ) : (
+        <>
+          <div
+            className={`action-preview-frame ${draft.outlinePulse ? "is-pulsing" : ""} ${
+              previewFlashing ? "is-flashing" : ""
+            }`}
+            data-testid="preview-border"
+            onAnimationEnd={(e) => {
+              if (e.animationName.includes("flash")) {
+                setPreviewFlashing(false);
+              }
+            }}
+            style={
+              {
+                borderColor: draft.outlineColor || "#ff0000",
+                borderWidth: `${draft.outlineThickness || 4}px`,
+                borderStyle: "solid",
+                opacity: (parseFloat(draft.outlineOpacity) || 100) / 100,
+                "--preview-pulse-duration": `${parseFloat(draft.outlinePulseDuration) || 3}s`,
+              } as React.CSSProperties
+            }
+          >
+            <span className="preview-label" style={{ color: draft.outlineColor || "#ff0000" }}>
+              Page Outline ({draft.outlineColor || "rgb(255, 0, 0)"}, {draft.outlineThickness || 4}px,{" "}
+              {draft.outlineOpacity || 100}%
+              {draft.outlinePulse ? `, pulse ${draft.outlinePulseDuration || 3}s` : ""}
+              {draft.outlineFlash ? ", flash active" : ""})
+            </span>
+          </div>
+
+          {draft.outlineFlash && (
+            <div style={{ marginTop: "6px" }}>
+              <button
+                type="button"
+                className="btn-tool"
+                data-testid="btn-test-flash"
+                onClick={() => {
+                  setPreviewFlashing(false);
+                  setTimeout(() => {
+                    setPreviewFlashing(true);
+                    setTimeout(() => setPreviewFlashing(false), 800);
+                  }, 20);
+                }}
+              >
+                ⚡ Test Flash
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      <p className="stage-desc">
+        {draft.actionType === "tab" || draft.actionType === "tab_title"
+          ? "Customizes the browser tab name and favicon indicator color when this configuration matches."
+          : draft.actionType === "banner"
+          ? `Renders a ${draft.bannerPosition} banner across the viewport displaying the specified label.`
+          : draft.actionType === "corner_badge"
+          ? "Renders a compact badge pinned to the selected corner of the viewport."
+          : "Renders a continuous perimeter border around the entire viewport without blocking mouse clicks or interactions."}
+      </p>
+
+      {/* Action Form Save and Cancel Controls */}
+      <div className="action-editor-actions-row">
+        <button
+          type="button"
+          className="btn-primary-orange"
+          data-testid="btn-save-action"
+          onClick={onSave}
+        >
+          {editingIndex !== null ? "Save Action" : "Add Action"}
+        </button>
+        <button
+          type="button"
+          className="btn-tool"
+          data-testid="btn-cancel-action"
+          onClick={onCancel}
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+};
