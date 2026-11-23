@@ -475,12 +475,8 @@ describe('Molecules', () => {
             pulseDuration: 3,
           }}
           index={0}
-          isFirst={true}
-          isLast={false}
           onEdit={() => {}}
           onDelete={() => {}}
-          onMoveUp={() => {}}
-          onMoveDown={() => {}}
         />
       );
       expect(html).toContain('data-testid="action-item-0"');
@@ -490,16 +486,13 @@ describe('Molecules', () => {
       expect(html).toContain('page_border');
       expect(html).toContain('data-testid="action-summary-0"');
       expect(html).toContain('4px solid, pulse: 3s');
-      expect(html).toContain('data-testid="action-drag-handle-0"');
-      expect(html).not.toContain('data-testid="btn-move-up-action-0"');
-      expect(html).not.toContain('data-testid="btn-move-down-action-0"');
       expect(html).toContain('icon-gear-wrench');
       expect(html).toContain('icon-trash');
       expect(html).toContain('data-testid="btn-edit-action-0"');
       expect(html).toContain('data-testid="btn-delete-action-0"');
     });
 
-    it('renders drag handle and does not render arrow buttons', () => {
+    it('renders a banner action without its own reorder controls or native drag', () => {
       const html = renderToStaticMarkup(
         <ActionListItem
           action={{
@@ -508,8 +501,6 @@ describe('Molecules', () => {
             content: 'CRITICAL',
           }}
           index={1}
-          isFirst={false}
-          isLast={true}
           onEdit={() => {}}
           onDelete={() => {}}
         />
@@ -520,9 +511,24 @@ describe('Molecules', () => {
       expect(html).toContain('data-testid="action-type-badge-1"');
       expect(html).toContain('banner');
       expect(html).toContain("Top banner: &#x27;CRITICAL&#x27;");
-      expect(html).toContain('data-testid="action-drag-handle-1"');
-      expect(html).not.toContain('data-testid="btn-move-down-action-1"');
-      expect(html).not.toContain('data-testid="btn-move-up-action-1"');
+      // The grip and chevrons belong to the ReorderableList row, not the card.
+      expect(html).not.toContain('action-drag-handle');
+      expect(html).not.toContain('btn-move-');
+      expect(html).not.toContain('draggable');
+    });
+
+    it('numbers the index badge by the shown position when one is given', () => {
+      const html = renderToStaticMarkup(
+        <ActionListItem
+          action={{ type: 'banner', content: 'MOVED' }}
+          index={0}
+          position={2}
+          onEdit={() => {}}
+          onDelete={() => {}}
+        />
+      );
+      expect(html).toContain('data-testid="action-item-0"');
+      expect(html).toMatch(/data-testid="action-index-0"[^>]*>#3</);
     });
 
     it('triggers edit and delete handlers', () => {
@@ -555,13 +561,9 @@ describe('Molecules', () => {
         <ActionListItem
           action={{ type: 'banner', content: 'TEST' }}
           index={0}
-          isFirst={true}
-          isLast={false}
           isExpanded={true}
           onEdit={() => {}}
           onDelete={() => {}}
-          onMoveUp={() => {}}
-          onMoveDown={() => {}}
         >
           <div data-testid="custom-expanded-editor">Inline Editor Content</div>
         </ActionListItem>
@@ -571,42 +573,6 @@ describe('Molecules', () => {
       expect(html).toContain('data-testid="custom-expanded-editor"');
       expect(html).toContain('Inline Editor Content');
       expect(html).not.toContain('action-item-controls');
-    });
-
-    it('renders drag handle with grip dots icon and drag states', () => {
-      const htmlNormal = renderToStaticMarkup(
-        <ActionListItem
-          action={{ type: 'page_border', color: '#ff0000', width: '4px' }}
-          index={0}
-          isFirst={true}
-          isLast={false}
-          onEdit={() => {}}
-          onDelete={() => {}}
-          onMoveUp={() => {}}
-          onMoveDown={() => {}}
-        />
-      );
-      expect(htmlNormal).toContain('data-testid="action-drag-handle-0"');
-      expect(htmlNormal).toContain('action-drag-handle');
-      expect(htmlNormal).toContain('drag-handle-dots');
-      expect(htmlNormal).toContain('title="Drag to reorder"');
-
-      const htmlDragging = renderToStaticMarkup(
-        <ActionListItem
-          action={{ type: 'banner', content: 'TEST' }}
-          index={1}
-          isFirst={false}
-          isLast={true}
-          isDragging={true}
-          isDragOver={true}
-          onEdit={() => {}}
-          onDelete={() => {}}
-          onMoveUp={() => {}}
-          onMoveDown={() => {}}
-        />
-      );
-      expect(htmlDragging).toContain('is-dragging');
-      expect(htmlDragging).toContain('is-drag-over');
     });
   });
 

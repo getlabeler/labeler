@@ -606,49 +606,6 @@
   box-shadow: none;
 }
 
-/* Drag and Drop Handle & States */
-.action-drag-handle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: grab;
-  cursor: -webkit-grab;
-  padding: 4px 2px;
-  color: var(--text-muted);
-  border-radius: 4px;
-  transition: all 0.15s ease;
-  user-select: none;
-  flex-shrink: 0;
-}
-
-.action-drag-handle:hover {
-  color: var(--text-main);
-  background: var(--bg-card-hover);
-}
-
-.action-drag-handle:active {
-  cursor: grabbing;
-  cursor: -webkit-grabbing;
-}
-
-.drag-handle-dots {
-  display: block;
-}
-
-.action-list-item-card.is-dragging {
-  opacity: 0.45;
-  border: 1px dashed #f97316;
-  background: #fff7ed;
-  cursor: grabbing;
-  cursor: -webkit-grabbing;
-}
-
-.action-list-item-card.is-drag-over {
-  border-color: #f97316;
-  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.35);
-  transform: translateY(2px);
-  background: var(--bg-card-hover);
-}
 
 .action-item-left {
   display: flex;

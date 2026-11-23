@@ -1,6 +1,8 @@
 import React from 'react';
 import type { Action } from '../../schema/configuration';
 import { ActionListItem } from '../molecules/ActionListItem';
+import { ReorderableList } from './ReorderableList';
+import type { ReorderState } from './reorderable-list-machine';
 
 export interface ActionsListProps {
   actions: Action[];
@@ -9,13 +11,36 @@ export interface ActionsListProps {
   onAddActionClick: () => void;
   onEditAction: (index: number) => void;
   onDeleteAction: (index: number) => void;
-  onMoveUpAction: (index: number) => void;
-  onMoveDownAction: (index: number) => void;
-  onReorderActions?: (sourceIndex: number, targetIndex: number) => void;
+  /**
+   * Called once per drop that changes the order, with indexes into `actions`.
+   * The consumer moves the action in the unsaved form; it must not write to storage.
+   */
+  onReorderActions: (from: number, to: number) => void;
+  /** Seeds the reorder interaction state. For stories and static tests only. */
+  initialReorderState?: ReorderState;
 }
 
-let activeDragIndex: number | null = null;
+const actionRowLabel = (action: Action, index: number) => `Action #${index + 1} ${action.type}`;
 
+/**
+ * Keys are array indexes, so after a drop the moved action has a new key.
+ * Keep keyboard focus on the moved action's grip (Reorderable List spec §4).
+ */
+const focusMovedGrip = (from: number, to: number) => {
+  if (typeof document === 'undefined') return;
+  const active = document.activeElement;
+  if (!active || active.getAttribute('data-testid') !== `action-drag-handle-${from}`) return;
+  setTimeout(() => {
+    const grip = document.querySelector<HTMLElement>(`[data-testid="action-drag-handle-${to}"]`);
+    grip?.focus();
+  }, 0);
+};
+
+/**
+ * Stage 4 actions list of the Add/Edit Configuration form
+ * (specs/06-user-interface/multiple-actions/spec.md).
+ * The list is a Reorderable List with entity `action` and the array index as key.
+ */
 export const ActionsList: React.FC<ActionsListProps> = ({
   actions,
   editingIndex,
@@ -23,70 +48,14 @@ export const ActionsList: React.FC<ActionsListProps> = ({
   onAddActionClick,
   onEditAction,
   onDeleteAction,
-  onMoveUpAction,
-  onMoveDownAction,
   onReorderActions,
+  initialReorderState,
 }) => {
   const isEditingNew = editorContent && (editingIndex === null || editingIndex === undefined);
 
-  const handleDragStart = (e: React.DragEvent<HTMLDivElement>, index: number) => {
-    activeDragIndex = index;
-    try {
-      e.dataTransfer?.setData?.('text/plain', String(index));
-      if (e.dataTransfer) {
-        e.dataTransfer.effectAllowed = 'move';
-      }
-    } catch {
-      // Ignore if dataTransfer is restricted
-    }
-    (e.currentTarget as HTMLElement)?.classList?.add('is-dragging');
-  };
-
-  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault?.();
-    try {
-      if (e.dataTransfer) {
-        e.dataTransfer.dropEffect = 'move';
-      }
-    } catch {
-      // Ignore
-    }
-    (e.currentTarget as HTMLElement)?.classList?.add('is-drag-over');
-  };
-
-  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
-    (e.currentTarget as HTMLElement)?.classList?.remove('is-drag-over');
-  };
-
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>, targetIndex: number) => {
-    e.preventDefault?.();
-    (e.currentTarget as HTMLElement)?.classList?.remove('is-drag-over');
-    let sourceIndex = NaN;
-    try {
-      const sourceStr = e.dataTransfer?.getData?.('text/plain');
-      if (sourceStr !== '' && sourceStr !== undefined && sourceStr !== null) {
-        sourceIndex = parseInt(sourceStr, 10);
-      }
-    } catch {
-      // Fallback
-    }
-
-    if (isNaN(sourceIndex) && activeDragIndex !== null) {
-      sourceIndex = activeDragIndex;
-    }
-    activeDragIndex = null;
-
-    if (
-      !isNaN(sourceIndex) &&
-      sourceIndex !== targetIndex
-    ) {
-      onReorderActions?.(sourceIndex, targetIndex);
-    }
-  };
-
-  const handleDragEnd = (e: React.DragEvent<HTMLDivElement>) => {
-    activeDragIndex = null;
-    (e.currentTarget as HTMLElement)?.classList?.remove('is-dragging');
+  const handleReorder = (from: number, to: number) => {
+    onReorderActions(from, to);
+    focusMovedGrip(from, to);
   };
 
   return (
@@ -119,27 +88,27 @@ export const ActionsList: React.FC<ActionsListProps> = ({
         </div>
       ) : (
         <div className="action-items-list">
-          {actions.map((action, index) => (
-            <ActionListItem
-              key={index}
-              action={action}
-              index={index}
-              isFirst={index === 0}
-              isLast={index === actions.length - 1}
-              isExpanded={editingIndex === index}
-              onEdit={onEditAction}
-              onDelete={onDeleteAction}
-              onMoveUp={onMoveUpAction}
-              onMoveDown={onMoveDownAction}
-              onDragStart={handleDragStart}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              onDragEnd={handleDragEnd}
-            >
-              {editingIndex === index ? editorContent : null}
-            </ActionListItem>
-          ))}
+          <ReorderableList<Action>
+            items={actions}
+            entity="action"
+            getKey={(_, index) => String(index)}
+            getLabel={actionRowLabel}
+            ariaLabel="Actions"
+            onReorder={handleReorder}
+            initialState={initialReorderState}
+            renderRow={(action, row) => (
+              <ActionListItem
+                action={action}
+                index={row.index}
+                position={row.position}
+                isExpanded={editingIndex === row.index}
+                onEdit={onEditAction}
+                onDelete={onDeleteAction}
+              >
+                {editingIndex === row.index ? editorContent : null}
+              </ActionListItem>
+            )}
+          />
           {isEditingNew && (
             <div
               className="action-list-item-card action-item-expanded action-item-new"
