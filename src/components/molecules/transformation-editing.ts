@@ -24,6 +24,12 @@ export const EDITABLE_OPERATIONS: readonly OperationOption[] = [
   { value: 'to-lower', label: 'Lowercase (to-lower)' },
   { value: 'capitalize', label: 'Capitalize' },
   { value: 'trim', label: 'Trim whitespace' },
+  { value: 'split-take', label: 'Split and take segments' },
+  { value: 'slice', label: 'Slice characters' },
+  { value: 'truncate', label: 'Truncate' },
+  { value: 'replace', label: 'Replace first (literal)' },
+  { value: 'replace-all', label: 'Replace all (literal)' },
+  { value: 'lookup', label: 'Lookup table' },
 ];
 
 export function isEditableOperation(operation: string): boolean {
@@ -76,10 +82,19 @@ export function createStep(extractionVariables: readonly string[], steps: readon
   } as DraftStep;
 }
 
-/** Changes the operation and drops every parameter of the old operation. */
+/** Required parameters that a new step of an operation starts with, so it is valid at once. */
+const REQUIRED_PARAMS: Partial<Record<TransformationOperation, Record<string, unknown>>> = {
+  replace: { search: '' },
+  'replace-all': { search: '' },
+  'regex-replace': { pattern: '' },
+  lookup: { map: {} },
+};
+
+/** Changes the operation, drops every parameter of the old operation and seeds required ones. */
 export function changeOperation(step: DraftStep, operation: TransformationOperation): DraftStep {
   const next: Record<string, unknown> = { id: step.id, operation, sourceVariable: step.sourceVariable };
   if (step.targetVariable) next.targetVariable = step.targetVariable;
+  Object.assign(next, REQUIRED_PARAMS[operation] ?? {});
   return next as DraftStep;
 }
 
@@ -132,4 +147,23 @@ export function moveStep(steps: readonly DraftStep[], from: number, to: number):
   const [moved] = next.splice(from, 1);
   if (moved) next.splice(to, 0, moved);
   return next;
+}
+
+export interface LookupRow {
+  key: string;
+  value: string;
+}
+
+/** The map that a list of rows saves: for an exact duplicate key, only the first row is kept. */
+export function rowsToMap(rows: readonly LookupRow[]): { map: Record<string, string>; duplicates: string[] } {
+  const map: Record<string, string> = {};
+  const duplicates: string[] = [];
+  for (const row of rows) {
+    if (Object.prototype.hasOwnProperty.call(map, row.key)) {
+      if (!duplicates.includes(row.key)) duplicates.push(row.key);
+      continue;
+    }
+    map[row.key] = row.value;
+  }
+  return { map, duplicates };
 }

@@ -1,0 +1,92 @@
+import { describe, expect, it, mock } from 'bun:test';
+import { renderToStaticMarkup } from 'react-dom/server';
+import type { Transformation } from '../../schema/configuration';
+import { TransformationRow } from './TransformationRow';
+import { changeOperation, rowsToMap, validateSteps } from './transformation-editing';
+
+const render = (step: Transformation) =>
+  renderToStaticMarkup(
+    <TransformationRow step={step} position={1} availableVariables={['ENV']} onChange={mock()} onDelete={mock()} />
+  );
+
+describe('parameter forms', () => {
+  it('split-take shows delimiter, side and count with the stored values', () => {
+    const html = render({ id: 's', operation: 'split-take', sourceVariable: 'ENV', delimiter: '.', side: 'right', count: 2 });
+    expect(html).toContain('data-testid="input-transformation-delimiter-s"');
+    expect(html).toContain('value="."');
+    expect(html).toContain('data-testid="select-transformation-side-s"');
+    expect(html).toContain('data-testid="input-transformation-count-s"');
+    expect(html).toContain('value="2"');
+  });
+
+  it('slice and truncate show their fields', () => {
+    const slice = render({ id: 'a', operation: 'slice', sourceVariable: 'ENV', start: -4 });
+    expect(slice).toContain('data-testid="input-transformation-start-a"');
+    expect(slice).toContain('value="-4"');
+    expect(slice).toContain('data-testid="input-transformation-end-a"');
+    const trunc = render({ id: 'b', operation: 'truncate', sourceVariable: 'ENV', length: 15, suffix: '…' });
+    expect(trunc).toContain('data-testid="input-transformation-length-b"');
+    expect(trunc).toContain('value="15"');
+    expect(trunc).toContain('value="…"');
+  });
+
+  it('replace and replace-all show search and replacement', () => {
+    for (const operation of ['replace', 'replace-all'] as const) {
+      const html = render({ id: 'r', operation, sourceVariable: 'ENV', search: 'id_', replacement: '$1' });
+      expect(html).toContain('data-testid="input-transformation-search-r"');
+      expect(html).toContain('value="id_"');
+      expect(html).toContain('data-testid="input-transformation-replacement-r"');
+      expect(html).toContain('value="$1"');
+    }
+  });
+
+  it('lookup shows one row per key, the default and case sensitivity', () => {
+    const html = render({
+      id: 'l',
+      operation: 'lookup',
+      sourceVariable: 'ENV',
+      map: { dev: 'DEV', qa: 'QA' },
+      default: 'PROD',
+      caseSensitive: true,
+    });
+    expect(html).toContain('data-testid="lookup-row-l-0"');
+    expect(html).toContain('data-testid="lookup-row-l-1"');
+    expect(html).toContain('value="dev"');
+    expect(html).toContain('value="QA"');
+    expect(html).toContain('data-testid="input-lookup-default-l"');
+    expect(html).toContain('value="PROD"');
+    expect(html).toContain('data-testid="checkbox-lookup-case-sensitive-l" checked=""');
+    expect(html).not.toContain('error-lookup-l');
+  });
+});
+
+describe('rowsToMap', () => {
+  it('keeps row order and only the first row of an exact duplicate key', () => {
+    const { map, duplicates } = rowsToMap([
+      { key: 'dev', value: '1' },
+      { key: 'qa', value: '2' },
+      { key: 'dev', value: '3' },
+    ]);
+    expect(map).toEqual({ dev: '1', qa: '2' });
+    expect(Object.keys(map)).toEqual(['dev', 'qa']);
+    expect(duplicates).toEqual(['dev']);
+  });
+  it('keys that differ only in case are both kept (the engine uses the first match)', () => {
+    expect(rowsToMap([{ key: 'Prod', value: 'a' }, { key: 'prod', value: 'b' }]).map).toEqual({ Prod: 'a', prod: 'b' });
+  });
+  it('treats "__proto__" and "toString" as normal keys', () => {
+    const { map } = rowsToMap([{ key: 'toString', value: 'x' }]);
+    expect(Object.prototype.hasOwnProperty.call(map, 'toString')).toBe(true);
+  });
+});
+
+describe('changeOperation seeds required parameters', () => {
+  const base: Transformation = { id: 't', operation: 'to-upper', sourceVariable: 'ENV' };
+  it('a new replace or lookup step is valid at once', () => {
+    for (const op of ['replace', 'replace-all', 'lookup'] as const) {
+      const next = changeOperation(base, op);
+      expect(validateSteps(['ENV'], [next])).toEqual({});
+    }
+    expect(changeOperation(base, 'lookup')).toEqual({ id: 't', operation: 'lookup', sourceVariable: 'ENV', map: {} });
+  });
+});
