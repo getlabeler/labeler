@@ -438,4 +438,27 @@ describe("Storage validation (legacy and existing shapes still load)", () => {
     expect(legacyResult).toEqual({ success: true, count: 1, rejected: [] });
     expect((await getConfigurations()).map((c) => c.id)).toEqual(["prod-region-guard", "old-1"]);
   });
+
+  it("prefers the configurations key over the legacy labels key in one payload", async () => {
+    const payload = JSON.stringify({
+      configurations: [{ id: "new-shape", name: "New" }],
+      labels: [{ id: "old-shape", name: "Old" }],
+    });
+
+    localStorage.setItem("configurations", payload);
+    expect((await getConfigurations()).map((c) => c.id)).toEqual(["new-shape"]);
+
+    localStorage.clear();
+    const result = await importConfig(payload, "replace");
+    expect(result.success).toBe(true);
+    expect((await getConfigurations()).map((c) => c.id)).toEqual(["new-shape"]);
+  });
+
+  it("gives a merged import a new config- id when its id already exists", async () => {
+    await addConfiguration({ id: "dup", name: "First" } as never);
+    await importConfig(JSON.stringify([{ id: "dup", name: "Second" }]), "merge");
+    const ids = (await getConfigurations()).map((c) => c.id);
+    expect(ids[0]).toBe("dup");
+    expect(ids[1]).toMatch(/^config-\d+-[a-z0-9]+$/);
+  });
 });

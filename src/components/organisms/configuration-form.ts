@@ -11,6 +11,7 @@ import { validatePredicate } from "../../engine/predicates";
 import { normaliseDomainSourceVariable } from "../../schema";
 import type { Action, Configuration, DomainSourceVariable, Extraction, Transformation, Trigger } from "../../schema";
 import { triggerPattern } from "./trigger-pattern";
+import { newConfigurationId } from "../../schema/configuration";
 
 export type TargetMatchType = "exact" | "regex";
 
@@ -205,8 +206,7 @@ export function configurationUpdate(existing: Configuration, form: Configuration
   };
 }
 
-/** A new configuration id. */
-export const newConfigurationId = () => `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+export { newConfigurationId };
 
 /** A new, active configuration. */
 export function newConfiguration(form: ConfigurationFormResult, id: string = newConfigurationId()): Configuration {
