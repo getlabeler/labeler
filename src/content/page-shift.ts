@@ -3,20 +3,28 @@
  *
  * A top banner in "push-content" mode moves the whole host page down by the banner height:
  *  - the body gets extra top padding, so in-flow content starts below the banner;
- *  - fixed and sticky elements pinned near the top edge get the same extra `top` offset,
- *    so app headers stay visible below the banner.
+ *  - fixed elements and page-level sticky elements that are positioned from the top edge
+ *    (`top` >= 0) get the same extra `top` offset, so app headers (and headers stacked below
+ *    them) keep their layout below the banner.
  *
  * Every inline value that is changed is saved first and restored exactly on `restore()`.
  * Errors are logged and never thrown into the host page (CLAUDE.md rule 5).
  */
 
-type StyleTarget = {
-  style: Pick<CSSStyleDeclaration, "getPropertyValue" | "getPropertyPriority" | "setProperty" | "removeProperty">;
-};
+type InlineStyle = Pick<
+  CSSStyleDeclaration,
+  "getPropertyValue" | "getPropertyPriority" | "setProperty" | "removeProperty"
+>;
+
+type StyleTarget = { style: InlineStyle };
 
 type SavedStyle = { element: StyleTarget; property: string; value: string; priority: string };
 
-type ComputedStyleReader = (element: Element) => Pick<CSSStyleDeclaration, "position" | "top" | "paddingTop">;
+export type ComputedStyleReader = (
+  element: Element
+) => Pick<CSSStyleDeclaration, "position" | "top" | "paddingTop" | "boxSizing" | "overflowX" | "overflowY">;
+
+const SCROLLING_OVERFLOW = new Set(["auto", "scroll", "hidden", "overlay"]);
 
 /** Returns a CSS length that adds `offset` pixels to `original`. */
 export function addPixels(original: string, offset: number): string {
@@ -32,25 +40,26 @@ export function parsePixels(value: string): number | undefined {
 }
 
 /**
- * True when a host element is pinned near the top edge of the viewport, so a top banner of
- * height `offset` would cover it: position fixed or sticky with a pixel `top` below `offset`.
+ * True when a host element is positioned from the top edge of the viewport and so must move
+ * down with the page: position fixed or sticky with a pixel `top` of 0 or more. Negative
+ * values (off-screen drawers, skip links) stay where they are.
  */
-export function isPinnedUnderBanner(position: string, top: string, offset: number): boolean {
+export function isTopAnchored(position: string, top: string): boolean {
   if (position !== "fixed" && position !== "sticky") return false;
   const topPx = parsePixels(top);
-  return topPx !== undefined && topPx < offset;
+  return topPx !== undefined && topPx >= 0;
 }
 
 export class PageShift {
+  private readonly doc: Document;
+  private readonly readStyle: ComputedStyleReader;
   private saved: SavedStyle[] = [];
-  private shifted = new Set<StyleTarget>();
+  private shifted = new Set<Element>();
   private offset = 0;
   private observer: MutationObserver | null = null;
   private pending = new Set<Element>();
+  private removals = false;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
-
-  private readonly doc: Document;
-  private readonly readStyle: ComputedStyleReader;
 
   constructor(doc?: Document, readStyle?: ComputedStyleReader) {
     this.doc = doc ?? document;
@@ -76,9 +85,18 @@ export class PageShift {
 
     try {
       this.offset = offset;
-      const bodyPadding = this.readStyle(body).paddingTop || "0px";
-      this.setStyle(body, "padding-top", addPixels(bodyPadding, offset));
-      this.scan(body);
+      const computed = this.readStyle(body);
+      // A body that fills the viewport exactly (app-shell layouts) must not grow by the
+      // padding, or its bottom edge is pushed out of view. Border-box keeps its height.
+      const viewportHeight = this.doc.defaultView?.innerHeight;
+      const bodyHeight = body.getBoundingClientRect?.().height;
+      const fillsViewport =
+        viewportHeight !== undefined && bodyHeight !== undefined && Math.abs(bodyHeight - viewportHeight) < 1;
+      if (fillsViewport && computed.boxSizing !== "border-box") {
+        this.setStyle(body, "box-sizing", "border-box");
+      }
+      this.setStyle(body, "padding-top", addPixels(computed.paddingTop || "0px", offset));
+      this.shiftAll(this.collect([body]));
       this.observe(body);
     } catch (err) {
       console.warn("[Labeler] Could not shift the page for the top banner:", err);
@@ -92,19 +110,21 @@ export class PageShift {
     if (this.flushTimer) clearTimeout(this.flushTimer);
     this.flushTimer = null;
     this.pending.clear();
+    this.removals = false;
 
-    for (let i = this.saved.length - 1; i >= 0; i--) {
-      const { element, property, value, priority } = this.saved[i];
-      try {
-        if (value === "") element.style.removeProperty(property);
-        else element.style.setProperty(property, value, priority);
-      } catch (err) {
-        console.warn("[Labeler] Could not restore a page style:", err);
-      }
-    }
+    for (let i = this.saved.length - 1; i >= 0; i--) this.restoreEntry(this.saved[i]);
     this.saved = [];
     this.shifted.clear();
     this.offset = 0;
+  }
+
+  private restoreEntry({ element, property, value, priority }: SavedStyle): void {
+    try {
+      if (value === "") element.style.removeProperty(property);
+      else element.style.setProperty(property, value, priority);
+    } catch (err) {
+      console.warn("[Labeler] Could not restore a page style:", err);
+    }
   }
 
   private setStyle(element: StyleTarget, property: string, value: string): void {
@@ -117,45 +137,80 @@ export class PageShift {
     element.style.setProperty(property, value, "important");
   }
 
-  /** Restores one shifted element so it can be checked again. */
-  private restoreElement(target: StyleTarget): void {
-    if (!this.shifted.has(target)) return;
-    this.shifted.delete(target);
+  /** Restores one shifted element. */
+  private unshift(element: Element): void {
+    if (!this.shifted.delete(element)) return;
     this.saved = this.saved.filter((entry) => {
-      if (entry.element !== target) return true;
-      try {
-        if (entry.value === "") target.style.removeProperty(entry.property);
-        else target.style.setProperty(entry.property, entry.value, entry.priority);
-      } catch (err) {
-        console.warn("[Labeler] Could not restore a page style:", err);
-      }
+      if (entry.element !== (element as unknown as StyleTarget)) return true;
+      this.restoreEntry(entry);
       return false;
     });
   }
 
-  /** Shifts `root` and its descendants if they are pinned under the banner. */
-  private scan(root: Element): void {
-    this.shiftIfPinned(root);
-    const all = root.getElementsByTagName("*");
-    for (let i = 0; i < all.length; i++) {
-      this.shiftIfPinned(all[i]);
+  /**
+   * Lists `roots` and all their descendants once each (body itself is skipped). A root can
+   * also be a descendant of another root; a duplicate would save its shifted style twice.
+   */
+  private collect(roots: Element[]): Element[] {
+    const out = new Set<Element>();
+    for (const root of roots) {
+      if (root !== this.doc.body) out.add(root);
+      const all = root.getElementsByTagName("*");
+      for (let i = 0; i < all.length; i++) out.add(all[i]);
+    }
+    return [...out];
+  }
+
+  /**
+   * Shifts the anchored elements in `elements` and un-shifts those that are no longer anchored.
+   * All style reads happen before any write, so the browser does not re-layout per element.
+   */
+  private shiftAll(elements: Element[]): void {
+    const toShift: Array<{ element: Element; top: string }> = [];
+    const toUnshift: Element[] = [];
+
+    for (const element of elements) {
+      if (!(element as unknown as StyleTarget).style) continue;
+      try {
+        const computed = this.readStyle(element);
+        const wasShifted = this.shifted.has(element);
+        // The top of a shifted element includes our offset, but the position does not change.
+        const anchored = wasShifted
+          ? computed.position === "fixed" || computed.position === "sticky"
+          : isTopAnchored(computed.position, computed.top);
+        const pageLevel = anchored && (computed.position === "fixed" || this.isPageLevelSticky(element));
+        if (pageLevel && !wasShifted) toShift.push({ element, top: computed.top });
+        else if (!pageLevel && wasShifted) toUnshift.push(element);
+      } catch (err) {
+        console.warn("[Labeler] Could not check a page element for the top banner:", err);
+      }
+    }
+
+    for (const element of toUnshift) this.unshift(element);
+    for (const { element, top } of toShift) {
+      try {
+        this.setStyle(element as unknown as StyleTarget, "top", addPixels(top, this.offset));
+        this.shifted.add(element);
+      } catch (err) {
+        console.warn("[Labeler] Could not shift a pinned page element:", err);
+      }
     }
   }
 
-  private shiftIfPinned(element: Element): void {
-    const target = element as unknown as StyleTarget;
-    if (element === this.doc.body || this.shifted.has(target) || !target.style) return;
-    try {
-      const computed = this.readStyle(element);
-      if (!isPinnedUnderBanner(computed.position, computed.top, this.offset)) return;
-      this.shifted.add(target);
-      this.setStyle(target, "top", addPixels(computed.top, this.offset));
-    } catch (err) {
-      console.warn("[Labeler] Could not shift a pinned page element:", err);
+  /**
+   * A sticky element sticks to its nearest scrolling ancestor. Only sticky elements that stick
+   * to the page viewport move with the page; sticky table headers inside a scroll box stay.
+   */
+  private isPageLevelSticky(element: Element): boolean {
+    const root = this.doc.documentElement;
+    for (let node = element.parentElement; node && node !== this.doc.body && node !== root; node = node.parentElement) {
+      const style = this.readStyle(node);
+      if (SCROLLING_OVERFLOW.has(style.overflowY) || SCROLLING_OVERFLOW.has(style.overflowX)) return false;
     }
+    return true;
   }
 
-  /** Watches for headers that the page adds later (SPAs) or that become fixed by a class change. */
+  /** Watches for headers that the page adds later (SPAs) or that a class change pins or unpins. */
   private observe(body: HTMLElement): void {
     const Observer = this.doc.defaultView?.MutationObserver ?? globalThis.MutationObserver;
     if (!Observer) return;
@@ -165,13 +220,12 @@ export class PageShift {
           record.addedNodes.forEach((node) => {
             if (node.nodeType === 1) this.pending.add(node as Element);
           });
+          if (record.removedNodes.length > 0) this.removals = true;
         } else if (record.type === "attributes" && record.target.nodeType === 1) {
-          // A class change can pin or unpin an element. Undo an earlier shift and check again.
-          this.restoreElement(record.target as unknown as StyleTarget);
           this.pending.add(record.target as Element);
         }
       }
-      if (this.pending.size > 0 && !this.flushTimer) {
+      if ((this.pending.size > 0 || this.removals) && !this.flushTimer) {
         this.flushTimer = setTimeout(() => this.flush(), 50);
       }
     });
@@ -180,10 +234,18 @@ export class PageShift {
 
   private flush(): void {
     this.flushTimer = null;
-    const elements = [...this.pending];
+    const roots = [...this.pending].filter((el) => el.isConnected);
     this.pending.clear();
-    for (const element of elements) {
-      if (element.isConnected) this.scan(element);
+
+    if (this.removals) {
+      // Restore and forget elements the page removed, so they are not kept alive and a
+      // re-inserted element is checked again from its original style.
+      this.removals = false;
+      for (const element of [...this.shifted]) {
+        if (!element.isConnected) this.unshift(element);
+      }
     }
+
+    if (roots.length > 0) this.shiftAll(this.collect(roots));
   }
 }

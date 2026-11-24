@@ -4,9 +4,12 @@
 1. **Viewport Anchoring**: Top banners dock to the upper edge of the browser viewport inside the isolated Shadow DOM host (`#__labeler_indicator_host__`) and remain fixed during user scroll.
 2. **Page Shift (default)**: When a top banner renders, the whole host page shifts down by the rendered banner height. The banner must never cover page content.
    - In-flow content (the top of the document) starts directly below the banner.
-   - Host-page elements that are pinned to the top edge of the viewport (fixed or sticky app headers, navigation bars) move down by the same offset, so they stay fully visible below the banner.
+   - Host-page elements that are positioned from the top edge of the viewport (fixed elements, and sticky elements that stick to the page viewport, with a `top` of 0 or more) move down by the same offset. App headers, navigation bars and headers stacked below them keep their layout below the banner.
+   - Elements with a negative `top` (off-screen drawers, skip links) do not move. Sticky elements inside a scroll box (for example, sticky table headers) do not move.
+   - Elements that the page adds later, or that a class change pins or unpins, are followed.
+   - A body that fills the viewport exactly (app-shell layouts) must not grow taller than the viewport because of the shift.
    - The page scroll position is not changed by the shift. When the user scrolls to the top of the page, the first line of page content is fully visible below the banner.
-   - The offset equals the total rendered height of all active top banners. If the banner height changes (for example, a different `bannerSize` or text that wraps), the offset updates to match.
+   - When two or more top banners are active, they stack below each other. The "push-content" banners stack first. The offset equals their total rendered height. "fixed-overlay" banners stack below them and do not add to the offset. If a banner height changes (for example, text that wraps), the offset updates to match.
 3. **Overlay Opt-Out**: A top banner with `positionMode: "fixed-overlay"` floats over the page and does not shift it. This keeps the earlier overlay behavior for users who want it.
 4. **Clean Restore**: When the top banner is removed (rule teardown, predicate becomes false, navigation to a non-matching URL, or a change to overlay mode), the page returns to its original layout. Inline styles that the host page set before the shift must be restored exactly. No offset may remain.
 5. **Fail Gracefully**: If the page shift cannot be applied to a host page element, the extension logs the problem and still shows the banner. The shift must never break the host page.
@@ -67,6 +70,26 @@ Feature: Top Banner Positioning
     When the banner is injected into the page
     Then the top edge of the fixed header must be at or below the bottom edge of the banner
     And the fixed header must stay below the banner when scrolling down the page
+
+  Scenario: Stacked headers keep their layout
+    Given a host page with a header fixed at top "0px" and a second header fixed at top "50px"
+    And a top banner action with height "28px" and no positionMode
+    When the banner is injected into the page
+    Then both headers must move down by 28px
+
+  Scenario: Off-screen and scroll-box elements do not move
+    Given a host page with an element fixed at top "-50px"
+    And a sticky table header inside a scroll box
+    And a top banner action with height "28px" and no positionMode
+    When the banner is injected into the page
+    Then neither element may move
+
+  Scenario: Only push-content banners shift the page
+    Given a "fixed-overlay" top banner with height "20px" and a "push-content" top banner with height "28px"
+    When the banners are injected into the page
+    Then the "push-content" banner must be at the top edge of the viewport
+    And the "fixed-overlay" banner must be directly below it
+    And the page must shift down by 28px
 
   Scenario: Overlay mode does not shift the page
     Given a top banner action with height "28px" and positionMode "fixed-overlay"

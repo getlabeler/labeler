@@ -193,26 +193,27 @@ export class IndicatorRenderer {
   }
 
   /**
-   * Stacks the top banners below each other and shifts the page down to the bottom edge of
-   * the lowest "push-content" banner (top-banner spec §1.2). The offset follows banner
-   * height changes, for example when the text wraps after a window resize.
+   * Stacks the top banners below each other and shifts the page down by the total height of
+   * the "push-content" banners (top-banner spec §1.2). Push-content banners are stacked first,
+   * so the overlay banners float over the page below them and never add to the offset. The
+   * offset follows banner height changes, for example when the text wraps after a resize.
    */
   private layoutTopBanners(container: HTMLElement): void {
-    const banners = Array.from(
-      container.querySelectorAll<HTMLElement>('[data-labeler-banner="top"]')
-    );
-    if (banners.length === 0) return;
+    const all = Array.from(container.querySelectorAll<HTMLElement>('[data-labeler-banner="top"]'));
+    if (all.length === 0) return;
+    const isPush = (el: HTMLElement) => el.getAttribute("data-position-mode") !== "fixed-overlay";
+    const banners = [...all.filter(isPush), ...all.filter((el) => !isPush(el))];
 
     const update = () => {
       try {
+        const heights = banners.map((el) => el.getBoundingClientRect().height);
         let stackTop = 0;
         let offset = 0;
-        for (const el of banners) {
+        banners.forEach((el, i) => {
           el.style.top = `${stackTop}px`;
-          const height = el.getBoundingClientRect().height;
-          stackTop += height;
-          if (el.getAttribute("data-position-mode") !== "fixed-overlay") offset = stackTop;
-        }
+          stackTop += heights[i];
+          if (isPush(el)) offset = stackTop;
+        });
         this.pageShift.apply(Math.ceil(offset));
       } catch (err) {
         console.warn("[Labeler] Could not lay out the top banners:", err);
@@ -221,14 +222,22 @@ export class IndicatorRenderer {
 
     update();
 
+    let frame: number | null = null;
     let resizeObserver: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined") {
-      resizeObserver = new ResizeObserver(() => update());
+      resizeObserver = new ResizeObserver(() => {
+        if (frame !== null) return;
+        frame = requestAnimationFrame(() => {
+          frame = null;
+          update();
+        });
+      });
       banners.forEach((el) => resizeObserver?.observe(el));
     }
 
     this.cleanups.push(() => {
       resizeObserver?.disconnect();
+      if (frame !== null) cancelAnimationFrame(frame);
       this.pageShift.restore();
     });
   }

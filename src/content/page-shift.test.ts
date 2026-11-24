@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { PageShift, addPixels, isPinnedUnderBanner, parsePixels } from "./page-shift";
+import { PageShift, addPixels, isTopAnchored, parsePixels } from "./page-shift";
 
 /** Minimal inline style store with the CSSStyleDeclaration methods PageShift uses. */
 class FakeStyle {
@@ -20,20 +20,43 @@ class FakeStyle {
   }
 }
 
+type Computed = {
+  position: string;
+  top: string;
+  paddingTop: string;
+  boxSizing: string;
+  overflowX: string;
+  overflowY: string;
+};
+
 type FakeEl = {
   style: FakeStyle;
-  computed: { position: string; top: string; paddingTop: string };
+  computed: Computed;
   children: FakeEl[];
+  parentElement: FakeEl | null;
   getElementsByTagName: (tag: string) => FakeEl[];
+  getBoundingClientRect: () => { height: number };
+  height: number;
   isConnected: boolean;
 };
 
-function el(computed: Partial<FakeEl["computed"]> = {}, children: FakeEl[] = []): FakeEl {
+function el(computed: Partial<Computed> = {}, children: FakeEl[] = []): FakeEl {
   const node: FakeEl = {
     style: new FakeStyle(),
-    computed: { position: "static", top: "auto", paddingTop: "0px", ...computed },
+    computed: {
+      position: "static",
+      top: "auto",
+      paddingTop: "0px",
+      boxSizing: "content-box",
+      overflowX: "visible",
+      overflowY: "visible",
+      ...computed,
+    },
     children,
+    parentElement: null,
+    height: 2000,
     isConnected: true,
+    getBoundingClientRect: () => ({ height: node.height }),
     getElementsByTagName: () => {
       const out: FakeEl[] = [];
       const walk = (n: FakeEl) => n.children.forEach((c) => (out.push(c), walk(c)));
@@ -41,12 +64,16 @@ function el(computed: Partial<FakeEl["computed"]> = {}, children: FakeEl[] = [])
       return out;
     },
   };
+  children.forEach((c) => (c.parentElement = node));
   return node;
 }
 
-function setup(children: FakeEl[], bodyComputed: Partial<FakeEl["computed"]> = {}) {
+function setup(children: FakeEl[], bodyComputed: Partial<Computed> = {}, bodyHeight = 2000) {
   const body = el(bodyComputed, children);
-  const doc = { body, defaultView: null } as unknown as Document;
+  body.height = bodyHeight;
+  const root = el({}, []);
+  body.parentElement = root;
+  const doc = { body, documentElement: root, defaultView: { innerHeight: 800 } } as unknown as Document;
   const shift = new PageShift(doc, (e) => (e as unknown as FakeEl).computed as CSSStyleDeclaration);
   return { body, shift };
 }
@@ -65,13 +92,14 @@ describe("page-shift helpers", () => {
     expect(parsePixels("10%")).toBeUndefined();
   });
 
-  test("isPinnedUnderBanner matches fixed and sticky elements near the top", () => {
-    expect(isPinnedUnderBanner("fixed", "0px", 28)).toBe(true);
-    expect(isPinnedUnderBanner("sticky", "10px", 28)).toBe(true);
-    expect(isPinnedUnderBanner("fixed", "28px", 28)).toBe(false);
-    expect(isPinnedUnderBanner("fixed", "auto", 28)).toBe(false);
-    expect(isPinnedUnderBanner("absolute", "0px", 28)).toBe(false);
-    expect(isPinnedUnderBanner("static", "0px", 28)).toBe(false);
+  test("isTopAnchored matches fixed and sticky elements positioned from the top", () => {
+    expect(isTopAnchored("fixed", "0px")).toBe(true);
+    expect(isTopAnchored("sticky", "10px")).toBe(true);
+    expect(isTopAnchored("fixed", "100px")).toBe(true);
+    expect(isTopAnchored("fixed", "-50px")).toBe(false);
+    expect(isTopAnchored("fixed", "auto")).toBe(false);
+    expect(isTopAnchored("absolute", "0px")).toBe(false);
+    expect(isTopAnchored("static", "0px")).toBe(false);
   });
 });
 
@@ -155,5 +183,42 @@ describe("PageShift", () => {
     }
     expect(body.style.getPropertyValue("padding-top")).toBe("20px");
     expect(good.style.getPropertyValue("top")).toBe("20px");
+  });
+  test("stacked headers keep their layout: both move by the offset", () => {
+    const first = el({ position: "fixed", top: "0px" });
+    const second = el({ position: "fixed", top: "50px" });
+    const { shift } = setup([first, second]);
+    shift.apply(28);
+    expect(first.style.getPropertyValue("top")).toBe("28px");
+    expect(second.style.getPropertyValue("top")).toBe("calc(50px + 28px)");
+  });
+
+  test("off-screen elements with a negative top stay where they are", () => {
+    const drawer = el({ position: "fixed", top: "-50px" });
+    const { shift } = setup([drawer]);
+    shift.apply(28);
+    expect(drawer.style.getPropertyValue("top")).toBe("");
+  });
+
+  test("sticky elements inside a scroll box are not shifted", () => {
+    const th = el({ position: "sticky", top: "0px" });
+    const scroller = el({ overflowY: "auto" }, [el({}, [th])]);
+    const { shift } = setup([scroller]);
+    shift.apply(28);
+    expect(th.style.getPropertyValue("top")).toBe("");
+  });
+
+  test("a body that fills the viewport gets border-box so it does not grow", () => {
+    const { body, shift } = setup([], {}, 800);
+    shift.apply(28);
+    expect(body.style.getPropertyValue("box-sizing")).toBe("border-box");
+    shift.restore();
+    expect(body.style.getPropertyValue("box-sizing")).toBe("");
+  });
+
+  test("a normal tall body keeps its box-sizing", () => {
+    const { body, shift } = setup([]);
+    shift.apply(28);
+    expect(body.style.getPropertyValue("box-sizing")).toBe("");
   });
 });

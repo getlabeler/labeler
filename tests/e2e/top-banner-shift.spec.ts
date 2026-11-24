@@ -107,4 +107,51 @@ test.describe('Top banner: page shift', () => {
     expect(await page.evaluate(() => document.body.style.getPropertyValue('padding-top'))).toBe('70px');
     expect(await page.evaluate(() => document.body.style.getPropertyPriority('padding-top'))).toBe('');
   });
+  test('a class change that pins or unpins a header is followed', async ({ page, seedConfigurations }) => {
+    await seedConfigurations([bannerConfig()]);
+    await page.goto(SITE_URL);
+    await expect(page.locator('[data-testid="indicator-banner-top"]')).toBeVisible();
+    const bottom = await bannerBottom(page);
+
+    await page.evaluate(() => {
+      const style = document.createElement('style');
+      style.textContent = '.pin { position: fixed; top: 0; left: 0; right: 0; height: 20px; }';
+      document.head.appendChild(style);
+      const wrap = document.createElement('div');
+      wrap.id = 'wrap';
+      const nav = document.createElement('div');
+      nav.id = 'nav';
+      nav.textContent = 'nav';
+      wrap.appendChild(nav);
+      document.body.appendChild(wrap);
+    });
+    // The page pins the header by a class change on the header itself.
+    await page.evaluate(() => document.getElementById('nav')!.classList.add('pin'));
+    await expect.poll(() => top(page, '#nav')).toBeGreaterThanOrEqual(bottom - 0.5);
+
+    // Unpinning restores the inline top, so the in-flow element is not offset.
+    await page.evaluate(() => document.getElementById('nav')!.classList.remove('pin'));
+    await expect
+      .poll(() => page.evaluate(() => document.getElementById('nav')!.style.getPropertyValue('top')))
+      .toBe('');
+  });
+
+  test('mixed modes: only push-content banners shift the page', async ({ page, seedConfigurations }) => {
+    const config = bannerConfig();
+    config.actions = [
+      { type: 'banner', position: 'top', text: 'OVERLAY', color: '#333', height: '20px', positionMode: 'fixed-overlay' },
+      { type: 'banner', position: 'top', text: 'PUSH', color: '#D32F2F', height: '28px' },
+    ] as typeof config.actions;
+    await seedConfigurations([config]);
+    await page.goto(SITE_URL);
+
+    const banners = page.locator('[data-testid="indicator-banner-top"]');
+    await expect(banners).toHaveCount(2);
+    const push = await banners.filter({ hasText: 'PUSH' }).boundingBox();
+    const overlay = await banners.filter({ hasText: 'OVERLAY' }).boundingBox();
+    if (!push || !overlay) throw new Error('Banners have no bounding box');
+    expect(push.y).toBe(0);
+    expect(overlay.y).toBeCloseTo(push.height, 0);
+    await expect.poll(() => top(page, '.fixed-header')).toBeCloseTo(push.height, 0);
+  });
 });
