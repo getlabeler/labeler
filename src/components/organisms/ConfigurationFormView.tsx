@@ -10,7 +10,7 @@ import { ExtractionsList } from "./ExtractionsList";
 import { TransformationsList } from "./TransformationsList";
 import { ActionsList } from "./ActionsList";
 import { ActionEditor } from "./ActionEditor";
-import { buildActionFromDraft } from "./action-draft";
+import { buildActionFromDraft, type BuildActionResult } from "./action-draft";
 import {
   actionListEditorReducer,
   actionListStateFor,
@@ -102,23 +102,18 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
     if (fieldError) setFieldError(null);
   };
 
-  /** Builds the action in the open editor. Null (and an editor error) when the draft is invalid. */
-  const buildEditorAction = () => {
-    if (draftPredicateProblem) {
-      dispatch({ type: "set-error", error: draftPredicateProblem.message });
-      return null;
-    }
-    const result = buildActionFromDraft(actionEditor.draft);
-    if (!result.ok) {
-      dispatch({ type: "set-error", error: result.error });
-      return null;
-    }
-    return result.action;
+  /** Builds the action in the open editor. When the draft is invalid, the editor shows the error. */
+  const buildEditorAction = (): BuildActionResult => {
+    const result: BuildActionResult = draftPredicateProblem
+      ? { ok: false, error: draftPredicateProblem.message }
+      : buildActionFromDraft(actionEditor.draft);
+    if (!result.ok) dispatch({ type: "set-error", error: result.error });
+    return result;
   };
 
   const handleSaveAction = () => {
-    const action = buildEditorAction();
-    if (action) dispatch({ type: "commit", action });
+    const result = buildEditorAction();
+    if (result.ok) dispatch({ type: "commit", action: result.action });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -149,12 +144,13 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
 
     let finalActions = actions;
     if (isEditorOpen) {
+      // An invalid action in the open editor blocks Save; it is never dropped (multiple-actions spec §3).
       const pending = buildEditorAction();
-      if (pending) {
-        finalActions = placeAction(actions, editingIndex, pending);
-      } else if (actions.length === 0) {
+      if (!pending.ok) {
+        setFormError(`Fix the open action before you save: ${pending.error}`);
         return;
       }
+      finalActions = placeAction(actions, editingIndex, pending.action);
     }
 
     await onSave({
