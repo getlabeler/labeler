@@ -1,0 +1,298 @@
+import React, { useMemo, useReducer, useState } from "react";
+import type { Configuration, Transformation } from "../../schema";
+import type { ExtractionData } from "../molecules/ExtractionRow";
+import { PreviewControls, type PreviewSource } from "../molecules/PreviewControls";
+import { validateSteps } from "../molecules/transformation-editing";
+import { validatePredicate } from "../../engine/predicates";
+import { previewTransformations } from "../../engine/pipeline/preview";
+import { TargetStage } from "./TargetStage";
+import { ExtractionsList } from "./ExtractionsList";
+import { TransformationsList } from "./TransformationsList";
+import { ActionsList } from "./ActionsList";
+import { ActionEditor } from "./ActionEditor";
+import { buildActionFromDraft } from "./action-draft";
+import {
+  actionListEditorReducer,
+  actionListStateFor,
+  newActionListState,
+  placeAction,
+} from "./action-list-editor";
+import {
+  buildExtractions,
+  checkNameAndTarget,
+  declaredVariableNames,
+  extractionVariableNames,
+  newExtractionRow,
+  rowsFromExtractions,
+  storedPredicateProblem,
+  targetFieldsOf,
+  type ConfigurationFormResult,
+  type FormFieldError,
+  type TargetMatchType,
+} from "./configuration-form";
+
+export interface ConfigurationFormViewProps {
+  /** The configuration to edit, or null for a new configuration. Read once, when the form mounts. */
+  configuration: Configuration | null;
+  /** The target field of a new configuration (usually the current tab's host name). */
+  initialDomain?: string;
+  /** The URL of the current tab, for the transformation preview. */
+  currentTabUrl: string | null;
+  /** The preview source and sample URL. The parent keeps them, so they stay when the form closes. */
+  previewSource: PreviewSource;
+  previewSampleUrl: string;
+  onPreviewSourceChange: (source: PreviewSource) => void;
+  onPreviewSampleUrlChange: (url: string) => void;
+  /** Called with the checked form when the user saves. */
+  onSave: (result: ConfigurationFormResult) => void | Promise<void>;
+  onCancel: () => void;
+}
+
+/**
+ * The Add/Edit Configuration form (`view-add-config`): name, target, extractions,
+ * transformations and actions. It keeps the unsaved form; the parent writes storage in `onSave`.
+ */
+export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
+  configuration,
+  initialDomain = "",
+  currentTabUrl,
+  previewSource,
+  previewSampleUrl,
+  onPreviewSourceChange,
+  onPreviewSampleUrlChange,
+  onSave,
+  onCancel,
+}) => {
+  const isEdit = configuration !== null;
+  const initialTarget = configuration ? targetFieldsOf(configuration) : { domain: initialDomain, matchType: "exact" as const };
+
+  const [name, setName] = useState(configuration?.name ?? "");
+  const [domain, setDomain] = useState(initialTarget.domain);
+  const [matchType, setMatchType] = useState<TargetMatchType>(initialTarget.matchType);
+  const [fieldError, setFieldError] = useState<FormFieldError | null>(null);
+  // A save-blocking problem that has no field of its own (steps, predicates of closed actions).
+  const [formError, setFormError] = useState<string | null>(null);
+  const [extractions, setExtractions] = useState<ExtractionData[]>(() =>
+    rowsFromExtractions(configuration?.extractions || [])
+  );
+  const [transformations, setTransformations] = useState<Transformation[]>(() => [
+    ...(configuration?.transformations || []),
+  ]);
+  const [actionEditor, dispatch] = useReducer(
+    actionListEditorReducer,
+    configuration,
+    (c) => (c ? actionListStateFor(c.actions || []) : newActionListState())
+  );
+
+  const extractionVariables = extractionVariableNames(extractions);
+  const transformationErrors = validateSteps(extractionVariables, transformations);
+  const declaredNames = declaredVariableNames(extractionVariables, transformations);
+  const declaredSet = new Set(declaredNames);
+  const draftPredicateProblem = validatePredicate(actionEditor.draft.actionPredicate, declaredSet);
+
+  // Live transformation debugger: the same step code as the pipeline, on a URL only.
+  const previewUrl = previewSource === "tab" ? currentTabUrl : previewSampleUrl;
+  const preview = useMemo(
+    () => previewTransformations(buildExtractions(extractions), transformations, previewUrl),
+    [extractions, transformations, previewUrl]
+  );
+  const previewTraces = preview.ok ? Object.fromEntries(preview.steps.map((t) => [t.id, t])) : {};
+
+  const clearFieldError = () => {
+    if (fieldError) setFieldError(null);
+  };
+
+  /** Builds the action in the open editor. Null (and an editor error) when the draft is invalid. */
+  const buildEditorAction = () => {
+    if (draftPredicateProblem) {
+      dispatch({ type: "set-error", error: draftPredicateProblem.message });
+      return null;
+    }
+    const result = buildActionFromDraft(actionEditor.draft);
+    if (!result.ok) {
+      dispatch({ type: "set-error", error: result.error });
+      return null;
+    }
+    return result.action;
+  };
+
+  const handleSaveAction = () => {
+    const action = buildEditorAction();
+    if (action) dispatch({ type: "commit", action });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    const checked = checkNameAndTarget(name, domain, matchType);
+    if (!checked.ok) {
+      setFieldError(checked.error);
+      return;
+    }
+
+    if (Object.keys(transformationErrors).length > 0) {
+      setFormError("Fix the transformation steps before you save.");
+      return;
+    }
+
+    const { actions, editingIndex, isEditorOpen } = actionEditor;
+    if (isEditorOpen && draftPredicateProblem) {
+      setFormError(`Action predicate: ${draftPredicateProblem.message}`);
+      return;
+    }
+    const storedProblem = storedPredicateProblem(actions, declaredSet, isEditorOpen ? editingIndex : null);
+    if (storedProblem) {
+      setFormError(storedProblem);
+      return;
+    }
+
+    let finalActions = actions;
+    if (isEditorOpen) {
+      const pending = buildEditorAction();
+      if (pending) {
+        finalActions = placeAction(actions, editingIndex, pending);
+      } else if (actions.length === 0) {
+        return;
+      }
+    }
+
+    await onSave({
+      name: checked.value.name,
+      trigger: { type: "domain", pattern: checked.value.pattern, matchType },
+      extractions: buildExtractions(extractions),
+      transformations,
+      actions: finalActions,
+    });
+  };
+
+  const nameInvalid = fieldError !== null && !name.trim();
+
+  return (
+    <section className="view-add-wrap" data-testid="view-add-config">
+      <h2 className="view-title">{isEdit ? "Edit Configuration" : "Add New Configuration"}</h2>
+      <p className="view-subtitle">
+        {isEdit
+          ? "Change where this configuration applies and how it marks the page."
+          : "Choose the sites to match, read values from the URL if needed, and pick how the page is marked."}
+      </p>
+
+      <form onSubmit={handleSubmit} className="config-form">
+        <div className="form-field">
+          <label htmlFor="config-name-input" className="form-label">
+            Configuration Name <span className="required-star">*</span>
+          </label>
+          <input
+            id="config-name-input"
+            type="text"
+            className={`form-text-input ${nameInvalid ? "input-invalid" : ""}`}
+            placeholder="e.g. Production Console Guard"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              clearFieldError();
+            }}
+            data-testid="input-config-name"
+          />
+          {nameInvalid && (
+            <span className="form-field-error" data-testid="error-config-name">
+              Configuration name is required
+            </span>
+          )}
+        </div>
+
+        {/* Pipeline Step 1: Target */}
+        <TargetStage
+          domain={domain}
+          matchType={matchType}
+          showRequiredError={fieldError !== null}
+          regexError={fieldError?.field === "regex" ? fieldError.message : undefined}
+          onDomainChange={(value) => {
+            setDomain(value);
+            clearFieldError();
+          }}
+          onMatchTypeChange={(value) => {
+            setMatchType(value);
+            clearFieldError();
+          }}
+        />
+
+        {/* Pipeline Step 2: Extractions */}
+        <ExtractionsList
+          extractions={extractions}
+          onAdd={() => setExtractions((prev) => [...prev, newExtractionRow()])}
+          onChange={(index, updated) =>
+            setExtractions((prev) => prev.map((row, i) => (i === index ? updated : row)))
+          }
+          onRemove={(index) => setExtractions((prev) => prev.filter((_, i) => i !== index))}
+        />
+
+        {/* Pipeline Step 3: Transformations */}
+        <TransformationsList
+          steps={transformations}
+          extractionVariables={extractionVariables}
+          errors={transformationErrors}
+          previews={previewTraces}
+          previewControls={
+            <PreviewControls
+              source={previewSource}
+              activeUrl={currentTabUrl}
+              sampleUrl={previewSampleUrl}
+              inputs={preview.ok ? preview.inputs : []}
+              error={preview.ok ? undefined : preview.error}
+              onSourceChange={onPreviewSourceChange}
+              onSampleUrlChange={onPreviewSampleUrlChange}
+            />
+          }
+          onChange={setTransformations}
+        />
+
+        {/* Pipeline Step 4: Actions */}
+        <ActionsList
+          actions={actionEditor.actions}
+          editingIndex={actionEditor.isEditorOpen ? actionEditor.editingIndex : undefined}
+          editorContent={
+            actionEditor.isEditorOpen ? (
+              <ActionEditor
+                draft={actionEditor.draft}
+                editingIndex={actionEditor.editingIndex}
+                errorMessage={actionEditor.error}
+                formErrorMessage={fieldError?.message ?? null}
+                predicateError={draftPredicateProblem?.message}
+                declaredVariables={declaredNames}
+                onDraftChange={(patch) => dispatch({ type: "patch-draft", patch })}
+                onClearActionError={() => dispatch({ type: "set-error", error: null })}
+                onClearFormError={(onlyIf) => {
+                  if (onlyIf === undefined || fieldError?.message === onlyIf) setFieldError(null);
+                }}
+                onSave={handleSaveAction}
+                onCancel={() => dispatch({ type: "cancel" })}
+              />
+            ) : undefined
+          }
+          onAddActionClick={() => dispatch({ type: "add" })}
+          onEditAction={(index) => dispatch({ type: "edit", index })}
+          onDeleteAction={(index) => dispatch({ type: "delete", index })}
+          onCloneAction={(index) => dispatch({ type: "clone", index })}
+          onToggleActionActive={(index) => dispatch({ type: "toggle-active", index })}
+          onReorderActions={(from, to) => dispatch({ type: "reorder", from, to })}
+        />
+
+        {formError && (
+          <div className="form-error-msg" role="alert" data-testid="error-config-general">
+            {formError}
+          </div>
+        )}
+
+        <div className="form-actions-row">
+          <button type="submit" className="btn-primary-orange" data-testid="btn-save-config">
+            {isEdit ? "Update Configuration" : "Save Configuration"}
+          </button>
+          <button type="button" className="btn-tool" onClick={onCancel} data-testid="btn-cancel">
+            Cancel
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+};
