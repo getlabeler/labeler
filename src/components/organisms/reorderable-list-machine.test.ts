@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'bun:test';
 import {
+  dropLineFor,
   initialReorderState,
   movedIndex,
   previewOrder,
@@ -259,5 +260,28 @@ describe('movedIndex', () => {
     // Move 2 -> 0 in [A, B, C] gives [C, A, B].
     expect([0, 1, 2].map((index) => movedIndex(index, 2, 0))).toEqual([1, 2, 0]);
     expect(movedIndex(3, 0, 2)).toBe(3);
+  });
+});
+
+describe('dropLineFor', () => {
+  const keys = ['A', 'B', 'C'];
+  it('shows no line without a drag or a row under the pointer', () => {
+    expect(dropLineFor(null, keys)).toBeNull();
+    expect(dropLineFor({ key: 'A', overKey: null, edge: 'before' }, keys)).toBeNull();
+  });
+
+  it('shows no line where a drop would not change the order', () => {
+    expect(dropLineFor({ key: 'A', overKey: 'A', edge: 'after' }, keys)).toBeNull();
+    expect(dropLineFor({ key: 'B', overKey: 'A', edge: 'after' }, keys)).toBeNull();
+    expect(dropLineFor({ key: 'B', overKey: 'C', edge: 'before' }, keys)).toBeNull();
+  });
+
+  it('shows the line at the edge of the row under the pointer', () => {
+    expect(dropLineFor({ key: 'A', overKey: 'C', edge: 'after' }, keys)).toEqual({ key: 'C', edge: 'after' });
+    expect(dropLineFor({ key: 'C', overKey: 'A', edge: 'before' }, keys)).toEqual({ key: 'A', edge: 'before' });
+  });
+
+  it('shows no line for a key that is not in the list', () => {
+    expect(dropLineFor({ key: 'Z', overKey: 'A', edge: 'before' }, keys)).toBeNull();
   });
 });

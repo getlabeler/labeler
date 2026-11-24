@@ -3,7 +3,7 @@ import {
   initialReorderState,
   previewOrder,
   transition,
-  dragTargetIndex,
+  dropLineFor,
   type ReorderContext,
   type ReorderEvent,
   type ReorderState,
@@ -70,6 +70,9 @@ const LIFTED_ROW = Symbol('lifted-row');
 
 const isInside = (node: unknown, container: Element | null | undefined) =>
   !!container && node instanceof Node && container.contains(node);
+
+/** Joins the class names that are set. */
+const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(' ');
 
 /**
  * ReorderableList: the project-wide Reorderable List pattern
@@ -154,6 +157,10 @@ export function ReorderableList<T>({
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
   const gripRefs = useRef(new Map<string, HTMLButtonElement>());
   const lastPreview = useRef<string | null>(null);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  // A blur check that is still waiting must not dispatch after unmount.
+  useEffect(() => () => clearTimeout(blurTimer.current), []);
 
   useLayoutEffect(() => {
     stateRef.current = current;
@@ -209,12 +216,14 @@ export function ReorderableList<T>({
     };
     document.addEventListener('pointerdown', onPointerDown, true);
     return () => document.removeEventListener('pointerdown', onPointerDown, true);
+    // `dispatch` is left out on purpose: it reads only refs, so a stale copy is safe.
   }, [liftedKey]);
 
   const handleRowBlur = (key: string) => {
     if (stateRef.current.lift?.key !== key) return;
     // Wait for focus to settle: a re-ordered row is refocused in a layout effect.
-    setTimeout(() => {
+    clearTimeout(blurTimer.current);
+    blurTimer.current = setTimeout(() => {
       const lifted = stateRef.current.lift;
       if (!lifted || lifted.key !== key) return;
       if (isInside(document.activeElement, rowRefs.current.get(key))) return;
@@ -276,19 +285,8 @@ export function ReorderableList<T>({
     dispatch({ type: 'drag-drop' });
   };
 
-  // Show the drop line only where a drop would change the order.
-  let dropLine: { key: string; edge: 'before' | 'after' } | null = null;
-  if (drag?.overKey) {
-    const from = keys.indexOf(drag.key);
-    const over = keys.indexOf(drag.overKey);
-    if (from >= 0 && over >= 0 && dragTargetIndex(from, over, drag.edge) !== from) {
-      dropLine = { key: drag.overKey, edge: drag.edge };
-    }
-  }
-
-  const listClassName = ['reorderable-list', disabled ? 'is-disabled' : '', className ?? '']
-    .filter(Boolean)
-    .join(' ');
+  const dropLine = dropLineFor(drag, keys);
+  const listClassName = cx('reorderable-list', disabled && 'is-disabled', className);
 
   return (
     <div className="reorderable-list-wrap">
@@ -306,14 +304,12 @@ export function ReorderableList<T>({
           const isLifted = lift?.key === key;
           const isDragging = drag?.key === key;
           const isDragOver = !!drag && drag.overKey === key && drag.key !== key;
-          const rowClassName = [
+          const rowClassName = cx(
             'reorderable-row',
-            isLifted ? 'is-lifted' : '',
-            isDragging ? 'is-dragging' : '',
-            isDragOver ? 'is-drag-over' : '',
-          ]
-            .filter(Boolean)
-            .join(' ');
+            isLifted && 'is-lifted',
+            isDragging && 'is-dragging',
+            isDragOver && 'is-drag-over',
+          );
           const isFirst = position === 0;
           const isLast = position === shownKeys.length - 1;
           const label = getLabel(item, index);
