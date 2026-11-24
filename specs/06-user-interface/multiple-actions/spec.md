@@ -44,6 +44,10 @@
      - Triggering edit opens or expands inline editing controls for that specific action.
      - Modifying parameters immediately updates the visual preview and form state.
      - Changes are committed to the configuration form upon saving the edit.
+   - **Saving with the Action Editor Open**:
+     - `Save Configuration` with the action editor open includes the action in the editor: it replaces the edited action, or a new action goes at the end.
+     - If the action in the editor is not valid (for example, an empty banner text or tab text), `Save Configuration` writes nothing to storage, no matter how many other actions the configuration has. The form stays open. The editor shows the field error, and `error-config-general` reads `Fix the open action before you save: <error>`.
+     - Save never drops the edit in the open editor without a message.
    - **Reordering Actions**:
      - The actions list is a **Reorderable List** (`specs/06-user-interface/design-system/reorderable-list/spec.md`). Entity: `action`. Key: array index. Row label: `"Action #N <type badge>"`.
      - All interaction (grip drag, lift to move with ↑/↓, Home/End, drop, cancel), boundaries and announcements follow that spec. A row at rest shows only the grip; the up/down chevrons exist only while the row is lifted.
@@ -197,6 +201,33 @@ Feature: Multiple Actions Configuration and Sequential Ordering
     Then the stored configuration must retain 2 actions
     And action 1 must have content "NEW PRODUCTION TEXT"
     And action 0 must remain unchanged with type "page_border"
+
+  Scenario: Save Configuration does not drop an invalid action in the open editor
+    Given an existing configuration "Prod Guard" with actions:
+      | Index | Type        | Color   | Content  |
+      | 0     | page_border | #FF0000 |          |
+      | 1     | banner      | #FF0000 | OLD TEXT |
+    When the user edits the configuration in the UI
+    And opens the menu "btn-action-menu-1"
+    And clicks "btn-edit-action-1"
+    And clears the banner text
+    And clicks "btn-save-config"
+    Then "view-add-config" must still be visible
+    And "error-banner-text" must be visible
+    And "error-config-general" must read "Fix the open action before you save: Banner text is required"
+    And the stored action 1 must still have content "OLD TEXT"
+    When the user enters the banner text "NEW TEXT"
+    And clicks "btn-save-config"
+    Then the stored action 1 must have content "NEW TEXT"
+
+  Scenario: Save Configuration does not drop an invalid new action
+    Given an existing configuration with 1 page_border action
+    When the user clicks "btn-add-action"
+    And selects action type "tab_title" and leaves the tab text empty
+    And clicks "btn-save-config"
+    Then "view-add-config" must still be visible
+    And "error-tab-text" must be visible
+    And the stored configuration must still have 1 action
 
   Scenario: Reorder actions shifts JSON array order
     Given an existing configuration with actions in order:

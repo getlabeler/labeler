@@ -449,6 +449,55 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     expect(stored[0].actions[1].content || stored[0].actions[1].text).toBe('PRODUCTION');
   });
 
+  test('Scenario 2d: Save Configuration does not drop an invalid action in the open editor', async ({
+    context,
+    extensionId,
+    seedConfigurations,
+  }) => {
+    const popupPage = await seedAndEdit({ context, extensionId, seedConfigurations }, [
+      { type: 'page_border', color: '#FF0000', width: '4px' },
+      { type: 'banner', position: 'top', color: '#FF0000', content: 'OLD TEXT', text: 'OLD TEXT' },
+    ]);
+
+    await pickActionMenuItem(popupPage, 'edit', 1);
+    await popupPage.fill('[data-testid="input-banner-text"]', '');
+    await popupPage.click('[data-testid="btn-save-config"]');
+
+    await expect(popupPage.locator('[data-testid="view-add-config"]')).toBeVisible();
+    await expect(popupPage.locator('[data-testid="error-banner-text"]')).toBeVisible();
+    await expect(popupPage.locator('[data-testid="error-config-general"]')).toHaveText(
+      'Fix the open action before you save: Banner text is required',
+    );
+    let stored = await storedConfigs(popupPage);
+    expect(stored[0].actions[1].content || stored[0].actions[1].text).toBe('OLD TEXT');
+
+    // After the user fixes the field, Save works.
+    await popupPage.fill('[data-testid="input-banner-text"]', 'NEW TEXT');
+    await popupPage.click('[data-testid="btn-save-config"]');
+    await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
+    stored = await storedConfigs(popupPage);
+    expect(stored[0].actions).toHaveLength(2);
+    expect(stored[0].actions[1].content || stored[0].actions[1].text).toBe('NEW TEXT');
+  });
+
+  test('Scenario 2e: Save Configuration does not drop an invalid new action', async ({
+    context,
+    extensionId,
+    seedConfigurations,
+  }) => {
+    const popupPage = await seedAndEdit({ context, extensionId, seedConfigurations }, [threeActions[0]]);
+
+    await popupPage.click('[data-testid="btn-add-action"]');
+    await popupPage.selectOption('[data-testid="select-action-type"]', 'tab_title');
+    await popupPage.click('[data-testid="btn-save-config"]');
+
+    await expect(popupPage.locator('[data-testid="view-add-config"]')).toBeVisible();
+    await expect(popupPage.locator('[data-testid="error-tab-text"]')).toBeVisible();
+    await expect(popupPage.locator('[data-testid="error-config-general"]')).toBeVisible();
+    const stored = await storedConfigs(popupPage);
+    expect(stored[0].actions).toHaveLength(1);
+  });
+
   test('Scenario 2c: Editing a corner badge keeps its own text and colours, not the banner editor values', async ({
     context,
     extensionId,
