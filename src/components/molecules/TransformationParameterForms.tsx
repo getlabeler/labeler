@@ -135,13 +135,17 @@ export const TruncateForm: React.FC<ParameterFormProps> = ({ step, onChange, dis
           data-testid={`input-transformation-length-${s.id}`}
         />
       </Field>
-      <Field id={`transformation-suffix-${s.id}`} label="Suffix" hint='Added only when the text is cut. Default "...".'>
+      <Field
+        id={`transformation-suffix-${s.id}`}
+        label="Suffix"
+        hint='Added only when the text is cut. Default "...". Clear the field to add no suffix.'
+      >
         <input
           id={`transformation-suffix-${s.id}`}
           className="form-text-input"
-          value={s.suffix ?? ''}
-          placeholder="..."
-          onChange={(e) => onChange(withParam(s, 'suffix', e.target.value))}
+          value={s.suffix ?? '...'}
+          // An empty suffix is a real value ("add nothing"), so keep "" instead of removing the key.
+          onChange={(e) => onChange({ ...s, suffix: e.target.value })}
           disabled={disabled}
           data-testid={`input-transformation-suffix-${s.id}`}
         />

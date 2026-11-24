@@ -12,7 +12,7 @@
      - `end`: Optional ending index (not included in the result). A negative number counts from the end of the string. If omitted, the slice continues to the end of the string.
    - `truncate`: Restricts the maximum character length of a string and appends a suffix when it shortens the string.
      - `length`: Maximum number of characters kept from the input (default: `20`). The suffix is not counted in this number.
-     - `suffix`: String appended when truncation occurs (default: `"..."`).
+     - `suffix`: String appended when truncation occurs (default: `"..."`) An empty string `""` is a valid value and appends nothing; only a missing `suffix` uses the default. In the UI, clearing the Suffix field stores `""`.
 2. **Character Counting**: `slice` and `truncate` count user-perceived characters (Unicode extended grapheme clusters). An emoji, a flag or a letter with a combining accent is one character, and these operations never cut one into parts.
 3. **Failure & Boundary Semantics**:
    - `split-take`: If the delimiter does not occur in the string, the entire string is returned. If `count` is larger than the number of segments, all segments are returned. Empty segments (e.g. from a leading delimiter) count as segments.
@@ -127,6 +127,14 @@ Feature: Splitting and Substring Operations
       | truncate  | 18     | ...    |
     When the transformation step is executed
     Then the result should equal "Customer Dashboard..."
+
+  Scenario: Truncate with an empty suffix adds nothing
+    Given a variable "$TITLE" with value "Customer Dashboard - Billing Overview"
+    And a transformation step:
+      | operation | length | suffix |
+      | truncate  | 18     |        |
+    When the transformation step is executed
+    Then the result should equal "Customer Dashboard"
 
   Scenario: Truncate string under maximum length remains unchanged
     Given a variable "$TITLE" with value "Short"
