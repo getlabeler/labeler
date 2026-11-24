@@ -260,14 +260,14 @@ export const Base64DecodeNote: React.FC<ParameterFormProps> = ({ step }) => (
   </small>
 );
 
+/** A lookup row in the editor. `uid` is a stable React key; it is never saved. */
+type EditorRow = LookupRow & { uid: number };
+
 /**
  * Lookup editor: key/value rows, a default and case sensitivity. The rows are kept
  * locally while the user types, because a JSON object cannot hold two equal keys.
  * Render it with `key={step.id}` so it starts again for another step.
  */
-/** A lookup row in the editor. `uid` is a stable React key; it is never saved. */
-type EditorRow = LookupRow & { uid: number };
-
 export const LookupForm: React.FC<ParameterFormProps> = ({ step, onChange, disabled }) => {
   const s = step as StepOf<'lookup'>;
   // Initial rows use their index as uid; the ref continues after them and is read only in handlers.
