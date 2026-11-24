@@ -30,6 +30,14 @@ describe('parameter forms', () => {
     expect(trunc).toContain('value="…"');
   });
 
+  it('truncate shows the default suffix when none is stored, and an empty field for an empty suffix', () => {
+    const missing = render({ id: 'm', operation: 'truncate', sourceVariable: 'ENV' });
+    expect(missing).toMatch(/data-testid="input-transformation-suffix-m"/);
+    expect(missing).toMatch(/id="transformation-suffix-m"[^>]*value="\.\.\."/);
+    const empty = render({ id: 'e', operation: 'truncate', sourceVariable: 'ENV', suffix: '' });
+    expect(empty).toMatch(/id="transformation-suffix-e"[^>]*value=""/);
+  });
+
   it('replace and replace-all show search and replacement', () => {
     for (const operation of ['replace', 'replace-all'] as const) {
       const html = render({ id: 'r', operation, sourceVariable: 'ENV', search: 'id_', replacement: '$1' });

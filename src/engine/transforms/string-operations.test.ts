@@ -35,6 +35,16 @@ describe("split-substring spec: Splitting and Substring Operations", () => {
       "Customer Dashboard..."
     );
   });
+  test("Truncate with an empty suffix adds nothing", () => {
+    expect(run({ operation: "truncate", length: 18, suffix: "" }, "Customer Dashboard - Billing Overview")).toBe(
+      "Customer Dashboard"
+    );
+  });
+  test("Truncate without a suffix uses the default", () => {
+    expect(run({ operation: "truncate", length: 18 }, "Customer Dashboard - Billing Overview")).toBe(
+      "Customer Dashboard..."
+    );
+  });
   test("Truncate string under maximum length remains unchanged", () => {
     expect(run({ operation: "truncate", length: 10, suffix: "..." }, "Short")).toBe("Short");
   });
