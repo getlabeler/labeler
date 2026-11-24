@@ -1,5 +1,6 @@
 import overlayStyles from "./overlay.css?inline";
 import type { ResolvedBanner } from "../engine/evaluator";
+import { PageShift } from "./page-shift";
 
 const CONTAINER_ID = "__labeler_indicator_host__";
 
@@ -10,6 +11,7 @@ export class IndicatorRenderer {
   private host: HTMLElement | null = null;
   private shadow: ShadowRoot | null = null;
   private cleanups: Array<() => void> = [];
+  private pageShift = new PageShift();
 
   constructor() {
     this.ensureHost();
@@ -94,6 +96,7 @@ export class IndicatorRenderer {
           el.className = "labeler-banner-top";
           el.setAttribute("data-testid", "indicator-banner-top");
           el.setAttribute("data-labeler-banner", "top");
+          el.setAttribute("data-position-mode", banner.positionMode ?? "push-content");
           break;
         case "bottom_banner":
           el.className = "labeler-banner-bottom";
@@ -186,6 +189,57 @@ export class IndicatorRenderer {
     }
 
     shadow.appendChild(container);
+    this.layoutTopBanners(container);
+  }
+
+  /**
+   * Stacks the top banners below each other and shifts the page down by the total height of
+   * the "push-content" banners (top-banner spec §1.2). Push-content banners are stacked first,
+   * so the overlay banners float over the page below them and never add to the offset. The
+   * offset follows banner height changes, for example when the text wraps after a resize.
+   */
+  private layoutTopBanners(container: HTMLElement): void {
+    const all = Array.from(container.querySelectorAll<HTMLElement>('[data-labeler-banner="top"]'));
+    if (all.length === 0) return;
+    const isPush = (el: HTMLElement) => el.getAttribute("data-position-mode") !== "fixed-overlay";
+    const banners = [...all.filter(isPush), ...all.filter((el) => !isPush(el))];
+
+    const update = () => {
+      try {
+        const heights = banners.map((el) => el.getBoundingClientRect().height);
+        let stackTop = 0;
+        let offset = 0;
+        banners.forEach((el, i) => {
+          el.style.top = `${stackTop}px`;
+          stackTop += heights[i];
+          if (isPush(el)) offset = stackTop;
+        });
+        this.pageShift.apply(Math.ceil(offset));
+      } catch (err) {
+        console.warn("[Labeler] Could not lay out the top banners:", err);
+      }
+    };
+
+    update();
+
+    let frame: number | null = null;
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(() => {
+        if (frame !== null) return;
+        frame = requestAnimationFrame(() => {
+          frame = null;
+          update();
+        });
+      });
+      banners.forEach((el) => resizeObserver?.observe(el));
+    }
+
+    this.cleanups.push(() => {
+      resizeObserver?.disconnect();
+      if (frame !== null) cancelAnimationFrame(frame);
+      this.pageShift.restore();
+    });
   }
 }
 

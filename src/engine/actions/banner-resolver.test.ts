@@ -163,3 +163,36 @@ describe("resolveActionToBanner: corner_badge keeps corner and textColor", () =>
     expect(res?.banner.textColor).toBe("#ffffff");
   });
 });
+
+describe("resolveActionToBanner: top banner positionMode (top-banner spec §2)", () => {
+  const conf = configurationSchema.parse({ id: "c", name: "C", triggers: [{ type: "domain", match: "x.test" }] });
+  const ctx = ctxFor("https://x.test/");
+  const mode = (action: Record<string, unknown>) =>
+    resolveActionToBanner({ type: "banner", text: "X", ...action } as never, conf, ctx)?.banner.positionMode;
+
+  test("defaults to push-content", () => {
+    expect(mode({})).toBe("push-content");
+    expect(mode({ position: "top" })).toBe("push-content");
+  });
+  test("explicit positionMode wins", () => {
+    expect(mode({ positionMode: "fixed-overlay" })).toBe("fixed-overlay");
+    expect(mode({ positionMode: "push-content", pushContent: false })).toBe("push-content");
+  });
+  test("legacy pushContent is read when positionMode is absent", () => {
+    expect(mode({ pushContent: false })).toBe("fixed-overlay");
+    expect(mode({ pushContent: true })).toBe("push-content");
+  });
+  test("bottom banners carry no positionMode", () => {
+    expect(mode({ position: "bottom" })).toBeUndefined();
+  });
+  test("schema accepts and keeps the fields", () => {
+    const parsed = configurationSchema.parse({
+      id: "c",
+      name: "C",
+      triggers: [{ type: "domain", match: "x.test" }],
+      actions: [{ type: "banner", positionMode: "fixed-overlay", pushContent: true }],
+    });
+    expect(parsed.actions[0].positionMode).toBe("fixed-overlay");
+    expect(parsed.actions[0].pushContent).toBe(true);
+  });
+});
