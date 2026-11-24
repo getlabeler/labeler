@@ -4,7 +4,13 @@
   "version": "1.0.0",
   "description": "Visual environment, account, and system identification badges for web applications.",
   "action": {
-    "default_title": "Open Labeler"
+    "default_title": "Open Labeler",
+    "default_icon": {
+      "16": "icon-16.png",
+      "32": "icon-32.png",
+      "48": "icon-48.png",
+      "128": "icon-128.png"
+    }
   },
   "side_panel": {
     "default_path": "index.html"
@@ -32,6 +38,9 @@
     }
   ],
   "icons": {
-    "128": "stamp.png"
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
   }
 }
