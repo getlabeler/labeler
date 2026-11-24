@@ -201,7 +201,7 @@ describe("configurationUpdate and newConfiguration", () => {
   });
 
   it("makes an active configuration with one trigger", () => {
-    expect(newConfiguration("id-1", form)).toEqual({
+    expect(newConfiguration(form, "id-1")).toEqual({
       id: "id-1",
       name: "N",
       isActive: true,

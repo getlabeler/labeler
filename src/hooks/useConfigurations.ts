@@ -13,7 +13,6 @@ import {
 import {
   configurationUpdate,
   newConfiguration,
-  newConfigurationId,
   type ConfigurationFormResult,
 } from "../components/organisms/configuration-form";
 
@@ -69,7 +68,7 @@ export function useConfigurations() {
       const existing = configs.find((c) => c.id === id);
       if (existing) await updateConfiguration(id, configurationUpdate(existing, form));
     } else {
-      await addConfiguration(newConfiguration(newConfigurationId(), form));
+      await addConfiguration(newConfiguration(form));
     }
     await reload();
   };

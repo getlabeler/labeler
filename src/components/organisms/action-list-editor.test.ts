@@ -63,8 +63,8 @@ describe("actionListEditorReducer", () => {
   });
 
   it("delete of the edited action closes the editor", () => {
-    const s = reduce(editing(1), { type: "delete", index: 1 });
-    expect(s).toMatchObject({ actions: [border, title], isEditorOpen: false, editingIndex: null });
+    const s = reduce({ ...editing(1), error: "x" }, { type: "delete", index: 1 });
+    expect(s).toMatchObject({ actions: [border, title], isEditorOpen: false, editingIndex: null, error: null });
   });
 
   it("delete above the edited action moves the editor up one place", () => {

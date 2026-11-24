@@ -77,7 +77,7 @@ export function actionListEditorReducer(
     case "delete": {
       const actions = state.actions.filter((_, i) => i !== event.index);
       if (state.editingIndex === event.index) {
-        return { ...state, actions, isEditorOpen: false, editingIndex: null };
+        return { ...state, ...closed, actions };
       }
       const editingIndex =
         state.editingIndex !== null && state.editingIndex > event.index ? state.editingIndex - 1 : state.editingIndex;

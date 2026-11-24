@@ -205,8 +205,11 @@ export function configurationUpdate(existing: Configuration, form: Configuration
   };
 }
 
+/** A new configuration id. */
+export const newConfigurationId = () => `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+
 /** A new, active configuration. */
-export function newConfiguration(id: string, form: ConfigurationFormResult): Configuration {
+export function newConfiguration(form: ConfigurationFormResult, id: string = newConfigurationId()): Configuration {
   return {
     id,
     name: form.name,
@@ -217,6 +220,3 @@ export function newConfiguration(id: string, form: ConfigurationFormResult): Con
     actions: form.actions,
   };
 }
-
-/** A new configuration id. */
-export const newConfigurationId = () => `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
