@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ruleSchema, uiLabelsSchema } from "./labeler-rules";
+import { bannerPositionModeSchema, ruleSchema, uiLabelsSchema } from "./labeler-rules";
 
 // --- Trigger ---
 export const triggerSchema = z.object({
@@ -45,6 +45,14 @@ export const actionSchema = z.object({
   pulse: z.boolean().optional(),
   pulseDuration: z.number().positive().optional(),
   flash: z.boolean().optional(),
+  /**
+   * Top banners only: "push-content" shifts the whole page down by the banner height,
+   * "fixed-overlay" floats the banner over the page. Missing means "push-content"
+   * (top-banner spec §2).
+   */
+  positionMode: bannerPositionModeSchema.optional(),
+  /** Deprecated alias for `positionMode`, read only when `positionMode` is absent. */
+  pushContent: z.boolean().optional(),
 });
 export type Action = z.infer<typeof actionSchema>;
 

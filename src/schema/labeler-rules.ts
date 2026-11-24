@@ -93,6 +93,10 @@ export type Rule = z.infer<typeof ruleSchema>;
 
 // --- Banner ---
 
+/** How a top banner relates to the page: shift the page down, or float over it. */
+export const bannerPositionModeSchema = z.enum(["push-content", "fixed-overlay"]);
+export type BannerPositionMode = z.infer<typeof bannerPositionModeSchema>;
+
 export const bannerSchema = z.object({
   type: bannerTypeSchema,
   color: z.string(),
@@ -108,6 +112,8 @@ export const bannerSchema = z.object({
   height: z.string().optional(),
   /** Only used by `corner_banner`. Defaults to "top-right" when absent. */
   corner: badgeCornerSchema.optional(),
+  /** Only used by `top_banner`. Missing means "push-content". */
+  positionMode: bannerPositionModeSchema.optional(),
 });
 export type Banner = z.infer<typeof bannerSchema>;
 

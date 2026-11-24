@@ -4,7 +4,8 @@
 1. **Banner Styling**: Renders horizontal banners docked to the viewport inside the isolated Shadow DOM host (`#__labeler_indicator_host__`) with configurable background color, text color, opacity, height, and typography.
 2. **Variable Interpolation**: Any variable token in the content string (e.g. `"$ACCOUNT"`) must be substituted with its resolved runtime value.
 3. **High Visibility**: Text must remain readable against the chosen background color with bold font weights.
-4. **Testability Identifiers**:
+4. **No Hidden Content**: By default, a top banner shifts the whole host page down by its height so it never covers page content (see `top-banner/spec.md`).
+5. **Testability Identifiers**:
    - Top banner element must carry `data-testid="indicator-banner-top"`.
    - Bottom banner element must carry `data-testid="indicator-banner-bottom"`.
 

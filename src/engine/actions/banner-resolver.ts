@@ -1,4 +1,4 @@
-import type { BadgeCorner, Banner, BannerContent, DataSource } from "../../schema/labeler-rules";
+import type { BadgeCorner, Banner, BannerContent, BannerPositionMode, DataSource } from "../../schema/labeler-rules";
 import { badgeCornerSchema } from "../../schema/labeler-rules";
 import type { Action, Configuration } from "../../schema/configuration";
 import type { PageEvaluationContext } from "../context/page-context";
@@ -104,6 +104,17 @@ function resolveBadgeCorner(action: Action): BadgeCorner {
 /**
  * Maps a pipeline Action to a concrete ResolvedBanner for the renderer.
  */
+/**
+ * Resolves how a top banner relates to the page (top-banner spec §2). `positionMode` wins.
+ * The deprecated `pushContent` flag is read only when `positionMode` is absent.
+ * With neither field the banner shifts the page down.
+ */
+export function resolveBannerPositionMode(action: Action): BannerPositionMode {
+  if (action.positionMode) return action.positionMode;
+  if (action.pushContent === false) return "fixed-overlay";
+  return "push-content";
+}
+
 export function resolveActionToBanner(
   action: Action,
   conf: Configuration,
@@ -144,6 +155,7 @@ export function resolveActionToBanner(
         textFont: action.textFont || action.font || "sans-serif",
         textColor: action.textColor || "#ffffff",
         height: action.height,
+        ...(bannerType === "top_banner" ? { positionMode: resolveBannerPositionMode(action) } : {}),
       },
       text: resolvedText,
       labelName: conf.name,

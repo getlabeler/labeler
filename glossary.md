@@ -27,7 +27,7 @@ $$\mathbf{Trigger\ (1:m) \longrightarrow Extract\ (0:m) \longrightarrow Transfor
 * **Stage 4: Action (`0:m`, Optional)**: Produces visual indicators and browser tab modifications. Zero actions are explicitly supported to allow drafting rules and performing maintenance.
   * **Action Types**:
     * `page_border`: Continuous colored border framing the entire viewport perimeter with `pointer-events: none` click-through transparency.
-    * `banner`: Horizontal status bar docked to the `top` or `bottom` edge of the viewport.
+    * `banner`: Horizontal status bar docked to the `top` or `bottom` edge of the viewport. A top banner shifts the whole page down by its height by default (`positionMode: "push-content"`); `"fixed-overlay"` floats it over the page instead.
     * `corner_badge`: Compact indicator pinned to a viewport corner (`top-left`, `top-right`, `bottom-left`, `bottom-right`) styled as a pill or ribbon.
     * `tab_title`: Dynamic modification of the browser tab title (`prefix`, `suffix`, or `replace`).
   * **Predicate (Conditional Action)**: Boolean expression gating individual action execution using operators `and`, `or`, `xor`, `not`, and parentheses `(...)` for nested grouping (e.g. `($ROLE == 'admin' and not ($DEBUG == 'true'))`).
