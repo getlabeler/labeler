@@ -16,6 +16,21 @@ export const TopBanner: Story = { args: { kind: 'banner', color: '#dc2626', posi
 export const BottomBanner: Story = { args: { kind: 'banner', color: '#2563eb', position: 'bottom' } };
 export const TabTitle: Story = { args: { kind: 'tab_title', color: '#06b6d4' } };
 export const CornerBadgeTopRight: Story = { args: { kind: 'corner_badge', color: '#b71c1c', corner: 'top-right' } };
+export const DiagonalBannerTopRight: Story = { args: { kind: 'diagonal_banner', color: '#dc2626', corner: 'top-right' } };
+
+/** A diagonal banner in each corner, and at 0° and 90°. */
+export const DiagonalBannerCorners: Story = {
+  render: () => (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+      <ActionThumbnail kind="diagonal_banner" color="#dc2626" corner="top-left" />
+      <ActionThumbnail kind="diagonal_banner" color="#dc2626" corner="top-right" />
+      <ActionThumbnail kind="diagonal_banner" color="#dc2626" corner="bottom-left" />
+      <ActionThumbnail kind="diagonal_banner" color="#dc2626" corner="bottom-right" />
+      <ActionThumbnail kind="diagonal_banner" color="#1565c0" corner="top-left" angle={0} />
+      <ActionThumbnail kind="diagonal_banner" color="#1565c0" corner="bottom-right" angle={90} />
+    </div>
+  ),
+};
 
 /** Every corner, and a light color that needs the page outline to stay visible. */
 export const AllVariants: Story = {

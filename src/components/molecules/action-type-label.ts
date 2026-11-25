@@ -6,5 +6,6 @@ export function getActionTypeLabel(action: Action): string {
   if (action.type === 'banner') return action.position === 'bottom' ? 'Bottom Banner' : 'Top Banner';
   if (action.type === 'tab' || action.type === 'tab_title') return 'Tab Title';
   if (action.type === 'corner_badge' || action.type === 'badge') return 'Corner Badge';
+  if (action.type === 'diagonal_banner') return 'Diagonal Banner';
   return action.type;
 }
