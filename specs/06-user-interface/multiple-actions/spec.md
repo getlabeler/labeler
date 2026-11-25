@@ -351,9 +351,9 @@ Feature: Multiple Actions Configuration and Sequential Ordering
     Then the final document title must be "[PROD] Dashboard - CLUSTER"
 
   Scenario: Action cards show the condition as a sentence and the status on this tab
-    Given the active tab is "http://state.labeler.test/?cookie.env=prod&cookie.role=viewer"
+    Given the active tab is "http://state.labeler.test/?local.env=prod&local.role=viewer"
     And a configuration form whose draft has the trigger "state.labeler.test"
-    And the draft extracts the cookies "env", "role" and "debug" into "ENV", "ROLE" and "DEBUG"
+    And the draft extracts the localStorage keys "env", "role" and "debug" into "ENV", "ROLE" and "DEBUG"
     And the form has actions:
       | Index | Type        | Predicate                            | isActive |
       | 0     | tab_title   |                                      | true     |

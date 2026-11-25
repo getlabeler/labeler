@@ -207,9 +207,9 @@ Feature: Condition Workbench
 
   Background:
     Given the side panel is open
-    And the active tab is "http://state.labeler.test/?cookie.env=prod&cookie.role=viewer"
+    And the active tab is "http://state.labeler.test/?local.env=prod&local.role=viewer"
     And a configuration form whose draft has the trigger "state.labeler.test"
-    And the draft extracts the cookies "env", "role" and "debug" into "ENV", "ROLE" and "DEBUG"
+    And the draft extracts the localStorage keys "env", "role" and "debug" into "ENV", "ROLE" and "DEBUG"
     And the Tab Context is ready
 
   Scenario: A new action is unconditional

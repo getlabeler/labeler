@@ -24,7 +24,7 @@ The side panel can read the URL of the active tab, but only the page can read it
      - `name`: the variable name without `$`.
      - `state`: `value` (a non-empty string), `empty` (`""`) or `missing` (`undefined`).
      - `value`: the string, only for the state `value`.
-     - `reason`: for the state `missing`, a short reason in plain words, for example `No cookie named "debug".`, `The URL has no query parameter "tenant".` or `Step t2 (base64-decode) cleared the value.`
+     - `reason`: for the state `missing`, a short reason in plain words, for example `No localStorage key "debug".`, `The URL has no query parameter "tenant".` or `Step t2 (base64-decode) cleared the value.`
    - A missing value stays missing. It is never sent or shown as `""`.
 
 4. **Response states** (the side panel adds `loading` while it waits):
@@ -78,7 +78,7 @@ The message contract, for reference (field names are normative, transport detail
     "triggers": [{ "type": "domain", "pattern": "*.prod.acme.internal", "matchType": "subdomain" }],
     "extractions": [
       { "type": "domain", "sourceVariable": "SUBDOMAIN_1", "targetVariable": "ROLE_HOST" },
-      { "type": "cookie", "key": "debug", "targetVariable": "DEBUG" }
+      { "type": "localStorage", "key": "debug", "targetVariable": "DEBUG" }
     ],
     "transformations": [
       { "id": "t1", "operation": "to-upper", "sourceVariable": "ROLE_HOST", "targetVariable": "ROLE" }
@@ -95,7 +95,7 @@ The message contract, for reference (field names are normative, transport detail
   "url": "https://admin.prod.acme.internal/users",
   "variables": [
     { "name": "ROLE_HOST", "state": "value", "value": "admin" },
-    { "name": "DEBUG", "state": "missing", "reason": "No cookie named \"debug\"." },
+    { "name": "DEBUG", "state": "missing", "reason": "No localStorage key \"debug\"." },
     { "name": "ROLE", "state": "value", "value": "ADMIN" }
   ]
 }
@@ -114,31 +114,31 @@ Feature: Tab Context
 
   Background:
     Given the side panel is open
-    And the active tab is "http://state.labeler.test/?cookie.tenant=acme"
+    And the active tab is "http://state.labeler.test/?local.tenant=acme"
 
-  Scenario: Cookie values come from the page
+  Scenario: Storage values come from the page
     Given a configuration form whose draft has the trigger "state.labeler.test"
-    And the draft extracts the cookie "tenant" into "TENANT"
+    And the draft extracts the localStorage key "tenant" into "TENANT"
     When the Tab Context is ready
     Then "tab-context-status" must have data-state "ready"
     And the variable "TENANT" must have the state "value" and the value "acme"
 
   Scenario: Unsaved extractions are used
     Given a configuration form whose draft has the trigger "state.labeler.test"
-    When I add an extraction of the cookie "tenant" into "TENANT" without saving
+    When I add an extraction of the localStorage key "tenant" into "TENANT" without saving
     And 300 ms pass
     Then the variable "TENANT" must have the value "acme"
 
-  Scenario: A missing cookie is missing, not empty
+  Scenario: A missing storage key is missing, not empty
     Given a configuration form whose draft has the trigger "state.labeler.test"
-    And the draft extracts the cookie "debug" into "DEBUG"
+    And the draft extracts the localStorage key "debug" into "DEBUG"
     When the Tab Context is ready
     Then the variable "DEBUG" must have the state "missing"
-    And its reason must be 'No cookie named "debug".'
+    And its reason must be 'No localStorage key "debug".'
 
-  Scenario: No cookie is read when no trigger matches
+  Scenario: No storage key is read when no trigger matches
     Given a configuration form whose draft has the trigger "other.labeler.test"
-    And the draft extracts the cookie "tenant" into "TENANT"
+    And the draft extracts the localStorage key "tenant" into "TENANT"
     When the Tab Context request completes
     Then "tab-context-status" must have data-state "no-match"
     And the response must hold no variable values
@@ -151,9 +151,9 @@ Feature: Tab Context
 
   Scenario: A page change shows after a refresh
     Given a configuration form whose draft has the trigger "state.labeler.test"
-    And the draft extracts the cookie "tenant" into "TENANT"
+    And the draft extracts the localStorage key "tenant" into "TENANT"
     And the Tab Context is ready
-    When the page sets the cookie "tenant" to "globex"
+    When the page sets the localStorage key "tenant" to "globex"
     And I click "btn-refresh-tab-context"
     Then the variable "TENANT" must have the value "globex"
 
