@@ -8,8 +8,8 @@
 5. **Missing Cookie Handling**: If the cookie is not present, expired, or blocked by privacy controls, the `defaultValue` must be returned.
 6. **Browser Store Policy & Permission Boundaries**:
    - Content scripts extract standard non-HttpOnly cookies via `document.cookie` within the target origin under matching host permissions.
-   - HttpOnly cookies are inaccessible from client-side script contexts for security. Accessing HttpOnly cookies requires delegation to the background service worker using the `chrome.cookies` API with the `cookies` permission declared in `manifest.json`.
-   - In compliance with Chrome Web Store and Firefox Add-on Store Least-Privilege policies, the extension must avoid broad cookie permissions where `document.cookie` extraction suffices, and must gracefully fail over to `defaultValue` when cookie access is restricted by user privacy settings.
+   - HttpOnly cookies are inaccessible from client-side script contexts for security. Accessing HttpOnly cookies would require the `cookies` permission and background API delegation, which is **deliberately excluded** to comply with Web Store Least-Privilege policies and eliminate high-risk review delays.
+   - The extension must never declare the `"cookies"` permission in `manifest.json`. Key-scoped `document.cookie` extraction suffices for client-accessible state, and missing or restricted cookies gracefully resolve to `defaultValue`.
 
 ---
 
