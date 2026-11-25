@@ -105,6 +105,7 @@ UI text says **condition**. The JSON field stays `predicate` (`glossary.md` §1)
      | `disabled` | The action has `isActive: false` | `This action is disabled. It does not show on any page.` |
      | `unknown` | The condition reads a variable that has no value: the Tab Context is `loading`, `no-match` or `unavailable`, and the variable has no set test value (rule 10) | The Tab Context text, then `Set test values to try the condition.` |
 
+   - When more than one state applies, the first state in this order wins: `disabled`, `always`, `invalid`, `unknown`, then `shows` or `hidden`. This is the same order as the action outcome (`specs/04-action/predicates/spec.md` rule 9).
    - The deciding clause comes from `specs/04-action/predicates/spec.md` rule 10. It shows as its source text and the values it reads, for example `False: $ROLE == 'admin' ($ROLE is "viewer")` or `False: $DEBUG ($DEBUG is missing)`.
    - The result is computed in the side panel with the engine evaluator, the Tab Context values and the test values (rule 10). It changes no more than 150 ms after the last edit.
    - The result line also holds the Tab Context status (`tab-context-status`) and the refresh button (`btn-refresh-tab-context`).
