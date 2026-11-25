@@ -616,7 +616,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 onDraftChange({ badgeText: e.target.value });
                 onClearActionError();
               }}
-              data-testid="input-banner-text"
+              data-testid="input-badge-text"
             />
           </div>
 
@@ -635,7 +635,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 onChange={(e) =>
                   onDraftChange({ badgeColorPicker: e.target.value, badgeColor: e.target.value })
                 }
-                data-testid="input-banner-color-picker"
+                data-testid="input-badge-color-picker"
               />
               <input
                 id="input-badge-color"
@@ -643,7 +643,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 className="form-text-input color-text-input"
                 value={draft.badgeColor}
                 onChange={typeColor('badgeColor')}
-                data-testid="input-banner-color"
+                data-testid="input-badge-color"
                 placeholder="#b71c1c"
               />
             </div>

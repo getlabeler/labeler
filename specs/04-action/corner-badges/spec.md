@@ -5,6 +5,7 @@
 2. **Visual Presentation**: Badges can be rendered as angled ribbons or rounded pill tags.
 3. **Variable Support**: Badge text supports variable interpolation (e.g. `"$CLUSTER"`).
 4. **Testability Identifier**: The badge element must carry `data-testid="indicator-corner-badge"`.
+5. **Editor Identifiers**: In the side panel action editor (Stage 4), the corner badge fields use their own test IDs, never the banner ones: `corner-badge-options` (the field group), `select-badge-corner`, `input-badge-text`, `input-badge-color-picker`, `input-badge-color` and `preview-corner-badge`.
 
 ---
 
