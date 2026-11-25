@@ -5,8 +5,8 @@
 **Labeler** is a Chromium browser extension (Manifest V3) designed to prevent environment mistakes (e.g., executing destructive actions in production thinking it is staging) by overlaying clear visual cues (banners, badges, borders, tab titles) on web applications. Rules match against hostnames, URL paths, query parameters, cookies, session storage, and local storage.
 
 - **Current Status**: Early Foundation / Pre-Alpha.
-- **Repository Root**: `/mnt/c/Users/benja/Documents/development/labeler/labeler`
-- **Project Glossary**: Refer to [glossary.md](file:///mnt/c/Users/benja/Documents/development/labeler/labeler/glossary.md) for canonical project terminology, 4-stage pipeline definitions, UI screen/view names, and architectural concepts.
+- **Repository Root**: the directory that contains this file (the `labeler` submodule of the meta repo).
+- **Project Glossary**: Refer to [glossary.md](glossary.md) for canonical project terminology, 4-stage pipeline definitions, UI screen/view names, and architectural concepts.
 
 ---
 
@@ -325,7 +325,7 @@ The Storybook configuration (`.storybook/preview.ts`) includes custom presets:
 
 When working on parallel features, experiments, or multi-agent tasks, use **Git Worktrees** in `../.worktrees/` to avoid branch-switching friction, cache invalidation, and port collision.
 
-See **[docs/git-worktrees.md](file:///mnt/c/Users/benja/Documents/development/labeler/labeler/docs/git-worktrees.md)** for complete instructions on:
+See **[docs/git-worktrees.md](docs/git-worktrees.md)** for complete instructions on:
 - Creating parallel worktrees (`git worktree add ../.worktrees/<name> -b <branch>`).
 - Using `MOCK_BASE_PORT` (e.g., `MOCK_BASE_PORT=4200 bun run test:e2e`) to run isolated end-to-end tests simultaneously with other worktrees.
 - Cleaning up and pruning worktrees when tasks are merged.

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Labeler",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Visual environment, account, and system identification badges for web applications.",
   "action": {
     "default_title": "Open Labeler",
