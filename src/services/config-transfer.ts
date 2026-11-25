@@ -28,6 +28,9 @@ export function serializeConfigurationFile(configurations: Configuration[], now:
   return `${JSON.stringify(buildConfigurationFile(configurations, now), null, 2)}\n`;
 }
 
+export const MAX_IMPORT_SIZE_BYTES = 1024 * 1024; // 1 MB
+export const MAX_IMPORT_SIZE_LABEL = "1 MB";
+
 export type ImportParseResult =
   | { ok: true; configurations: Configuration[] }
   | { ok: false; error: string; details: string[] };
@@ -41,6 +44,11 @@ const fail = (error: string, details: string[] = []): ImportParseResult => ({ ok
  */
 export function parseConfigurationImport(text: string): ImportParseResult {
   if (text.trim() === "") return fail("Paste JSON or choose a file to import.");
+
+  const byteLength = typeof Blob !== "undefined" ? new Blob([text]).size : text.length;
+  if (byteLength > MAX_IMPORT_SIZE_BYTES) {
+    return fail(`The import exceeds the maximum size limit of ${MAX_IMPORT_SIZE_LABEL}.`);
+  }
 
   let raw: unknown;
   try {
