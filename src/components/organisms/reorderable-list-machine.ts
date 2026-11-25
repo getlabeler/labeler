@@ -126,6 +126,21 @@ export function dragTargetIndex(from: number, overIndex: number, edge: DropEdge)
   return insertAt > from ? insertAt - 1 : insertAt;
 }
 
+/**
+ * Where the drop line shows during a drag: at `edge` of the row under the
+ * pointer, but only when a drop there would change the order. Null otherwise.
+ */
+export function dropLineFor(
+  drag: DragState | null,
+  keys: readonly string[],
+): { key: string; edge: DropEdge } | null {
+  if (!drag?.overKey) return null;
+  const from = keys.indexOf(drag.key);
+  const over = keys.indexOf(drag.overKey);
+  if (from < 0 || over < 0 || dragTargetIndex(from, over, drag.edge) === from) return null;
+  return { key: drag.overKey, edge: drag.edge };
+}
+
 const position = (order: string[], key: string) =>
   `position ${order.indexOf(key) + 1} of ${order.length}`;
 

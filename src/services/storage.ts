@@ -1,5 +1,5 @@
 import { labelSchema, type Label } from "../schema/labeler-rules";
-import { configurationSchema, type Configuration } from "../schema/configuration";
+import { configurationSchema, newConfigurationId, type Configuration } from "../schema/configuration";
 
 const CONFIGURATIONS_KEY = "configurations";
 const STORAGE_KEY = "labeler_rules";
@@ -97,14 +97,23 @@ function warnRejected(source: string, rejected: RejectedConfiguration[]): void {
   }
 }
 
-/** Extracts the configuration array from a stored or imported payload. */
-function extractItems(raw: unknown): unknown[] {
-  if (!raw) return [];
+/**
+ * Finds the configuration array in a stored, imported or changed payload: the
+ * payload itself, or its `configurations` key, or its legacy `labels` key.
+ * When both keys are present, `configurations` wins. Returns null when there
+ * is no array.
+ */
+function findItems(raw: unknown): unknown[] | null {
   if (Array.isArray(raw)) return raw;
-  if (typeof raw !== "object") return [];
+  if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
-  const items = obj.labels || obj.configurations || [];
-  return Array.isArray(items) ? items : [];
+  const items = obj.configurations || obj.labels;
+  return Array.isArray(items) ? items : null;
+}
+
+/** Like findItems, but an empty array when there is no array. */
+function extractItems(raw: unknown): unknown[] {
+  return findItems(raw) ?? [];
 }
 
 /**
@@ -200,7 +209,7 @@ async function writeItems(items: unknown[]): Promise<void> {
 }
 
 /**
-* Persists the complete list of configurations to storage.
+ * Persists the complete list of configurations to storage.
  * Saves to both "configurations" and "labeler_rules" to guarantee cross-compatibility.
  */
 export async function saveConfigurations(configs: Configuration[]): Promise<void> {
@@ -290,7 +299,7 @@ export async function cloneConfiguration(id: string): Promise<Configuration | nu
 
     const clone: Configuration = {
       ...source,
-      id: `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      id: newConfigurationId(),
       name: `${source.name} (copy)`,
     };
 
@@ -317,14 +326,7 @@ export async function addLabel(label: Label): Promise<void> {
 }
 
 export async function updateLabel(id: string, updates: Partial<Label>): Promise<void> {
-  await enqueueMutation(async () => {
-    const entries = await readEntriesForWrite();
-    for (const entry of entries) {
-      if (entry.config?.id !== id) continue;
-      entry.config = { ...entry.config, ...updates } as unknown as Configuration;
-    }
-    await writeItems(entriesToItems(entries));
-  });
+  await updateConfiguration(id, updates as unknown as Partial<Configuration>);
 }
 
 export async function deleteLabel(id: string): Promise<void> {
@@ -356,10 +358,8 @@ export async function importConfig(
 ): Promise<ImportResult> {
   let items: unknown[];
   try {
-    const raw: unknown = JSON.parse(jsonString);
-    const obj = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
-    const collection = obj ? obj.configurations || obj.labels : raw;
-    if (!Array.isArray(collection)) {
+    const collection = findItems(JSON.parse(jsonString));
+    if (!collection) {
       return {
         success: false,
         count: 0,
@@ -398,7 +398,7 @@ export async function importConfig(
 
       for (const item of validConfigs) {
         if (existingIds.has(item.id)) {
-          merged.push({ ...item, id: crypto.randomUUID ? crypto.randomUUID() : `item-${Date.now()}` });
+          merged.push({ ...item, id: newConfigurationId() });
         } else {
           merged.push(item);
         }
@@ -443,9 +443,8 @@ export function onStorageChange(
     const storageListener = (e: StorageEvent) => {
       if ((e.key === CONFIGURATIONS_KEY || e.key === STORAGE_KEY) && e.newValue) {
         try {
-          const parsed = JSON.parse(e.newValue);
-          const items = Array.isArray(parsed) ? parsed : (parsed.configurations || parsed.labels || []);
-          if (Array.isArray(items)) {
+          const items = findItems(JSON.parse(e.newValue));
+          if (items) {
             const { configs, rejected } = validateItems(items);
             warnRejected("storage change", rejected);
             callback(configs);

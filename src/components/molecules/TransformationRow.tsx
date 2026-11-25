@@ -7,7 +7,7 @@ import {
   isEditableOperation,
   operationLabel,
 } from './transformation-editing';
-import { PARAMETER_FORMS } from './transformation-parameter-forms';
+import { PARAMETER_FORMS } from './parameter-form-registry';
 import { StepPreview } from './StepPreview';
 import { IconButton } from '../atoms/IconButton';
 import { TrashIcon } from '../atoms/Icons';

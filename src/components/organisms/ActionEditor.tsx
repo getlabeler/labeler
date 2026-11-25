@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { PredicateInput } from '../molecules/PredicateInput';
 import {
+  actionTypeMeta,
   colorPickerPatch,
   colorTextPatch,
-  colorToHex,
   type ActionDraft,
   type ActionDraftType,
   type BadgeCorner,
@@ -53,14 +53,17 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
     onDraftChange(colorPickerPatch(field, e.target.value));
   const typeColor = (field: Parameters<typeof colorTextPatch>[0]) => (e: React.ChangeEvent<HTMLInputElement>) =>
     onDraftChange(colorTextPatch(field, e.target.value));
-  const handleColorPickerChange = pickColor('outlineColor');
-  const handleColorTextChange = typeColor('outlineColor');
-  const handleBannerColorPickerChange = pickColor('bannerColor');
-  const handleBannerColorTextChange = typeColor('bannerColor');
-  const handleBannerTextColorPickerChange = pickColor('bannerTextColor');
-  const handleBannerTextColorTextChange = typeColor('bannerTextColor');
-  const handleTabColorPickerChange = pickColor('tabColor');
-  const handleTabColorTextChange = typeColor('tabColor');
+
+  /** Restarts the preview flash animation. */
+  const triggerFlash = () => {
+    setPreviewFlashing(false);
+    setTimeout(() => {
+      setPreviewFlashing(true);
+      setTimeout(() => setPreviewFlashing(false), 800);
+    }, 20);
+  };
+
+  const typeMeta = actionTypeMeta(draft);
 
   return (
     <div
@@ -73,27 +76,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
             ? `Edit Action #${editingIndex + 1}`
             : "Configure New Action"}
         </span>
-        <span
-          className={`stage-badge ${
-            draft.actionType === "tab" || draft.actionType === "tab_title"
-              ? "badge-cyan"
-              : draft.actionType === "banner"
-              ? "badge-red"
-              : draft.actionType === "corner_badge"
-              ? "badge-neutral"
-              : "badge-blue"
-          }`}
-        >
-          {draft.actionType === "tab" || draft.actionType === "tab_title"
-            ? "Browser Tab"
-            : draft.actionType === "banner"
-            ? draft.bannerPosition === "bottom"
-              ? "Bottom Banner"
-              : "Top Banner"
-            : draft.actionType === "corner_badge"
-            ? "Corner Badge"
-            : "Page Outline"}
-        </span>
+        <span className={`stage-badge ${typeMeta.badgeClass}`}>{typeMeta.label}</span>
       </div>
 
       {/* Action Type Dropdown */}
@@ -168,7 +151,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 type="color"
                 className="color-wheel-picker"
                 value={draft.outlineColorPicker}
-                onChange={handleColorPickerChange}
+                onChange={pickColor('outlineColor')}
                 data-testid="input-outline-color-picker"
                 title="Select RGB color from wheel"
               />
@@ -177,7 +160,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 type="text"
                 className="form-text-input color-text-input"
                 value={draft.outlineColor}
-                onChange={handleColorTextChange}
+                onChange={typeColor('outlineColor')}
                 data-testid="input-outline-color"
                 placeholder="rgb(255, 0, 0)"
               />
@@ -251,13 +234,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 checked={draft.outlineFlash}
                 onChange={(e) => {
                   onDraftChange({ outlineFlash: e.target.checked });
-                  if (e.target.checked) {
-                    setPreviewFlashing(false);
-                    setTimeout(() => {
-                      setPreviewFlashing(true);
-                      setTimeout(() => setPreviewFlashing(false), 800);
-                    }, 20);
-                  }
+                  if (e.target.checked) triggerFlash();
                 }}
                 data-testid="toggle-outline-flash"
               />
@@ -352,7 +329,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 type="color"
                 className="color-wheel-picker"
                 value={draft.bannerColorPicker}
-                onChange={handleBannerColorPickerChange}
+                onChange={pickColor('bannerColor')}
                 data-testid="input-banner-color-picker"
                 title="Pick background color"
               />
@@ -361,7 +338,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 type="text"
                 className="form-text-input color-text-input"
                 value={draft.bannerColor}
-                onChange={handleBannerColorTextChange}
+                onChange={typeColor('bannerColor')}
                 data-testid="input-banner-color"
                 placeholder="#dc2626"
               />
@@ -400,7 +377,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 type="color"
                 className="color-wheel-picker"
                 value={draft.bannerTextColorPicker}
-                onChange={handleBannerTextColorPickerChange}
+                onChange={pickColor('bannerTextColor')}
                 data-testid="input-banner-text-color-picker"
                 title="Pick text color"
               />
@@ -409,7 +386,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 type="text"
                 className="form-text-input color-text-input"
                 value={draft.bannerTextColor}
-                onChange={handleBannerTextColorTextChange}
+                onChange={typeColor('bannerTextColor')}
                 data-testid="input-banner-text-color"
                 placeholder="#ffffff"
               />
@@ -526,10 +503,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                     padding: 0,
                   }}
                   title={`Chrome ${preset.name}`}
-                  onClick={() => {
-                    onDraftChange({ tabColor: preset.hex });
-                    onDraftChange({ tabColorPicker: preset.hex });
-                  }}
+                  onClick={() => onDraftChange({ tabColor: preset.hex, tabColorPicker: preset.hex })}
                 />
               ))}
             </div>
@@ -539,7 +513,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 type="color"
                 className="color-wheel-picker"
                 value={draft.tabColorPicker}
-                onChange={handleTabColorPickerChange}
+                onChange={pickColor('tabColor')}
                 data-testid="input-tab-color-picker"
                 title="Select tab color from wheel"
               />
@@ -548,7 +522,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 type="text"
                 className="form-text-input color-text-input"
                 value={draft.tabColor}
-                onChange={handleTabColorTextChange}
+                onChange={typeColor('tabColor')}
                 data-testid="input-tab-color"
                 placeholder="#06b6d4"
               />
@@ -642,7 +616,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 onDraftChange({ badgeText: e.target.value });
                 onClearActionError();
               }}
-              data-testid="input-banner-text"
+              data-testid="input-badge-text"
             />
           </div>
 
@@ -657,26 +631,19 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 type="color"
                 className="color-wheel-picker"
                 value={draft.badgeColorPicker}
-                onChange={(e) => {
-                  onDraftChange({ badgeColorPicker: e.target.value });
-                  onDraftChange({ badgeColor: e.target.value });
-                }}
-                data-testid="input-banner-color-picker"
+                // Unlike the other pickers, the badge field keeps the hex, not rgb().
+                onChange={(e) =>
+                  onDraftChange({ badgeColorPicker: e.target.value, badgeColor: e.target.value })
+                }
+                data-testid="input-badge-color-picker"
               />
               <input
                 id="input-badge-color"
                 type="text"
                 className="form-text-input color-text-input"
                 value={draft.badgeColor}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  onDraftChange({ badgeColor: val });
-                  const hex = colorToHex(val);
-                  if (hex.startsWith("#") && hex.length === 7) {
-                    onDraftChange({ badgeColorPicker: hex });
-                  }
-                }}
-                data-testid="input-banner-color"
+                onChange={typeColor('badgeColor')}
+                data-testid="input-badge-color"
                 placeholder="#b71c1c"
               />
             </div>
@@ -805,13 +772,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 type="button"
                 className="btn-tool"
                 data-testid="btn-test-flash"
-                onClick={() => {
-                  setPreviewFlashing(false);
-                  setTimeout(() => {
-                    setPreviewFlashing(true);
-                    setTimeout(() => setPreviewFlashing(false), 800);
-                  }, 20);
-                }}
+                onClick={triggerFlash}
               >
                 ⚡ Test Flash
               </button>
@@ -819,15 +780,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           )}
         </>
       )}
-      <p className="stage-desc">
-        {draft.actionType === "tab" || draft.actionType === "tab_title"
-          ? "Customizes the browser tab name and favicon indicator color when this configuration matches."
-          : draft.actionType === "banner"
-          ? `Renders a ${draft.bannerPosition} banner across the viewport displaying the specified label.`
-          : draft.actionType === "corner_badge"
-          ? "Renders a compact badge pinned to the selected corner of the viewport."
-          : "Renders a continuous perimeter border around the entire viewport without blocking mouse clicks or interactions."}
-      </p>
+      <p className="stage-desc">{typeMeta.description}</p>
 
       {/* Action Form Save and Cancel Controls */}
       <div className="action-editor-actions-row">

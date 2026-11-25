@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import type { Action } from '../../schema/configuration';
 import {
+  actionTypeMeta,
+  type ActionDraftType,
   buildActionFromDraft,
   withActiveState,
   colorPickerPatch,
@@ -70,6 +72,25 @@ describe('action-draft', () => {
     expect(colorTextPatch('tabColor', 'rgb(0, 0, 255)')).toEqual({ tabColor: 'rgb(0, 0, 255)', tabColorPicker: '#0000ff' });
     // Text that is not a color: colorToHex falls back to red, so the picker shows red.
     expect(colorTextPatch('tabColor', '#12')).toEqual({ tabColor: '#12', tabColorPicker: '#ff0000' });
+  });
+});
+
+describe('actionTypeMeta', () => {
+  it('gives each action type its header badge', () => {
+    const meta = (actionType: ActionDraftType, bannerPosition: 'top' | 'bottom' = 'top') =>
+      actionTypeMeta({ actionType, bannerPosition });
+    expect(meta('tab')).toMatchObject({ badgeClass: 'badge-cyan', label: 'Browser Tab' });
+    expect(meta('tab_title')).toMatchObject({ badgeClass: 'badge-cyan', label: 'Browser Tab' });
+    expect(meta('banner')).toMatchObject({ badgeClass: 'badge-red', label: 'Top Banner' });
+    expect(meta('banner', 'bottom')).toMatchObject({ badgeClass: 'badge-red', label: 'Bottom Banner' });
+    expect(meta('corner_badge')).toMatchObject({ badgeClass: 'badge-neutral', label: 'Corner Badge' });
+    expect(meta('page_border')).toMatchObject({ badgeClass: 'badge-blue', label: 'Page Outline' });
+  });
+
+  it('puts the banner position in the banner description', () => {
+    expect(actionTypeMeta({ actionType: 'banner', bannerPosition: 'bottom' }).description).toBe(
+      'Renders a bottom banner across the viewport displaying the specified label.',
+    );
   });
 });
 

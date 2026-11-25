@@ -512,7 +512,9 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await pickActionMenuItem(popupPage, 'edit', 0);
     await expect(popupPage.locator('[data-testid="input-banner-text"]')).toHaveValue('BANNER');
     await pickActionMenuItem(popupPage, 'edit', 1);
-    await expect(popupPage.locator('[data-testid="input-banner-text"]')).toHaveValue('UAT');
+    await expect(popupPage.locator('[data-testid="input-badge-text"]')).toHaveValue('UAT');
+    await expect(popupPage.locator('[data-testid="input-badge-color"]')).toHaveValue('#F57C00');
+    await expect(popupPage.locator('[data-testid="input-banner-text"]')).toHaveCount(0);
     await popupPage.click('[data-testid="btn-save-action"]');
     await popupPage.click('[data-testid="btn-save-config"]');
     await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();

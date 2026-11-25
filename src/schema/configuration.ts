@@ -235,3 +235,7 @@ export const configurationSchema = z.object({
   uiLabels: uiLabelsSchema.optional(),
 });
 export type Configuration = z.infer<typeof configurationSchema>;
+
+/** A new, unique configuration id. */
+export const newConfigurationId = (): string =>
+  `config-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;

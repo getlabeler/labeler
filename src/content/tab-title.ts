@@ -18,13 +18,12 @@ export function computeSequentialTitle(originalTitle: string, configs: TabAction
     const mode = config.mode || "replace";
     const text = config.text || "";
 
-    if (mode === "replace") {
-      targetTitle = text;
-    } else if (mode === "prefix") {
+    if (mode === "prefix") {
       targetTitle = text.endsWith(" ") ? `${text}${targetTitle}` : `${text} ${targetTitle}`;
     } else if (mode === "suffix") {
       targetTitle = text.startsWith(" ") ? `${targetTitle}${text}` : `${targetTitle} ${text}`;
     } else {
+      // "replace", and any unknown mode from stored JSON.
       targetTitle = text;
     }
   }
@@ -112,26 +111,35 @@ export class TabIndicatorManager {
       }
     }
 
-    this.isUpdating = true;
-    try {
-      this.currentAppliedTitle = targetTitle;
-      document.title = targetTitle;
-      let titleTag = document.querySelector("title");
-      if (!titleTag) {
-        titleTag = document.createElement("title");
-        document.head?.appendChild(titleTag);
-      }
-      titleTag.textContent = targetTitle;
-    } finally {
-      // Keep isUpdating true across microtask boundary so MutationObserver ignores our update
-      setTimeout(() => {
-        this.isUpdating = false;
-      }, 100);
-    }
+    this.currentAppliedTitle = targetTitle;
+    this.writeTitle(targetTitle, { createTag: true });
 
     // 2. Color tab (Favicon + Theme-Color meta) using the configured color
     if (appliedColor) {
       this.applyColor(appliedColor);
+    }
+  }
+
+  /**
+   * Writes `document.title` and the `<title>` tag. The title observer ignores mutations
+   * until 100 ms after the write, so it does not take Labeler's own title for the page's.
+   */
+  private writeTitle(title: string, opts: { createTag?: boolean; onSettled?: () => void } = {}): void {
+    this.isUpdating = true;
+    try {
+      document.title = title;
+      let titleTag = document.querySelector("title");
+      if (!titleTag && opts.createTag) {
+        titleTag = document.createElement("title");
+        document.head?.appendChild(titleTag);
+      }
+      if (titleTag) titleTag.textContent = title;
+    } finally {
+      // Keep isUpdating true across the microtask boundary so the MutationObserver ignores the write.
+      setTimeout(() => {
+        this.isUpdating = false;
+        opts.onSettled?.();
+      }, 100);
     }
   }
 
@@ -185,8 +193,10 @@ export class TabIndicatorManager {
       metaTheme.name = "theme-color";
       metaTheme.setAttribute("data-labeler-theme-color", "true");
       document.head.appendChild(metaTheme);
-    } else if (!metaTheme.hasAttribute("data-labeler-theme-color") && this.originalThemeColor === null) {
+    } else if (!metaTheme.hasAttribute("data-labeler-theme-color")) {
+      // The page's own tag: save its color and mark it, so clear() can find and restore it.
       this.originalThemeColor = metaTheme.content;
+      metaTheme.setAttribute("data-labeler-theme-color", "true");
     }
     metaTheme.content = color;
   }
@@ -225,19 +235,11 @@ export class TabIndicatorManager {
       this.originalTitle = document.title;
     }
     if (this.currentAppliedTitle !== null && this.originalTitle) {
-      this.isUpdating = true;
-      try {
-        document.title = this.originalTitle;
-        const titleTag = document.querySelector("title");
-        if (titleTag) {
-          titleTag.textContent = this.originalTitle;
-        }
-      } finally {
-        setTimeout(() => {
-          this.isUpdating = false;
+      this.writeTitle(this.originalTitle, {
+        onSettled: () => {
           this.currentAppliedTitle = null;
-        }, 100);
-      }
+        },
+      });
     }
 
     // Restore original favicons

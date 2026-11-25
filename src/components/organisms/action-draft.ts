@@ -208,7 +208,48 @@ export function buildActionFromDraft(d: ActionDraft): BuildActionResult {
   return { ok: true, action: predicate ? { ...body, predicate } : body };
 }
 
-type ColorField = 'outlineColor' | 'bannerColor' | 'bannerTextColor' | 'tabColor' | 'badgeColor';
+export interface ActionTypeMeta {
+  /** The class of the badge in the editor header. */
+  badgeClass: 'badge-cyan' | 'badge-red' | 'badge-neutral' | 'badge-blue';
+  /** The text of the badge in the editor header. */
+  label: string;
+  /** The sentence under the preview. */
+  description: string;
+}
+
+/** The header badge and the description for the action type of a draft. */
+export function actionTypeMeta(d: Pick<ActionDraft, 'actionType' | 'bannerPosition'>): ActionTypeMeta {
+  switch (d.actionType) {
+    case 'tab':
+    case 'tab_title':
+      return {
+        badgeClass: 'badge-cyan',
+        label: 'Browser Tab',
+        description: 'Customizes the browser tab name and favicon indicator color when this configuration matches.',
+      };
+    case 'banner':
+      return {
+        badgeClass: 'badge-red',
+        label: d.bannerPosition === 'bottom' ? 'Bottom Banner' : 'Top Banner',
+        description: `Renders a ${d.bannerPosition} banner across the viewport displaying the specified label.`,
+      };
+    case 'corner_badge':
+      return {
+        badgeClass: 'badge-neutral',
+        label: 'Corner Badge',
+        description: 'Renders a compact badge pinned to the selected corner of the viewport.',
+      };
+    default:
+      return {
+        badgeClass: 'badge-blue',
+        label: 'Page Outline',
+        description:
+          'Renders a continuous perimeter border around the entire viewport without blocking mouse clicks or interactions.',
+      };
+  }
+}
+
+type ColorField ='outlineColor' | 'bannerColor' | 'bannerTextColor' | 'tabColor' | 'badgeColor';
 
 /** The patch for a color wheel change: the picker keeps the hex, the field gets rgb(). */
 export function colorPickerPatch(field: ColorField, hex: string): Partial<ActionDraft> {
