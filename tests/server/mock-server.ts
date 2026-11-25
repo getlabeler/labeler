@@ -133,6 +133,7 @@ function startVHostServer(port = BASE_PORT): Promise<http.Server> {
       console.log(`  -> app.labeler.test     => Vanilla MPA (direct: :${BASE_PORT + 1})`);
       console.log(`  -> spa.labeler.test     => React SPA (direct: :${BASE_PORT + 2})`);
       console.log(`  -> state.labeler.test   => State Mutator Lab (direct: :${BASE_PORT + 3})`);
+      console.log(`     seed: ?clear=1&local.<k>=<v>&session.<k>=<v>&cookie.<k>=<v>&delay=<ms>`);
       console.log(`  -> stress.labeler.test  => CSS Stress Lab (direct: :${BASE_PORT + 4})`);
       resolve(server);
     });
