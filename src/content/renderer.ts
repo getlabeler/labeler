@@ -1,6 +1,8 @@
 import overlayStyles from "./overlay.css?inline";
 import type { ResolvedBanner } from "../engine/evaluator";
 import { PageShift } from "./page-shift";
+import { computeDiagonalLayout } from "../engine/actions/diagonal-geometry";
+import type { BadgeCorner } from "../schema/labeler-rules";
 
 const CONTAINER_ID = "__labeler_indicator_host__";
 
@@ -101,7 +103,9 @@ export class IndicatorRenderer {
       const elements = Array.from(container.children) as HTMLElement[];
       resolvedBanners.forEach((item, i) => {
         const el = elements[i];
-        if (el && item.banner.type !== "page_border") el.textContent = item.text || item.labelName;
+        if (!el || item.banner.type === "page_border") return;
+        const textEl = el.querySelector<HTMLElement>(".labeler-diagonal-text") ?? el;
+        textEl.textContent = item.text || item.labelName;
       });
       this.lastKey = key;
       return;
@@ -142,7 +146,7 @@ export class IndicatorRenderer {
       el.style.color = banner.textColor || "#ffffff";
       if (banner.textSize) el.style.fontSize = banner.textSize;
       if (banner.textFont) el.style.fontFamily = banner.textFont;
-      if (banner.height) {
+      if (banner.height && banner.type !== "diagonal_banner") {
         el.style.height = banner.height.endsWith("px") ? banner.height : `${banner.height}px`;
         el.style.boxSizing = "border-box";
       }
@@ -164,6 +168,21 @@ export class IndicatorRenderer {
           el.setAttribute("data-testid", "indicator-corner-badge");
           el.setAttribute("data-corner", banner.corner || "top-right");
           break;
+        case "diagonal_banner": {
+          // Overlay only (diagonal-banner spec §1.5): the shape is set by layoutDiagonalBanners.
+          el.className = "labeler-diagonal-banner";
+          el.setAttribute("data-testid", "indicator-diagonal-banner");
+          el.setAttribute("data-corner", banner.corner || "top-right");
+          el.setAttribute("data-angle", String(banner.angle ?? 45));
+          el.setAttribute("data-distance", String(banner.distanceFromCorner ?? 48));
+          el.setAttribute("data-thickness", String(parseFloat(banner.height || "32") || 32));
+          el.textContent = "";
+          const textEl = document.createElement("span");
+          textEl.className = "labeler-diagonal-text";
+          textEl.textContent = text || labelName;
+          el.appendChild(textEl);
+          break;
+        }
         case "page_border":
           el.className = "labeler-page-border";
           el.style.backgroundColor = "transparent";
@@ -249,6 +268,56 @@ export class IndicatorRenderer {
 
     shadow.appendChild(container);
     this.layoutTopBanners(container);
+    this.layoutDiagonalBanners(container);
+  }
+
+  /**
+   * Clips each diagonal banner to its strip and places its text (diagonal-banner spec §1.3,
+   * §1.4). Each banner fills the viewport and is anchored to the real viewport corner, so a
+   * page shift never moves it. The shape follows viewport size changes.
+   */
+  private layoutDiagonalBanners(container: HTMLElement): void {
+    const banners = Array.from(container.querySelectorAll<HTMLElement>(".labeler-diagonal-banner"));
+    if (banners.length === 0) return;
+
+    const update = () => {
+      for (const el of banners) {
+        try {
+          const { width, height } = el.getBoundingClientRect();
+          const thickness = Number(el.getAttribute("data-thickness"));
+          const layout = computeDiagonalLayout({
+            corner: (el.getAttribute("data-corner") || "top-right") as BadgeCorner,
+            angle: Number(el.getAttribute("data-angle")),
+            distance: Number(el.getAttribute("data-distance")),
+            thickness,
+            width,
+            height,
+          });
+          el.style.clipPath = layout.polygon.length
+            ? `polygon(${layout.polygon.map(([x, y]) => `${x.toFixed(2)}px ${y.toFixed(2)}px`).join(", ")})`
+            : "polygon(0 0, 0 0, 0 0)";
+          const textEl = el.querySelector<HTMLElement>(".labeler-diagonal-text");
+          if (!textEl) continue;
+          if (!layout.text) {
+            textEl.style.display = "none";
+            continue;
+          }
+          textEl.style.display = "";
+          textEl.style.left = `${layout.text.x}px`;
+          textEl.style.top = `${layout.text.y}px`;
+          textEl.style.width = `${layout.text.length}px`;
+          textEl.style.height = `${thickness}px`;
+          textEl.style.lineHeight = `${thickness}px`;
+          textEl.style.transform = `translate(-50%, -50%) rotate(${layout.text.rotation}deg)`;
+        } catch (err) {
+          console.warn("[Labeler] Could not lay out a diagonal banner:", err);
+        }
+      }
+    };
+
+    update();
+    window.addEventListener("resize", update);
+    this.cleanups.push(() => window.removeEventListener("resize", update));
   }
 
   /**

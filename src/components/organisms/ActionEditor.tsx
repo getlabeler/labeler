@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { PredicateInput } from '../molecules/PredicateInput';
+import { DiagonalBannerPreview } from '../atoms/DiagonalBannerPreview';
+import { DiagonalBannerOptions } from './DiagonalBannerOptions';
 import {
   actionTypeMeta,
   colorPickerPatch,
@@ -101,6 +103,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           <option value="tab_title">Tab Title</option>
           <option value="tab">Tab</option>
           <option value="corner_badge">Corner Badge</option>
+          <option value="diagonal_banner">Diagonal Banner</option>
         </select>
       </div>
 
@@ -651,6 +654,18 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
         </div>
       )}
 
+      {/* Diagonal Banner Configuration Options */}
+      {draft.actionType === "diagonal_banner" && (
+        <DiagonalBannerOptions
+          draft={draft}
+          onDraftChange={onDraftChange}
+          onClearActionError={onClearActionError}
+          onClearFormError={() => onClearFormError()}
+          errorMessage={errorMessage}
+          formErrorMessage={formErrorMessage}
+        />
+      )}
+
       {/* Action Preview */}
       {draft.actionType === "tab" || draft.actionType === "tab_title" ? (
         <div className="tab-preview-frame" data-testid="preview-tab">
@@ -719,6 +734,19 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
         >
           <span>{draft.bannerText || "(Enter banner text...)"}</span>
         </div>
+      ) : draft.actionType === "diagonal_banner" ? (
+        <DiagonalBannerPreview
+          corner={draft.diagonalCorner}
+          angle={parseFloat(draft.diagonalAngle)}
+          distance={parseFloat(draft.diagonalDistance)}
+          height={parseFloat(draft.diagonalHeight)}
+          color={draft.diagonalColor}
+          textColor={draft.diagonalTextColor}
+          opacity={draft.diagonalOpacity.trim() === "" ? 1 : parseFloat(draft.diagonalOpacity)}
+          font={draft.diagonalFont}
+          textSize={parseFloat(draft.diagonalTextSize)}
+          text={draft.diagonalText}
+        />
       ) : draft.actionType === "corner_badge" ? (
         <div
           className="corner-badge-preview-frame"

@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type ActionChipType = 'banner' | 'border' | 'ribbon' | 'tab-title';
+export type ActionChipType = 'banner' | 'border' | 'corner-badge' | 'diagonal-banner' | 'tab-title';
 
 /** One action as shown in a chip strip on configuration cards. */
 export interface ActionSummary {
@@ -23,7 +23,8 @@ export interface ActionChipProps {
 const defaultTypeLabels: Record<ActionChipType, string> = {
   banner: 'Banner',
   border: 'Border',
-  ribbon: 'Ribbon',
+  'corner-badge': 'Corner Badge',
+  'diagonal-banner': 'Diagonal Banner',
   'tab-title': 'Tab Title',
 };
 

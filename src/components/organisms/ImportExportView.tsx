@@ -1,7 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Configuration } from '../../schema/configuration';
 import { CONFIGURATION_FILE_NAME } from '../../schema/configuration-file';
-import { countLabel, parseConfigurationImport } from '../../services/config-transfer';
+import {
+  countLabel,
+  parseConfigurationImport,
+  MAX_IMPORT_SIZE_BYTES,
+  MAX_IMPORT_SIZE_LABEL,
+} from '../../services/config-transfer';
 import { Button } from '../Button';
 import { ConfirmDialog } from '../molecules/ConfirmDialog';
 
@@ -111,6 +116,13 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
     // Clear the input, so choosing the same file again fires a change.
     input.value = '';
     if (!file) return;
+    if (file.size > MAX_IMPORT_SIZE_BYTES) {
+      setError({
+        message: `The file exceeds the maximum size limit of ${MAX_IMPORT_SIZE_LABEL}.`,
+        details: [],
+      });
+      return;
+    }
     try {
       setText(await file.text());
       setFileName(file.name);

@@ -61,10 +61,16 @@ describe('Atoms', () => {
       expect(html).toContain('Border');
     });
 
-    it('renders Ribbon chip with orange styling', () => {
-      const html = renderToStaticMarkup(<ActionChip type="ribbon" />);
-      expect(html).toContain('action-chip-badge--ribbon');
-      expect(html).toContain('Ribbon');
+    it('renders Corner Badge chip with orange styling', () => {
+      const html = renderToStaticMarkup(<ActionChip type="corner-badge" />);
+      expect(html).toContain('action-chip-badge--corner-badge');
+      expect(html).toContain('Corner Badge');
+    });
+
+    it('renders Diagonal Banner chip', () => {
+      const html = renderToStaticMarkup(<ActionChip type="diagonal-banner" />);
+      expect(html).toContain('action-chip-badge--diagonal-banner');
+      expect(html).toContain('Diagonal Banner');
     });
 
     it('renders Tab Title chip with cyan styling', () => {

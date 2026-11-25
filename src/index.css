@@ -236,10 +236,16 @@ body {
   border-color: var(--purple-color);
 }
 
-.action-chip-badge--ribbon {
+.action-chip-badge--corner-badge {
   color: var(--orange-accent);
   background: var(--orange-light);
   border-color: var(--orange-border);
+}
+
+.action-chip-badge--diagonal-banner {
+  color: var(--danger-color);
+  background: var(--danger-light);
+  border-color: var(--danger-border);
 }
 
 .action-chip-badge--tab-title {

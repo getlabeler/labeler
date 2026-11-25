@@ -8,7 +8,7 @@ const meta = {
   argTypes: {
     type: {
       control: 'select',
-      options: ['banner', 'border', 'ribbon', 'tab-title'],
+      options: ['banner', 'border', 'corner-badge', 'diagonal-banner', 'tab-title'],
     },
     label: { control: 'text' },
     isConditional: { control: 'boolean' },
@@ -35,7 +35,7 @@ export const BorderPurple: Story = {
 
 export const RibbonOrange: Story = {
   args: {
-    type: 'ribbon',
+    type: 'corner-badge',
     label: 'Ribbon',
   },
 };

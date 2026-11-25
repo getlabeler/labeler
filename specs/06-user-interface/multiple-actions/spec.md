@@ -10,7 +10,7 @@
 2. **Sequential Application Order in JSON**:
    - Actions must be executed and applied strictly in the sequential order in which they are configured in the JSON `actions` array (`actions[0]`, `actions[1]`, ..., `actions[n-1]`).
    - **DOM Indicator Rendering & Stacking**:
-     - Visual DOM elements (banners, page borders, corner badges) mount inside the isolated Shadow DOM host (`#__labeler_indicator_host__`) in configured array order.
+     - Visual DOM elements (banners, page borders, corner badges, diagonal banners) mount inside the isolated Shadow DOM host (`#__labeler_indicator_host__`) in configured array order.
      - Later actions in the array stack or render after earlier actions in DOM tree sequence, ensuring predictable visual precedence and styling layering.
    - **Tab Title Mutations**:
      - When multiple `tab_title` actions are present, they are applied sequentially to the document title in their configured array order (e.g. Action 1 adds a prefix `"[PROD] "`, Action 2 appends a suffix `" - US-EAST"`).
@@ -19,9 +19,9 @@
    - **Action List Presentation**:
      - The configuration form (both Add and Edit views) displays an ordered list of all currently configured actions for that configuration.
      - Each item in the action list is an action card. It displays:
-       - A preview thumbnail (`action-thumbnail-${index}`): a small drawing of a page that shows the indicator in the action's color. A page border is drawn around the page, a banner at the top or bottom, a tab title in a tab bar, and a corner badge in its chosen corner. The thumbnail is decorative (`aria-hidden`), because the text next to it names the type.
-       - The action type label (e.g. `Page Border`, `Top Banner`, `Bottom Banner`, `Tab Title`, `Corner Badge`), followed by the action's color as text (e.g. `#dc2626`).
-       - A concise summary of parameters (e.g. `"4px solid, pulse: 3s"`, `"Top banner: 'PROD - SENSITIVE'"`, `"Prefix: '[PROD] '"`). The summary wraps to at most 2 lines and is never cut to a few characters. The full summary is in its tooltip.
+       - A preview thumbnail (`action-thumbnail-${index}`): a small drawing of a page that shows the indicator in the action's color. A page border is drawn around the page, a banner at the top or bottom, a tab title in a tab bar, a corner badge in its chosen corner, and a diagonal banner as a diagonal strip across its chosen corner. The thumbnail is decorative (`aria-hidden`), because the text next to it names the type.
+       - The action type label (e.g. `Page Border`, `Top Banner`, `Bottom Banner`, `Tab Title`, `Corner Badge`, `Diagonal Banner`), followed by the action's color as text (e.g. `#dc2626`).
+       - A concise summary of parameters (e.g. `"4px solid, pulse: 3s"`, `"Top banner: 'PROD - SENSITIVE'"`, `"Prefix: '[PROD] '"`, `"Diagonal banner (top-right, 45°): 'PROD'"`). The summary wraps to at most 2 lines and is never cut to a few characters. The full summary is in its tooltip.
        - For a conditional action, a condition line (`action-conditional-${index}`): an `Only when` tag followed by the condition.
          - When the Condition Workbench can show the predicate as rows (`specs/06-user-interface/condition-workbench/spec.md` rule 5), the condition is a plain-language sentence made from the rows, for example `ENV is one of "prod", "staging" and ROLE is not "admin"`. Variable names show in a monospace font, values in quotes. An `xor` join reads `…, or …, but not both`.
          - Otherwise the condition is the full predicate in a monospace font with ligatures off.
@@ -44,7 +44,7 @@
      - The card does not show an index number. The execution order is the list order, and the grip's accessible name gives the position (`"Reorder Action #N <type>…"`).
    - **Adding New Actions**:
      - The UI provides an explicit icon-only add button (`+`, accessible name `Add action`, `btn-add-action`).
-     - Clicking the add button presents an action type selector (`select-action-type`) allowing the user to select from available types (`page_border`, `banner`, `tab_title`, `corner_badge`).
+     - Clicking the add button presents an action type selector (`select-action-type`) allowing the user to select from available types (`page_border`, `banner`, `tab_title`, `corner_badge`, `diagonal_banner`).
      - Upon selection, the corresponding parameter configuration controls are presented (color picker, size/thickness, text template, position, opacity, animation options).
      - Confirming adds the new action to the end of the configuration's `actions` array.
      - Users can configure multiple actions of different types, or multiple actions of the same type (e.g. both a top banner and a bottom banner).
@@ -170,7 +170,7 @@ An example configuration exhibiting multiple ordered actions:
 - Legacy configurations with single action properties (e.g. `border`, `banners`, `cornerBadge`, `tabTitle`) or a single item in `actions` continue to parse and normalize into the canonical `actions` array without data loss.
 - An empty array (`"actions": []`) is valid and indicates zero actions.
 - `isActive` (optional boolean) switches one action off when `false`. A missing value means on.
-- Action properties must conform to their respective action type schemas (`page_border`, `banner`, `tab_title`, `corner_badge`).
+- Action properties must conform to their respective action type schemas (`page_border`, `banner`, `tab_title`, `corner_badge`, `diagonal_banner`).
 
 ---
 

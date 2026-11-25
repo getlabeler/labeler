@@ -1,6 +1,7 @@
 import type { Action } from '../../schema/configuration';
 import type { ActionChipType } from '../atoms/ActionChip';
 import type { ActionThumbnailProps, ThumbnailCorner } from '../atoms/ActionThumbnail';
+import { DIAGONAL_DEFAULTS, resolveDiagonalSettings } from '../../engine/actions/diagonal-banner';
 
 /**
  * Display helpers for an action card. They are in a plain .ts file, so that
@@ -10,7 +11,8 @@ export function getActionChipType(actionType: string): ActionChipType {
   if (actionType === 'page_border' || actionType === 'border') return 'border';
   if (actionType === 'banner') return 'banner';
   if (actionType === 'tab' || actionType === 'tab_title') return 'tab-title';
-  return 'ribbon';
+  if (actionType === 'diagonal_banner') return 'diagonal-banner';
+  return 'corner-badge';
 }
 
 export function getActionColor(action: Action): string {
@@ -18,6 +20,7 @@ export function getActionColor(action: Action): string {
   if (action.type === 'banner') return '#dc2626';
   if (action.type === 'tab' || action.type === 'tab_title') return '#06b6d4';
   if (action.type === 'corner_badge' || action.type === 'badge') return '#b71c1c';
+  if (action.type === 'diagonal_banner') return DIAGONAL_DEFAULTS.color;
   return '#ff0000';
 }
 
@@ -50,6 +53,11 @@ export function getActionSummary(action: Action): string {
     const text = action.text || action.content || '';
     return `Corner badge (${corner}): '${text}'`;
   }
+  if (action.type === 'diagonal_banner') {
+    // The resolved corner and angle, as drawn on the page; no warnings in the side panel.
+    const { corner, angle } = resolveDiagonalSettings(action, false);
+    return `Diagonal banner (${corner}, ${angle}°): '${action.content || action.text || ''}'`;
+  }
   return action.text || action.content || action.type;
 }
 
@@ -65,6 +73,10 @@ export function getActionThumbnail(action: Action): Omit<ActionThumbnailProps, '
   if (action.type === 'corner_badge' || action.type === 'badge') {
     const corner = (action.corner || action.position || 'top-right') as ThumbnailCorner;
     return { kind: 'corner_badge', color, corner: CORNERS.includes(corner) ? corner : 'top-right' };
+  }
+  if (action.type === 'diagonal_banner') {
+    const { corner, angle } = resolveDiagonalSettings(action, false);
+    return { kind: 'diagonal_banner', color, corner, angle };
   }
   return { kind: 'page_border', color };
 }

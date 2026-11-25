@@ -2,7 +2,7 @@
 
 **Labeler** is a Chromium browser extension (Manifest V3) that helps you quickly identify which **account, environment, or system** you are currently using by overlaying clear, configurable visual indicators directly on web pages and tabs.
 
-It eliminates costly mistakes—such as running dangerous operations in production under the assumption that you are in staging or development—by injecting banners, corner badges, viewport borders, and dynamic tab titles.
+It eliminates costly mistakes—such as running dangerous operations in production under the assumption that you are in staging or development—by injecting banners, corner badges, diagonal corner banners, viewport borders, and dynamic tab titles.
 
 ---
 
@@ -16,7 +16,7 @@ flowchart TD
         A["1. Trigger (1:m)<br/>Domain / Wildcard / Regex"] -->|Any Match = True| B["2. Extract (0:m)<br/>URL / Cookies / Web Storage"]
         A -->|All False| X["Stop / Teardown"]
         B --> C["3. Transform (0:m)<br/>Lookup / Casing / Format"]
-        C --> D["4. Action (0:m)<br/>Banners, Badges, Borders, Tabs"]
+        C --> D["4. Action (0:m)<br/>Banners, Badges, Diagonals, Borders, Tabs"]
     end
 
     subgraph ConfigLayer["2. JSON-Driven Configuration & Team Sync"]
@@ -35,7 +35,7 @@ Each configuration defines a mandatory user-provided name (`name: string`) and r
 | **1. Trigger** | **`1:m`** | **Yes** (at least 1) | Evaluates whether the rule applies to the active URL/page. |
 | **2. Extract** | **`0:m`** | Optional | Reads dynamic page data (URL, cookies, storage) into variables. |
 | **3. Transform** | **`0:m`** | Optional | Transforms/maps extracted variables (lookups, casing, fallbacks). |
-| **4. Action** | **`0:m`** | Optional | Applies visible indicators (banners, badges, borders, tab titles). |
+| **4. Action** | **`0:m`** | Optional | Applies visible indicators (banners, badges, diagonal banners, borders, tab titles). |
 
 > **Why are Actions `0:m`?** In practice, an active configuration without an action produces no visible effect. However, allowing 0 actions makes the system exceptionally flexible during authoring, drafting, testing, and maintenance (e.g. temporarily disabling actions without deleting the rule).
 
@@ -66,6 +66,7 @@ Zero or more actions executed using static text or variable interpolation:
 * **Browser Tab Renaming**: Prepend, append, or replace tab titles (e.g., `[PROD] Dashboard`).
 * **Top & Bottom Banners**: Fixed or floating banners with customizable color, text, font, and opacity.
 * **Corner Badges**: Compact visual flags anchored to viewport corners (e.g., `STAGING`).
+* **Diagonal Corner Banners**: A colored strip with text across one viewport corner. You can set the corner, angle (0–90°, default 45°), distance from the corner, height, colors, opacity, font, and text size. Out-of-range values are limited or replaced by defaults at render time, and the stored JSON is not changed.
 * **Colored Page Borders**: Highlight the entire viewport with a distinct perimeter color (e.g., bright red for production).
 * **Conditional Action Predicates**: Actions can define an optional `predicate` supporting `and`, `or`, `xor`, `not`, and parentheses `(...)` to execute conditionally based on runtime variables.
 * **Shadow DOM Isolation**: Injected DOM elements reside inside an isolated Shadow Root so host page styles do not interfere with labels.
@@ -84,6 +85,7 @@ Zero or more actions executed using static text or variable interpolation:
    - Action 1: Inset 4px red border around viewport
    - Action 2: Mount top banner "CRITICAL: $REGION" with background #D32F2F
    - Action 3: Prepend tab title with "[PROD - $REGION] "
+   - Action 4: Diagonal red "PROD" strip across the top-right corner (45°)
 ```
 
 ### Corresponding JSON Configuration
@@ -147,6 +149,16 @@ Every configuration contains a mandatory user-provided `name` along with its tri
           "opacity": 1.0,
           "content": "CRITICAL: $REGION",
           "predicate": "($REGION == 'EUROPE PRODUCTION' or not ($REGION == 'UNKNOWN REGION'))"
+        },
+        {
+          "type": "diagonal_banner",
+          "corner": "top-right",
+          "content": "PROD",
+          "color": "#B71C1C",
+          "textColor": "#FFFFFF",
+          "angle": 45,
+          "distanceFromCorner": "48px",
+          "height": "32px"
         }
       ]
     }
@@ -173,7 +185,7 @@ Every configuration contains a mandatory user-provided `name` along with its tri
 - ⚡ **Flexible 4-Step Pipeline**: `Trigger (1:m)` &rarr; `Extract (0:m)` &rarr; `Transform (0:m)` &rarr; `Action (0:m)`.
 - 📄 **JSON-Driven Architecture**: Fully declarative, versionable, and portable configuration format.
 - 🐙 **Git & GitHub Integration**: Sync rules directly from repositories to standardize environment labels across entire engineering teams.
-- 🎨 **Multi-Action Overlays**: Combine banners, badges, borders, and tab renaming simultaneously.
+- 🎨 **Multi-Action Overlays**: Combine banners, badges, diagonal banners, borders, and tab renaming simultaneously.
 - 🔒 **Zero Page Interference**: Shadow DOM overlay ensures host website CSS does not corrupt Labeler indicators.
 - 🧠 **Intuitive Popup Builder**: Manage, toggle, search, and edit label rules without writing code.
 
@@ -187,7 +199,7 @@ Detailed functional specifications and behavior scenarios in Gherkin syntax are 
 - [`specs/01-trigger/`](./specs/01-trigger/) — Trigger evaluations (`1:m` domain, wildcard, regex).
 - [`specs/02-extract/`](./specs/02-extract/) — Data extractions (`0:m` URL, cookies, storage).
 - [`specs/03-transform/`](./specs/03-transform/) — Transformations (`0:m` lookups, casing, fallbacks).
-- [`specs/04-action/`](./specs/04-action/) — Actions (`0:m` banners, badges, borders, tab titles).
+- [`specs/04-action/`](./specs/04-action/) — Actions (`0:m` banners, badges, diagonal banners, borders, tab titles).
 - [`specs/05-configuration/`](./specs/05-configuration/) — JSON schemas, file import/export, and team Git/GitHub repository synchronization.
 
 ---

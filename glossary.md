@@ -31,7 +31,8 @@ $$\mathbf{Trigger\ (1:m) \longrightarrow Extract\ (0:m) \longrightarrow Transfor
   * **Action Types**:
     * `page_border`: Continuous colored border framing the entire viewport perimeter with `pointer-events: none` click-through transparency.
     * `banner`: Horizontal status bar docked to the `top` or `bottom` edge of the viewport. A top banner shifts the whole page down by its height by default (`positionMode: "push-content"`); `"fixed-overlay"` floats it over the page instead.
-    * `corner_badge`: Compact indicator pinned to a viewport corner (`top-left`, `top-right`, `bottom-left`, `bottom-right`) styled as a pill or ribbon.
+    * `corner_badge`: Compact pill indicator pinned to a viewport corner (`top-left`, `top-right`, `bottom-left`, `bottom-right`).
+    * `diagonal_banner`: Colored strip with text that crosses one viewport corner at an `angle` (0°–90°, default 45°). `height` is the strip thickness; `distanceFromCorner` is the shortest distance from the corner to the strip's near edge (`0` gives a filled corner triangle). Always an overlay; it never shifts the page.
     * `tab_title`: Dynamic modification of the browser tab title (`prefix`, `suffix`, or `replace`).
   * **Predicate (Conditional Action)**: Boolean expression gating individual action execution using operators `and`, `or`, `xor`, `not`, and parentheses `(...)` for nested grouping (e.g. `($ROLE == 'admin' and not ($DEBUG == 'true'))`). UI text calls it a **condition**; the JSON field stays `predicate`.
   * **Value State**: Each variable value is one of `value` (a non-empty string), `empty` (`""`) or `missing` (`undefined`). The UI shows a missing value as `missing`, never as `""`.
