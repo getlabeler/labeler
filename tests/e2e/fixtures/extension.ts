@@ -107,41 +107,51 @@ export const test = base.extend<ExtensionTestFixtures & ExtensionTestOptions>({
     const userDataDir = path.resolve('/tmp', 'labeler-user-data-' + Date.now() + '-' + Math.random().toString(36).substring(7));
 
     let context: BrowserContext;
-    if (browserTarget === 'firefox') {
-      // playwright-webextext installs the add-on as a temporary add-on over the Firefox
-      // remote debugging protocol, and grants its host permissions before launch.
-      const debuggerPort = await freePort();
-      context = await withExtension(firefox, pathToExtension).launchPersistentContext(userDataDir, {
-        headless: true,
-        args: ['--start-debugger-server', String(debuggerPort)],
-        firefoxUserPrefs: {
-          'network.dns.localDomains': FIREFOX_LOCAL_DOMAINS.join(','),
-          // Lets the harness grant host access the way the user does (parent-process code).
-          'devtools.chrome.enabled': true,
-        },
-      });
-      firefoxDebuggers.set(context, await FirefoxExtensionDebugger.attach(debuggerPort, FIREFOX_ADDON_ID));
-    } else {
-      try {
-        context = await chromium.launchPersistentContext(userDataDir, {
-          channel: browserTarget,
-          args: [
-            '--headless=new',
-            `--disable-extensions-except=${pathToExtension}`,
-            `--load-extension=${pathToExtension}`,
-            '--no-sandbox',
-            '--remote-debugging-port=0',
-            '--host-resolver-rules=MAP *.test 127.0.0.1, MAP *.internal 127.0.0.1, MAP *.local 127.0.0.1',
-          ],
+    try {
+      if (browserTarget === 'firefox') {
+        // playwright-webextext installs the add-on as a temporary add-on over the Firefox
+        // remote debugging protocol, and grants its host permissions before launch.
+        const debuggerPort = await freePort();
+        context = await withExtension(firefox, pathToExtension).launchPersistentContext(userDataDir, {
+          headless: true,
+          args: ['--start-debugger-server', String(debuggerPort)],
+          firefoxUserPrefs: {
+            'network.dns.localDomains': FIREFOX_LOCAL_DOMAINS.join(','),
+            // Lets the harness grant host access the way the user does (parent-process code).
+            'devtools.chrome.enabled': true,
+          },
         });
-      } catch (error) {
-        // Edge is optional: report the test as skipped where it is not installed.
-        if (browserTarget === 'msedge' && /msedge|distribution|executable/i.test(String(error))) {
-          fs.rmSync(userDataDir, { recursive: true, force: true });
-          testInfo.skip(true, 'Microsoft Edge is not installed');
+        try {
+          firefoxDebuggers.set(context, await FirefoxExtensionDebugger.attach(debuggerPort, FIREFOX_ADDON_ID));
+        } catch (error) {
+          await context.close();
+          throw error;
         }
-        throw error;
+      } else {
+        try {
+          context = await chromium.launchPersistentContext(userDataDir, {
+            channel: browserTarget,
+            args: [
+              '--headless=new',
+              `--disable-extensions-except=${pathToExtension}`,
+              `--load-extension=${pathToExtension}`,
+              '--no-sandbox',
+              '--remote-debugging-port=0',
+              '--host-resolver-rules=MAP *.test 127.0.0.1, MAP *.internal 127.0.0.1, MAP *.local 127.0.0.1',
+            ],
+          });
+        } catch (error) {
+          // Edge is optional: report the test as skipped where it is not installed.
+          if (browserTarget === 'msedge' && /msedge|distribution|executable/i.test(String(error))) {
+            testInfo.skip(true, 'Microsoft Edge is not installed');
+          }
+          throw error;
+        }
       }
+    } catch (error) {
+      // No browser to close: remove the profile here, then report the failure (or skip).
+      fs.rmSync(userDataDir, { recursive: true, force: true });
+      throw error;
     }
 
     await use(context);

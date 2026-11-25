@@ -2,7 +2,15 @@ import { useEffect, useState } from "react";
 import { requestHostAccess, watchHostAccess, type HostAccessApi } from "../services/host-access";
 
 function permissionsApi(): HostAccessApi | null {
-  if (typeof chrome === "undefined" || !chrome.permissions?.contains) return null;
+  const permissions = typeof chrome === "undefined" ? undefined : chrome.permissions;
+  if (
+    !permissions?.contains ||
+    !permissions.request ||
+    !permissions.onAdded?.addListener ||
+    !permissions.onRemoved?.addListener
+  ) {
+    return null;
+  }
   return chrome as unknown as HostAccessApi;
 }
 

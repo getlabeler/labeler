@@ -33,11 +33,12 @@ export class FirefoxRdp {
 
   private open(port: number): Promise<void> {
     return new Promise((resolve, reject) => {
-      const hello = this.waitFor((p) => p.from === 'root' && 'applicationType' in p);
       this.socket = net.connect(port, '127.0.0.1');
       this.socket.once('error', reject);
       this.socket.on('data', (chunk) => this.onData(chunk));
-      void hello.then(() => resolve());
+      this.socket.once('connect', () => {
+        this.waitFor((p) => p.from === 'root' && 'applicationType' in p).then(() => resolve(), reject);
+      });
     });
   }
 
@@ -65,14 +66,19 @@ export class FirefoxRdp {
     const index = this.seen.findIndex(match);
     if (index >= 0) return Promise.resolve(this.seen.splice(index, 1)[0]);
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('RDP: timed out waiting for a packet')), timeoutMs);
-      this.waiters.push({
+      const waiter = {
         match,
-        resolve: (p) => {
+        resolve: (p: Packet) => {
           clearTimeout(timer);
           resolve(p);
         },
-      });
+      };
+      const timer = setTimeout(() => {
+        const index = this.waiters.indexOf(waiter);
+        if (index >= 0) this.waiters.splice(index, 1);
+        reject(new Error('RDP: timed out waiting for a packet'));
+      }, timeoutMs);
+      this.waiters.push(waiter);
     });
   }
 
@@ -117,14 +123,17 @@ export class FirefoxExtensionDebugger {
     this.rdp.close();
   }
 
+  /** Extension contexts seen so far: URL -> console actor. */
+  private readonly targets = new Map<string, string>();
+
   /** Console actor of the extension context whose URL matches. Waits until it exists. */
   private async consoleActor(urlMatch: (url: string) => boolean): Promise<string> {
+    for (const [url, actor] of this.targets) if (urlMatch(url)) return actor;
     const event = await this.rdp.waitFor(
       (p) => p.from === this.watcher && p.type === 'target-available-form' && urlMatch(p.target?.url ?? ''),
       15000
     );
-    // Keep the event, so later calls for the same context find it again.
-    (this.rdp as any).seen.push(event);
+    this.targets.set(event.target.url, event.target.consoleActor);
     return event.target.consoleActor;
   }
 
@@ -196,6 +205,12 @@ export class FirefoxExtensionDebugger {
     });
     const result = await this.rdp.waitFor((p) => p.type === 'evaluationResult' && p.resultID === resultID);
     if (result.exceptionMessage) throw new Error(`Grant host access: ${result.exceptionMessage}`);
+    // ExtensionPermissions.add is asynchronous: wait until the extension sees the grant.
+    const deadline = Date.now() + 10000;
+    while (!(await this.background<boolean>(`chrome.permissions.contains({ origins: ['<all_urls>'] })`))) {
+      if (Date.now() > deadline) throw new Error('Grant host access: the permission was not applied');
+      await new Promise((r) => setTimeout(r, 100));
+    }
   }
 
   /** Runs code in the background page. */
