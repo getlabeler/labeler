@@ -242,7 +242,7 @@ bun run lint
 ### Building the Extension
 
 ```bash
-# Build complete extension (bundles popup UI + IIFE content script to build/)
+# Build complete extension (bundles side panel, content script and background, then writes build/chrome/ and build/firefox/)
 bun run build
 
 # Build individual targets if needed:
@@ -252,9 +252,9 @@ bun run build:content  # Standalone content script bundle only
 
 ### Loading Extension in Chrome / Chromium
 
-1. Run `bun run build` to generate the [`build/`](./build) directory.
+1. Run `bun run build` to generate the `build/chrome/` (Chrome, Edge) and `build/firefox/` directories.
 2. Open your browser and navigate to `chrome://extensions`.
 3. Enable **Developer mode** using the toggle in the top-right corner.
-4. Click **Load unpacked** and select the `build/` folder in this repository.
+4. Click **Load unpacked** and select the `build/chrome/` folder in this repository.
 5. Inspect any webpage or click the extension puzzle piece icon in the browser toolbar to open the Labeler popup.
 

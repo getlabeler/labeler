@@ -42,7 +42,7 @@ bun run storybook
 # Build static Storybook documentation/preview
 bun run build-storybook
 
-# Production build (outputs to build/)
+# Production build (outputs to build/chrome/ and build/firefox/)
 bun run build
 
 # Watch mode for extension building during active development
@@ -69,7 +69,7 @@ bun run lint
 1. Run `bun run build` (or `bun run build:watch`).
 2. Navigate to `chrome://extensions` in Chromium/Chrome.
 3. Enable **Developer mode** (toggle in upper right).
-4. Click **Load unpacked** and select the `/build` directory.
+4. Click **Load unpacked** and select the `/build/chrome` directory.
 
 ---
 
@@ -105,7 +105,7 @@ labeler/
 │   ├── App.tsx                  # Main popup interface
 │   ├── index.css
 │   └── main.tsx                 # Popup entry point
-├── build/                       # Build output target loaded into Chrome
+├── build/                       # Build output: chrome/ (Chrome, Edge) and firefox/
 ├── specs/                       # Hierarchical specifications in Gherkin syntax (spec.md)
 ├── package.json
 ├── tsconfig.json
@@ -185,7 +185,7 @@ When modifying this repository:
 - **Stable IDs for Browser E2E Testing**: Every interactive element, form field, list row, toggle, modal, and injected overlay must include a stable `data-testid` attribute (e.g. `data-testid="btn-create-label"`). Never rely on volatile CSS class names, styling hashes, or text content for automated testing with frameworks like Playwright.
 - **Shadow DOM Isolation**: Never inject un-isolated HTML/CSS into user web pages. Always use Shadow DOM to isolate labeler styles.
 - **Fail Gracefully**: If a user's rule contains invalid regex or an unparseable cookie/storage accessor, catch and log without breaking the target webpage.
-- **Vite & MV3 Compatibility**: Keep build outputs clean; ensure relative paths in `manifest.json` match `build/` artifact names.
+- **Vite & MV3 Compatibility**: Keep build outputs clean; ensure relative paths in `manifest.json` match `build/<browser>/` artifact names. Edit manifests in `manifest/` (base + per-browser overlay), never in `build/`.
 - **Package Management**: Use `bun add <pkg>` or `bun install`. Do not create or update `package-lock.json` or `yarn.lock`.
 
 ---

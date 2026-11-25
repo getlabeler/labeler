@@ -1,6 +1,5 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { viteStaticCopy } from 'vite-plugin-static-copy';
 
 
 // https://vite.dev/config/
@@ -11,17 +10,11 @@ export default defineConfig({
         plugins: [['babel-plugin-react-compiler']],
       },
     }),
-    viteStaticCopy({
-      targets: [
-        {
-          src: 'public/manifest.json',
-          dest: '.',
-        }
-      ],
-    }),
   ],
+  // Shared bundles go to build/chrome; scripts/build-targets.ts writes manifests and build/firefox.
   build: {
-    outDir: 'build',
+    outDir: 'build/chrome',
+    emptyOutDir: true,
     rollupOptions: {
       input: {
         main: './index.html',

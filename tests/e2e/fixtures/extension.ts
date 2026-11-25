@@ -39,7 +39,7 @@ export type CurrentTabHarness = {
 
 export const test = base.extend<ExtensionTestFixtures>({
   context: async ({}, use) => {
-    const pathToExtension = path.resolve(__dirname, '../../../build');
+    const pathToExtension = path.resolve(__dirname, '../../../build/chrome');
 
     if (!fs.existsSync(pathToExtension)) {
       throw new Error(

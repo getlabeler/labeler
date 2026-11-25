@@ -12,13 +12,13 @@ This file covers only what you need for every task. Everything else is in the do
 bun install
 bun test                 # unit tests under src/ (bunfig root = src)
 bun run lint             # ESLint 9 flat config (has pre-existing errors; don't add new ones)
-bun run build            # tsc -b + popup/sidepanel + content + background bundles -> build/
+bun run build            # tsc -b + popup/sidepanel + content + background bundles -> build/chrome/ + build/firefox/
 bun run storybook        # component workbench on :6006
 bun run test:e2e         # Playwright against mock sites; requires `bun run build` first
 MOCK_BASE_PORT=4200 bun run test:e2e   # isolated ports when running from a worktree
 ```
 
-To try the extension, load `build/` unpacked at `chrome://extensions` with Developer mode on.
+To try the extension, load `build/chrome/` unpacked at `chrome://extensions` with Developer mode on. Manifests are generated from `manifest/` (shared base + one overlay per browser); never hand-edit a `manifest.json`.
 
 ## Mental model
 
@@ -88,7 +88,7 @@ Use git worktrees for parallel or multi-agent work. Don't switch branches in the
 ```bash
 git worktree add ../.worktrees/<name> -b feat/<name>   # run from the main checkout
 cd ../.worktrees/<name> && bun install                  # fast: hardlinks from Bun's cache
-bun run build                                           # required: e2e loads THIS worktree's build/
+bun run build                                           # required: e2e loads THIS worktree's build/chrome/
 MOCK_BASE_PORT=4200 bun run test:e2e                    # one base port per worktree
 git worktree remove ../.worktrees/<name>                # after the branch is merged
 ```
