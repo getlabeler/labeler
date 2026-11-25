@@ -92,6 +92,32 @@
   left: auto;
 }
 
+/* --- Diagonal Banner --- */
+/* Fills the viewport and is clipped to its strip; never shifts the page, never takes clicks. */
+.labeler-diagonal-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+}
+
+.labeler-diagonal-text {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 0 8px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
 /* --- Full Page Border --- */
 .labeler-page-border {
   position: fixed;

@@ -95,7 +95,7 @@ export function draftFromAction(act: Action): ActionDraft {
       actionPredicate: predicate,
       bannerPosition: act.position === 'bottom' ? 'bottom' : 'top',
       bannerText: act.content || act.text || '',
-      bannerHeight: act.height ? act.height.replace('px', '') : '36',
+      bannerHeight: act.height ? String(act.height).replace('px', '') : '36',
       bannerColor: color,
       bannerColorPicker: colorToHex(color),
       bannerOpacity: percent(act.opacity),

@@ -31,6 +31,7 @@ export const bannerTypeSchema = z.enum([
   "bottom_banner",
   "browser_tab",
   "page_border",
+  "diagonal_banner",
 ]);
 export type BannerType = z.infer<typeof bannerTypeSchema>;
 
@@ -114,6 +115,10 @@ export const bannerSchema = z.object({
   corner: badgeCornerSchema.optional(),
   /** Only used by `top_banner`. Missing means "push-content". */
   positionMode: bannerPositionModeSchema.optional(),
+  /** Only used by `diagonal_banner`: resolved angle in degrees, clamped to 0–90. */
+  angle: z.number().optional(),
+  /** Only used by `diagonal_banner`: resolved px distance from the corner, ≥ 0. */
+  distanceFromCorner: z.number().optional(),
 });
 export type Banner = z.infer<typeof bannerSchema>;
 
