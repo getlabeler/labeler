@@ -51,6 +51,28 @@ export const CornerBadgeLongText: Story = {
   },
 };
 
+export const NewDiagonalBanner: Story = {
+  args: { draft: createActionDraft('diagonal_banner') },
+};
+
+export const EditDiagonalTriangle: Story = {
+  args: {
+    editingIndex: 0,
+    draft: draftFromAction({
+      type: 'diagonal_banner',
+      corner: 'bottom-left',
+      content: 'UAT',
+      color: '#1565c0',
+      height: '60px',
+      distanceFromCorner: '0px',
+    }),
+  },
+};
+
+export const DiagonalBannerTextRequired: Story = {
+  args: { draft: createActionDraft('diagonal_banner'), errorMessage: 'Banner text is required' },
+};
+
 export const InvalidPredicate: Story = {
   args: {
     draft: { ...createActionDraft(), actionPredicate: '$EVN == x' },
