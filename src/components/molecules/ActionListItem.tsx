@@ -1,11 +1,19 @@
 import React from 'react';
-import type { Action } from '../../schema/configuration';
+import type { Action, Configuration } from '../../schema/configuration';
 import { ActionThumbnail } from '../atoms/ActionThumbnail';
 import { EditIcon, TrashIcon } from '../atoms/Icons';
 import { EllipsisMenu } from '../EllipsisMenu';
 import { getActionTypeLabel } from './action-type-label';
 import { displayColor } from '../color';
 import { getActionColor, getActionSummary, getActionThumbnail } from './action-display';
+import {
+  computeActionOutcome,
+  formatVisualSentence,
+  parsePredicate,
+  recognizeVisualModel,
+  validatePredicate,
+} from '../../engine/predicates';
+import type { TabContextState } from '../../engine/tab-context';
 
 /**
  * One action card in the Add/Edit Configuration form.
@@ -26,6 +34,14 @@ export interface ActionListItemProps {
   /** Switches the action off or on. The menu hides Disable/Enable when this is missing. */
   onToggleActive?: (index: number) => void;
   onDelete: (index: number) => void;
+  /** Declared variables for checking predicate validity */
+  declaredVariables?: ReadonlySet<string>;
+  /** Tab context state and variable values */
+  tabContext?: {
+    state: TabContextState;
+    variablesMap?: Record<string, string | undefined>;
+  };
+  config?: Pick<Configuration, "extractions" | "transformations" | "name">;
 }
 
 export const ActionListItem: React.FC<ActionListItemProps> = ({
@@ -38,6 +54,9 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
   onClone,
   onToggleActive,
   onDelete,
+  declaredVariables,
+  tabContext,
+  config,
 }) => {
   const color = getActionColor(action);
   const summary = getActionSummary(action);
@@ -53,13 +72,76 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
     );
   }
 
-  const predicate = typeof action.predicate === 'string' ? action.predicate.trim() : '';
+  const rawPredicate = action.predicate;
+  const predicate = typeof rawPredicate === 'string' ? rawPredicate.trim() : '';
   const isActive = action.isActive !== false;
   const n = position + 1;
 
+  // Validate predicate if present
+  const problem = predicate && declaredVariables
+    ? validatePredicate(rawPredicate as string, declaredVariables)
+    : null;
+
+  // Format condition line sentence if recognized as visual rows, otherwise raw formula
+  let conditionDisplay = predicate;
+  if (predicate) {
+    const parsed = parsePredicate(rawPredicate as string);
+    if (parsed.ok) {
+      const visualModel = recognizeVisualModel(parsed.ast);
+      if (visualModel) {
+        conditionDisplay = formatVisualSentence(visualModel);
+      }
+    }
+  }
+
+  // Compute status tag if action is active and tab context is ready
+  let statusTag: React.ReactNode = null;
+  if (isActive && tabContext && tabContext.state === 'ready') {
+    const outcomeResult = computeActionOutcome(
+      action,
+      config ?? { extractions: [], transformations: [], name: 'Action' },
+      tabContext.variablesMap ?? {}
+    );
+
+    if (outcomeResult.outcome === 'shown') {
+      statusTag = (
+        <span
+          className="action-status-tag"
+          data-testid={`action-status-${index}`}
+          data-state="shows"
+          title="Shows here"
+        >
+          Shows here
+        </span>
+      );
+    } else if (outcomeResult.outcome === 'skipped-condition') {
+      statusTag = (
+        <span
+          className="action-status-tag"
+          data-testid={`action-status-${index}`}
+          data-state="hidden"
+          title={outcomeResult.explanation?.decidingClause.formatted}
+        >
+          Hidden here
+        </span>
+      );
+    } else if (outcomeResult.outcome === 'skipped-invalid') {
+      statusTag = (
+        <span
+          className="action-status-tag status-danger"
+          data-testid={`action-status-${index}`}
+          data-state="invalid"
+          title={outcomeResult.problem?.message}
+        >
+          Never shows
+        </span>
+      );
+    }
+  }
+
   return (
     <div
-      className={`action-list-item-card action-card-thumb${isActive ? '' : ' is-disabled'}`}
+      className={`action-list-item-card action-card-thumb${isActive ? '' : ' is-disabled'}${problem ? ' has-condition-error' : ''}`}
       data-testid={`action-item-${index}`}
     >
       {/* Line 1: what the indicator looks like, its type and color, and the controls. */}
@@ -76,6 +158,7 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
             Disabled
           </span>
         )}
+        {statusTag}
         <div className="action-item-controls">
           <EllipsisMenu
             testId={`btn-action-menu-${index}`}
@@ -119,10 +202,15 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
       </span>
       {predicate && (
         <div className="action-predicate-line" data-testid={`action-conditional-${index}`}>
-          <span className="action-predicate-kw">⚡ if</span>
-          <span className="action-predicate-expr" title={`Runs only when: ${predicate}`}>
-            {predicate}
+          <span className="action-predicate-kw">Only when</span>
+          <span className="action-predicate-expr" title={predicate}>
+            {conditionDisplay}
           </span>
+        </div>
+      )}
+      {problem && (
+        <div className="action-condition-error" data-testid={`action-condition-error-${index}`}>
+          {problem.message}
         </div>
       )}
     </div>

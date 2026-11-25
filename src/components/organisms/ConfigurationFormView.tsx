@@ -5,6 +5,7 @@ import { PreviewControls, type PreviewSource } from "../molecules/PreviewControl
 import { validateSteps } from "../molecules/transformation-editing";
 import { validatePredicate } from "../../engine/predicates";
 import { previewTransformations } from "../../engine/pipeline/preview";
+import { useTabContext } from "../../hooks/useTabContext";
 import { TargetStage } from "./TargetStage";
 import { ExtractionsList } from "./ExtractionsList";
 import { TransformationsList } from "./TransformationsList";
@@ -96,9 +97,24 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
 
   // Live transformation debugger: the same step code as the pipeline, on a URL only.
   const previewUrl = previewSource === "tab" ? currentTabUrl : previewSampleUrl;
+  const builtExtractions = useMemo(() => buildExtractions(extractions), [extractions]);
+
+  const draftTriggers = useMemo(() => {
+    if (domain.trim()) {
+      return [{ type: "domain" as const, pattern: domain.trim(), matchType }];
+    }
+    return configuration?.triggers ?? [];
+  }, [domain, matchType, configuration]);
+
+  const tabContext = useTabContext({
+    triggers: draftTriggers,
+    extractions: builtExtractions,
+    transformations,
+  });
+
   const preview = useMemo(
-    () => previewTransformations(buildExtractions(extractions), transformations, previewUrl),
-    [extractions, transformations, previewUrl]
+    () => previewTransformations(builtExtractions, transformations, previewUrl),
+    [builtExtractions, transformations, previewUrl]
   );
   const previewTraces = preview.ok ? Object.fromEntries(preview.steps.map((t) => [t.id, t])) : {};
 
@@ -257,6 +273,9 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
         <ActionsList
           actions={actionEditor.actions}
           editingIndex={actionEditor.isEditorOpen ? actionEditor.editingIndex : undefined}
+          declaredVariables={declaredSet}
+          tabContext={tabContext}
+          config={{ extractions: builtExtractions, transformations, name }}
           editorContent={
             actionEditor.isEditorOpen ? (
               <ActionEditor

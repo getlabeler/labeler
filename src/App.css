@@ -669,9 +669,45 @@
   /* Show == and != as typed, not as joined ligature signs. */
   font-variant-ligatures: none;
   color: var(--text-muted);
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+  word-break: break-word;
+}
+
+.action-status-tag {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  margin-left: auto;
+  margin-right: 4px;
+}
+.action-status-tag[data-state="shows"] {
+  color: #15803d;
+  background-color: #dcfce7;
+}
+.action-status-tag[data-state="hidden"] {
+  color: #4b5563;
+  background-color: #f3f4f6;
+}
+.action-status-tag[data-state="invalid"] {
+  color: #b91c1c;
+  background-color: #fee2e2;
+  border: 1px solid #f87171;
+}
+
+.action-condition-error {
+  font-size: 11px;
+  color: #dc2626;
+  margin-top: 4px;
+}
+
+.action-list-item-card.has-condition-error {
+  border-color: #dc2626 !important;
 }
 
 .action-item-controls {

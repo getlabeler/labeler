@@ -193,3 +193,72 @@ export const NarrowSidePanel: Story = {
   },
   decorators: [(Story) => <div style={{ width: 300 }}><Story /></div>],
 };
+
+export const ShowsHereStatus: Story = {
+  args: {
+    action: {
+      type: 'banner',
+      position: 'top',
+      color: '#059669',
+      content: 'PRODUCTION ACCESS',
+      predicate: "$ENV == 'prod'",
+    },
+    index: 0,
+    declaredVariables: new Set(['ENV']),
+    tabContext: {
+      state: 'ready',
+      variablesMap: { ENV: 'prod' },
+    },
+    config: {
+      extractions: [{ type: 'localStorage', key: 'env', targetVariable: 'ENV' }],
+      transformations: [],
+      name: 'Prod Rules',
+    },
+  },
+};
+
+export const HiddenHereStatus: Story = {
+  args: {
+    action: {
+      type: 'banner',
+      position: 'top',
+      color: '#dc2626',
+      content: 'ADMIN ONLY',
+      predicate: "$ROLE == 'admin'",
+    },
+    index: 1,
+    declaredVariables: new Set(['ROLE']),
+    tabContext: {
+      state: 'ready',
+      variablesMap: { ROLE: 'viewer' },
+    },
+    config: {
+      extractions: [{ type: 'localStorage', key: 'role', targetVariable: 'ROLE' }],
+      transformations: [],
+      name: 'Admin Rules',
+    },
+  },
+};
+
+export const InvalidPredicateError: Story = {
+  args: {
+    action: {
+      type: 'banner',
+      position: 'top',
+      color: '#dc2626',
+      content: 'BROKEN ACTION',
+      predicate: "$UNDECLARED == 'x'",
+    },
+    index: 2,
+    declaredVariables: new Set(['ENV']),
+    tabContext: {
+      state: 'ready',
+      variablesMap: { ENV: 'prod' },
+    },
+    config: {
+      extractions: [{ type: 'localStorage', key: 'env', targetVariable: 'ENV' }],
+      transformations: [],
+      name: 'Config',
+    },
+  },
+};
