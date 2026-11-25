@@ -107,13 +107,6 @@ labeler/
 │   └── main.tsx                 # Popup entry point
 ├── build/                       # Build output target loaded into Chrome
 ├── specs/                       # Hierarchical specifications in Gherkin syntax (spec.md)
-├── tasks/                       # Structured development tasks & roadmap
-│   ├── documentation/           # Docs, README updates, TDD
-│   ├── build-and-config/        # Vite multi-entry & Manifest V3 config
-│   ├── storage/                 # Storage abstraction & dev fallback
-│   ├── rule-engine/             # Evaluation engine for URL/cookie/storage
-│   ├── injection-engine/        # Shadow DOM renderer & tab customizer
-│   └── popup-ui/                # Popup React UI, Rule editor, Import/Export
 ├── package.json
 ├── tsconfig.json
 ├── vite.config.ts

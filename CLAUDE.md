@@ -73,13 +73,12 @@ Read a document only when the task needs it.
 | Writing or debugging E2E tests | `tests/e2e/fixtures/extension.ts`, `tests/server/mock-server.ts`, `playwright.config.ts` |
 | Working in parallel branches or worktrees | `docs/git-worktrees.md` (worktrees go in `../.worktrees/`) |
 | Needing product intent or the original design | `design_docs/prd.md`, `design_docs/tdd.md` |
-| Picking up roadmap tasks | `tasks/README.md`, then `tasks/<area>/task-*.md` |
 | Needing a user-facing overview and example JSON | `README.md` |
 
 ### Known stale docs (check against code and specs)
 
 - In `AGENT.md`, the "Repository Structure", "Core Architecture" and "Immediate Development Milestones" sections are out of date. The content script, background worker, engine and storage already exist, the UI is a **side panel**, and the Shadow DOM is `open`, not `closed`.
-- `tasks/` and `design_docs/` still describe an earlier popup-based plan.
+- `design_docs/` still describes an earlier popup-based plan.
 - Variable interpolation: `specs/02-extract/spec.md` specifies `{{$VAR}}`, while README examples show a bare `$VAR`. Follow the spec.
 
 ## Parallel work in worktrees and the test harness
