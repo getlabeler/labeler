@@ -199,7 +199,76 @@ test.describe('Import / Export View: import', () => {
     await expect(panel.getByTestId('dialog-confirm-import')).toBeVisible();
     await panel.keyboard.press('Escape');
     await expect(panel.getByTestId('dialog-confirm-import')).toHaveCount(0);
+    // Focus returns to the Import button.
+    await expect(panel.getByTestId('btn-import')).toBeFocused();
     expect(ids((await stored(panel)).configurations)).toEqual(['cfg-a', 'cfg-b', 'cfg-c']);
+
+    // A click on the backdrop cancels too.
+    await panel.getByTestId('btn-import').click();
+    await panel.getByTestId('dialog-confirm-import').click({ position: { x: 5, y: 5 } });
+    await expect(panel.getByTestId('dialog-confirm-import')).toHaveCount(0);
+    expect(ids((await stored(panel)).configurations)).toEqual(['cfg-a', 'cfg-b', 'cfg-c']);
+  });
+
+  test('Tab stays inside the confirmation dialog', async ({ seedConfigurations, currentTab }) => {
+    const panel = await openImportExport(seedConfigurations, currentTab, EXISTING);
+    await panel.getByTestId('input-import-json').fill(envelope([config('cfg-new', 'New one')]));
+    await panel.getByTestId('btn-import').click();
+
+    await expect(panel.getByTestId('btn-confirm-cancel')).toBeFocused();
+    await panel.keyboard.press('Tab');
+    await expect(panel.getByTestId('btn-confirm-proceed')).toBeFocused();
+    await panel.keyboard.press('Tab');
+    await expect(panel.getByTestId('btn-confirm-cancel')).toBeFocused();
+    await panel.keyboard.press('Shift+Tab');
+    await expect(panel.getByTestId('btn-confirm-proceed')).toBeFocused();
+  });
+
+  test('an empty list replaces existing data after Proceed', async ({ seedConfigurations, currentTab }) => {
+    const panel = await openImportExport(seedConfigurations, currentTab, EXISTING);
+    await panel.getByTestId('input-import-json').fill(envelope([]));
+    await panel.getByTestId('btn-import').click();
+    await expect(panel.getByTestId('dialog-confirm-import')).toContainText('adds 0 configurations');
+    await panel.getByTestId('btn-confirm-proceed').click();
+
+    await expect(panel.getByTestId('view-manage')).toBeVisible();
+    await expect(panel.getByTestId('empty-state')).toBeVisible();
+    await expect(panel.getByTestId('toast-import-success')).toContainText('Imported 0 configurations');
+    const data = await stored(panel);
+    expect(data.configurations).toEqual([]);
+    expect(data.labeler_rules).toEqual([]);
+
+    await panel.getByTestId('btn-toast-dismiss').click();
+    await expect(panel.getByTestId('toast-import-success')).toHaveCount(0);
+  });
+
+  test('a storage change while the confirmation is open cancels the import', async ({
+    seedConfigurations,
+    currentTab,
+  }) => {
+    const panel = await openImportExport(seedConfigurations, currentTab, EXISTING);
+    await panel.getByTestId('input-import-json').fill(envelope([config('cfg-new', 'New one')]));
+    await panel.getByTestId('btn-import').click();
+    await expect(panel.getByTestId('dialog-confirm-import')).toContainText('You have 3 configurations.');
+
+    // Another window adds a configuration.
+    await panel.evaluate(
+      (added) =>
+        new Promise<void>((resolve) =>
+          chrome.storage.local.get(['configurations'], (r) =>
+            chrome.storage.local.set({ configurations: [...(r.configurations ?? []), added] }, () => resolve()),
+          ),
+        ),
+      config('cfg-d', 'Delta'),
+    );
+
+    await expect(panel.getByTestId('dialog-confirm-import')).toHaveCount(0);
+    await expect(panel.getByTestId('import-error')).toContainText('The stored configurations changed');
+    expect(ids((await stored(panel)).configurations)).toEqual(['cfg-a', 'cfg-b', 'cfg-c', 'cfg-d']);
+
+    // A new attempt confirms against the new count.
+    await panel.getByTestId('btn-import').click();
+    await expect(panel.getByTestId('dialog-confirm-import')).toContainText('You have 4 configurations.');
   });
 
   const blocked: { name: string; text: string; error: RegExp }[] = [

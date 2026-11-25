@@ -138,3 +138,42 @@ export const CancelReplace: Story = {
     await expect(args.onImport).not.toHaveBeenCalled();
   },
 };
+
+/** The stored count is still being read: Import stays disabled. */
+export const CountingStoredItems: Story = {
+  args: {
+    storedItemCount: null,
+    initialText: VALID_FILE,
+  },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('btn-import')).toBeDisabled();
+  },
+};
+
+/** Only invalid items are stored: nothing to export, but the note still counts them. */
+export const OnlyInvalidItemsStored: Story = {
+  args: {
+    exportableCount: 0,
+    storedItemCount: 2,
+  },
+};
+
+/** The storage write fails: the view stays open and shows the error. */
+export const WriteFailure: Story = {
+  args: {
+    exportableCount: 0,
+    storedItemCount: 0,
+    initialText: VALID_FILE,
+    onImport: fn(async () => {
+      throw new Error('QUOTA_BYTES quota exceeded');
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('btn-import'));
+    await expect(await canvas.findByTestId('import-error')).toHaveTextContent(
+      'The configurations could not be saved: QUOTA_BYTES quota exceeded',
+    );
+    await expect(canvas.getByTestId('input-import-json')).toHaveValue(VALID_FILE);
+  },
+};

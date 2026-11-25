@@ -12,7 +12,7 @@ import { useConfigurations } from "./hooks/useConfigurations";
 import { CONFIGURATION_FILE_NAME, type Configuration } from "./schema";
 import { importSuccessMessage, serializeConfigurationFile } from "./services/config-transfer";
 import { downloadTextFile } from "./services/download";
-import { getStoredItemCount } from "./services/storage";
+import { getStoredItemCount, StoredItemsChangedError } from "./services/storage";
 import "./App.css";
 
 type ListView = "current-tab" | "manage";
@@ -48,7 +48,8 @@ export function App() {
   const currentTabUrl = useCurrentTabUrl();
   const { configs, clone, toggleActive, remove, reorder, save, replaceAll } = useConfigurations();
   // Raw stored items, invalid included: the import confirmation counts them (import-export spec §1.5).
-  const [storedItemCount, setStoredItemCount] = useState(0);
+  // null while it is read: the view keeps Import disabled until the count is known.
+  const [storedItemCount, setStoredItemCount] = useState<number | null>(null);
   const [toast, setToast] = useState<{ message: string } | null>(null);
 
   useEffect(() => {
@@ -112,6 +113,7 @@ export function App() {
   const openImportExport = () => {
     setForm(null);
     setHighlight(null);
+    if (view !== "import-export") setStoredItemCount(null);
     setView("import-export");
   };
 
@@ -120,8 +122,14 @@ export function App() {
   };
 
   // A failed write rejects, so the Import / Export View stays open and shows the error.
-  const handleImport = async (imported: Configuration[]) => {
-    await replaceAll(imported);
+  const handleImport = async (imported: Configuration[], expectedStoredCount: number) => {
+    // The write checks that storage still holds what the user confirmed (import-export spec §1.5).
+    try {
+      await replaceAll(imported, expectedStoredCount);
+    } catch (err) {
+      if (err instanceof StoredItemsChangedError) setStoredItemCount(err.actualCount);
+      throw err;
+    }
     // Every imported card must be visible, so the Management View search is cleared.
     setSearchQuery("");
     showList("manage");

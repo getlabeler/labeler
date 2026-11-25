@@ -12,6 +12,10 @@ export interface ButtonProps {
   style?: React.CSSProperties;
   title?: string;
   ariaLabel?: string;
+  /** Extra classes after the variant class, for example `btn-confirm-delete`. */
+  className?: string;
+  /** The underlying `<button>` (React 19 passes `ref` as a prop), for example to move focus. */
+  ref?: React.Ref<HTMLButtonElement>;
 }
 
 export const Button: React.FC<ButtonProps> = ({
@@ -24,6 +28,8 @@ export const Button: React.FC<ButtonProps> = ({
   style,
   title,
   ariaLabel,
+  className: extraClassName,
+  ref,
 }) => {
   const variantClassMap: Record<ButtonVariant, string> = {
     primary: 'btn-primary-orange',
@@ -34,11 +40,12 @@ export const Button: React.FC<ButtonProps> = ({
     icon: 'btn-action-tool',
   };
 
-  const className = variantClassMap[variant] || 'btn-primary-orange';
+  const className = [variantClassMap[variant] || 'btn-primary-orange', extraClassName].filter(Boolean).join(' ');
 
   return (
     <button
       type="button"
+      ref={ref}
       className={className}
       onClick={onClick}
       disabled={disabled}

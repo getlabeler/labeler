@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Configuration } from '../../schema/configuration';
 import { CONFIGURATION_FILE_NAME } from '../../schema/configuration-file';
 import { countLabel, parseConfigurationImport } from '../../services/config-transfer';
@@ -8,15 +8,21 @@ import { ConfirmDialog } from '../molecules/ConfirmDialog';
 export interface ImportExportViewProps {
   /** Number of valid stored configurations: what export writes. */
   exportableCount: number;
-  /** Number of raw stored items, invalid items included: what an import replaces. */
-  storedItemCount: number;
+  /**
+   * Number of raw stored items, invalid items included: what an import replaces.
+   * `null` while it is still being read; Import is disabled until it is known, so the
+   * confirmation can never be skipped by a stale 0.
+   */
+  storedItemCount: number | null;
   onBack: () => void;
   onExport: () => void;
   /**
    * Writes the validated configurations, replacing all stored items.
+   * `expectedStoredCount` is the stored item count the user confirmed (0 when there was
+   * no confirmation); the consumer must refuse the write when storage no longer has it.
    * A rejected promise keeps the view open and shows the error.
    */
-  onImport: (configurations: Configuration[]) => Promise<void> | void;
+  onImport: (configurations: Configuration[], expectedStoredCount: number) => Promise<void> | void;
   /** Seeds the JSON text box. For stories and static tests only. */
   initialText?: string;
 }
@@ -25,6 +31,15 @@ interface ImportError {
   message: string;
   details: string[];
 }
+
+/** A validated import waiting for confirmation, with the stored count the dialog showed. */
+interface PendingImport {
+  configurations: Configuration[];
+  storedItemCount: number;
+}
+
+export const STORAGE_CHANGED_MESSAGE =
+  'The stored configurations changed while the confirmation was open. Nothing was imported. Check the counts and import again.';
 
 /**
  * Import / Export View (specs/05-configuration/import-export/spec.md). A dedicated side panel
@@ -43,36 +58,51 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
   const [text, setText] = useState(initialText);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState<ImportError | null>(null);
-  const [pending, setPending] = useState<Configuration[] | null>(null);
+  const [pending, setPending] = useState<PendingImport | null>(null);
   const [busy, setBusy] = useState(false);
+  // A successful import makes the consumer leave this view; no state is set after that.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
-  const skippedCount = Math.max(0, storedItemCount - exportableCount);
+  const skippedCount = storedItemCount === null ? 0 : Math.max(0, storedItemCount - exportableCount);
 
-  const commit = async (configurations: Configuration[]) => {
+  // Storage changed while the confirmation was open: the counts it showed are wrong.
+  useEffect(() => {
+    if (pending && storedItemCount !== pending.storedItemCount) {
+      setPending(null);
+      setError({ message: STORAGE_CHANGED_MESSAGE, details: [] });
+    }
+  }, [pending, storedItemCount]);
+
+  const commit = async (configurations: Configuration[], expectedStoredCount: number) => {
     setPending(null);
     setBusy(true);
     try {
-      await onImport(configurations);
-      setText('');
-      setFileName('');
-      setError(null);
+      await onImport(configurations, expectedStoredCount);
     } catch (err) {
+      if (!mounted.current) return;
       const reason = err instanceof Error ? err.message : String(err);
       setError({ message: `The configurations could not be saved: ${reason}`, details: [] });
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
 
   const handleImport = () => {
+    if (storedItemCount === null) return;
     const result = parseConfigurationImport(text);
     if (!result.ok) {
       setError({ message: result.error, details: result.details });
       return;
     }
     setError(null);
-    if (storedItemCount > 0) setPending(result.configurations);
-    else void commit(result.configurations);
+    if (storedItemCount > 0) setPending({ configurations: result.configurations, storedItemCount });
+    else void commit(result.configurations, 0);
   };
 
   const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -118,7 +148,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             {exportableCount === 0 ? 'Nothing to export' : countLabel(exportableCount, 'configuration')}
           </span>
         </div>
-        {skippedCount > 0 && exportableCount > 0 && (
+        {skippedCount > 0 && (
           <p className="io-note" data-testid="export-skipped-note">
             {countLabel(skippedCount, 'invalid item')} will not be exported.
           </p>
@@ -162,6 +192,8 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             value={text}
             onChange={(e) => {
               setText(e.target.value);
+              // The text is no longer the chosen file's content.
+              setFileName('');
               setError(null);
             }}
             aria-invalid={error ? true : undefined}
@@ -186,7 +218,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             variant="orange"
             text={busy ? 'Importing…' : 'Import'}
             onClick={handleImport}
-            disabled={busy || text.trim() === ''}
+            disabled={busy || storedItemCount === null || text.trim() === ''}
             testId="btn-import"
           />
         </div>
@@ -197,14 +229,14 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
         title="Replace all configurations?"
         message={
           <>
-            You have <strong>{countLabel(storedItemCount, 'configuration')}</strong>. This import deletes all of
-            them and adds <strong>{countLabel(pending?.length ?? 0, 'configuration')}</strong> from the file. You
-            cannot undo this. To keep a backup, export your configurations first.
+            You have <strong>{countLabel(pending?.storedItemCount ?? 0, 'configuration')}</strong>. This import
+            deletes all of them and adds <strong>{countLabel(pending?.configurations.length ?? 0, 'configuration')}</strong>{' '}
+            from the file. You cannot undo this. To keep a backup, export your configurations first.
           </>
         }
         confirmLabel="Proceed"
         cancelLabel="Cancel"
-        onConfirm={() => pending && void commit(pending)}
+        onConfirm={() => pending && void commit(pending.configurations, pending.storedItemCount)}
         onCancel={() => setPending(null)}
         testId="dialog-confirm-import"
         confirmTestId="btn-confirm-proceed"

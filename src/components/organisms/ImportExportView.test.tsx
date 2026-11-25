@@ -2,6 +2,7 @@ import { describe, it, expect } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ImportExportView } from './ImportExportView';
 import { Toast } from '../atoms/Toast';
+import { Button } from '../Button';
 import { SidepanelHeader } from '../molecules/SidepanelHeader';
 
 const noop = () => {};
@@ -56,6 +57,18 @@ describe('ImportExportView', () => {
     expect(render()).not.toContain('export-skipped-note');
   });
 
+  it('notes skipped invalid items even when nothing is valid', () => {
+    const html = render({ exportableCount: 0, storedItemCount: 2 });
+    expect(html).toContain('Nothing to export');
+    expect(html).toContain('2 invalid items will not be exported.');
+  });
+
+  it('keeps Import disabled while the stored count is unknown', () => {
+    const html = render({ storedItemCount: null, initialText: '[]' });
+    expect(tag(html, 'btn-import')).toContain('disabled');
+    expect(html).not.toContain('export-skipped-note');
+  });
+
   it('disables Import while the text box is empty', () => {
     expect(tag(render(), 'btn-import')).toContain('disabled');
     expect(tag(render({ initialText: '[]' }), 'btn-import')).not.toContain('disabled');
@@ -65,6 +78,14 @@ describe('ImportExportView', () => {
     const html = render({ initialText: '[]' });
     expect(html).not.toContain('dialog-confirm-import');
     expect(html).not.toContain('import-error');
+  });
+});
+
+describe('Button', () => {
+  it('adds extra classes after the variant class', () => {
+    const html = renderToStaticMarkup(<Button variant="orange" className="btn-confirm-delete" text="Go" />);
+    expect(html).toContain('class="btn-primary-orange btn-confirm-delete"');
+    expect(renderToStaticMarkup(<Button variant="tool" text="Go" />)).toContain('class="btn-tool"');
   });
 });
 
@@ -82,6 +103,7 @@ describe('Toast', () => {
     expect(html).toContain('role="alert"');
     expect(html).toContain('toast--error');
     expect(html).toContain('aria-label="Dismiss message"');
+    expect(html).toContain('data-testid="btn-toast-dismiss"');
   });
 
   it('renders nothing for an empty message', () => {

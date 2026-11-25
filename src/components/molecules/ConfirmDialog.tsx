@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { Button } from '../Button';
 
 export interface ConfirmDialogProps {
   isOpen: boolean;
@@ -38,20 +39,43 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   danger = true,
 }) => {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onCancel();
+        return;
+      }
+      // Modal: Tab and Shift+Tab cycle through the dialog buttons only.
+      if (e.key !== 'Tab' || !cardRef.current) return;
+      const buttons = Array.from(cardRef.current.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+      if (buttons.length === 0) return;
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      const active = document.activeElement;
+      const inside = cardRef.current.contains(active);
+      if (e.shiftKey && (active === first || !inside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !inside)) {
+        e.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onCancel]);
 
+  // Focus moves into the dialog on open and back to the element that had it on close.
   useEffect(() => {
-    if (isOpen && focusCancelOnOpen) cancelRef.current?.focus();
+    if (!isOpen) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (focusCancelOnOpen) cancelRef.current?.focus();
+    return () => {
+      if (previous?.isConnected) previous.focus();
+    };
   }, [isOpen, focusCancelOnOpen]);
 
   if (!isOpen) return null;
@@ -68,6 +92,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     >
       <div
         className="modal-card"
+        ref={cardRef}
         onClick={(e) => e.stopPropagation()}
         style={{
           maxWidth: '380px',
@@ -113,27 +138,18 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             gap: '8px',
           }}
         >
-          <button
-            type="button"
-            className="btn-tool"
-            ref={cancelRef}
-            onClick={onCancel}
-            data-testid={cancelTestId}
-          >
-            {cancelLabel}
-          </button>
-          <button
-            type="button"
-            className={`btn-primary-orange${danger ? ' btn-confirm-delete' : ''}`}
+          <Button variant="tool" ref={cancelRef} onClick={onCancel} testId={cancelTestId} text={cancelLabel} />
+          <Button
+            variant="orange"
+            className={danger ? 'btn-confirm-delete' : undefined}
             style={{
               backgroundColor: danger ? 'var(--danger-color, #ef4444)' : undefined,
               borderColor: danger ? 'var(--danger-color, #ef4444)' : undefined,
             }}
             onClick={onConfirm}
-            data-testid={confirmTestId}
-          >
-            {confirmLabel}
-          </button>
+            testId={confirmTestId}
+            text={confirmLabel}
+          />
         </div>
       </div>
     </div>

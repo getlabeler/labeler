@@ -9,6 +9,8 @@ export interface ToastProps {
   /** Called when the user closes the message. Without it, there is no close button. */
   onDismiss?: () => void;
   testId?: string;
+  /** `data-testid` of the close button. */
+  dismissTestId?: string;
 }
 
 /**
@@ -16,7 +18,13 @@ export interface ToastProps {
  * "Imported 2 configurations". Pure: the consumer decides when it shows and hides.
  * Screen readers announce it (`role="status"`, or `role="alert"` for errors).
  */
-export const Toast: React.FC<ToastProps> = ({ message, tone = 'success', onDismiss, testId = 'toast' }) => {
+export const Toast: React.FC<ToastProps> = ({
+  message,
+  tone = 'success',
+  onDismiss,
+  testId = 'toast',
+  dismissTestId = 'btn-toast-dismiss',
+}) => {
   if (!message) return null;
   return (
     <div className={`toast toast--${tone}`} role={tone === 'error' ? 'alert' : 'status'} data-testid={testId}>
@@ -25,7 +33,13 @@ export const Toast: React.FC<ToastProps> = ({ message, tone = 'success', onDismi
       </span>
       <span className="toast-message">{message}</span>
       {onDismiss && (
-        <button type="button" className="toast-dismiss" onClick={onDismiss} aria-label="Dismiss message">
+        <button
+          type="button"
+          className="toast-dismiss"
+          onClick={onDismiss}
+          aria-label="Dismiss message"
+          data-testid={dismissTestId}
+        >
           ×
         </button>
       )}

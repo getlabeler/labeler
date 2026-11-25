@@ -29,9 +29,12 @@
    - When storage holds one or more items (valid or invalid), a valid import opens a confirmation dialog before storage changes. Validation runs first, so the user never confirms an import that would fail.
    - Title: `Replace all configurations?`
    - Message: `You have N configurations. This import deletes all of them and adds M configurations from the file. You cannot undo this. To keep a backup, export your configurations first.` N is the number of stored items, invalid items included. M is the number of imported configurations.
-   - Buttons: `Cancel` and `Proceed` (danger style). `Cancel` gets focus when the dialog opens. Escape and a click on the backdrop also cancel.
+   - Buttons: `Cancel` and `Proceed` (danger style). `Cancel` gets focus when the dialog opens. Tab and Shift+Tab stay inside the dialog. Escape and a click on the backdrop also cancel. When the dialog closes, focus goes back to the element that had it.
    - Cancel closes the dialog, keeps the Import / Export View open and keeps the text unchanged. Storage stays unchanged.
    - When storage is empty, a valid import is written at once, without the dialog.
+   - The Import button stays disabled until the view has read the stored item count, so a fast click can never skip the dialog.
+   - **Storage changes during confirmation**: when the stored item count changes while the dialog is open (another window, sync), the dialog closes, nothing is imported, and the view shows: `The stored configurations changed while the confirmation was open. Nothing was imported. Check the counts and import again.`
+   - The write checks the count again, in the same storage mutation as the write. If storage no longer holds the confirmed number of items (0 when there was no dialog), nothing is written and the view shows the error.
 
 6. **After a Successful Import**:
    - The side panel shows the Management View and the message `Imported M configurations` (`Imported 1 configuration` for one).
@@ -105,6 +108,7 @@ The Import / Export View is specified in `specs/06-user-interface/spec.md` §2 a
 | Replace confirmation dialog | `dialog-confirm-import` |
 | Cancel / Proceed buttons | `btn-confirm-cancel`, `btn-confirm-proceed` |
 | Success message | `toast-import-success` |
+| Success message close button | `btn-toast-dismiss` |
 
 ---
 
@@ -148,7 +152,7 @@ Feature: JSON Import and Export Workflows
     Then no confirmation dialog must show
     And storage must contain the 2 configurations under both storage keys
     And the Management View must show
-    And "toast-import-success" must say "Imported 2 configurations"
+    And "toast-import-success" must contain "Imported 2 configurations"
 
   Scenario: Import a file over existing data after confirmation
     Given 3 configurations exist in extension storage
@@ -159,6 +163,20 @@ Feature: JSON Import and Export Workflows
     When the user clicks "btn-confirm-proceed"
     Then storage must contain only the imported configuration
 
+  Scenario: Import an empty list over existing data
+    Given 3 configurations exist in extension storage
+    When the user imports a valid file with 0 configurations and clicks "btn-confirm-proceed"
+    Then storage must contain 0 configurations
+    And "toast-import-success" must contain "Imported 0 configurations"
+
+  Scenario: Storage changes while the confirmation is open
+    Given 3 configurations exist in extension storage
+    And the replace confirmation is open for a valid file
+    When another window adds a configuration to storage
+    Then "dialog-confirm-import" must close
+    And "import-error" must say that the stored configurations changed
+    And storage must keep the 4 configurations
+
   Scenario: Cancel the replace confirmation
     Given 3 configurations exist in extension storage
     And the user has pasted a valid file into "input-import-json"
@@ -167,6 +185,7 @@ Feature: JSON Import and Export Workflows
     Then "view-import-export" must still be visible
     And "input-import-json" must keep the pasted text
     And the 3 configurations in storage must remain unchanged
+    And Escape and a click on the backdrop must also cancel
 
   Scenario: Prevent import of corrupted JSON file
     Given a file containing syntax errors: "{\"configurations\": [unclosed"

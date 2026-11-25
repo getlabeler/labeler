@@ -229,6 +229,39 @@ export async function saveConfigurations(configs: Configuration[]): Promise<void
   await enqueueMutation(() => writeItems(configs));
 }
 
+/** The stored items changed between the import confirmation and the write. */
+export class StoredItemsChangedError extends Error {
+  readonly actualCount: number;
+  readonly expectedCount: number;
+
+  constructor(actualCount: number, expectedCount: number) {
+    super(
+      `storage now holds ${actualCount} item${actualCount === 1 ? "" : "s"}, not ${expectedCount}. Check the counts and import again.`
+    );
+    this.name = "StoredItemsChangedError";
+    this.actualCount = actualCount;
+    this.expectedCount = expectedCount;
+  }
+}
+
+/**
+ * Replaces every stored item, valid and invalid, with `configs` in one write to both
+ * keys (import `overwrite`, specs/05-configuration/import-export/spec.md §1.4).
+ * When `expectedItemCount` is set, the write happens only if storage still holds that
+ * many raw items; otherwise it throws StoredItemsChangedError and changes nothing.
+ * The check and the write run in the mutation queue, so no other write in this
+ * context can come between them.
+ */
+export async function replaceConfigurations(configs: Configuration[], expectedItemCount?: number): Promise<void> {
+  await enqueueMutation(async () => {
+    if (expectedItemCount !== undefined) {
+      const actual = (await readStoredItems()).length;
+      if (actual !== expectedItemCount) throw new StoredItemsChangedError(actual, expectedItemCount);
+    }
+    await writeItems(configs);
+  });
+}
+
 /**
  * Saves a new evaluation order in one write to both storage keys
  * (specs/06-user-interface/configuration-management/reordering/spec.md §1.3).

@@ -8,7 +8,7 @@ import {
   onStorageChange,
   orderByIds,
   reorderConfigurations,
-  saveConfigurations,
+  replaceConfigurations,
   updateConfiguration,
 } from "../services/storage";
 import {
@@ -76,10 +76,10 @@ export function useConfigurations() {
 
   /**
    * Replaces every stored item, valid and invalid, with `configurations` in one write
-   * to both storage keys (import `overwrite`, specs/05-configuration/import-export/spec.md §1.4).
+   * to both storage keys, only if storage still holds `expectedStoredCount` raw items (import `overwrite`, specs/05-configuration/import-export/spec.md §1.4).
    */
-  const replaceAll = async (configurations: Configuration[]) => {
-    await saveConfigurations(configurations);
+  const replaceAll = async (configurations: Configuration[], expectedStoredCount?: number) => {
+    await replaceConfigurations(configurations, expectedStoredCount);
     await reload();
   };
 
