@@ -1,16 +1,46 @@
 # Specification: 05.2 - JSON File Import & Export
 
 ## 1. Functional Requirements
-1. **Export Workflow**: Serializes stored configurations into a formatted, human-readable JSON file with version and timestamp metadata.
-2. **Import Validation**: Validates imported JSON files against the configuration schema before writing to storage. Malformed files must be rejected without mutating existing rules.
-3. **Conflict Resolution Strategies**:
-   - `overwrite`: Replaces all current local configurations with the imported file.
-   - `merge-skip`: Keeps existing local configurations; adds only configurations with unique new IDs.
-   - `merge-replace`: Overwrites matching configuration IDs with the imported definition and appends new ones.
+
+1. **Export Workflow**:
+   - Export serializes the stored configurations into a formatted, human-readable JSON file named `labeler-config.json`. The file uses the configuration file envelope (§2) with version and timestamp metadata.
+   - Export writes only the configurations that pass schema validation, in evaluation order. Stored items that fail validation are not exported. The Import / Export View shows how many invalid items the export skips.
+   - When no stored configuration is valid, the export button is disabled and the view shows "Nothing to export".
+   - The download is made in the side panel (a Blob and an `<a download>` link). The extension needs no `downloads` permission.
+
+2. **Import Sources**:
+   - The user can choose a `.json` file or paste JSON text. Choosing a file loads its text into the same text box that the user pastes into. There is one import path for both sources.
+   - The import accepts a bare array of configurations, an object with a `configurations` key, or a legacy object with a `labels` key. When both keys are present, `configurations` wins.
+
+3. **Import Validation (all or nothing)**:
+   - The import is validated completely before storage changes. Any one of these problems blocks the whole import. The view shows a clear error, and storage stays unchanged:
+     - The text is not valid JSON.
+     - The JSON has no configuration array.
+     - One or more items fail the configuration schema. The error lists each failing item.
+     - Two or more items have the same `id`.
+   - Unknown properties are ignored (`specs/05-configuration/json-schema/spec.md`).
+   - An empty list (`"configurations": []`) is valid.
+
+4. **Conflict Resolution Strategies**:
+   - `overwrite` (v1, the only strategy): the import replaces all stored items, valid and invalid, with the imported configurations. Both storage keys (`configurations` and `labeler_rules`) are written in one write.
+   - Future (not in v1): `merge-skip` keeps the existing configurations and adds only configurations with new IDs. `merge-replace` overwrites configurations with matching IDs and appends new ones.
+
+5. **Replace Confirmation**:
+   - When storage holds one or more items (valid or invalid), a valid import opens a confirmation dialog before storage changes. Validation runs first, so the user never confirms an import that would fail.
+   - Title: `Replace all configurations?`
+   - Message: `You have N configurations. This import deletes all of them and adds M configurations from the file. You cannot undo this. To keep a backup, export your configurations first.` N is the number of stored items, invalid items included. M is the number of imported configurations.
+   - Buttons: `Cancel` and `Proceed` (danger style). `Cancel` gets focus when the dialog opens. Escape and a click on the backdrop also cancel.
+   - Cancel closes the dialog, keeps the Import / Export View open and keeps the text unchanged. Storage stays unchanged.
+   - When storage is empty, a valid import is written at once, without the dialog.
+
+6. **After a Successful Import**:
+   - The side panel shows the Management View and the message `Imported M configurations` (`Imported 1 configuration` for one).
+   - The text box, the chosen file name and any error are cleared.
+   - If the storage write fails, the view stays open and shows the error.
 
 ---
 
-## 2. Configuration Schema (JSON)
+## 2. Configuration File Envelope (JSON)
 
 ```json
 {
@@ -46,13 +76,39 @@
 }
 ```
 
+The envelope schema is `configurationFileSchema` in `src/schema/configuration-file.ts`.
+
 ### JSON Compatibility Contract
 - The exported JSON format is identical to the canonical configuration schema, guaranteeing that exported files can be re-imported without modification.
 - Legacy exported files using the `"labels"` collection key or `"uiFlags"` structure must be imported and normalized forward transparently.
 
 ---
 
-## 3. Acceptance Criteria & Validation
+## 3. UI Testability
+
+The Import / Export View is specified in `specs/06-user-interface/spec.md` §2 and §5.
+
+| Element | `data-testid` |
+|---|---|
+| Header "more" menu button | `btn-header-menu` |
+| Header menu item "Import / Export…" | `menu-item-import-export` |
+| Import / Export View | `view-import-export` |
+| Back button | `btn-back` |
+| Export button | `btn-export` |
+| Export count or "Nothing to export" | `export-status` |
+| Note about skipped invalid items | `export-skipped-note` |
+| File input | `input-import-file` |
+| Chosen file name | `import-file-name` |
+| JSON text box | `input-import-json` |
+| Import button | `btn-import` |
+| Import error | `import-error` |
+| Replace confirmation dialog | `dialog-confirm-import` |
+| Cancel / Proceed buttons | `btn-confirm-cancel`, `btn-confirm-proceed` |
+| Success message | `toast-import-success` |
+
+---
+
+## 4. Acceptance Criteria & Validation
 
 ```gherkin
 @configuration @import-export
@@ -61,22 +117,56 @@ Feature: JSON Import and Export Workflows
   I want to export and import my rules via JSON files
   So that I can transfer configurations between browsers and back them up
 
+  Scenario: Open the Import / Export View
+    When the user clicks "btn-header-menu"
+    And the user clicks "menu-item-import-export"
+    Then "view-import-export" must be visible
+
   Scenario: Export configurations to downloaded JSON file
     Given 5 configurations exist in extension storage
-    When the user triggers "Export Configuration"
+    When the user clicks "btn-export"
     Then a file named "labeler-config.json" should be downloaded
     And the downloaded file must contain valid JSON with 5 configuration definitions conforming to the canonical schema
+    And the file must have "version" and "metadata.updatedAt"
 
-  Scenario: Import configuration with merge conflict resolution
-    Given an existing configuration with ID "config-1" named "Local Config 1"
-    And an imported JSON file containing:
-      | ID       | Name              |
-      | config-1 | Updated Remote 1  |
-      | config-2 | New Config 2      |
-    When the user imports the file with strategy "merge-replace"
-    Then storage should contain 2 configurations
-    And configuration "config-1" should have name "Updated Remote 1"
-    And configuration "config-2" should have name "New Config 2"
+  Scenario: Export skips invalid stored items
+    Given 2 valid configurations and 1 invalid item exist in extension storage
+    When the user opens the Import / Export View
+    Then "export-skipped-note" must say that 1 invalid item will not be exported
+    And the downloaded file must contain 2 configurations
+
+  Scenario: Export is disabled when nothing is valid
+    Given extension storage is empty
+    When the user opens the Import / Export View
+    Then "btn-export" must be disabled
+    And "export-status" must say "Nothing to export"
+
+  Scenario: Import pasted JSON into empty storage
+    Given extension storage is empty
+    When the user pastes a valid file with 2 configurations into "input-import-json"
+    And the user clicks "btn-import"
+    Then no confirmation dialog must show
+    And storage must contain the 2 configurations under both storage keys
+    And the Management View must show
+    And "toast-import-success" must say "Imported 2 configurations"
+
+  Scenario: Import a file over existing data after confirmation
+    Given 3 configurations exist in extension storage
+    When the user chooses a valid file with 1 configuration in "input-import-file"
+    And the user clicks "btn-import"
+    Then "dialog-confirm-import" must say that 3 configurations will be deleted and 1 configuration added
+    And "btn-confirm-cancel" must have focus
+    When the user clicks "btn-confirm-proceed"
+    Then storage must contain only the imported configuration
+
+  Scenario: Cancel the replace confirmation
+    Given 3 configurations exist in extension storage
+    And the user has pasted a valid file into "input-import-json"
+    When the user clicks "btn-import"
+    And the user clicks "btn-confirm-cancel"
+    Then "view-import-export" must still be visible
+    And "input-import-json" must keep the pasted text
+    And the 3 configurations in storage must remain unchanged
 
   Scenario: Prevent import of corrupted JSON file
     Given a file containing syntax errors: "{\"configurations\": [unclosed"
@@ -84,4 +174,17 @@ Feature: JSON Import and Export Workflows
     Then the import must be blocked
     And a clear error alert must indicate JSON syntax error
     And existing configurations in storage must remain unchanged
+
+  Scenario: Block an import with one invalid item
+    Given a file with 1 valid configuration and 1 item without an "id"
+    When the user attempts to import the file
+    Then the import must be blocked
+    And "import-error" must name the invalid item
+    And existing configurations in storage must remain unchanged
+
+  Scenario: Block an import with duplicate IDs
+    Given a file with 2 configurations that have the ID "config-1"
+    When the user attempts to import the file
+    Then the import must be blocked
+    And "import-error" must name "config-1"
 ```

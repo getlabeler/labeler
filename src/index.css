@@ -1023,6 +1023,35 @@ body {
   box-shadow: 0 0 10px var(--orange-glow);
 }
 
+.btn-tool:disabled,
+.btn-primary-orange:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn-tool:disabled:hover {
+  background: var(--bg-card);
+  border-color: var(--border-card);
+}
+
+.btn-primary-orange:disabled:hover {
+  background: var(--orange-accent);
+}
+
+.btn-tool:focus-visible,
+.btn-primary-orange:focus-visible {
+  outline: 2px solid var(--orange-accent);
+  outline-offset: 1px;
+}
+
+/* Header "more" menu: highlighted while its view (Import / Export) shows. */
+.header-more-menu.active .ellipsis-menu-btn {
+  background: var(--green-light);
+  color: var(--green-text);
+  border-color: var(--green-border);
+}
+
 /* ------------------------------------------------------------- */
 /* CONFIGURATION CARD STYLES                                     */
 /* ------------------------------------------------------------- */
@@ -1671,4 +1700,52 @@ body {
 
 .reorderable-list-wrap {
   position: relative;
+}
+
+/* ------------------------------------------------------------- */
+/* TOAST (atoms/Toast)                                           */
+/* ------------------------------------------------------------- */
+
+.toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 608px;
+  margin: 0 auto;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--green-border);
+  background: var(--green-light);
+  color: var(--green-text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: var(--menu-shadow);
+  backdrop-filter: blur(6px);
+  animation: ellipsis-fade-in 0.15s ease-out;
+}
+
+.toast--error {
+  border-color: var(--danger-border);
+  background: var(--danger-light);
+  color: var(--danger-text);
+}
+
+.toast-message {
+  flex: 1;
+}
+
+.toast-dismiss {
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
 }

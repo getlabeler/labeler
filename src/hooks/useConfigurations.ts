@@ -8,6 +8,7 @@ import {
   onStorageChange,
   orderByIds,
   reorderConfigurations,
+  saveConfigurations,
   updateConfiguration,
 } from "../services/storage";
 import {
@@ -73,5 +74,14 @@ export function useConfigurations() {
     await reload();
   };
 
-  return { configs, clone, toggleActive, remove, reorder, save };
+  /**
+   * Replaces every stored item, valid and invalid, with `configurations` in one write
+   * to both storage keys (import `overwrite`, specs/05-configuration/import-export/spec.md §1.4).
+   */
+  const replaceAll = async (configurations: Configuration[]) => {
+    await saveConfigurations(configurations);
+    await reload();
+  };
+
+  return { configs, clone, toggleActive, remove, reorder, save, replaceAll };
 }

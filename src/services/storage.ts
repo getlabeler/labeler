@@ -75,7 +75,7 @@ function rawItemId(item: unknown): string | undefined {
   return undefined;
 }
 
-function validateItems(items: unknown[]): { configs: Configuration[]; rejected: RejectedConfiguration[] } {
+export function validateItems(items: unknown[]): { configs: Configuration[]; rejected: RejectedConfiguration[] } {
   const configs: Configuration[] = [];
   const rejected: RejectedConfiguration[] = [];
   items.forEach((item, index) => {
@@ -103,7 +103,7 @@ function warnRejected(source: string, rejected: RejectedConfiguration[]): void {
  * When both keys are present, `configurations` wins. Returns null when there
  * is no array.
  */
-function findItems(raw: unknown): unknown[] | null {
+export function findItems(raw: unknown): unknown[] | null {
   if (Array.isArray(raw)) return raw;
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
@@ -148,6 +148,19 @@ export async function getConfigurations(): Promise<Configuration[]> {
     console.warn("[Labeler] Failed to read configurations from storage:", err);
   }
   return [];
+}
+
+/**
+ * Counts the raw stored items, valid and invalid. The import confirmation uses it,
+ * because an import replaces invalid items too. An unreadable payload counts as 0.
+ */
+export async function getStoredItemCount(): Promise<number> {
+  try {
+    return (await readStoredItems()).length;
+  } catch (err) {
+    console.warn("[Labeler] Failed to read configurations from storage:", err);
+    return 0;
+  }
 }
 
 /** A stored item: the validated configuration, or null when the raw item is invalid. */

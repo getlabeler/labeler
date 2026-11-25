@@ -1,19 +1,27 @@
 import React from 'react';
-import { SidepanelHeader } from './molecules/SidepanelHeader';
+import { SidepanelHeader, type SidepanelView } from './molecules/SidepanelHeader';
 
 export interface HeaderProps {
   onHomeClick?: () => void;
   onManageClick?: () => void;
   onAddClick?: () => void;
-  activeView?: 'current-tab' | 'manage' | 'add';
+  onImportExportClick?: () => void;
+  activeView?: SidepanelView;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onHomeClick, onManageClick, onAddClick, activeView }) => {
+export const Header: React.FC<HeaderProps> = ({
+  onHomeClick,
+  onManageClick,
+  onAddClick,
+  onImportExportClick,
+  activeView,
+}) => {
   return (
     <SidepanelHeader
       onHomeClick={onHomeClick}
       onManageClick={onManageClick}
       onAddClick={onAddClick}
+      onImportExportClick={onImportExportClick}
       activeView={activeView}
     />
   );

@@ -1,4 +1,7 @@
 import React from 'react';
+import { EllipsisMenu, type EllipsisMenuOption } from '../EllipsisMenu';
+
+export type SidepanelView = 'current-tab' | 'manage' | 'add' | 'import-export';
 
 export interface SidepanelHeaderProps {
   title?: string;
@@ -6,8 +9,10 @@ export interface SidepanelHeaderProps {
   onHomeClick?: () => void;
   onManageClick?: () => void;
   onAddClick?: () => void;
+  /** Opens the Import / Export View. When set, the header shows the `⋮` menu. */
+  onImportExportClick?: () => void;
   badge?: string;
-  activeView?: 'current-tab' | 'manage' | 'add';
+  activeView?: SidepanelView;
 }
 
 export const SidepanelHeader: React.FC<SidepanelHeaderProps> = ({
@@ -15,9 +20,13 @@ export const SidepanelHeader: React.FC<SidepanelHeaderProps> = ({
   onHomeClick,
   onManageClick,
   onAddClick,
+  onImportExportClick,
   badge,
   activeView,
 }) => {
+  const menuOptions: EllipsisMenuOption[] = onImportExportClick
+    ? [{ label: 'Import / Export…', icon: '⇅', onClick: onImportExportClick, testId: 'menu-item-import-export' }]
+    : [];
   return (
     <div className="panel-header" data-testid="sidepanel-header">
       <div className="panel-header-title">
@@ -66,6 +75,14 @@ export const SidepanelHeader: React.FC<SidepanelHeaderProps> = ({
         >
           + Add
         </button>
+        {menuOptions.length > 0 && (
+          <EllipsisMenu
+            options={menuOptions}
+            ariaLabel="More actions"
+            testId="btn-header-menu"
+            className={`header-more-menu${activeView === 'import-export' ? ' active' : ''}`}
+          />
+        )}
       </div>
     </div>
   );

@@ -711,3 +711,89 @@
   padding-top: 10px;
   border-top: 1px solid var(--border-subtle);
 }
+
+/* View: Import / Export */
+.view-heading-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.view-heading-row .view-title {
+  margin: 0;
+}
+
+.io-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.io-section .section-header-row {
+  margin-bottom: 0;
+}
+
+.io-section .field-hint {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.io-section code {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.io-note {
+  margin: 0;
+  font-size: 11px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--amber-light);
+  color: var(--amber-text);
+  border: 1px solid var(--amber-color);
+}
+
+/* The file input is visually hidden; its label is styled as a tool button. */
+.io-file-label {
+  position: relative;
+}
+
+.io-file-label:focus-within {
+  outline: 2px solid var(--orange-accent);
+  outline-offset: 1px;
+}
+
+.io-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+
+.io-json-input {
+  min-height: 140px;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  box-sizing: border-box;
+}
+
+.io-error {
+  white-space: pre-line;
+  line-height: 1.45;
+}
+
+.io-error-details {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font-weight: 500;
+}
+
+.io-import-actions {
+  justify-content: flex-end;
+}

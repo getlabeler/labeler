@@ -87,7 +87,7 @@ specs/
 │   ├── spec.md                                  # JSON-driven config architecture & lifecycle
 │   ├── json-schema/                             # Master JSON Schema & version migrations
 │   │   └── spec.md
-│   ├── import-export/                           # JSON export, import, & conflict resolution
+│   ├── import-export/                           # JSON export, import (overwrite) & Import / Export View
 │   │   └── spec.md
 │   └── git-integration/                         # Team Git sync ("Labels as Code")
 │       ├── spec.md                              # Remote repo subscription & polling

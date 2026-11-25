@@ -12,6 +12,8 @@
      - `🏷️ Labeler` brand title button: Displays the Current Tab View.
      - `⚙ Manage`: Displays the Configuration Management View.
      - `+ Add`: Displays the Add Configuration workflow view.
+     - `⋮` (more menu, `EllipsisMenu`): holds `Import / Export…`, which displays the Import / Export View. The `⋮` button is highlighted while the Import / Export View shows.
+   - **Import / Export View**: a dedicated side panel view, like the Management View, not a pop-up. It starts with a `← Back` button and the heading `Import / Export`, then an Export section and an Import section. `← Back` and `⚙ Manage` display the Management View. Behavior is specified in `specs/05-configuration/import-export/spec.md`. The replace confirmation is the shared `ConfirmDialog`. The success message is the shared `Toast`.
    - Header controls sit flush above content without unnecessary dividing lines or duplicate tab bars.
 
 3. **Configuration Management View (`Manage`)**:
@@ -40,7 +42,8 @@
 
 5. **UI Testability Contract (Stable Identifiers)**:
    - All interactive controls, inputs, cards, and feedback elements must declare stable `data-testid` attributes to support automated browser regression testing (e.g. Playwright):
-     - Navigation: `sidepanel-header`, `btn-header-home`, `btn-header-manage`, `btn-header-add`
+     - Navigation: `sidepanel-header`, `btn-header-home`, `btn-header-manage`, `btn-header-add`, `btn-header-menu`, `menu-item-import-export`
+     - Import / Export View: see `specs/05-configuration/import-export/spec.md` §3
      - Current Tab View: see `current-tab-view/spec.md`
      - Management View: see `configuration-management/spec.md` and `configuration-management/reordering/spec.md`
      - Reorder controls: see `design-system/reorderable-list/spec.md`

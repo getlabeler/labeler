@@ -1,14 +1,21 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 
 export interface ConfirmDialogProps {
   isOpen: boolean;
   title?: string;
-  message?: string;
+  /** Text or rich content (for example with `<strong>` counts). */
+  message?: React.ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   testId?: string;
+  /** `data-testid` of the confirm button (default `btn-confirm-delete`). */
+  confirmTestId?: string;
+  /** `data-testid` of the cancel button (default `btn-cancel-delete`). */
+  cancelTestId?: string;
+  /** Moves focus to the cancel button when the dialog opens, so Enter does not confirm by accident. */
+  focusCancelOnOpen?: boolean;
   danger?: boolean;
 }
 
@@ -25,8 +32,13 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onConfirm,
   onCancel,
   testId = 'dialog-confirm-delete',
+  confirmTestId = 'btn-confirm-delete',
+  cancelTestId = 'btn-cancel-delete',
+  focusCancelOnOpen = false,
   danger = true,
 }) => {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -37,6 +49,10 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onCancel]);
+
+  useEffect(() => {
+    if (isOpen && focusCancelOnOpen) cancelRef.current?.focus();
+  }, [isOpen, focusCancelOnOpen]);
 
   if (!isOpen) return null;
 
@@ -100,20 +116,21 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           <button
             type="button"
             className="btn-tool"
+            ref={cancelRef}
             onClick={onCancel}
-            data-testid="btn-cancel-delete"
+            data-testid={cancelTestId}
           >
             {cancelLabel}
           </button>
           <button
             type="button"
-            className="btn-primary-orange btn-confirm-delete"
+            className={`btn-primary-orange${danger ? ' btn-confirm-delete' : ''}`}
             style={{
               backgroundColor: danger ? 'var(--danger-color, #ef4444)' : undefined,
               borderColor: danger ? 'var(--danger-color, #ef4444)' : undefined,
             }}
             onClick={onConfirm}
-            data-testid="btn-confirm-delete"
+            data-testid={confirmTestId}
           >
             {confirmLabel}
           </button>
