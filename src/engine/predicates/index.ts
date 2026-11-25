@@ -21,3 +21,13 @@ export {
   type ValueState,
   type VariableValueInfo,
 } from "./outcome";
+export {
+  formatVisualSentence,
+  recognizeVisualModel,
+  serializeRowCanonical,
+  serializeVisualModel,
+  type VisualJoin,
+  type VisualModel,
+  type VisualRow,
+  type VisualTest,
+} from "./visual-model";
