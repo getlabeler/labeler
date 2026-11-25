@@ -21,6 +21,7 @@ import {
   buildExtractions,
   checkNameAndTarget,
   declaredVariableNames,
+  extractionRowErrors,
   extractionVariableNames,
   newExtractionRow,
   rowsFromExtractions,
@@ -84,6 +85,9 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
     (c) => (c ? actionListStateFor(c.actions || []) : newActionListState())
   );
 
+  // Row errors show after the first Save attempt, then follow the fields as the user types.
+  const [showExtractionErrors, setShowExtractionErrors] = useState(false);
+  const rowErrors = extractionRowErrors(extractions);
   const extractionVariables = extractionVariableNames(extractions);
   const transformationErrors = validateSteps(extractionVariables, transformations);
   const declaredNames = declaredVariableNames(extractionVariables, transformations);
@@ -123,6 +127,11 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
     const checked = checkNameAndTarget(name, domain, matchType);
     if (!checked.ok) {
       setFieldError(checked.error);
+      return;
+    }
+
+    if (Object.keys(rowErrors).length > 0) {
+      setShowExtractionErrors(true);
       return;
     }
 
@@ -221,6 +230,7 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
             setExtractions((prev) => prev.map((row, i) => (i === index ? updated : row)))
           }
           onRemove={(index) => setExtractions((prev) => prev.filter((_, i) => i !== index))}
+          errors={showExtractionErrors ? rowErrors : undefined}
         />
 
         {/* Pipeline Step 3: Transformations */}

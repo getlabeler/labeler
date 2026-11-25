@@ -7,6 +7,8 @@ export interface ExtractionsListProps {
   onAdd: () => void;
   onChange: (index: number, updated: ExtractionData) => void;
   onRemove: (index: number) => void;
+  /** Save-blocking problems by row index (for example "Storage key is required."). */
+  errors?: Readonly<Record<number, string>>;
   disabled?: boolean;
 }
 
@@ -19,6 +21,7 @@ export const ExtractionsList: React.FC<ExtractionsListProps> = ({
   onAdd,
   onChange,
   onRemove,
+  errors = {},
   disabled = false,
 }) => (
   <PipelineStage
@@ -32,7 +35,7 @@ export const ExtractionsList: React.FC<ExtractionsListProps> = ({
     testId="section-extractions-summary"
   >
     {extractions.length === 0 ? (
-      <p className="stage-desc">No variables extracted from domain, path, or query parameters.</p>
+      <p className="stage-desc">No variables extracted from the URL, local storage or session storage.</p>
     ) : (
       <div className="stage-items">
         {extractions.map((ext, idx) => (
@@ -41,6 +44,7 @@ export const ExtractionsList: React.FC<ExtractionsListProps> = ({
             index={idx}
             data={ext}
             disabled={disabled}
+            error={errors[idx]}
             onChange={(updated) => onChange(idx, updated)}
             onRemove={() => onRemove(idx)}
           />

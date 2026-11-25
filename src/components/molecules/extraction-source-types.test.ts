@@ -4,7 +4,14 @@ import { SOURCE_TYPES, editorSourceOf } from './extraction-source-types';
 
 describe('SOURCE_TYPES', () => {
   test('every editor source maps to a type the engine knows (Hash is a URL component)', () => {
-    expect(SOURCE_TYPES).toEqual({ domain: 'domain', path: 'path', query: 'query_parameter', hash: 'url' });
+    expect(SOURCE_TYPES).toEqual({
+      domain: 'domain',
+      path: 'path',
+      query: 'query_parameter',
+      hash: 'url',
+      localStorage: 'localStorage',
+      sessionStorage: 'sessionStorage',
+    });
   });
 });
 
@@ -20,6 +27,12 @@ describe('editorSourceOf', () => {
     // Legacy rows saved by older editor builds.
     [{ type: 'hash', targetVariable: 'A' }, 'hash'],
     [{ source: 'hash', targetVariable: 'A' }, 'hash'],
+    // Storage: any casing of type, and the legacy source field.
+    [{ type: 'localStorage', key: 'k', targetVariable: 'A' }, 'localStorage'],
+    [{ type: 'LocalStorage', key: 'k', targetVariable: 'A' }, 'localStorage'],
+    [{ source: 'localStorage', key: 'k', targetVariable: 'A' }, 'localStorage'],
+    [{ type: 'sessionStorage', key: 'k', targetVariable: 'A' }, 'sessionStorage'],
+    [{ source: 'SESSIONSTORAGE', key: 'k', targetVariable: 'A' }, 'sessionStorage'],
   ])('%j is editable as %s', (stored, expected) => {
     expect(editorSourceOf(stored)).toBe(expected as never);
   });
@@ -32,8 +45,6 @@ describe('editorSourceOf', () => {
     { type: 'url', key: 'hash ', targetVariable: 'A' },
     { type: 'url', targetVariable: 'A' },
     { type: 'cookie', key: 'session', targetVariable: 'A' },
-    { type: 'localStorage', key: 'k', targetVariable: 'A' },
-    { type: 'sessionStorage', key: 'k', targetVariable: 'A' },
   ])('%j is not editable (kept read-only)', (stored) => {
     expect(editorSourceOf(stored)).toBeUndefined();
   });
