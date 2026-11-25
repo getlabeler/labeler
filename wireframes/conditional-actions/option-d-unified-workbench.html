@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Option D: Unified Hybrid Workbench (Recommended) · Labeler Wireframes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-root: #f8fafc;
+      --bg-panel: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-card-hover: #f1f5f9;
+      --bg-input: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+      --border-subtle: #e2e8f0;
+      --border-card: #cbd5e1;
+
+      /* 30% SECONDARY: Emerald Green */
+      --green-primary: #059669;
+      --green-dark: #047857;
+      --green-light: #ecfdf5;
+      --green-card-tint: #f0fdf4;
+      --green-border: #a7f3d0;
+      --green-text: #065f46;
+      --green-badge-bg: #d1fae5;
+      --green-badge-text: #065f46;
+
+      /* 10% ACCENT: Electric High-Voltage Orange */
+      --orange-accent: #ff6600;
+      --orange-hover: #ea580c;
+      --orange-light: #fff7ed;
+      --orange-border: #fed7aa;
+
+      --danger-color: #ef4444;
+      --danger-light: #fef2f2;
+      --amber-color: #d97706;
+      --amber-light: #fffbeb;
+      --purple-color: #8b5cf6;
+      --purple-light: #f5f3ff;
+      --blue-color: #2563eb;
+      --blue-light: #eff6ff;
+      --cyan-color: #06b6d4;
+      --cyan-light: #ecfeff;
+
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-root: #090d16;
+      --bg-panel: #0f172a;
+      --bg-card: #131d35;
+      --bg-card-hover: #192542;
+      --bg-input: #111a2e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --border-subtle: #1e293b;
+      --border-card: #28354f;
+
+      --green-primary: #10b981;
+      --green-dark: #059669;
+      --green-light: #064e3b33;
+      --green-card-tint: #064e3b22;
+      --green-border: #05966955;
+      --green-text: #34d399;
+      --green-badge-bg: #064e3b66;
+      --green-badge-text: #6ee7b7;
+
+      --orange-accent: #ff771a;
+      --orange-hover: #ff8833;
+      --orange-light: #7c2d1233;
+      --orange-border: #ea580c55;
+
+      --danger-color: #f87171;
+      --danger-light: #7f1d1d33;
+      --amber-color: #fbbf24;
+      --amber-light: #78350f33;
+      --purple-color: #a78bfa;
+      --purple-light: #581c8733;
+      --blue-color: #60a5fa;
+      --blue-light: #1e3a8a33;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-root);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* TOP HEADER */
+    .top-bar {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .top-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .back-link {
+      color: var(--green-primary);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .badge-opt {
+      background: var(--green-primary);
+      color: #fff;
+      font-weight: 800;
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .badge-recommended {
+      background: var(--orange-accent);
+      color: white;
+      font-weight: 800;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      text-transform: uppercase;
+    }
+    .top-bar-title {
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .theme-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    /* WORKSPACE */
+    .workspace {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      padding: 24px 16px;
+      gap: 24px;
+    }
+
+    /* EXTENSION SIDEPANEL FRAME */
+    .panel-frame {
+      width: 440px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 12px;
+      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel-title {
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .panel-body {
+      padding: 16px;
+      overflow-y: auto;
+      max-height: calc(100vh - 120px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* ACTION DETAILS */
+    .action-summary-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .field-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: block;
+      text-transform: uppercase;
+    }
+    .form-input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    /* UNIFIED WORKBENCH GATING CONTAINER */
+    .workbench-section {
+      background: var(--bg-panel);
+      border: 1.5px solid var(--green-border);
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: 0 2px 10px rgba(5, 150, 105, 0.08);
+    }
+    .workbench-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .workbench-title {
+      font-weight: 800;
+      font-size: 13px;
+      color: var(--green-dark);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    [data-theme="dark"] .workbench-title { color: var(--green-text); }
+
+    /* RUN TRIGGER SEGMENTED (ALWAYS / CONDITIONAL) */
+    .trigger-type-row {
+      display: flex;
+      gap: 4px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      padding: 3px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+    }
+    .trigger-type-btn {
+      flex: 1;
+      padding: 5px 8px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+    .trigger-type-btn.active {
+      background: var(--green-primary);
+      color: white;
+    }
+
+    /* DUAL MODE TABS: VISUAL BUILDER VS ADVANCED FORMULA */
+    .mode-tabs-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 12px;
+      padding-bottom: 4px;
+    }
+    .mode-tab-buttons {
+      display: flex;
+      gap: 12px;
+    }
+    .mode-tab-btn {
+      background: transparent;
+      border: none;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 4px 2px;
+      cursor: pointer;
+      position: relative;
+    }
+    .mode-tab-btn.active {
+      color: var(--green-dark);
+    }
+    [data-theme="dark"] .mode-tab-btn.active { color: var(--green-text); }
+    .mode-tab-btn.active::after {
+      content: "";
+      position: absolute;
+      bottom: -5px;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      background: var(--green-primary);
+    }
+
+    /* PRESET TEMPLATES BAR */
+    .template-pills-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .template-pill {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .template-pill:hover {
+      border-color: var(--green-primary);
+      color: var(--green-primary);
+      background: var(--green-light);
+    }
+
+    /* TAB 1: VISUAL BUILDER CONTENT */
+    .visual-builder-content {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .builder-logic-select-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--green-card-tint);
+      border: 1px solid var(--green-border);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      margin-bottom: 4px;
+    }
+    .builder-logic-select {
+      background: var(--bg-panel);
+      border: 1px solid var(--green-border);
+      color: var(--green-text);
+      font-weight: 700;
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 4px;
+      outline: none;
+    }
+
+    .visual-rule-row {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 6px 8px;
+      display: grid;
+      grid-template-columns: 100px 95px 1fr 28px 24px;
+      gap: 4px;
+      align-items: center;
+      font-size: 11px;
+    }
+    .visual-select {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 4px;
+      padding: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-main);
+      outline: none;
+    }
+    .visual-select.mono {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--green-primary);
+    }
+    .visual-input {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 4px;
+      padding: 4px 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-main);
+      outline: none;
+    }
+    .btn-not-pill {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      font-size: 9px;
+      font-weight: 800;
+      font-family: var(--font-mono);
+      color: var(--text-dim);
+      padding: 4px 2px;
+      border-radius: 4px;
+      cursor: pointer;
+      text-align: center;
+    }
+    .btn-not-pill.active {
+      background: var(--purple-light);
+      border-color: var(--purple-color);
+      color: var(--purple-color);
+    }
+    .btn-del-rule {
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 24px;
+      width: 24px;
+      border-radius: 4px;
+    }
+    .btn-del-rule:hover {
+      color: var(--danger-color);
+      background: var(--danger-light);
+    }
+
+    .btn-add-rule-action {
+      background: var(--bg-card);
+      border: 1px dashed var(--border-card);
+      color: var(--green-primary);
+      font-weight: 700;
+      font-size: 11px;
+      padding: 5px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: center;
+      margin-top: 4px;
+    }
+    .btn-add-rule-action:hover {
+      background: var(--green-light);
+      border-color: var(--green-primary);
+    }
+
+    /* TAB 2: ADVANCED FORMULA CONTENT */
+    .advanced-formula-content {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .formula-raw-input {
+      width: 100%;
+      min-height: 48px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-main);
+      outline: none;
+      line-height: 1.4;
+    }
+    .formula-raw-input:focus { border-color: var(--green-primary); }
+
+    .token-quick-drawer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .token-pill-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--green-dark);
+      padding: 2px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    [data-theme="dark"] .token-pill-btn { color: var(--green-text); }
+    .token-pill-btn:hover { background: var(--green-light); border-color: var(--green-primary); }
+
+    /* LIVE EVALUATION BANNER HUD */
+    .live-hud-strip {
+      background: #0f172a;
+      border-radius: 6px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 11px;
+    }
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden;
+    }
+    .hud-live-tag {
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .hud-live-tag.active {
+      background: var(--green-primary);
+      color: white;
+    }
+    .hud-live-tag.skipped {
+      background: var(--amber-color);
+      color: white;
+    }
+    .hud-predicate-view {
+      color: #94a3b8;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ACTION LIST PREVIEW CARD (SHOWING REST VIEW ENHANCEMENT) */
+    .list-preview-card-wrap {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .action-rest-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .rest-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .rest-card-badge {
+      background: var(--danger-light);
+      color: var(--danger-color);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+    .rest-predicate-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--green-card-tint);
+      border: 1px solid var(--green-border);
+      color: var(--green-text);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-top: 4px;
+    }
+    .rest-live-status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green-primary);
+    }
+    .rest-live-status-dot.off {
+      background: var(--amber-color);
+    }
+
+    /* FOOTER */
+    .panel-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .btn-secondary {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--orange-accent);
+      color: white;
+      border: none;
+      padding: 6px 16px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: var(--orange-hover); }
+
+    /* RIGHT TESTBENCH */
+    .simulator-pane {
+      width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .sim-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .sim-header {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sim-context-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    .sim-context-table th, .sim-context-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: left;
+    }
+    .sim-context-table th { color: var(--text-dim); }
+    .sim-var-name {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--green-primary);
+    }
+    .sim-var-input {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      padding: 3px 6px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      width: 120px;
+      color: var(--text-main);
+    }
+
+    .tab-view-box {
+      background: #0f172a;
+      border-radius: 8px;
+      padding: 10px;
+      color: white;
+    }
+    .mock-browser-banner {
+      background: #dc2626;
+      color: white;
+      text-align: center;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 6px;
+      border-radius: 4px;
+      margin-top: 8px;
+      letter-spacing: 0.5px;
+      transition: all 0.2s ease;
+    }
+    .mock-browser-banner.is-hidden {
+      opacity: 0.2;
+      background: #475569;
+      text-decoration: line-through;
+    }
+
+    .design-notes {
+      background: var(--green-light);
+      border: 1px solid var(--green-border);
+      border-radius: 8px;
+      padding: 14px;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .design-notes strong { color: var(--green-dark); }
+    [data-theme="dark"] .design-notes strong { color: var(--green-text); }
+  </style>
+</head>
+<body>
+
+  <!-- TOP BAR -->
+  <header class="top-bar">
+    <div class="top-bar-left">
+      <a href="index.html" class="back-link">← Hub / All Options</a>
+      <span class="badge-opt">Option D</span>
+      <span class="badge-recommended">Recommended Design</span>
+      <span class="top-bar-title">Unified Hybrid Workbench</span>
+    </div>
+    <div>
+      <button class="theme-btn" onclick="toggleTheme()">☀️ / 🌙 Theme</button>
+    </div>
+  </header>
+
+  <!-- WORKSPACE -->
+  <main class="workspace">
+
+    <!-- EXTENSION SIDEPANEL -->
+    <div class="panel-frame">
+      <div class="panel-header">
+        <span class="panel-title">🏷️ Edit Action #1</span>
+        <span style="background: var(--danger-light); color: var(--danger-color); font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 4px;">Top Banner</span>
+      </div>
+
+      <div class="panel-body">
+
+        <!-- BASIC ACTION CONFIG -->
+        <div class="action-summary-card">
+          <label class="field-label">Banner Text</label>
+          <input type="text" class="form-input" id="bannerTextInput" value="PRODUCTION CLUSTER ($ROLE)" oninput="handleContextOrBannerChange()" />
+        </div>
+
+        <!-- CONDITIONAL ACTIONS UNIFIED WORKBENCH (OPTION D) -->
+        <div class="workbench-section">
+          <div class="workbench-header">
+            <span class="workbench-title">⚡ Conditional Gating</span>
+            <span style="font-size: 10px; color: var(--text-dim);" id="headerModeSummary">Visual Builder</span>
+          </div>
+
+          <!-- TRIGGER TYPE: ALWAYS vs CONDITIONAL -->
+          <div class="trigger-type-row">
+            <button class="trigger-type-btn" id="btnAlways" onclick="setGatingMode('always')">Always Run</button>
+            <button class="trigger-type-btn active" id="btnCond" onclick="setGatingMode('conditional')">Run Only When...</button>
+          </div>
+
+          <div id="gatingWorkspaceWrap">
+            <!-- DUAL MODE TABS: VISUAL VS FORMULA -->
+            <div class="mode-tabs-row">
+              <div class="mode-tab-buttons">
+                <button class="mode-tab-btn active" id="tabBtnVisual" onclick="switchTab('visual')">Visual Builder</button>
+                <button class="mode-tab-btn" id="tabBtnFormula" onclick="switchTab('formula')">Formula (Advanced)</button>
+              </div>
+              <span style="font-size: 10px; color: var(--text-dim);">Two-Way Synced</span>
+            </div>
+
+            <!-- PRESET QUICK TEMPLATES -->
+            <div class="template-pills-row">
+              <span style="font-size: 10px; font-weight: 700; color: var(--text-dim);">Templates:</span>
+              <button class="template-pill" onclick="applyTemplate('prod-only')">Production Only</button>
+              <button class="template-pill" onclick="applyTemplate('admin-only')">Admin Role</button>
+              <button class="template-pill" onclick="applyTemplate('prod-or-stage')">Prod or Staging</button>
+              <button class="template-pill" onclick="applyTemplate('debug-off')">Not Debug</button>
+            </div>
+
+            <!-- MODE 1: VISUAL BUILDER -->
+            <div class="visual-builder-content" id="visualBuilderSection">
+              <div class="builder-logic-select-bar">
+                <span>Match rule logic:</span>
+                <select class="builder-logic-select" id="visualLogicSelect" onchange="syncVisualToFormula()">
+                  <option value="and">ALL rules match (AND)</option>
+                  <option value="or">ANY rule matches (OR)</option>
+                  <option value="xor">EXACTLY ONE matches (XOR)</option>
+                </select>
+              </div>
+
+              <!-- DYNAMIC RULE ROWS -->
+              <div id="visualRulesContainer" style="display: flex; flex-direction: column; gap: 6px;">
+                <!-- Filled via JS -->
+              </div>
+
+              <button class="btn-add-rule-action" onclick="addVisualRule()">+ Add Condition Rule</button>
+            </div>
+
+            <!-- MODE 2: FORMULA EDITOR -->
+            <div class="advanced-formula-content" id="formulaEditorSection">
+              <textarea 
+                id="rawFormulaInput" 
+                class="formula-raw-input" 
+                rows="2" 
+                oninput="syncFormulaToVisual()"
+                placeholder="$ENV == 'prod' and $ROLE == 'admin'"
+              >$ENV == 'prod' and $ROLE == 'admin'</textarea>
+
+              <div style="font-size: 10px; font-weight: 700; color: var(--text-dim); margin-top: 4px;">Click variable to insert:</div>
+              <div class="token-quick-drawer">
+                <button class="token-pill-btn" onclick="insertFormulaToken('$ENV')">$ENV ("prod")</button>
+                <button class="token-pill-btn" onclick="insertFormulaToken('$ROLE')">$ROLE ("admin")</button>
+                <button class="token-pill-btn" onclick="insertFormulaToken('$CLUSTER')">$CLUSTER ("us-east-1")</button>
+                <button class="token-pill-btn" onclick="insertFormulaToken('$DEBUG')">$DEBUG ("false")</button>
+              </div>
+            </div>
+
+            <!-- LIVE STATUS HUD STRIP -->
+            <div class="live-hud-strip">
+              <div class="hud-left">
+                <span class="hud-live-tag active" id="liveHudTag">ACTIVE ON CURRENT TAB</span>
+                <span class="hud-predicate-view" id="liveHudExpression">$ENV == 'prod' and $ROLE == 'admin'</span>
+              </div>
+              <span style="font-size: 10px; color: #38bdf8; font-weight: 700;">Live Evaluated</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ACTION LIST REST VIEW PREVIEW (HOW IT LOOKS SAVED) -->
+        <div class="list-preview-card-wrap">
+          <label class="field-label" style="margin-bottom: 6px;">How This Action Appears in Action List (Rest View)</label>
+          <div class="action-rest-card">
+            <div class="rest-card-head">
+              <span style="font-weight: 700; font-size: 12px;">Top Banner (#1)</span>
+              <span class="rest-card-badge">Banner</span>
+            </div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">
+              "PRODUCTION CLUSTER (admin)"
+            </div>
+            <div class="rest-predicate-badge">
+              <span class="rest-live-status-dot" id="restStatusDot"></span>
+              <span id="restPredicateSnippet">⚡ if $ENV == 'prod' and $ROLE == 'admin'</span>
+              <span style="color: var(--green-primary); font-weight: 700; font-size: 9px;" id="restStatusText">• [ACTIVE]</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="panel-footer">
+        <button class="btn-secondary">Cancel</button>
+        <button class="btn-primary" onclick="alert('Configuration Saved Successfully!')">Save Action</button>
+      </div>
+    </div>
+
+    <!-- RIGHT SIMULATOR AND AUDIT PANE -->
+    <div class="simulator-pane">
+
+      <!-- LIVE CONTEXT TESTBENCH -->
+      <div class="sim-card">
+        <div class="sim-header">
+          <span>🧪 Active Tab Mock Context</span>
+          <span style="font-size: 11px; color: var(--text-muted);">Change to test live gating:</span>
+        </div>
+        <table class="sim-context-table">
+          <thead>
+            <tr>
+              <th>Variable</th>
+              <th>Current Live Value</th>
+              <th>Quick Toggle</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="sim-var-name">$ENV</td>
+              <td><input type="text" class="sim-var-input" id="sim_ENV" value="prod" oninput="handleContextOrBannerChange()" /></td>
+              <td>
+                <button class="template-pill" onclick="setQuickVar('sim_ENV', 'prod')">prod</button>
+                <button class="template-pill" onclick="setQuickVar('sim_ENV', 'stage')">stage</button>
+              </td>
+            </tr>
+            <tr>
+              <td class="sim-var-name">$ROLE</td>
+              <td><input type="text" class="sim-var-input" id="sim_ROLE" value="admin" oninput="handleContextOrBannerChange()" /></td>
+              <td>
+                <button class="template-pill" onclick="setQuickVar('sim_ROLE', 'admin')">admin</button>
+                <button class="template-pill" onclick="setQuickVar('sim_ROLE', 'viewer')">viewer</button>
+              </td>
+            </tr>
+            <tr>
+              <td class="sim-var-name">$CLUSTER</td>
+              <td><input type="text" class="sim-var-input" id="sim_CLUSTER" value="us-east-1" oninput="handleContextOrBannerChange()" /></td>
+              <td>
+                <button class="template-pill" onclick="setQuickVar('sim_CLUSTER', 'us-east-1')">us-east</button>
+                <button class="template-pill" onclick="setQuickVar('sim_CLUSTER', 'eu-west-1')">eu-west</button>
+              </td>
+            </tr>
+            <tr>
+              <td class="sim-var-name">$DEBUG</td>
+              <td><input type="text" class="sim-var-input" id="sim_DEBUG" value="false" oninput="handleContextOrBannerChange()" /></td>
+              <td>
+                <button class="template-pill" onclick="setQuickVar('sim_DEBUG', 'true')">true</button>
+                <button class="template-pill" onclick="setQuickVar('sim_DEBUG', 'false')">false</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- SIMULATED BROWSER INJECTION RESULT -->
+      <div class="sim-card">
+        <div class="sim-header">
+          <span>🌐 Injected Visual Overlay Result</span>
+          <span id="overlayExecutionStatus" style="font-weight: 700; color: var(--green-primary); font-size: 11px;">Fired (Active)</span>
+        </div>
+        <div class="tab-view-box">
+          <div style="font-size: 10px; color: #64748b; margin-bottom: 6px; display: flex; justify-content: space-between;">
+            <span>https://cloud.acme.corp/console</span>
+            <span>Tab #1 (Active)</span>
+          </div>
+          <div id="mockBannerDisplay" class="mock-browser-banner">
+            🚨 <span id="bannerTextDisplay">PRODUCTION CLUSTER (admin)</span>
+          </div>
+          <div style="margin-top: 12px; font-size: 11px; color: #cbd5e1; text-align: center; padding: 14px; border: 1px dashed #334155; border-radius: 4px;">
+            [Host Web App Content: Cloud Resource Dashboard]
+          </div>
+        </div>
+      </div>
+
+      <!-- DESIGN SYSTEM RATIONALE -->
+      <div class="design-notes">
+        <strong>Why Option D is the Recommended Design:</strong>
+        <ul style="padding-left: 16px; margin-top: 6px;">
+          <li><b>Unifies All User Personas</b>: Beginners get a point-and-click dropdown experience; power users flip to the Formula tab for complex algebra.</li>
+          <li><b>Zero Disconnect</b>: Changes in the visual builder write back to the formula expression, and editing the formula syncs back into visual rows.</li>
+          <li><b>Active Tab Context Aware</b>: Displays live match statuses not just inside the editor, but on the <b>Action List card</b> in the rest state.</li>
+          <li><b>1-Click Templates</b>: Cuts authoring time down to seconds for common production/admin patterns.</li>
+        </ul>
+      </div>
+
+    </div>
+
+  </main>
+
+  <script>
+    let gatingMode = 'conditional';
+    let activeTab = 'visual';
+
+    const availableVariables = ['$ENV', '$ROLE', '$CLUSTER', '$DEBUG'];
+    let rules = [
+      { id: 1, variable: '$ENV', operator: '==', value: 'prod', isNot: false },
+      { id: 2, variable: '$ROLE', operator: '==', value: 'admin', isNot: false }
+    ];
+
+    function setQuickVar(id, val) {
+      document.getElementById(id).value = val;
+      handleContextOrBannerChange();
+    }
+
+    function setGatingMode(mode) {
+      gatingMode = mode;
+      document.getElementById('btnAlways').classList.toggle('active', mode === 'always');
+      document.getElementById('btnCond').classList.toggle('active', mode === 'conditional');
+      document.getElementById('gatingWorkspaceWrap').style.display = mode === 'conditional' ? 'block' : 'none';
+      handleContextOrBannerChange();
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.getElementById('tabBtnVisual').classList.toggle('active', tab === 'visual');
+      document.getElementById('tabBtnFormula').classList.toggle('active', tab === 'formula');
+      document.getElementById('visualBuilderSection').style.display = tab === 'visual' ? 'flex' : 'none';
+      document.getElementById('formulaEditorSection').style.display = tab === 'formula' ? 'flex' : 'none';
+      document.getElementById('headerModeSummary').textContent = tab === 'visual' ? 'Visual Builder' : 'Advanced Formula';
+    }
+
+    function renderVisualRules() {
+      const container = document.getElementById('visualRulesContainer');
+      container.innerHTML = '';
+
+      rules.forEach((r, idx) => {
+        const row = document.createElement('div');
+        row.className = 'visual-rule-row';
+        row.innerHTML = `
+          <select class="visual-select mono" onchange="updateRuleVar(${r.id}, this.value)">
+            ${availableVariables.map(v => `<option value="${v}" ${r.variable === v ? 'selected' : ''}>${v}</option>`).join('')}
+          </select>
+          <select class="visual-select" onchange="updateRuleOp(${r.id}, this.value)">
+            <option value="==" ${r.operator === '==' ? 'selected' : ''}>equals (==)</option>
+            <option value="!=" ${r.operator === '!=' ? 'selected' : ''}>not equals (!=)</option>
+            <option value="contains" ${r.operator === 'contains' ? 'selected' : ''}>contains</option>
+            <option value="defined" ${r.operator === 'defined' ? 'selected' : ''}>defined</option>
+          </select>
+          <input type="text" class="visual-input" value="${r.value}" placeholder="value" 
+                 style="${r.operator === 'defined' ? 'opacity: 0.3; pointer-events: none;' : ''}"
+                 oninput="updateRuleVal(${r.id}, this.value)" />
+          <button class="btn-not-pill ${r.isNot ? 'active' : ''}" onclick="toggleRuleNot(${r.id})" title="Invert condition">NOT</button>
+          <button class="btn-del-rule" onclick="deleteRule(${r.id})" title="Remove rule">✕</button>
+        `;
+        container.appendChild(row);
+      });
+
+      syncVisualToFormula();
+    }
+
+    function addVisualRule() {
+      rules.push({ id: Date.now(), variable: '$CLUSTER', operator: '==', value: 'us-east-1', isNot: false });
+      renderVisualRules();
+    }
+
+    function deleteRule(id) {
+      if (rules.length <= 1) {
+        alert('At least one condition rule is required.');
+        return;
+      }
+      rules = rules.filter(r => r.id !== id);
+      renderVisualRules();
+    }
+
+    function updateRuleVar(id, val) {
+      const r = rules.find(i => i.id === id);
+      if (r) r.variable = val;
+      syncVisualToFormula();
+    }
+
+    function updateRuleOp(id, val) {
+      const r = rules.find(i => i.id === id);
+      if (r) r.operator = val;
+      renderVisualRules();
+    }
+
+    function updateRuleVal(id, val) {
+      const r = rules.find(i => i.id === id);
+      if (r) r.value = val;
+      syncVisualToFormula();
+    }
+
+    function toggleRuleNot(id) {
+      const r = rules.find(i => i.id === id);
+      if (r) r.isNot = !r.isNot;
+      renderVisualRules();
+    }
+
+    function applyTemplate(tpl) {
+      if (tpl === 'prod-only') {
+        rules = [{ id: Date.now(), variable: '$ENV', operator: '==', value: 'prod', isNot: false }];
+      } else if (tpl === 'admin-only') {
+        rules = [{ id: Date.now(), variable: '$ROLE', operator: '==', value: 'admin', isNot: false }];
+      } else if (tpl === 'prod-or-stage') {
+        rules = [
+          { id: Date.now(), variable: '$ENV', operator: '==', value: 'prod', isNot: false },
+          { id: Date.now() + 1, variable: '$ENV', operator: '==', value: 'stage', isNot: false }
+        ];
+        document.getElementById('visualLogicSelect').value = 'or';
+      } else if (tpl === 'debug-off') {
+        rules = [{ id: Date.now(), variable: '$DEBUG', operator: '==', value: 'true', isNot: true }];
+      }
+      renderVisualRules();
+    }
+
+    function syncVisualToFormula() {
+      const logic = document.getElementById('visualLogicSelect').value;
+      const parts = rules.map(r => {
+        let expr = '';
+        if (r.operator === 'defined') expr = `defined ${r.variable}`;
+        else expr = `${r.variable} ${r.operator} '${r.value}'`;
+        return r.isNot ? `not (${expr})` : expr;
+      });
+
+      const formula = parts.join(` ${logic} `);
+      document.getElementById('rawFormulaInput').value = formula;
+      handleContextOrBannerChange();
+    }
+
+    function syncFormulaToVisual() {
+      handleContextOrBannerChange();
+    }
+
+    function insertFormulaToken(token) {
+      const textarea = document.getElementById('rawFormulaInput');
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      textarea.value = textarea.value.substring(0, start) + token + textarea.value.substring(end);
+      textarea.focus();
+      textarea.selectionStart = textarea.selectionEnd = start + token.length;
+      handleContextOrBannerChange();
+    }
+
+    function evaluateCurrentCondition() {
+      if (gatingMode === 'always') return true;
+
+      const formula = document.getElementById('rawFormulaInput').value.trim();
+      if (!formula) return true;
+
+      const env = document.getElementById('sim_ENV').value;
+      const role = document.getElementById('sim_ROLE').value;
+      const cluster = document.getElementById('sim_CLUSTER').value;
+      const debug = document.getElementById('sim_DEBUG').value;
+
+      try {
+        let code = formula
+          .replace(/\$ENV/g, JSON.stringify(env))
+          .replace(/\$ROLE/g, JSON.stringify(role))
+          .replace(/\$CLUSTER/g, JSON.stringify(cluster))
+          .replace(/\$DEBUG/g, JSON.stringify(debug))
+          .replace(/\bcontains\b/g, '.includes')
+          .replace(/\band\b/g, '&&')
+          .replace(/\bor\b/g, '||')
+          .replace(/\bnot\b/g, '!')
+          .replace(/\bxor\b/g, '!==')
+          .replace(/\bdefined\s+("[^"]*"|'[^']*')/g, '($1 !== undefined && $1 !== "")');
+
+        return Boolean(Function(`"use strict"; return (${code})`)());
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function handleContextOrBannerChange() {
+      const isPass = evaluateCurrentCondition();
+      const formula = document.getElementById('rawFormulaInput').value;
+
+      // Update HUD
+      const hudTag = document.getElementById('liveHudTag');
+      const hudExpr = document.getElementById('liveHudExpression');
+      hudExpr.textContent = gatingMode === 'always' ? '(Always Runs - No Predicate)' : formula;
+
+      if (isPass) {
+        hudTag.className = 'hud-live-tag active';
+        hudTag.textContent = 'ACTIVE ON CURRENT TAB';
+      } else {
+        hudTag.className = 'hud-live-tag skipped';
+        hudTag.textContent = 'SKIPPED ON CURRENT TAB';
+      }
+
+      // Update Rest Card Preview
+      const restDot = document.getElementById('restStatusDot');
+      const restSnippet = document.getElementById('restPredicateSnippet');
+      const restStatus = document.getElementById('restStatusText');
+
+      if (gatingMode === 'always') {
+        restSnippet.textContent = 'Unconditional (always active)';
+        restDot.className = 'rest-live-status-dot';
+        restStatus.textContent = '• [ACTIVE]';
+        restStatus.style.color = 'var(--green-primary)';
+      } else {
+        restSnippet.textContent = `⚡ if ${formula}`;
+        if (isPass) {
+          restDot.className = 'rest-live-status-dot';
+          restStatus.textContent = '• [ACTIVE]';
+          restStatus.style.color = 'var(--green-primary)';
+        } else {
+          restDot.className = 'rest-live-status-dot off';
+          restStatus.textContent = '• [GATED]';
+          restStatus.style.color = 'var(--amber-color)';
+        }
+      }
+
+      // Update Simulated Browser Banner
+      const role = document.getElementById('sim_ROLE').value;
+      const rawText = document.getElementById('bannerTextInput').value;
+      document.getElementById('bannerTextDisplay').textContent = rawText.replace('($ROLE)', `(${role})`);
+
+      const bannerEl = document.getElementById('mockBannerDisplay');
+      const statusEl = document.getElementById('overlayExecutionStatus');
+
+      if (isPass) {
+        bannerEl.classList.remove('is-hidden');
+        statusEl.textContent = 'Fired (Active)';
+        statusEl.style.color = 'var(--green-primary)';
+      } else {
+        bannerEl.classList.add('is-hidden');
+        statusEl.textContent = 'Skipped (Gated False)';
+        statusEl.style.color = 'var(--amber-color)';
+      }
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme');
+      document.documentElement.setAttribute('data-theme', current === 'dark' ? 'light' : 'dark');
+    }
+
+    // Init
+    renderVisualRules();
+  </script>
+</body>
+</html>

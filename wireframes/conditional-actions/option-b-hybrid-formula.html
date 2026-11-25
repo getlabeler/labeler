@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Option B: Smart Formula Bar with Autocomplete & Token Ribbon · Labeler Wireframes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-root: #f8fafc;
+      --bg-panel: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-card-hover: #f1f5f9;
+      --bg-input: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+      --border-subtle: #e2e8f0;
+      --border-card: #cbd5e1;
+
+      --green-primary: #059669;
+      --green-dark: #047857;
+      --green-light: #ecfdf5;
+      --green-card-tint: #f0fdf4;
+      --green-border: #a7f3d0;
+      --green-text: #065f46;
+      --green-badge-bg: #d1fae5;
+      --green-badge-text: #065f46;
+
+      --orange-accent: #ff6600;
+      --orange-hover: #ea580c;
+      --orange-light: #fff7ed;
+      --orange-border: #fed7aa;
+
+      --danger-color: #ef4444;
+      --danger-light: #fef2f2;
+      --amber-color: #d97706;
+      --amber-light: #fffbeb;
+      --purple-color: #8b5cf6;
+      --purple-light: #f5f3ff;
+      --blue-color: #2563eb;
+      --blue-light: #eff6ff;
+
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-root: #090d16;
+      --bg-panel: #0f172a;
+      --bg-card: #131d35;
+      --bg-card-hover: #192542;
+      --bg-input: #111a2e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --border-subtle: #1e293b;
+      --border-card: #28354f;
+
+      --green-primary: #10b981;
+      --green-dark: #059669;
+      --green-light: #064e3b33;
+      --green-card-tint: #064e3b22;
+      --green-border: #05966955;
+      --green-text: #34d399;
+      --green-badge-bg: #064e3b66;
+      --green-badge-text: #6ee7b7;
+
+      --orange-accent: #ff771a;
+      --orange-hover: #ff8833;
+      --orange-light: #7c2d1233;
+      --orange-border: #ea580c55;
+
+      --danger-color: #f87171;
+      --danger-light: #7f1d1d33;
+      --amber-color: #fbbf24;
+      --amber-light: #78350f33;
+      --purple-color: #a78bfa;
+      --purple-light: #581c8733;
+      --blue-color: #60a5fa;
+      --blue-light: #1e3a8a33;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-root);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* TOP NAV */
+    .top-bar {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .top-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .back-link {
+      color: var(--green-primary);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .badge-opt {
+      background: var(--purple-color);
+      color: #fff;
+      font-weight: 800;
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .top-bar-title {
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .theme-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    /* WORKSPACE */
+    .workspace {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      padding: 24px 16px;
+      gap: 24px;
+    }
+
+    /* EXTENSION SIDEPANEL */
+    .panel-frame {
+      width: 440px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 12px;
+      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel-title {
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .panel-body {
+      padding: 16px;
+      overflow-y: auto;
+      max-height: calc(100vh - 120px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* ACTION DETAILS CARD */
+    .action-summary-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .field-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: block;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .form-input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    /* SMART FORMULA BAR WORKSPACE */
+    .formula-section {
+      background: var(--bg-panel);
+      border: 1.5px solid var(--purple-color);
+      border-radius: 10px;
+      padding: 14px;
+      position: relative;
+    }
+    .formula-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .formula-title {
+      font-weight: 800;
+      font-size: 13px;
+      color: var(--purple-color);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* DECLARED VARIABLES TOKEN RIBBON */
+    .token-ribbon-wrap {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 8px;
+      margin-bottom: 12px;
+    }
+    .token-ribbon-title {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .token-chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .token-chip-btn {
+      background: var(--bg-panel);
+      border: 1px solid var(--green-border);
+      color: var(--green-text);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .token-chip-btn:hover {
+      background: var(--green-light);
+      transform: translateY(-1px);
+    }
+    .token-val-badge {
+      background: rgba(0,0,0,0.06);
+      font-weight: 500;
+      font-size: 10px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      color: var(--text-muted);
+    }
+
+    /* FORMULA INPUT SHELL WITH LIVE HIGHLIGHT & ERROR SQUIGGLE */
+    .formula-input-container {
+      position: relative;
+      margin-bottom: 8px;
+    }
+    .formula-input-box {
+      width: 100%;
+      min-height: 40px;
+      background: var(--bg-input);
+      border: 1.5px solid var(--border-card);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-main);
+      outline: none;
+      transition: border-color 0.15s ease;
+      line-height: 1.4;
+    }
+    .formula-input-box:focus {
+      border-color: var(--purple-color);
+      box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+    }
+    .formula-input-box.is-invalid {
+      border-color: var(--danger-color);
+      background: var(--danger-light);
+    }
+
+    /* LIVE AUTOCOMPLETE DROPDOWN POPOVER */
+    .autocomplete-popover {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      width: 100%;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+      z-index: 100;
+      display: none;
+      overflow: hidden;
+    }
+    .autocomplete-header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 4px 10px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      display: flex;
+      justify-content: space-between;
+    }
+    .autocomplete-item {
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      font-size: 11px;
+      transition: background 0.1s ease;
+    }
+    .autocomplete-item:hover, .autocomplete-item.selected {
+      background: var(--purple-light);
+    }
+    .auto-token-name {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--purple-color);
+    }
+    .auto-token-desc {
+      color: var(--text-muted);
+      font-size: 10px;
+    }
+
+    /* ERROR LINTER CALLOUT */
+    .linter-error-box {
+      background: var(--danger-light);
+      border: 1px solid #fca5a5;
+      color: var(--danger-color);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 11px;
+      display: none;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .btn-quick-fix {
+      background: var(--danger-color);
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* LIVE STATUS BAR BELOW FORMULA */
+    .formula-status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+    }
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .eval-badge {
+      font-weight: 800;
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .eval-badge.true {
+      background: var(--green-badge-bg);
+      color: var(--green-badge-text);
+    }
+    .eval-badge.false {
+      background: var(--amber-light);
+      color: var(--amber-color);
+    }
+    .eval-badge.error {
+      background: var(--danger-light);
+      color: var(--danger-color);
+    }
+
+    /* QUICK INSERT OPERATOR BUTTONS */
+    .quick-operators-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 10px;
+    }
+    .op-chip {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .op-chip:hover {
+      border-color: var(--purple-color);
+      color: var(--purple-color);
+      background: var(--purple-light);
+    }
+
+    /* FOOTER */
+    .panel-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .btn-secondary {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--orange-accent);
+      color: white;
+      border: none;
+      padding: 6px 16px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* RIGHT SIDE TESTBENCH */
+    .simulator-pane {
+      width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .sim-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .sim-header {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sim-context-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    .sim-context-table th, .sim-context-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: left;
+    }
+    .sim-context-table th { color: var(--text-dim); }
+    .sim-var-name {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--green-primary);
+    }
+    .sim-var-input {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      padding: 3px 6px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      width: 120px;
+      color: var(--text-main);
+    }
+
+    .tab-view-box {
+      background: #0f172a;
+      border-radius: 8px;
+      padding: 10px;
+      color: white;
+    }
+    .mock-browser-banner {
+      background: #2563eb;
+      color: white;
+      text-align: center;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 6px;
+      border-radius: 4px;
+      margin-top: 8px;
+      letter-spacing: 0.5px;
+      transition: all 0.2s ease;
+    }
+    .mock-browser-banner.is-hidden {
+      opacity: 0.2;
+      background: #475569;
+      text-decoration: line-through;
+    }
+
+    .design-notes {
+      background: var(--purple-light);
+      border: 1px solid #ddd6fe;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .design-notes strong { color: var(--purple-color); }
+  </style>
+</head>
+<body>
+
+  <!-- TOP BAR -->
+  <header class="top-bar">
+    <div class="top-bar-left">
+      <a href="index.html" class="back-link">← Hub / All Options</a>
+      <span class="badge-opt">Option B</span>
+      <span class="top-bar-title">Smart Formula Bar with Autocomplete & Token Ribbon</span>
+    </div>
+    <div>
+      <button class="theme-btn" onclick="toggleTheme()">☀️ / 🌙 Theme</button>
+    </div>
+  </header>
+
+  <!-- WORKSPACE -->
+  <main class="workspace">
+
+    <!-- EXTENSION SIDEPANEL -->
+    <div class="panel-frame">
+      <div class="panel-header">
+        <span class="panel-title">🏷️ Edit Action #2</span>
+        <span style="background: var(--blue-light); color: var(--blue-color); font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 4px;">Bottom Banner</span>
+      </div>
+
+      <div class="panel-body">
+
+        <div class="action-summary-card">
+          <label class="field-label">Banner Text</label>
+          <input type="text" class="form-input" value="READ-ONLY SESSION ($ROLE)" />
+        </div>
+
+        <!-- FORMULA BAR SECTION (OPTION B) -->
+        <div class="formula-section">
+          <div class="formula-header">
+            <span class="formula-title">✨ Gating Expression</span>
+            <span style="font-size: 10px; color: var(--text-dim);">Type $ for variables</span>
+          </div>
+
+          <!-- TOKEN RIBBON (CLICK TO INSERT) -->
+          <div class="token-ribbon-wrap">
+            <div class="token-ribbon-title">
+              <span>Declared Variables</span>
+              <span style="color: var(--green-primary); font-weight: 600;">(Click to insert)</span>
+            </div>
+            <div class="token-chips-row">
+              <button class="token-chip-btn" onclick="insertToken('$ENV')">
+                <span>$ENV</span>
+                <span class="token-val-badge" id="badge_val_ENV">"prod"</span>
+              </button>
+              <button class="token-chip-btn" onclick="insertToken('$ROLE')">
+                <span>$ROLE</span>
+                <span class="token-val-badge" id="badge_val_ROLE">"viewer"</span>
+              </button>
+              <button class="token-chip-btn" onclick="insertToken('$CLUSTER')">
+                <span>$CLUSTER</span>
+                <span class="token-val-badge" id="badge_val_CLUSTER">"eu-central-1"</span>
+              </button>
+              <button class="token-chip-btn" onclick="insertToken('$DEBUG')">
+                <span>$DEBUG</span>
+                <span class="token-val-badge" id="badge_val_DEBUG">"false"</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- FORMULA INPUT CONTAINER -->
+          <div class="formula-input-container">
+            <input 
+              type="text" 
+              id="formulaInput"
+              class="formula-input-box" 
+              value="$ROLE != 'admin' and ($ENV == 'prod' or $ENV == 'staging')"
+              oninput="handleFormulaInput()"
+              onkeydown="handleFormulaKeyDown(event)"
+              placeholder="e.g. $ENV == 'prod' and not defined $DEBUG"
+              spellcheck="false"
+              autocomplete="off"
+            />
+
+            <!-- AUTOCOMPLETE FLOATING MENU -->
+            <div class="autocomplete-popover" id="autoPopover">
+              <div class="autocomplete-header">
+                <span>Suggested Tokens</span>
+                <span>Tab / Enter to insert</span>
+              </div>
+              <div id="autoItemsContainer">
+                <!-- Dynamically filled suggestions -->
+              </div>
+            </div>
+          </div>
+
+          <!-- ERROR LINTER CALLOUT -->
+          <div class="linter-error-box" id="linterErrorBox">
+            <div id="linterErrorMessage">Syntax error: unknown variable '$EVN'.</div>
+            <button class="btn-quick-fix" id="btnQuickFix" onclick="applyQuickFix()">Fix: '$ENV'</button>
+          </div>
+
+          <!-- LIVE STATUS & EVALUATION BADGE -->
+          <div class="formula-status-bar">
+            <div class="status-left">
+              <span style="font-weight: 700; color: var(--text-dim); font-size: 10px;">EVALUATION:</span>
+              <span class="eval-badge true" id="evalBadge">✅ TRUE (Banner Visible)</span>
+            </div>
+            <span style="font-size: 10px; color: var(--text-dim);" id="charCountLabel">58 chars</span>
+          </div>
+
+          <!-- QUICK INSERT OPERATORS -->
+          <div class="quick-operators-row">
+            <button class="op-chip" onclick="insertToken(' == ')">==</button>
+            <button class="op-chip" onclick="insertToken(' != ')">!=</button>
+            <button class="op-chip" onclick="insertToken(' contains ')">contains</button>
+            <button class="op-chip" onclick="insertToken(' and ')">and</button>
+            <button class="op-chip" onclick="insertToken(' or ')">or</button>
+            <button class="op-chip" onclick="insertToken(' xor ')">xor</button>
+            <button class="op-chip" onclick="insertToken(' not ')">not</button>
+            <button class="op-chip" onclick="insertToken('defined ')">defined</button>
+            <button class="op-chip" onclick="insertToken('(  )')">( )</button>
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="panel-footer">
+        <button class="btn-secondary">Cancel</button>
+        <button class="btn-primary" onclick="alert('Formula Saved!')">Save Action</button>
+      </div>
+    </div>
+
+    <!-- RIGHT SIMULATOR AND AUDIT PANE -->
+    <div class="simulator-pane">
+
+      <!-- LIVE VARIABLE PLAYGROUND -->
+      <div class="sim-card">
+        <div class="sim-header">
+          <span>🧪 Active Tab Mock Context</span>
+          <span style="font-size: 11px; color: var(--text-muted);">Change values to test formula:</span>
+        </div>
+        <table class="sim-context-table">
+          <thead>
+            <tr>
+              <th>Variable</th>
+              <th>Live Value on Tab</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="sim-var-name">$ENV</td>
+              <td><input type="text" class="sim-var-input" id="sim_ENV" value="prod" oninput="handleSimContextChange()" /></td>
+              <td><span style="color: var(--green-primary); font-weight: 700;">Defined</span></td>
+            </tr>
+            <tr>
+              <td class="sim-var-name">$ROLE</td>
+              <td><input type="text" class="sim-var-input" id="sim_ROLE" value="viewer" oninput="handleSimContextChange()" /></td>
+              <td><span style="color: var(--green-primary); font-weight: 700;">Defined</span></td>
+            </tr>
+            <tr>
+              <td class="sim-var-name">$CLUSTER</td>
+              <td><input type="text" class="sim-var-input" id="sim_CLUSTER" value="eu-central-1" oninput="handleSimContextChange()" /></td>
+              <td><span style="color: var(--green-primary); font-weight: 700;">Defined</span></td>
+            </tr>
+            <tr>
+              <td class="sim-var-name">$DEBUG</td>
+              <td><input type="text" class="sim-var-input" id="sim_DEBUG" value="false" oninput="handleSimContextChange()" /></td>
+              <td><span style="color: var(--green-primary); font-weight: 700;">Defined</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- SIMULATED BROWSER INJECTION RESULT -->
+      <div class="sim-card">
+        <div class="sim-header">
+          <span>🌐 Injected Visual Overlay Result</span>
+          <span id="overlayExecutionStatus" style="font-weight: 700; color: var(--green-primary); font-size: 11px;">Fired (Active)</span>
+        </div>
+        <div class="tab-view-box">
+          <div style="font-size: 10px; color: #64748b; margin-bottom: 6px; display: flex; justify-content: space-between;">
+            <span>https://cloud.acme.corp/console?role=viewer</span>
+            <span>Tab #2 (Active)</span>
+          </div>
+          <div style="margin-bottom: 12px; font-size: 11px; color: #cbd5e1; text-align: center; padding: 12px; border: 1px dashed #334155; border-radius: 4px;">
+            [Host Web App Content: Analytics & Billing Overview]
+          </div>
+          <div id="mockBannerDisplay" class="mock-browser-banner">
+            🛡️ <span id="bannerTextDisplay">READ-ONLY SESSION (viewer)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- DESIGN NOTES -->
+      <div class="design-notes">
+        <strong>Option B UX Characteristics:</strong>
+        <ul style="padding-left: 16px; margin-top: 6px;">
+          <li><b>Autocomplete Palette</b>: Typing <code>$</code> brings up declared variables instantly; typing <code>c</code> suggests <code>contains</code>.</li>
+          <li><b>Token Ribbon</b>: Declared variables display right above the formula input with their current values, clickable to paste directly into cursor position.</li>
+          <li><b>Live Linter & Auto-Fix</b>: Misspelling a variable (e.g. <code>$EVN</code>) immediately provides an inline error with a 1-click "Fix: '$ENV'" button.</li>
+          <li><b>Best for</b>: Engineers and advanced users who prefer fast keyboard typing with power-assist.</li>
+        </ul>
+      </div>
+
+    </div>
+
+  </main>
+
+  <script>
+    const declaredVariables = ['$ENV', '$ROLE', '$CLUSTER', '$DEBUG'];
+    let lastKnownQuickFix = null;
+
+    function handleSimContextChange() {
+      // Update badge labels in token ribbon
+      document.getElementById('badge_val_ENV').textContent = `"${document.getElementById('sim_ENV').value}"`;
+      document.getElementById('badge_val_ROLE').textContent = `"${document.getElementById('sim_ROLE').value}"`;
+      document.getElementById('badge_val_CLUSTER').textContent = `"${document.getElementById('sim_CLUSTER').value}"`;
+      document.getElementById('badge_val_DEBUG').textContent = `"${document.getElementById('sim_DEBUG').value}"`;
+
+      handleFormulaInput();
+    }
+
+    function insertToken(token) {
+      const input = document.getElementById('formulaInput');
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      const text = input.value;
+      input.value = text.substring(0, start) + token + text.substring(end);
+      input.focus();
+      input.selectionStart = input.selectionEnd = start + token.length;
+      handleFormulaInput();
+    }
+
+    function handleFormulaInput() {
+      const input = document.getElementById('formulaInput');
+      const val = input.value;
+      document.getElementById('charCountLabel').textContent = `${val.length} chars`;
+
+      // Check autocomplete trigger
+      checkAutocomplete(input);
+
+      // Validate predicate
+      const linter = validateFormula(val);
+      const errBox = document.getElementById('linterErrorBox');
+      const errMsg = document.getElementById('linterErrorMessage');
+      const fixBtn = document.getElementById('btnQuickFix');
+      const evalBadge = document.getElementById('evalBadge');
+      const bannerEl = document.getElementById('mockBannerDisplay');
+      const statusEl = document.getElementById('overlayExecutionStatus');
+
+      if (!linter.valid) {
+        input.classList.add('is-invalid');
+        errBox.style.display = 'flex';
+        errMsg.textContent = linter.error;
+        if (linter.quickFix) {
+          lastKnownQuickFix = linter.quickFix;
+          fixBtn.style.display = 'block';
+          fixBtn.textContent = `Fix: ${linter.quickFix.suggestion}`;
+        } else {
+          fixBtn.style.display = 'none';
+        }
+        evalBadge.className = 'eval-badge error';
+        evalBadge.textContent = '⚠️ SYNTAX ERROR';
+        bannerEl.classList.add('is-hidden');
+        statusEl.textContent = 'Gated False (Syntax Error)';
+        statusEl.style.color = 'var(--danger-color)';
+        return;
+      }
+
+      // Valid formula
+      input.classList.remove('is-invalid');
+      errBox.style.display = 'none';
+
+      // Evaluate formula
+      const isPass = evaluateFormulaString(val);
+      if (isPass) {
+        evalBadge.className = 'eval-badge true';
+        evalBadge.textContent = '✅ TRUE (Banner Visible)';
+        bannerEl.classList.remove('is-hidden');
+        statusEl.textContent = 'Fired (Active)';
+        statusEl.style.color = 'var(--green-primary)';
+      } else {
+        evalBadge.className = 'eval-badge false';
+        evalBadge.textContent = '⛔ FALSE (Banner Skipped)';
+        bannerEl.classList.add('is-hidden');
+        statusEl.textContent = 'Skipped (Gated False)';
+        statusEl.style.color = 'var(--amber-color)';
+      }
+
+      // Update simulated text
+      const roleVal = document.getElementById('sim_ROLE').value;
+      document.getElementById('bannerTextDisplay').textContent = `READ-ONLY SESSION (${roleVal})`;
+    }
+
+    function checkAutocomplete(input) {
+      const pos = input.selectionStart;
+      const textBefore = input.value.substring(0, pos);
+      const popover = document.getElementById('autoPopover');
+      const itemsContainer = document.getElementById('autoItemsContainer');
+
+      const matchVar = textBefore.match(/\$([a-zA-Z0-9_]*)$/);
+      if (matchVar) {
+        const query = matchVar[1].toLowerCase();
+        const suggestions = declaredVariables.filter(v => v.toLowerCase().includes(query));
+        if (suggestions.length > 0) {
+          itemsContainer.innerHTML = suggestions.map((s, idx) => `
+            <div class="autocomplete-item ${idx === 0 ? 'selected' : ''}" onclick="applyAutocomplete('${s}', ${matchVar[0].length})">
+              <span class="auto-token-name">${s}</span>
+              <span class="auto-token-desc">Variable (${document.getElementById(`sim_${s.replace('$', '')}`).value})</span>
+            </div>
+          `).join('');
+          popover.style.display = 'block';
+          return;
+        }
+      }
+      popover.style.display = 'none';
+    }
+
+    function applyAutocomplete(token, replaceLength) {
+      const input = document.getElementById('formulaInput');
+      const pos = input.selectionStart;
+      const text = input.value;
+      input.value = text.substring(0, pos - replaceLength) + token + text.substring(pos);
+      input.focus();
+      input.selectionStart = input.selectionEnd = pos - replaceLength + token.length;
+      document.getElementById('autoPopover').style.display = 'none';
+      handleFormulaInput();
+    }
+
+    function handleFormulaKeyDown(e) {
+      const popover = document.getElementById('autoPopover');
+      if (popover.style.display === 'block') {
+        if (e.key === 'Tab' || e.key === 'Enter') {
+          e.preventDefault();
+          const firstItem = popover.querySelector('.autocomplete-item');
+          if (firstItem) firstItem.click();
+        } else if (e.key === 'Escape') {
+          popover.style.display = 'none';
+        }
+      }
+    }
+
+    function validateFormula(str) {
+      if (!str.trim()) return { valid: true };
+
+      // Check single equal sign mistake ($VAR = 'val')
+      if (/[^=!><]=[^=]/.test(str)) {
+        return { valid: false, error: "Syntax error: unexpected '=' at character. Use '==' for equality comparison.", quickFix: null };
+      }
+
+      // Check for unclosed quotes
+      const singleQuotes = (str.match(/'/g) || []).length;
+      const doubleQuotes = (str.match(/"/g) || []).length;
+      if (singleQuotes % 2 !== 0 || doubleQuotes % 2 !== 0) {
+        return { valid: false, error: "Syntax error: unclosed string literal. Missing closing quote.", quickFix: null };
+      }
+
+      // Check for undeclared variables
+      const vars = str.match(/\$[a-zA-Z0-9_]+/g) || [];
+      for (const v of vars) {
+        if (!declaredVariables.includes(v)) {
+          // Suggest closest match
+          const closest = declaredVariables.find(d => d.slice(1, 3) === v.slice(1, 3)) || declaredVariables[0];
+          return {
+            valid: false,
+            error: `Undeclared variable "${v}". Only declared variables (${declaredVariables.join(', ')}) can be referenced.`,
+            quickFix: { wrong: v, suggestion: closest }
+          };
+        }
+      }
+
+      return { valid: true };
+    }
+
+    function applyQuickFix() {
+      if (!lastKnownQuickFix) return;
+      const input = document.getElementById('formulaInput');
+      input.value = input.value.replace(lastKnownQuickFix.wrong, lastKnownQuickFix.suggestion);
+      handleFormulaInput();
+    }
+
+    function evaluateFormulaString(str) {
+      if (!str.trim()) return true;
+
+      // Extract context values
+      const env = document.getElementById('sim_ENV').value;
+      const role = document.getElementById('sim_ROLE').value;
+      const cluster = document.getElementById('sim_CLUSTER').value;
+      const debug = document.getElementById('sim_DEBUG').value;
+
+      // Simple safe evaluation simulation matching labeler logic
+      try {
+        let code = str
+          .replace(/\$ENV/g, JSON.stringify(env))
+          .replace(/\$ROLE/g, JSON.stringify(role))
+          .replace(/\$CLUSTER/g, JSON.stringify(cluster))
+          .replace(/\$DEBUG/g, JSON.stringify(debug))
+          .replace(/\bcontains\b/g, '.includes')
+          .replace(/\band\b/g, '&&')
+          .replace(/\bor\b/g, '||')
+          .replace(/\bnot\b/g, '!')
+          .replace(/\bxor\b/g, '!==')
+          .replace(/\bdefined\s+("[^"]*"|'[^']*')/g, '($1 !== undefined && $1 !== "")');
+
+        // Safe evaluation
+        return Boolean(Function(`"use strict"; return (${code})`)());
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme');
+      document.documentElement.setAttribute('data-theme', current === 'dark' ? 'light' : 'dark');
+    }
+
+    // Init
+    handleFormulaInput();
+  </script>
+</body>
+</html>
