@@ -1,0 +1,192 @@
+import { describe, expect, it, mock } from "bun:test";
+import { recordPageData } from "../engine/context/page-context";
+import { emptyReferencedKeys, type ReferencedKeys } from "../engine/pipeline/watched-keys";
+import { createLiveValueWatcher, LIVE_CHECK_INTERVAL_MS } from "./live-values";
+
+/** Fake timers, document and window, so each test drives the watcher step by step. */
+function harness(initial: { local?: Record<string, string>; cookies?: Record<string, string> } = {}) {
+  const state = { local: { ...(initial.local ?? {}) }, cookies: { ...(initial.cookies ?? {}) } };
+  const intervals = new Map<number, { fn: () => void; ms: number }>();
+  let nextId = 1;
+  const timers = {
+    setInterval: mock((fn: () => void, ms: number) => {
+      const id = nextId++;
+      intervals.set(id, { fn, ms });
+      return id;
+    }),
+    clearInterval: mock((id: unknown) => {
+      intervals.delete(id as number);
+    }),
+  };
+  const tick = () => [...intervals.values()].forEach((t) => t.fn());
+
+  const docListeners: Record<string, Array<() => void>> = {};
+  const doc = {
+    visibilityState: "visible" as DocumentVisibilityState,
+    addEventListener: (type: string, fn: () => void) => (docListeners[type] ??= []).push(fn),
+    removeEventListener: (type: string, fn: () => void) => {
+      docListeners[type] = (docListeners[type] ?? []).filter((f) => f !== fn);
+    },
+  };
+  const winListeners: Record<string, Array<(e: Event) => void>> = {};
+  const win = {
+    addEventListener: (type: string, fn: (e: Event) => void) => (winListeners[type] ??= []).push(fn),
+    removeEventListener: (type: string, fn: (e: Event) => void) => {
+      winListeners[type] = (winListeners[type] ?? []).filter((f) => f !== fn);
+    },
+  };
+  const setVisibility = (v: DocumentVisibilityState) => {
+    doc.visibilityState = v;
+    (docListeners.visibilitychange ?? []).forEach((f) => f());
+  };
+  const storageEvent = (key: string | null) =>
+    (winListeners.storage ?? []).forEach((f) => f({ key } as unknown as Event));
+
+  const createReader = mock(() => recordPageData({ localStorage: state.local, cookies: state.cookies }));
+  const onChange = mock(() => {});
+  const watcher = createLiveValueWatcher({
+    createReader,
+    onChange,
+    doc: doc as unknown as Document,
+    win: win as unknown as Window,
+    timers,
+  });
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  return { state, watcher, timers, intervals, tick, setVisibility, storageEvent, createReader, onChange, flush };
+}
+
+const keys = (patch: Partial<Record<keyof ReferencedKeys, string[]>>): ReferencedKeys => {
+  const k = emptyReferencedKeys();
+  for (const [kind, list] of Object.entries(patch)) list?.forEach((key) => k[kind as keyof ReferencedKeys].add(key));
+  return k;
+};
+
+describe("live value watcher", () => {
+  it("runs no timer without watched keys", () => {
+    const h = harness();
+    h.watcher.update(emptyReferencedKeys());
+    expect(h.timers.setInterval).not.toHaveBeenCalled();
+    expect(h.watcher.isTimerRunning()).toBe(false);
+  });
+
+  it("checks every 1000 ms and evaluates only when a value changes", async () => {
+    const h = harness({ local: { ws: "a" } });
+    h.watcher.update(keys({ localStorage: ["ws"] }));
+    expect(h.timers.setInterval).toHaveBeenCalledTimes(1);
+    expect([...h.intervals.values()][0].ms).toBe(LIVE_CHECK_INTERVAL_MS);
+
+    h.tick();
+    h.tick();
+    await h.flush();
+    expect(h.onChange).not.toHaveBeenCalled();
+
+    h.state.local.ws = "b";
+    h.tick();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("evaluates when a value appears or disappears", async () => {
+    const h = harness({ cookies: { acc: "std" } });
+    h.watcher.update(keys({ localStorage: ["ws"], cookie: ["acc"] }));
+    h.state.local.ws = "new";
+    h.tick();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+
+    h.watcher.update(keys({ localStorage: ["ws"], cookie: ["acc"] }));
+    delete h.state.cookies.acc;
+    h.tick();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses the evaluation's values as the baseline", async () => {
+    const h = harness({ local: { ws: "now" } });
+    // The evaluation saw "old"; the store already holds "now", so the first check evaluates again.
+    h.watcher.update(keys({ localStorage: ["ws"] }), () => "old");
+    expect(h.createReader).not.toHaveBeenCalled();
+    h.tick();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("pauses while hidden and checks at once when visible again", async () => {
+    const h = harness({ local: { ws: "a" } });
+    h.watcher.update(keys({ localStorage: ["ws"] }));
+    h.setVisibility("hidden");
+    expect(h.watcher.isTimerRunning()).toBe(false);
+    const readsWhileHidden = h.createReader.mock.calls.length;
+    h.state.local.ws = "b";
+    h.tick();
+    expect(h.createReader.mock.calls.length).toBe(readsWhileHidden);
+
+    h.setVisibility("visible");
+    expect(h.watcher.isTimerRunning()).toBe(true);
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not start a timer while hidden", () => {
+    const h = harness();
+    h.setVisibility("hidden");
+    h.watcher.update(keys({ localStorage: ["ws"] }));
+    expect(h.watcher.isTimerRunning()).toBe(false);
+  });
+
+  it("checks at once on a storage event for a watched key or a clear()", async () => {
+    const h = harness({ local: { ws: "a" } });
+    h.watcher.update(keys({ localStorage: ["ws"] }));
+    const before = h.createReader.mock.calls.length;
+    h.storageEvent("other");
+    expect(h.createReader.mock.calls.length).toBe(before);
+
+    h.state.local.ws = "b";
+    h.storageEvent("ws");
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+
+    h.watcher.update(keys({ localStorage: ["ws"] }));
+    h.state.local = {};
+    h.storageEvent(null);
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("never throws when a read throws", async () => {
+    const h = harness();
+    h.watcher.update(keys({ localStorage: ["ws"] }), () => "a");
+    h.createReader.mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      expect(() => h.tick()).not.toThrow();
+    } finally {
+      console.warn = warn;
+    }
+    h.createReader.mockImplementation(() => ({
+      cookie: () => null,
+      sessionStorage: () => null,
+      localStorage: () => {
+        throw new DOMException("denied", "SecurityError");
+      },
+    }));
+    expect(() => h.tick()).not.toThrow();
+    await h.flush();
+    // A throwing read counts as null, which differs from "a".
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops the timer when the watched keys become empty, and on stop()", () => {
+    const h = harness();
+    h.watcher.update(keys({ cookie: ["acc"] }));
+    expect(h.watcher.isTimerRunning()).toBe(true);
+    h.watcher.update(emptyReferencedKeys());
+    expect(h.watcher.isTimerRunning()).toBe(false);
+    h.watcher.update(keys({ cookie: ["acc"] }));
+    h.watcher.stop();
+    expect(h.watcher.isTimerRunning()).toBe(false);
+  });
+});

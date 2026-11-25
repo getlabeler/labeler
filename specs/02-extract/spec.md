@@ -4,11 +4,14 @@
 
 1. **Multiplicity (`0:m`)**: A rule may define zero or more extractions (`extractions` array). If 0 extractions are declared, execution advances directly to Step 3 (Transform) or Step 4 (Action).
 2. **Dynamic Data Extraction**: Extracts dynamic site attributes and assigns them to user-defined variables.
-3. **Data Types**: Every extraction specifies a concrete `type`. The initial core types are:
+3. **Data Types**: Every extraction specifies a concrete `type`. `type` matches case-insensitively (`localStorage` and `localstorage` are the same type). The current types are:
    - `domain`: Tokenizes site hostnames into standard hierarchy components (`TLD`, `DOMAIN`, `SUBDOMAIN_1`, `SUBDOMAIN_2`, `SUBDOMAIN_3`, `SUBDOMAIN_N`) with **Public Suffix List (PSL)** awareness.
    - `path`: Assigns the entire URL path (`window.location.pathname`) to the target variable.
    - `query_parameter`: Extracts the decoded value of a specific query parameter (`paramKey`).
-   *(Future extended types include `cookie`, `storage`, and `regex_capture`)*.
+   - `url`: Reads a URL component or a regex capture from the URL (`specs/02-extract/url/spec.md`).
+   - `cookie`: Reads one first-party cookie by name (`specs/02-extract/cookies/spec.md`).
+   - `localStorage` and `sessionStorage`: Read one web storage key, optionally through a JSON Path (`specs/02-extract/storage/spec.md`).
+   - Legacy alias: older configurations write the type in a `source` field. When `type` is missing, the engine reads `source` instead. A save from the editor writes `type` and removes `source`.
 4. **Variable Naming Standard**:
    - Variables are user-defined.
    - Supported characters: `snake_case`, uppercase `A-Z`, lowercase `a-z`, digits `0-9`, and underscores `_` (`^[a-zA-Z][a-zA-Z0-9_]*$`).
@@ -21,6 +24,13 @@
    - If an extraction target exists but contains no value (such as a valueless query parameter `?debug`), the variable is assigned `""` (empty string).
    - This ensures downstream transforms and action predicates can differentiate between **not set** (`undefined`) and **empty** (`""`).
    - A missing value is never stored as `""`. Only display output (banner text, tab title) shows an `undefined` variable as empty text. The stored variable stays `undefined`, so a later check can tell **not set** from **empty**.
+6. **Key-Scoped Access (cookies and web storage)**:
+   - The extension reads a cookie or web storage value only for a key that a configuration with a matching trigger references. References come from extractions (`key`), legacy `accessor` banner content (`cookie.<name>`, `localStorage.<key>`, `sessionStorage.<key>`) and legacy banner template tokens (`{{cookie.<name>}}`, `{{localStorage.<key>}}`, `{{sessionStorage.<key>}}`).
+   - Exception: legacy cookie or storage `rules` are part of matching. Their keys are read for every configuration that the rules could apply to, before the extension knows whether the configuration matches.
+   - The extension never lists storage keys (no `length` or `key(i)` loops) and never builds a map of all cookies. A cookie is found by scanning `document.cookie` for the requested name only.
+   - A value that is read in one evaluation is cached for that evaluation only. The cache is discarded after the evaluation and never kept between evaluations.
+   - Blocked or unavailable storage gives `null` for the read, so the extraction applies its `defaultValue`. A read never throws.
+   - The keys from this rule are the **watched keys** for live values (`specs/02-extract/live-values/spec.md`).
 
 ---
 
@@ -50,17 +60,36 @@
       "paramKey": "tenant",
       "targetVariable": "TENANT_ID",
       "defaultValue": "public"
+    },
+    {
+      "type": "localStorage",
+      "key": "user_session",
+      "jsonPath": "user.organization.tier",
+      "defaultValue": "standard",
+      "targetVariable": "TIER"
+    },
+    {
+      "type": "cookie",
+      "key": "account_type",
+      "targetVariable": "ACCOUNT"
     }
   ]
 }
 ```
 
+Standard stored form of a web storage extraction:
+
+```json
+{ "type": "localStorage" | "sessionStorage", "key": "<key>", "jsonPath"?: "<path>", "defaultValue"?: "<value>", "targetVariable": "<NAME>" }
+```
+
 ### JSON Compatibility Contract
 - `extractions` is optional and defaults to `[]`.
-- `type` is required and must be one of `"domain"`, `"path"`, `"query_parameter"`.
+- `type` is required and must be one of `"domain"`, `"path"`, `"query_parameter"`, `"url"`, `"cookie"`, `"localStorage"`, `"sessionStorage"` (case-insensitive). When `type` is missing, the legacy `source` field is read in its place.
 - `targetVariable` is required for all extraction types.
 - For `type: "domain"`, `sourceVariable` is required (`"TLD" | "DOMAIN" | "SUBDOMAIN_1" | "SUBDOMAIN_2" | "SUBDOMAIN_3" | "SUBDOMAIN_N"`). If `"SUBDOMAIN_N"`, `subdomainIndex` is required ($\ge 1$).
 - For `type: "query_parameter"`, `paramKey` is required.
+- For `type: "cookie"`, `"localStorage"` and `"sessionStorage"`, `key` is required and must not be empty. `jsonPath` and `pattern` are optional.
 - `defaultValue` is optional across all types.
 
 ---
@@ -114,4 +143,45 @@ Feature: Variable Extraction Engine
     When the extraction stage runs
     Then the variable "PREVIEW_MODE" should equal ""
     And the variable "PREVIEW_MODE" should be defined
+
+  @key-scoped
+  Scenario: No configuration uses cookies or storage
+    Given no configuration references a cookie or a web storage key
+    When the page is evaluated
+    Then no cookie and no web storage value should be read
+
+  @key-scoped
+  Scenario: Only the referenced storage key is read
+    Given the page localStorage has keys "tenant" and "auth_token"
+    And the matching configuration extracts localStorage key "tenant"
+    When the page is evaluated
+    Then only localStorage key "tenant" should be read
+    And it should be read once in that evaluation
+
+  @key-scoped
+  Scenario: A configuration whose trigger does not match reads nothing
+    Given a configuration that extracts cookie "env" and triggers on "other.example.com"
+    And the page is "https://app.example.com/"
+    When the page is evaluated
+    Then no cookie should be read
+
+  @key-scoped
+  Scenario: Legacy rules read their keys before matching is known
+    Given a legacy configuration with the rule cookie "env" equals "prod"
+    When the page is evaluated
+    Then cookie "env" should be read to decide whether the configuration matches
+
+  @key-scoped
+  Scenario: Legacy banner content reads only its referenced keys
+    Given the matching legacy configuration has a template banner "{{cookie.x}} / {{localStorage.y}}"
+    When the page is evaluated
+    Then only cookie "x" and localStorage key "y" should be read
+
+  @key-scoped
+  Scenario: Blocked storage gives the default value
+    Given reading localStorage throws a SecurityError
+    And the matching configuration extracts localStorage key "env" with defaultValue "fallback"
+    When the page is evaluated
+    Then the variable "env" should equal "fallback"
+    And no error should reach the page
 ```

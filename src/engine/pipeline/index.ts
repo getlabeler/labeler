@@ -19,3 +19,10 @@ export {
   withResolvedVariables,
   type ResolvedVariables,
 } from "./variable-resolution";
+export {
+  referencedKeys,
+  watchedKeys,
+  hasNoKeys,
+  emptyReferencedKeys,
+  type ReferencedKeys,
+} from "./watched-keys";

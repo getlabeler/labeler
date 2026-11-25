@@ -12,9 +12,6 @@ const ctx: PageEvaluationContext = {
   hostname: "staging.example.com",
   pathname: "/",
   search: "",
-  cookies: {},
-  localStorage: {},
-  sessionStorage: {},
 };
 
 const stagingConfig: Configuration = configurationSchema.parse({

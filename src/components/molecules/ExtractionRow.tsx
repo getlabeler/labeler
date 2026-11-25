@@ -1,10 +1,10 @@
 import React from 'react';
 import { normaliseDomainSourceVariable, type Extraction } from '../../schema/configuration';
-import { SOURCE_TYPES } from './extraction-source-types';
+import { SOURCE_TYPES, isStorageSource } from './extraction-source-types';
 import { IconButton } from '../atoms/IconButton';
 import { TrashIcon } from '../atoms/Icons';
 
-export type ExtractionSource = 'domain' | 'path' | 'query' | 'hash';
+export type ExtractionSource = 'domain' | 'path' | 'query' | 'hash' | 'localStorage' | 'sessionStorage';
 
 export interface ExtractionData {
   id?: string;
@@ -16,10 +16,14 @@ export interface ExtractionData {
   pathSegment?: number;
   queryKey?: string;
   hashKey?: string;
+  /** Storage Key of a Local Storage or Session Storage row (required). */
+  storageKey?: string;
+  /** Optional JSON Path of a storage row (specs/02-extract/storage/json-path/spec.md). */
+  jsonPath?: string;
   targetVariable: string;
   defaultValue?: string;
   /**
-   * A stored extraction that this editor cannot edit (cookie, storage, URL regex...).
+   * A stored extraction that this editor cannot edit (cookie, URL regex...).
    * The row is read-only and Save writes this object back unchanged.
    */
   preserved?: Extraction;
@@ -90,6 +94,14 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
     );
   }
 
+  // The error belongs to the field it describes: the Storage Key on storage rows.
+  const storageRow = isStorageSource(data.source);
+  const errorMessage = error ? (
+    <span className="form-error-msg" data-testid={`${testId}-error-${index}`}>
+      {error}
+    </span>
+  ) : null;
+
   const handleSourceChange = (newSource: ExtractionSource) => {
     // The type must follow the source: the save step reads `type`, so a stale
     // "domain" type would save a domain extraction for a Query/Path/Hash row.
@@ -135,6 +147,8 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
             <option value="path">Path</option>
             <option value="query">Query Parameter</option>
             <option value="hash">URL Hash</option>
+            <option value="localStorage">Local Storage</option>
+            <option value="sessionStorage">Session Storage</option>
           </select>
         </div>
 
@@ -248,6 +262,43 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
             />
           </div>
         )}
+
+        {storageRow && (
+          <>
+            <div className="form-group-block">
+              <label className="form-label-title" htmlFor={`ext-storage-key-${index}`}>
+                Storage Key <span className="required-star">*</span>
+              </label>
+              <input
+                id={`ext-storage-key-${index}`}
+                type="text"
+                className={`form-text-input form-text-input-mono ${error ? 'is-invalid' : ''}`.trim()}
+                placeholder="e.g. active_workspace"
+                value={data.storageKey || ''}
+                onChange={(e) => handleFieldChange('storageKey', e.target.value)}
+                disabled={disabled}
+                aria-required="true"
+                data-testid={`${testId}-storageKey-${index}`}
+              />
+              {errorMessage}
+            </div>
+            <div className="form-group-block">
+              <label className="form-label-title" htmlFor={`ext-json-path-${index}`}>
+                JSON Path
+              </label>
+              <input
+                id={`ext-json-path-${index}`}
+                type="text"
+                className="form-text-input form-text-input-mono"
+                placeholder="e.g. user.organization.tier"
+                value={data.jsonPath || ''}
+                onChange={(e) => handleFieldChange('jsonPath', e.target.value)}
+                disabled={disabled}
+                data-testid={`${testId}-jsonPath-${index}`}
+              />
+            </div>
+          </>
+        )}
       </div>
 
       <div className="form-stack">
@@ -258,18 +309,14 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
           <input
             id={`ext-target-${index}`}
             type="text"
-            className={`form-text-input form-text-input-mono ${error ? 'is-invalid' : ''}`.trim()}
+            className={`form-text-input form-text-input-mono ${error && !storageRow ? 'is-invalid' : ''}`.trim()}
             placeholder="$VAR"
             value={data.targetVariable}
             onChange={(e) => handleFieldChange('targetVariable', e.target.value)}
             disabled={disabled}
             data-testid={`${testId}-targetVariable-${index}`}
           />
-          {error && (
-            <span className="form-error-msg" data-testid={`${testId}-error-${index}`}>
-              {error}
-            </span>
-          )}
+          {!storageRow && errorMessage}
         </div>
 
         <div className="form-group-block">

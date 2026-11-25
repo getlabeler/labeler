@@ -4,6 +4,20 @@ import { PageShift } from "./page-shift";
 
 const CONTAINER_ID = "__labeler_indicator_host__";
 
+export interface RenderOptions {
+  /**
+   * A live value changed (specs/02-extract/live-values/spec.md §1.7): pulse and flash must not
+   * start again. Defaults to false, so a page load or a navigation plays them as before.
+   */
+  live?: boolean;
+}
+
+/** The output of one render, used to skip a render that would draw the same thing. */
+const renderKey = (banners: ResolvedBanner[]) => JSON.stringify(banners);
+/** The same output with the text left out: equal keys mean only the text changed. */
+const layoutKey = (banners: ResolvedBanner[]) =>
+  JSON.stringify(banners.map((b) => ({ ...b, text: undefined, banner: { ...b.banner, content: undefined } })));
+
 /**
  * Manages the singleton Shadow DOM host and rendering of visual indicators.
  */
@@ -12,6 +26,12 @@ export class IndicatorRenderer {
   private shadow: ShadowRoot | null = null;
   private cleanups: Array<() => void> = [];
   private pageShift = new PageShift();
+  private lastKey: string | null = null;
+  private lastLayoutKey: string | null = null;
+  /** When the current pulse animation started, so a live redraw can continue it. */
+  private pulseStartedAt = 0;
+  /** True while a drawn page border pulses. */
+  private pulseRunning = false;
 
   constructor() {
     this.ensureHost();
@@ -57,6 +77,8 @@ export class IndicatorRenderer {
       cleanup();
     }
     this.cleanups = [];
+    this.lastKey = null;
+    this.lastLayoutKey = null;
 
     if (!this.shadow) return;
     const container = this.shadow.querySelector(".labeler-container");
@@ -68,9 +90,43 @@ export class IndicatorRenderer {
   /**
    * Renders the resolved active banners.
    */
-  public render(resolvedBanners: ResolvedBanner[]): void {
+  public render(resolvedBanners: ResolvedBanner[], options: RenderOptions = {}): void {
+    const key = renderKey(resolvedBanners);
+    const container = this.currentContainer();
+    // Same output as on screen: draw nothing (live-values spec §1.7).
+    if (key === this.lastKey && (resolvedBanners.length === 0 || container)) return;
+
+    // A live change of text only: update the text in place, so no animation starts again.
+    if (options.live && container && this.lastLayoutKey === layoutKey(resolvedBanners)) {
+      const elements = Array.from(container.children) as HTMLElement[];
+      resolvedBanners.forEach((item, i) => {
+        const el = elements[i];
+        if (el && item.banner.type !== "page_border") el.textContent = item.text || item.labelName;
+      });
+      this.lastKey = key;
+      return;
+    }
+
+    this.drawAll(resolvedBanners, options);
+    this.lastKey = key;
+    this.lastLayoutKey = layoutKey(resolvedBanners);
+  }
+
+  /** The rendered container, or null when nothing is drawn or the page removed the host. */
+  private currentContainer(): HTMLElement | null {
+    if (!this.shadow || !this.host || !document.contains(this.host)) return null;
+    return this.shadow.querySelector<HTMLElement>(".labeler-container");
+  }
+
+  private drawAll(resolvedBanners: ResolvedBanner[], options: RenderOptions): void {
     const shadow = this.ensureHost();
     this.clear();
+
+    const live = Boolean(options.live);
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    // A pulse that first appears on a live change starts now, not at an old time.
+    if (!live || !this.pulseRunning) this.pulseStartedAt = now;
+    this.pulseRunning = resolvedBanners.some((b) => b.banner.type === "page_border" && b.banner.pulse);
 
     if (resolvedBanners.length === 0) return;
 
@@ -126,6 +182,8 @@ export class IndicatorRenderer {
 
           if (banner.pulse) {
             el.classList.add("is-pulsing");
+            // On a live redraw, continue the running pulse instead of starting it again.
+            if (live) el.style.animationDelay = `-${((now - this.pulseStartedAt) / 1000).toFixed(3)}s`;
           }
 
           if (banner.flash) {
@@ -175,7 +233,8 @@ export class IndicatorRenderer {
               window.removeEventListener("focus", triggerFlash);
             });
 
-            if (document.visibilityState === "visible") {
+            // Flash on load and navigation only; a live value change never flashes again.
+            if (!live && document.visibilityState === "visible") {
               triggerFlash();
             }
           }

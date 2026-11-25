@@ -14,7 +14,7 @@
 
 ```json
 {
-  "extractors": [
+  "extractions": [
     {
       "targetVariable": "HOST",
       "source": "url",

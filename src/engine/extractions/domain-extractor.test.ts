@@ -282,9 +282,6 @@ describe("Domain Extraction Engine (Spec 02.1)", () => {
         pathname: "/settings",
         search: "?tenant=qa",
         href: "https://app.internal.corp.example.com/settings?tenant=qa",
-        cookies: {},
-        localStorage: {},
-        sessionStorage: {},
       };
       const vars = executeExtractions(
         [
@@ -351,9 +348,6 @@ describe("Domain Extraction Engine (Spec 02.1)", () => {
         pathname: "/dashboard",
         search: "",
         href: "https://qa.acme.co.uk:8443/dashboard",
-        cookies: {},
-        localStorage: {},
-        sessionStorage: {},
       };
 
       const banners = getActiveBanners([config], ctx);
@@ -482,9 +476,6 @@ describe("Domain Extraction: IP addresses, localhost and ports (finding 3)", () 
       pathname: "/",
       search: "",
       href: "http://10.0.0.5:8080/",
-      cookies: {},
-      localStorage: {},
-      sessionStorage: {},
     };
     const vars = executeExtractions(
       [

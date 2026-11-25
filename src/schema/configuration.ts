@@ -138,6 +138,22 @@ export const genericExtractionSchema = z.object({
   subdomainLevel: z.string().optional(),
 });
 
+/**
+ * The standard stored form of a web storage extraction (specs/02-extract/spec.md §2), as the
+ * side panel saves it. Stored configurations may still use the legacy `source` field or another
+ * casing of `type`; those parse through `genericExtractionSchema`.
+ */
+export const storageExtractionSchema = z.object({
+  type: z.enum(["localStorage", "sessionStorage"]),
+  key: z.string().trim().min(1, "Storage key is required."),
+  jsonPath: z.string().min(1).optional(),
+  pattern: z.string().optional(),
+  defaultValue: z.string().optional(),
+  targetVariable: z.string(),
+  id: z.string().optional(),
+});
+export type StorageExtraction = z.infer<typeof storageExtractionSchema>;
+
 export const extractionSchema = z.union([domainExtractionSchema, genericExtractionSchema]);
 export type Extraction = z.infer<typeof extractionSchema>;
 

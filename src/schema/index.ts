@@ -38,6 +38,7 @@ export {
   domainSourceVariableEnum,
   normaliseDomainSourceVariable,
   domainExtractionSchema,
+  storageExtractionSchema,
   transformationSchema,
   transformationsSchema,
   variableNameSchema,
@@ -50,6 +51,7 @@ export type {
   Extraction,
   DomainSourceVariable,
   DomainExtraction,
+  StorageExtraction,
   Transformation,
   TransformationOperation,
 } from "./configuration";

@@ -148,3 +148,55 @@ export const PreservedCookieExtraction: Story = {
     },
   },
 };
+
+export const LocalStorageSource: Story = {
+  args: {
+    data: {
+      id: 'ext-local',
+      source: 'localStorage',
+      type: 'localStorage',
+      storageKey: 'active_workspace',
+      targetVariable: 'WS',
+      defaultValue: 'none',
+    },
+  },
+};
+
+export const SessionStorageSource: Story = {
+  args: {
+    data: {
+      id: 'ext-session',
+      source: 'sessionStorage',
+      type: 'sessionStorage',
+      storageKey: 'active_role',
+      targetVariable: 'ROLE',
+    },
+  },
+};
+
+export const StorageWithJsonPath: Story = {
+  args: {
+    data: {
+      id: 'ext-json',
+      source: 'localStorage',
+      type: 'localStorage',
+      storageKey: 'user_session',
+      jsonPath: 'user.organization.tier',
+      targetVariable: 'TIER',
+      defaultValue: 'unknown',
+    },
+  },
+};
+
+export const StorageKeyRequired: Story = {
+  args: {
+    data: {
+      id: 'ext-empty',
+      source: 'localStorage',
+      type: 'localStorage',
+      storageKey: '',
+      targetVariable: 'WS',
+    },
+    error: 'Storage key is required.',
+  },
+};

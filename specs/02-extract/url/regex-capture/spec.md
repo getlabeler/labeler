@@ -13,7 +13,7 @@
 
 ```json
 {
-  "extractors": [
+  "extractions": [
     {
       "targetVariable": "MY_SUBDOMAIN",
       "source": "url",

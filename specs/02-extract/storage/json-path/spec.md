@@ -11,20 +11,23 @@
 
 ```json
 {
-  "extractors": [
+  "extractions": [
     {
-      "targetVariable": "TIER",
-      "source": "localStorage",
+      "type": "localStorage",
       "key": "user_session",
       "jsonPath": "user.organization.tier",
-      "defaultValue": "standard"
+      "defaultValue": "standard",
+      "targetVariable": "TIER"
     }
   ]
 }
 ```
 
 ### JSON Compatibility Contract
-- `jsonPath` is a dot-delimited string representing object properties to traverse.
+- `jsonPath` is optional. It is a dot-delimited string of object properties, with `[n]` for array indices (for example `user.roles[0]`).
+- `jsonPath` is never stored as `""`. A cleared JSON Path field removes the key.
+- The extraction `type` is `localStorage` or `sessionStorage`. The legacy `source` field is read when `type` is missing.
+- A JSON Path that ends on a string gives that string. A number or boolean gives its text form. An object, an array, `null` or a missing segment gives the `defaultValue`.
 - If `jsonPath` is omitted, the raw string value of `key` is assigned directly.
 - `defaultValue` ensures compatibility if nested object structures change in client apps.
 
@@ -59,4 +62,14 @@ Feature: Storage JSON Path Extraction
     Given the page localStorage has key "corrupted_key" with content "not-json-{"
     When an extractor targets key "corrupted_key" with path "data.id" into "$ID" with defaultValue "unknown"
     Then the variable "$ID" should equal "unknown"
+
+  Scenario: Array index in the path
+    Given the page localStorage has key "user_session" with content '{"user":{"roles":["admin","dev"]}}'
+    When an extractor targets key "user_session" with path "user.roles[0]" into "$ROLE"
+    Then the variable "$ROLE" should equal "admin"
+
+  Scenario: Path ends on an object
+    Given the page localStorage has key "user_session" with content '{"user":{"a":1}}'
+    When an extractor targets key "user_session" with path "user" into "$U" with defaultValue "none"
+    Then the variable "$U" should equal "none"
 ```

@@ -95,20 +95,10 @@ export function classifyConfiguration(
 
 /**
  * The URL data that is enough to decide which configuration wins. The background
- * worker has only the tab URL, so cookies and web storage are optional here.
+ * worker has only the tab URL, so the cookie and web storage reader is optional here.
  */
 export type UrlEvaluationContext = Pick<PageEvaluationContext, "hostname" | "pathname" | "search"> &
   Partial<PageEvaluationContext>;
-
-/** Fills the page-only fields (cookies, localStorage, sessionStorage) with empty values. */
-function toPageContext(ctx: UrlEvaluationContext): PageEvaluationContext {
-  return {
-    ...ctx,
-    cookies: ctx.cookies ?? {},
-    localStorage: ctx.localStorage ?? {},
-    sessionStorage: ctx.sessionStorage ?? {},
-  };
-}
 
 /** Protocols of pages that the content script runs on and that can be evaluated. */
 const EVALUABLE_PROTOCOLS = new Set(["http:", "https:", "file:"]);
@@ -126,13 +116,13 @@ export function urlContextFromUrl(url: string): PageEvaluationContext | null {
     return null;
   }
   if (!EVALUABLE_PROTOCOLS.has(u.protocol)) return null;
-  return toPageContext({
+  return {
     href: u.href,
     hostname: u.hostname,
     port: u.port,
     pathname: u.pathname,
     search: u.search,
-  });
+  };
 }
 
 /**
@@ -146,9 +136,8 @@ export function findWinningConfiguration<T extends Configuration | Label>(
   configs: readonly T[],
   ctx: UrlEvaluationContext
 ): T | null {
-  const pageCtx = toPageContext(ctx);
   for (const config of configs) {
-    if (classifyConfiguration(config, pageCtx) === "match") return config;
+    if (classifyConfiguration(config, ctx) === "match") return config;
   }
   return null;
 }
@@ -212,7 +201,7 @@ export function resolveTabActions(
   ctx: UrlEvaluationContext
 ): ResolvedTabAction[] {
   const conf = config as Configuration;
-  const evalCtx = withResolvedVariables(conf, toPageContext(ctx));
+  const evalCtx = withResolvedVariables(conf, ctx);
   const activeTabActions: ResolvedTabAction[] = [];
 
   // 1. Check modern configuration actions

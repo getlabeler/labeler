@@ -2,7 +2,12 @@
 export {
   getCurrentPageContext,
   extractValue,
+  createPageDataReader,
+  recordPageData,
   type PageEvaluationContext,
+  type PageDataReader,
+  type PageDataKind,
+  type CachingPageDataReader,
 } from "./context";
 
 // Rules & Comparisons

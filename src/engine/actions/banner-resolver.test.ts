@@ -15,9 +15,6 @@ function ctxFor(
     pathname: u.pathname,
     search: u.search,
     href: u.href,
-    cookies: {},
-    localStorage: {},
-    sessionStorage: {},
     ...(variables ? { variables } : {}),
   };
 }

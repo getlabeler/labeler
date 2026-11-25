@@ -9,7 +9,7 @@ import { bareName } from "../molecules/transformation-editing";
 import { compilePattern, parseSlashPattern } from "../../engine/regex";
 import { validatePredicate } from "../../engine/predicates";
 import { normaliseDomainSourceVariable } from "../../schema";
-import type { Action, Configuration, DomainSourceVariable, Extraction, Transformation, Trigger } from "../../schema";
+import type { Action, Configuration, DomainSourceVariable, Extraction, StorageExtraction, Transformation, Trigger } from "../../schema";
 import { triggerPattern } from "./trigger-pattern";
 import { newConfigurationId } from "../../schema/configuration";
 
@@ -30,7 +30,8 @@ export function storedVariableName(name: string): string {
 export function buildFormExtraction(e: ExtractionData): Extraction {
   const targetVariable = storedVariableName(e.targetVariable);
   const defaultValue = e.defaultValue || undefined;
-  if (e.source === "domain" || e.type === "domain") {
+  // `source` is the row's discriminator; a stale `type` must never turn a row into a domain row.
+  if (e.source === "domain") {
     // Same normaliser and default as ExtractionRow, so the saved value matches the option the user sees.
     const sourceVariable: DomainSourceVariable =
       normaliseDomainSourceVariable(e.sourceVariable) ??
@@ -49,6 +50,17 @@ export function buildFormExtraction(e: ExtractionData): Extraction {
   }
   if (e.source === "query") {
     return { type: "query_parameter", paramKey: e.queryKey || "param", targetVariable, defaultValue };
+  }
+  if (e.source === "localStorage" || e.source === "sessionStorage") {
+    // Standard stored form (specs/02-extract/spec.md §2). Empty optional fields are left out.
+    const storage: StorageExtraction = {
+      type: e.source,
+      key: (e.storageKey ?? "").trim(),
+      jsonPath: e.jsonPath?.trim() || undefined,
+      targetVariable,
+      defaultValue,
+    };
+    return storage;
   }
   // Hash: the URL fragment, read as a URL component (specs/02-extract/url/spec.md).
   return { type: "url", key: "hash", targetVariable, defaultValue };
@@ -83,11 +95,31 @@ export function rowsFromExtractions(extractions: Extraction[], now: number = Dat
       subdomainLevel: e.sourceVariable || e.subdomainLevel,
       subdomainIndex: e.subdomainIndex,
       queryKey: source === "query" ? e.paramKey || e.key : undefined,
+      ...(source === "localStorage" || source === "sessionStorage"
+        ? { storageKey: e.key ?? "", jsonPath: (e as { jsonPath?: string }).jsonPath }
+        : {}),
       targetVariable: e.targetVariable || e.variable || "",
       defaultValue: e.defaultValue,
       stored: e,
     };
   });
+}
+
+export const STORAGE_KEY_REQUIRED = "Storage key is required.";
+
+/**
+ * Save-blocking problems of the editable extraction rows, by row index. Today: a storage
+ * row needs a Storage Key that is not empty after trimming (specs/06-user-interface/spec.md).
+ */
+export function extractionRowErrors(rows: readonly ExtractionData[]): Record<number, string> {
+  const errors: Record<number, string> = {};
+  rows.forEach((row, i) => {
+    if (row.preserved) return;
+    if ((row.source === "localStorage" || row.source === "sessionStorage") && !(row.storageKey ?? "").trim()) {
+      errors[i] = STORAGE_KEY_REQUIRED;
+    }
+  });
+  return errors;
 }
 
 /** The row that "Add extraction" appends. */

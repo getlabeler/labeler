@@ -3,6 +3,46 @@
 <head>
   <meta charset="UTF-8">
   <title>State & Storage Mutator Lab</title>
+  <script>
+    /*
+     * Seed values from the URL, for e2e tests (applied in URL order):
+     *   local.<key>=<value>    localStorage.setItem
+     *   session.<key>=<value>  sessionStorage.setItem
+     *   cookie.<key>=<value>   document.cookie with path=/
+     *   clear=1                clear localStorage and sessionStorage first
+     *   delay=<ms>             apply the values after <ms> instead of at load
+     * #seed-status shows "pending" before the values are applied and "applied" after.
+     */
+    (function seedFromUrl() {
+      var params = new URLSearchParams(window.location.search);
+      if (params.get('clear') === '1') {
+        localStorage.clear();
+        sessionStorage.clear();
+      }
+      var writes = [];
+      params.forEach(function (value, name) {
+        var dot = name.indexOf('.');
+        if (dot < 1) return;
+        var store = name.slice(0, dot);
+        var key = name.slice(dot + 1);
+        if (!key) return;
+        if (store === 'local') writes.push(function () { localStorage.setItem(key, value); });
+        else if (store === 'session') writes.push(function () { sessionStorage.setItem(key, value); });
+        else if (store === 'cookie') writes.push(function () {
+          document.cookie = key + '=' + encodeURIComponent(value) + '; path=/; SameSite=Lax';
+        });
+      });
+      var delay = Number(params.get('delay') || 0);
+      window.__seedStatus = 'pending';
+      function apply() {
+        writes.forEach(function (w) { w(); });
+        window.__seedStatus = 'applied';
+        if (window.updateDumps) window.updateDumps();
+      }
+      if (delay > 0) setTimeout(apply, delay);
+      else apply();
+    })();
+  </script>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 2rem; background: #fafafa; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
@@ -15,27 +55,49 @@
 <body>
   <h1>State & Storage Mutator Lab</h1>
   <p>Test dynamic extraction of cookies, local storage, and session storage variables.</p>
+  <p>Seed status: <span id="seed-status" data-testid="seed-status">pending</span></p>
   <div class="grid">
     <div class="panel">
       <h3>Cookie Store</h3>
-      <button onclick="setCookie('account_type', 'enterprise')">Set Cookie: account_type=enterprise</button><br/>
-      <button onclick="setCookie('account_type', 'sandbox')">Set Cookie: account_type=sandbox</button><br/>
-      <button onclick="clearCookie('account_type')">Clear account_type Cookie</button>
-      <pre id="cookie-dump"></pre>
+      <button data-testid="btn-set-cookie-enterprise" onclick="setCookie('account_type', 'enterprise')">Set Cookie: account_type=enterprise</button><br/>
+      <button data-testid="btn-set-cookie-sandbox" onclick="setCookie('account_type', 'sandbox')">Set Cookie: account_type=sandbox</button><br/>
+      <button data-testid="btn-clear-cookie" onclick="clearCookie('account_type')">Clear account_type Cookie</button>
+      <pre id="cookie-dump" data-testid="cookie-dump"></pre>
     </div>
     <div class="panel">
       <h3>Local Storage</h3>
-      <button onclick="setLocalStorage('active_workspace', 'ws-prod-99')">Set workspace: ws-prod-99</button><br/>
-      <button onclick="setLocalStorage('active_workspace', 'ws-dev-01')">Set workspace: ws-dev-01</button><br/>
-      <button onclick="clearLocalStorage()">Clear Local Storage</button>
-      <pre id="storage-dump"></pre>
+      <button data-testid="btn-set-local-prod" onclick="setLocalStorage('active_workspace', 'ws-prod-99')">Set workspace: ws-prod-99</button><br/>
+      <button data-testid="btn-set-local-dev" onclick="setLocalStorage('active_workspace', 'ws-dev-01')">Set workspace: ws-dev-01</button><br/>
+      <button data-testid="btn-remove-local-workspace" onclick="removeLocalStorage('active_workspace')">Remove workspace</button><br/>
+      <button data-testid="btn-set-local-json" onclick="setLocalStorage('user_session', JSON.stringify({ user: { organization: { tier: 'enterprise-sandbox' }, roles: ['admin'] } }))">Set user_session JSON</button><br/>
+      <button data-testid="btn-set-local-json-broken" onclick="setLocalStorage('user_session', 'not-json-{')">Set user_session to broken JSON</button><br/>
+      <button data-testid="btn-clear-local" onclick="clearLocalStorage()">Clear Local Storage</button>
+      <pre id="storage-dump" data-testid="local-dump"></pre>
+    </div>
+    <div class="panel">
+      <h3>Session Storage</h3>
+      <button data-testid="btn-set-session-role-admin" onclick="setSessionStorage('active_role', 'super-admin')">Set role: super-admin</button><br/>
+      <button data-testid="btn-set-session-role-viewer" onclick="setSessionStorage('active_role', 'viewer')">Set role: viewer</button><br/>
+      <button data-testid="btn-clear-session" onclick="clearSessionStorage()">Clear Session Storage</button>
+      <pre id="session-dump" data-testid="session-dump"></pre>
     </div>
   </div>
   <script>
+    function dumpStore(store) {
+      var out = {};
+      for (var i = 0; i < store.length; i++) {
+        var k = store.key(i);
+        out[k] = store.getItem(k);
+      }
+      return JSON.stringify(out, null, 2);
+    }
     function updateDumps() {
       document.getElementById('cookie-dump').textContent = document.cookie || '(empty)';
-      document.getElementById('storage-dump').textContent = JSON.stringify(localStorage, null, 2);
+      document.getElementById('storage-dump').textContent = dumpStore(localStorage);
+      document.getElementById('session-dump').textContent = dumpStore(sessionStorage);
+      document.getElementById('seed-status').textContent = window.__seedStatus;
     }
+    window.updateDumps = updateDumps;
     function setCookie(k, v) {
       document.cookie = `${k}=${v}; path=/; SameSite=Lax`;
       updateDumps();
@@ -48,11 +110,25 @@
       localStorage.setItem(k, v);
       updateDumps();
     }
+    function removeLocalStorage(k) {
+      localStorage.removeItem(k);
+      updateDumps();
+    }
     function clearLocalStorage() {
       localStorage.clear();
       updateDumps();
     }
-    window.addEventListener('DOMContentLoaded', updateDumps);
+    function setSessionStorage(k, v) {
+      sessionStorage.setItem(k, v);
+      updateDumps();
+    }
+    function clearSessionStorage() {
+      sessionStorage.clear();
+      updateDumps();
+    }
+    // Other tabs of the same origin change localStorage too.
+    window.addEventListener('storage', updateDumps);
+    updateDumps();
   </script>
 </body>
 </html>
