@@ -7,12 +7,12 @@ This directory contains interactive, clickable HTML wireframes demonstrating dif
 ## Design Options Available
 
 ### Option 1: Modern Slate Popup (`index.html`)
-- **File**: [`wireframes/index.html`](file:///mnt/c/Users/benja/Documents/development/labeler/labeler/wireframes/index.html)
+- **File**: [`wireframes/index.html`](index.html)
 - **Form Factor**: Chromium Extension Dropdown Popup (400px - 440px) with split testing preview.
 - **Visual Style**: Clean modern SaaS theme (Slate / Tailwind Dark, smooth cards, colored stage pills, intuitive icon buttons).
 
 ### Option 2: ChainGPT Labs Monospace Chrome Side Panel (`sidepanel-tech.html`)
-- **File**: [`wireframes/sidepanel-tech.html`](file:///mnt/c/Users/benja/Documents/development/labeler/labeler/wireframes/sidepanel-tech.html)
+- **File**: [`wireframes/sidepanel-tech.html`](sidepanel-tech.html)
 - **Form Factor**: **Chrome Native Side Panel Extension** (docked vertically to the right of the browser window, 100vh height).
 - **Visual Style**: Inspired by `labs.chaingpt.org`:
   - **Fonts**: Monospace typography (`JetBrains Mono`, `Space Mono`).
@@ -20,7 +20,7 @@ This directory contains interactive, clickable HTML wireframes demonstrating dif
   - **Cyber/Dev HUD Components**: Technical section prefixes (`// TRIGGER_STAGE`, `// EXTRACTION(S)`), ASCII prompt search (`> grep`), terminal toggle switches (`[ON | OFF]`), and sharp high-tech cards with glow effects.
 
 ### Option 3: The 60–30–10 Proportion Rule (White, Green & Orange) (`sidepanel-60-30-10.html`)
-- **File**: [`wireframes/sidepanel-60-30-10.html`](file:///mnt/c/Users/benja/Documents/development/labeler/labeler/wireframes/sidepanel-60-30-10.html)
+- **File**: [`wireframes/sidepanel-60-30-10.html`](sidepanel-60-30-10.html)
 - **Form Factor**: **Chrome Native Side Panel Extension** with built-in **Light / Dark Mode Toggle** (`☀️ Light` / `🌙 Dark`).
 - **Visual Style**: Strict adherence to the **60–30–10 Proportion Rule**:
   - **60% Dominant (Canvas & Backgrounds)**:
@@ -32,11 +32,11 @@ This directory contains interactive, clickable HTML wireframes demonstrating dif
     - High-visibility electric orange (`#ff6600`) reserved exclusively for primary action triggers (e.g. `+ Add`, `Save Configuration`, active toggle knobs, and critical notifications).
 
 ### Option 4: Conditional Actions & Predicate Builder Showcase (`sidepanel-predicates.html`)
-- **File**: [`wireframes/sidepanel-predicates.html`](file:///mnt/c/Users/benja/Documents/development/labeler/labeler/wireframes/sidepanel-predicates.html)
+- **File**: [`wireframes/sidepanel-predicates.html`](sidepanel-predicates.html)
 - **Purpose**: Multi-solution comparative showcase for **Conditional Actions** exploring 3 different UX patterns (Rule Tree, Token Stream, and Formula Bar).
 
 ### Option 5: Dedicated Visual Rule Tree UI (`sidepanel-rule-tree-2026-11-21.html`) [SELECTED DESIGN]
-- **File**: [`wireframes/sidepanel-rule-tree-2026-11-21.html`](file:///mnt/c/Users/benja/Documents/development/labeler/labeler/wireframes/sidepanel-rule-tree-2026-11-21.html)
+- **File**: [`wireframes/sidepanel-rule-tree-2026-11-21.html`](sidepanel-rule-tree-2026-11-21.html)
 - **Design Focus**: Production-ready mockup standardizing on the **Visual Rule Tree** UX pattern:
   - **Clean Stage Headers**: Static cardinality and requirement labels (`1:M`, `0:M`, `Required`, `Optional`) have been removed from the UI for a clean, modern interface.
   - **Contextual Form Validation**: Missing inputs (e.g. empty configuration name or missing domain pattern) are surfaced via dynamic inline validation errors (`border-color: red` and error caption) upon attempting to save, with automatic clearance on input.
@@ -88,11 +88,11 @@ All wireframes now include a dedicated **Manage Configurations** management cent
 ## How to Test & Click Through
 
 Open any HTML file directly in Google Chrome or any browser:
-- **Option 5 (Dedicated Rule Tree UI — 2026-11-21)**: [`wireframes/sidepanel-rule-tree-2026-11-21.html`](file:///mnt/c/Users/benja/Documents/development/labeler/labeler/wireframes/sidepanel-rule-tree-2026-11-21.html)
-- **Option 4 (Comparative Predicates Showcase)**: [`wireframes/sidepanel-predicates.html`](file:///mnt/c/Users/benja/Documents/development/labeler/labeler/wireframes/sidepanel-predicates.html)
-- **Option 3 (60-30-10 Light/Dark Side Panel)**: [`wireframes/sidepanel-60-30-10.html`](file:///mnt/c/Users/benja/Documents/development/labeler/labeler/wireframes/sidepanel-60-30-10.html)
-- **Option 2 (ChainGPT Monospace Side Panel)**: [`wireframes/sidepanel-tech.html`](file:///mnt/c/Users/benja/Documents/development/labeler/labeler/wireframes/sidepanel-tech.html)
-- **Option 1 (Slate Popup)**: [`wireframes/index.html`](file:///mnt/c/Users/benja/Documents/development/labeler/labeler/wireframes/index.html)
+- **Option 5 (Dedicated Rule Tree UI — 2026-11-21)**: [`wireframes/sidepanel-rule-tree-2026-11-21.html`](sidepanel-rule-tree-2026-11-21.html)
+- **Option 4 (Comparative Predicates Showcase)**: [`wireframes/sidepanel-predicates.html`](sidepanel-predicates.html)
+- **Option 3 (60-30-10 Light/Dark Side Panel)**: [`wireframes/sidepanel-60-30-10.html`](sidepanel-60-30-10.html)
+- **Option 2 (ChainGPT Monospace Side Panel)**: [`wireframes/sidepanel-tech.html`](sidepanel-tech.html)
+- **Option 1 (Slate Popup)**: [`wireframes/index.html`](index.html)
 
 Or launch a local HTTP server:
 ```bash
