@@ -1749,3 +1749,38 @@ body {
   cursor: pointer;
   padding: 0 2px;
 }
+
+/* Host access banner: shown when the user declined or revoked access to websites (Firefox). */
+.host-access-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 12px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--orange-border);
+  border-radius: 8px;
+  background: var(--amber-light);
+  color: var(--amber-text);
+  font-size: 12px;
+}
+
+.host-access-banner__text {
+  flex: 1;
+  margin: 0;
+}
+
+.host-access-banner__button {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 6px;
+  background: var(--amber-color);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.host-access-banner__button:hover {
+  background: var(--amber-text);
+}
