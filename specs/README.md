@@ -47,11 +47,13 @@ specs/
 │   │   └── spec.md
 │   ├── query-parameter/                         # Query string parameter parsing
 │   │   └── spec.md
-│   ├── storage/                                 # Web Storage extraction (Extended)
+│   ├── storage/                                 # Web Storage extraction
 │   │   ├── spec.md                              # LocalStorage and SessionStorage key access
 │   │   └── json-path/                           # Nested JSON structure traversal
 │   │       └── spec.md
-│   └── cookies/                                 # Cookie value extraction (Extended)
+│   ├── cookies/                                 # Cookie value extraction
+│   │   └── spec.md
+│   └── live-values/                             # Watched cookie/storage keys update indicators live
 │       └── spec.md
 ├── 03-transform/                                # Transform Stage (0:m)
 │   ├── spec.md                                  # Linear transformation engine & debug preview

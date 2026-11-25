@@ -12,7 +12,7 @@
 
 ```json
 {
-  "extractors": [
+  "extractions": [
     {
       "targetVariable": "TARGET_ENV",
       "source": "query",

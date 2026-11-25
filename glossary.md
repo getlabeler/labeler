@@ -21,6 +21,9 @@ $$\mathbf{Trigger\ (1:m) \longrightarrow Extract\ (0:m) \longrightarrow Transfor
   * **Sources**: Supported extraction origins including `url` (hostname, pathname, hash), `query` (search params), `localStorage`, `sessionStorage`, and `cookie`.
   * **JSON Path**: Dot-notation path (e.g., `user.organization.tier`) used to traverse serialized JSON objects in web storage.
   * **Default Value**: Fallback string applied when an extraction source key does not exist or evaluates to null.
+  * **Key-Scoped Access**: The extension reads a cookie or web storage value only for a key that a matching configuration references. It never lists storage keys or builds a map of all cookies (specs/02-extract/spec.md rule 6).
+  * **Watched Key**: A cookie, `localStorage` or `sessionStorage` key that the applied configuration (or a legacy rule) references. The content script checks watched keys for changes (specs/02-extract/live-values/spec.md).
+  * **Live Value**: A watched cookie or storage value that the page writes after it loads. A change to a live value updates the indicators within about 1 s, without a reload and without replaying pulse or flash.
 * **Stage 3: Transform (`0:m`, Optional)**: Mutates, translates, or normalizes extracted variables before visual output.
   * **Transformation Step**: One entry in the flat `transformations` list. Each step has an `id`, exactly one `operation`, a `sourceVariable`, and an optional `targetVariable` (omitted means the step changes `sourceVariable` in place). Steps run in array order.
   * **Operations**: `to-upper`, `to-lower`, `capitalize`, `trim`, `split-take`, `slice`, `truncate`, `replace`, `replace-all`, `regex-replace`, `url-decode`, `base64-decode`, and `lookup` (dictionary key-value translation).
