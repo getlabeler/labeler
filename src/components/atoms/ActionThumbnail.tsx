@@ -1,6 +1,7 @@
 import React from 'react';
+import { computeDiagonalLayout } from '../../engine/actions/diagonal-geometry';
 
-export type ThumbnailKind = 'page_border' | 'banner' | 'tab_title' | 'corner_badge';
+export type ThumbnailKind = 'page_border' | 'banner' | 'tab_title' | 'corner_badge' | 'diagonal_banner';
 export type ThumbnailCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
 export interface ActionThumbnailProps {
@@ -9,8 +10,10 @@ export interface ActionThumbnailProps {
   color: string;
   /** Banner only. */
   position?: 'top' | 'bottom';
-  /** Corner badge only. */
+  /** Corner badge and diagonal banner only. */
   corner?: ThumbnailCorner;
+  /** Diagonal banner only: degrees, 0–90. Default 45. */
+  angle?: number;
   testId?: string;
 }
 
@@ -34,6 +37,7 @@ export const ActionThumbnail: React.FC<ActionThumbnailProps> = ({
   color,
   position = 'top',
   corner = 'top-right',
+  angle = 45,
   testId,
 }) => {
   const bannerAtBottom = kind === 'banner' && position === 'bottom';
@@ -63,6 +67,10 @@ export const ActionThumbnail: React.FC<ActionThumbnailProps> = ({
         <rect className="action-thumbnail-line-dark" x="14" y="4.5" width="8" height="2.5" rx="1" />
       </>
     );
+  } else if (kind === 'diagonal_banner') {
+    // A fixed small strip in the drawing; only the corner and the angle follow the action.
+    const { polygon } = computeDiagonalLayout({ corner, angle, distance: 5, thickness: 7, width: W, height: H });
+    indicator = <polygon points={polygon.map(([px, py]) => `${px.toFixed(2)},${py.toFixed(2)}`).join(' ')} fill={color} />;
   } else {
     const [x, y] = badgeOrigin(corner);
     indicator = (

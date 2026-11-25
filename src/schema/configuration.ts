@@ -24,13 +24,15 @@ export const actionSchema = z.object({
     "corner_badge",
     "badge",
     "ribbon",
+    "diagonal_banner",
   ]),
   position: z.enum(["top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right"]).optional(),
   color: z.string().optional(),
   textColor: z.string().optional(),
   font: z.string().optional(),
   textFont: z.string().optional(),
-  height: z.string().optional(),
+  /** px length. A bare number (or number string) means px; diagonal banners accept a number. */
+  height: z.union([z.string(), z.number()]).optional(),
   text: z.string().optional(),
   content: z.string().optional(),
   width: z.string().optional(),
@@ -51,6 +53,15 @@ export const actionSchema = z.object({
    * (top-banner spec §2).
    */
   positionMode: bannerPositionModeSchema.optional(),
+  /** Diagonal banners: text size as a px length. Default "14px". */
+  textSize: z.string().optional(),
+  /**
+   * Diagonal banners: degrees between the strip and the horizontal edge at the corner. Default 45.
+   * Values outside 0–90 are kept as stored and clamped at render time (diagonal-banner spec §2).
+   */
+  angle: z.number().optional(),
+  /** Diagonal banners: px from the corner to the near edge of the strip. Default "48px". */
+  distanceFromCorner: z.union([z.string(), z.number()]).optional(),
   /** Deprecated alias for `positionMode`, read only when `positionMode` is absent. */
   pushContent: z.boolean().optional(),
 });

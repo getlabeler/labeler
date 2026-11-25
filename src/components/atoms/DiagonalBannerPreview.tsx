@@ -1,0 +1,101 @@
+import React, { useId } from 'react';
+import { computeDiagonalLayout } from '../../engine/actions/diagonal-geometry';
+import type { BadgeCorner } from '../../schema/labeler-rules';
+
+export interface DiagonalBannerPreviewProps {
+  corner: BadgeCorner;
+  /** Degrees; values outside 0–90 are limited, as on the page. */
+  angle: number;
+  /** px from the corner to the near edge; negative values are drawn as 0. */
+  distance: number;
+  /** px thickness of the strip. */
+  height: number;
+  color: string;
+  textColor: string;
+  opacity: number;
+  font: string;
+  /** px. */
+  textSize: number;
+  text: string;
+  /** Size of the drawn page in px. The drawing scales to the width of its container. */
+  pageWidth?: number;
+  pageHeight?: number;
+  testId?: string;
+}
+
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+
+/**
+ * A small page with the diagonal banner drawn at real size (diagonal-banner spec §1.10).
+ * It uses the same geometry as the content script, so the preview matches the page.
+ */
+export const DiagonalBannerPreview: React.FC<DiagonalBannerPreviewProps> = ({
+  corner,
+  angle,
+  distance,
+  height,
+  color,
+  textColor,
+  opacity,
+  font,
+  textSize,
+  text,
+  pageWidth = 320,
+  pageHeight = 180,
+  testId = 'preview-diagonal-banner',
+}) => {
+  const clipId = `diagonal-clip-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const safe = (n: number, fallback: number) => (Number.isFinite(n) ? n : fallback);
+  const thickness = safe(height, 32) > 0 ? safe(height, 32) : 32;
+  const layout = computeDiagonalLayout({
+    corner,
+    angle: clamp(safe(angle, 45), 0, 90),
+    distance: Math.max(0, safe(distance, 48)),
+    thickness,
+    width: pageWidth,
+    height: pageHeight,
+  });
+  const points = layout.polygon.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
+
+  return (
+    <svg
+      className="diagonal-banner-preview"
+      viewBox={`0 0 ${pageWidth} ${pageHeight}`}
+      width="100%"
+      role="img"
+      aria-label={`Diagonal banner preview, ${corner}`}
+      data-testid={testId}
+      data-corner={corner}
+      style={{ display: 'block', margin: '8px 0', borderRadius: 4, border: '1px solid var(--border-color, #cbd5e1)' }}
+    >
+      <rect x="0" y="0" width={pageWidth} height={pageHeight} fill="#f8fafc" />
+      <rect x="16" y="20" width="120" height="8" rx="2" fill="#cbd5e1" />
+      <rect x="16" y="36" width="180" height="8" rx="2" fill="#e2e8f0" />
+      <rect x="16" y="52" width="90" height="8" rx="2" fill="#e2e8f0" />
+      {layout.polygon.length > 0 && (
+        <g opacity={clamp(safe(opacity, 1), 0, 1)}>
+          <clipPath id={clipId}>
+            <polygon points={points} />
+          </clipPath>
+          <polygon points={points} fill={color || '#dc2626'} data-testid={`${testId}-strip`} />
+          {layout.text && (
+            <text
+              clipPath={`url(#${clipId})`}
+              x={layout.text.x}
+              y={layout.text.y}
+              fill={textColor || '#ffffff'}
+              fontFamily={font || 'sans-serif'}
+              fontSize={safe(textSize, 14)}
+              fontWeight={700}
+              textAnchor="middle"
+              dominantBaseline="central"
+              transform={`rotate(${layout.text.rotation} ${layout.text.x} ${layout.text.y})`}
+            >
+              {text || 'PROD'}
+            </text>
+          )}
+        </g>
+      )}
+    </svg>
+  );
+};

@@ -11,7 +11,7 @@ $$\mathbf{Trigger\ (1:m) \longrightarrow Extract\ (0:m) \longrightarrow Transfor
 * **`triggers` (1:m, Required)**: A rule must have at least one trigger condition (domain, wildcard, or regex). If multiple triggers are defined, any match triggers the rule.
 * **`extractions` (0:m, Optional)**: Zero or more extractors pulling dynamic data into named variables (`$VAR`).
 * **`transformations` (0:m, Optional)**: Zero or more transformations (casing, trimming, splitting, find/replace, decoding, lookups).
-* **`actions` (0:m, Optional)**: Zero or more actions (banners, corner badges, colored page borders, tab titles). While an active rule normally has actions, allowing 0 actions provides flexibility for drafting, testing, and maintenance.
+* **`actions` (0:m, Optional)**: Zero or more actions (banners, corner badges, diagonal banners, colored page borders, tab titles). While an active rule normally has actions, allowing 0 actions provides flexibility for drafting, testing, and maintenance.
 
 ---
 
@@ -80,6 +80,8 @@ specs/
 │   ├── borders/                                 # Viewport perimeter colored borders
 │   │   └── spec.md
 │   ├── corner-badges/                           # Viewport corner badge pins
+│   │   └── spec.md
+│   ├── diagonal-banner/                         # Diagonal strip across a viewport corner (angle, height, distance)
 │   │   └── spec.md
 │   ├── tab-title/                               # Browser tab renaming & prefixes
 │   │   └── spec.md

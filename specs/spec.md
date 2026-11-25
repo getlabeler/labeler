@@ -6,7 +6,7 @@
    - **Step 1: Trigger (`1:m`, Required)**: Evaluates page URL or domain against one or more trigger conditions. If none evaluate to `true`, the configuration halts immediately and unmounts any existing indicators for this configuration.
    - **Step 2: Extract (`0:m`, Optional)**: Reads dynamic data values from URL, web storage, or cookies, storing them in named variables (e.g., `$MY_SUBDOMAIN`).
    - **Step 3: Transform (`0:m`, Optional)**: Transforms or translates extracted variable values using dictionary lookups, string formatters, or regex replacements.
-   - **Step 4: Action (`0:m`, Optional)**: Executes visible indicators (banners, badges, borders, tab titles) using static text or variable interpolation. Each action can optionally define a conditional `predicate` with boolean logic (`and`, `or`, `xor`, `not`, and parentheses).
+   - **Step 4: Action (`0:m`, Optional)**: Executes visible indicators (banners, badges, diagonal banners, borders, tab titles) using static text or variable interpolation. Each action can optionally define a conditional `predicate` with boolean logic (`and`, `or`, `xor`, `not`, and parentheses).
 3. **Cardinality & Drafting Flexibility**:
    - `triggers`: **`1:m`** (at least 1 required). Multiple triggers use OR evaluation (any match succeeds).
    - `extractions`: **`0:m`** (optional).

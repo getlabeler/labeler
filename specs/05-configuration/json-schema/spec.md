@@ -149,7 +149,7 @@
               "type": "object",
               "required": ["type"],
               "properties": {
-                "type": { "type": "string", "enum": ["banner", "tab_title", "page_border", "corner_badge"] },
+                "type": { "type": "string", "enum": ["banner", "tab_title", "page_border", "corner_badge", "diagonal_banner"] },
                 "position": { "type": "string", "enum": ["top", "bottom"] },
                 "color": { "type": "string" },
                 "content": { "type": "string" },
@@ -158,6 +158,12 @@
                 "text": { "type": "string" },
                 "width": { "type": "string" },
                 "corner": { "type": "string", "enum": ["top-left", "top-right", "bottom-left", "bottom-right"] },
+                "textColor": { "type": "string" },
+                "textFont": { "type": "string" },
+                "textSize": { "type": "string" },
+                "height": { "type": ["string", "number"], "description": "px length; a bare number means px" },
+                "angle": { "type": "number", "description": "diagonal_banner only: degrees, 0-90 (clamped at render time), default 45" },
+                "distanceFromCorner": { "type": ["string", "number"], "description": "diagonal_banner only: px length >= 0, default 48px" },
                 "predicate": {
                   "type": "string",
                   "description": "Optional boolean logic predicate (supports and, or, xor, not, and parentheses)"

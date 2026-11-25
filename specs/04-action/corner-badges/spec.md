@@ -2,7 +2,7 @@
 
 ## 1. Functional Requirements
 1. **Corner Anchoring**: Pins a compact indicator badge inside the isolated Shadow DOM host (`#__labeler_indicator_host__`) to one of four corners: `top-left`, `top-right`, `bottom-left`, or `bottom-right`.
-2. **Visual Presentation**: Badges can be rendered as angled ribbons or rounded pill tags.
+2. **Visual Presentation**: Badges are rendered as rounded pill tags. An angled ribbon across a corner is a separate action type, `diagonal_banner` (`specs/04-action/diagonal-banner/spec.md`).
 3. **Variable Support**: Badge text supports variable interpolation (e.g. `"$CLUSTER"`).
 4. **Testability Identifier**: The badge element must carry `data-testid="indicator-corner-badge"`.
 5. **Editor Identifiers**: In the side panel action editor (Stage 4), the corner badge fields use their own test IDs, never the banner ones: `corner-badge-options` (the field group), `select-badge-corner`, `input-badge-text`, `input-badge-color-picker`, `input-badge-color` and `preview-corner-badge`.
@@ -20,7 +20,6 @@ Corner badges are declared as items within the configuration's `actions` array:
   "text": "STAGING",
   "color": "#F57C00",
   "textColor": "#FFFFFF",
-  "style": "pill",
   "opacity": 1.0
 }
 ```
@@ -29,7 +28,7 @@ Corner badges are declared as items within the configuration's `actions` array:
 - `type` must equal `"corner_badge"` (with `"badge"` and `"cornerBadge"` supported for backwards compatibility).
 - `corner` must be one of `"top-left"`, `"top-right"`, `"bottom-left"`, or `"bottom-right"`.
 - `text` is required.
-- `style` can be `"pill"` or `"ribbon"`; defaults to `"pill"`.
+- `style` is a deprecated optional field. It is read and kept when present, but it has no effect: every badge is a pill. Configurations with `"style": "ribbon"` keep loading and are not migrated; use `diagonal_banner` for a ribbon.
 - `opacity` is an optional number from `0.0` to `1.0` (defaults to `1.0`).
 
 ---

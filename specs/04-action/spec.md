@@ -7,13 +7,14 @@
 2. **Action Types**:
    - `banner`: Top or bottom docked horizontal page banners.
    - `page_border`: Viewport perimeter framing.
-   - `corner_badge`: Viewport corner badges (pill or ribbon).
+   - `corner_badge`: Viewport corner badges (pill).
+   - `diagonal_banner`: A colored diagonal strip with text across one viewport corner (corner ribbon, corner triangle, or a horizontal or vertical strip at 0° or 90°). See `diagonal-banner/spec.md`.
    - `tab_title`: Dynamic prefixing, suffixing, or replacement of browser tab titles.
 3. **Shadow DOM Isolation Container**:
-   - Visual indicators (banners, badges, borders) must mount within a singleton container element `#__labeler_indicator_host__` attached to `document.documentElement`.
+   - Visual indicators (banners, badges, borders, diagonal banners) must mount within a singleton container element `#__labeler_indicator_host__` attached to `document.documentElement`.
    - The container must host an open Shadow Root (`mode: "open"`) to guarantee full CSS encapsulation (no style leakage into or from host applications).
    - The host container must occupy the full viewport with `z-index: 2147483647` and `pointer-events: none` by default.
-   - Non-interactive indicators (such as `page_border`) must maintain `pointer-events: none` to guarantee 100% click-through transparency for underlying web applications.
+   - Non-interactive indicators (such as `page_border` and `diagonal_banner`) must maintain `pointer-events: none` to guarantee 100% click-through transparency for underlying web applications.
 4. **Variable Interpolation**: Action text and content templates support variable substitution (e.g. `"$CLUSTER"`).
 5. **Conditional Actions (Predicates)**: Each action can optionally declare a `predicate` expression using logical operators (`and`, `or`, `xor`, `not`) with parentheses `(...)` for grouping. An action only executes if its predicate evaluates to `true` (unconditional if omitted).
 6. **Testability Identifiers**:
@@ -22,6 +23,7 @@
    - Top Banner: `data-testid="indicator-banner-top"`
    - Bottom Banner: `data-testid="indicator-banner-bottom"`
    - Corner Badge: `data-testid="indicator-corner-badge"`
+   - Diagonal Banner: `data-testid="indicator-diagonal-banner"`
 
 ---
 
@@ -47,6 +49,15 @@
       "color": "#B71C1C"
     },
     {
+      "type": "diagonal_banner",
+      "corner": "top-left",
+      "content": "PROD",
+      "color": "#B71C1C",
+      "angle": 45,
+      "height": "32px",
+      "distanceFromCorner": "48px"
+    },
+    {
       "type": "banner",
       "position": "top",
       "color": "#B71C1C",
@@ -58,7 +69,7 @@
 ```
 
 ### JSON Compatibility Contract
-- `actions` is an array of action objects discriminated by the `type` property (`"page_border"`, `"banner"`, `"corner_badge"`, `"tab_title"`).
+- `actions` is an array of action objects discriminated by the `type` property (`"page_border"`, `"banner"`, `"corner_badge"`, `"diagonal_banner"`, `"tab_title"`).
 - `actions` is optional and defaults to `[]`.
 - Legacy keys (`"border"`, `"banners"`, `"cornerBadge"`, `"tabTitle"`) are normalized to canonical action objects.
 

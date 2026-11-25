@@ -3,6 +3,7 @@ import { badgeCornerSchema } from "../../schema/labeler-rules";
 import type { Action, Configuration } from "../../schema/configuration";
 import type { PageEvaluationContext } from "../context/page-context";
 import { extractValue } from "../context/page-context";
+import { DIAGONAL_DEFAULTS, resolveDiagonalSettings } from "./diagonal-banner";
 
 export interface ResolvedBanner {
   banner: Banner;
@@ -143,6 +144,7 @@ export function resolveActionToBanner(
   }
 
   if (action.type === "banner") {
+    const height = action.height === undefined ? undefined : String(action.height);
     const bannerType = action.position === "bottom" ? "bottom_banner" : "top_banner";
     return {
       banner: {
@@ -150,11 +152,11 @@ export function resolveActionToBanner(
         color: action.color || "#dc2626",
         opacity: action.opacity !== undefined ? action.opacity : 1,
         content: { type: "static", text: resolvedText },
-        bannerSize: action.height || "medium",
+        bannerSize: height || "medium",
         textSize: "14px",
         textFont: action.textFont || action.font || "sans-serif",
         textColor: action.textColor || "#ffffff",
-        height: action.height,
+        height,
         ...(bannerType === "top_banner" ? { positionMode: resolveBannerPositionMode(action) } : {}),
       },
       text: resolvedText,
@@ -174,6 +176,28 @@ export function resolveActionToBanner(
         textFont: "sans-serif",
         textColor: action.textColor || "#ffffff",
         corner: resolveBadgeCorner(action),
+      },
+      text: resolvedText,
+      labelName: conf.name,
+    };
+  }
+
+  if (action.type === "diagonal_banner") {
+    const settings = resolveDiagonalSettings(action);
+    return {
+      banner: {
+        type: "diagonal_banner",
+        color: action.color || DIAGONAL_DEFAULTS.color,
+        opacity: action.opacity ?? DIAGONAL_DEFAULTS.opacity,
+        content: { type: "static", text: resolvedText },
+        bannerSize: `${settings.height}px`,
+        textSize: `${settings.textSize}px`,
+        textFont: action.textFont || action.font || DIAGONAL_DEFAULTS.textFont,
+        textColor: action.textColor || DIAGONAL_DEFAULTS.textColor,
+        height: `${settings.height}px`,
+        corner: settings.corner,
+        angle: settings.angle,
+        distanceFromCorner: settings.distanceFromCorner,
       },
       text: resolvedText,
       labelName: conf.name,
