@@ -89,6 +89,15 @@ export class TabIndicatorManager {
 
   public apply(configOrConfigs: TabActionOptions | TabActionOptions[]): void {
     const configs = Array.isArray(configOrConfigs) ? configOrConfigs : [configOrConfigs];
+    // Same tab actions and our title still shows: write nothing (live-values spec §1.7).
+    if (
+      configs.length > 0 &&
+      this.currentAppliedTitle !== null &&
+      document.title === this.currentAppliedTitle &&
+      JSON.stringify(configs) === JSON.stringify(this.activeConfigs)
+    ) {
+      return;
+    }
     this.activeConfigs = configs;
     if (configs.length === 0) {
       this.clear();

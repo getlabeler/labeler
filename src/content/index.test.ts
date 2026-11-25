@@ -199,6 +199,10 @@ describe("content script entry: repeated injection", () => {
     expect(storageListeners.length).toBe(1);
   });
 
+  it("registers one web storage event listener for live values, and no second one", () => {
+    expect(windowListeners.filter((l) => l.type === "storage").length).toBe(1);
+  });
+
   it("second run does not register another popstate listener", () => {
     expect(windowListeners.filter((l) => l.type === "popstate").length).toBe(1);
   });
