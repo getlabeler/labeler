@@ -12,9 +12,6 @@ const baseContext: PageEvaluationContext = {
   pathname: "/dashboard",
   search: "?env=production",
   href: "http://app.labeler.test:4100/dashboard?env=production",
-  cookies: {},
-  localStorage: {},
-  sessionStorage: {},
 };
 
 describe("Trigger Evaluator - Domain Trigger (Exact & Regex)", () => {
@@ -83,9 +80,6 @@ function ctxFromUrl(href: string): PageEvaluationContext {
     pathname: u.pathname,
     search: u.search,
     href: u.href,
-    cookies: {},
-    localStorage: {},
-    sessionStorage: {},
   };
 }
 
@@ -241,9 +235,6 @@ describe("domain trigger: localhost with port", () => {
       hostname: "localhost",
       pathname: "/",
       search: "",
-      cookies: {},
-      localStorage: {},
-      sessionStorage: {},
     };
     expect(evaluateTrigger(domain("localhost"), legacy)).toBe(true);
   });

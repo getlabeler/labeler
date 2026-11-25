@@ -97,16 +97,13 @@ describe("findWinningConfiguration", () => {
 });
 
 describe("urlContextFromUrl", () => {
-  it("builds a page context from URL data with empty storage and cookies", () => {
+  it("builds a page context from URL data with no cookie or storage reader", () => {
     expect(urlContextFromUrl("http://app.labeler.test:4400/a/b?env=prod#h")).toEqual({
       href: "http://app.labeler.test:4400/a/b?env=prod#h",
       hostname: "app.labeler.test",
       port: "4400",
       pathname: "/a/b",
       search: "?env=prod",
-      cookies: {},
-      localStorage: {},
-      sessionStorage: {},
     });
   });
 

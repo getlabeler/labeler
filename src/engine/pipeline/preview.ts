@@ -2,6 +2,7 @@ import type { Extraction, Transformation } from "../../schema/configuration";
 import { executeExtractions } from "../extractions";
 import { traceTransformations, type StepTrace } from "../transforms";
 import { urlContextFromUrl } from "./pipeline-evaluator";
+import { recordPageData } from "../context/page-context";
 
 /** Extraction types that read only the URL, so the side panel can preview them. */
 const URL_EXTRACTION_TYPES = new Set(["domain", "path", "query", "query_parameter", "url"]);
@@ -33,8 +34,8 @@ export function previewTransformations(
   const ctx = url ? urlContextFromUrl(url.trim()) : null;
   if (!ctx) return { ok: false, error: "Enter an http or https URL to preview." };
   try {
-    // A context without cookies or storage, so nothing outside the URL is read.
-    const urlCtx = { ...ctx, cookies: {}, localStorage: {}, sessionStorage: {} };
+    // A context with an empty reader, so nothing outside the URL is read.
+    const urlCtx = { ...ctx, data: recordPageData() };
     // Run the extractions one by one in their declared order, as the pipeline does, so a
     // later extraction of the same name wins. Each name appears once in `inputs`.
     const byName = new Map<string, PreviewInput>();

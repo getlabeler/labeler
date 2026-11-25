@@ -152,9 +152,6 @@ describe("getConfigurationStatuses: trigger kinds, IP-only hosts and ports", () 
         pathname: u.pathname,
         search: u.search,
         href: u.href,
-        cookies: {},
-        localStorage: {},
-        sessionStorage: {},
       };
       const contentWinner = findWinningConfiguration(configs, contentCtx)?.id ?? null;
       // The background worker builds its context from the tab URL.

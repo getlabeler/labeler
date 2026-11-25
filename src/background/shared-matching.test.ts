@@ -118,9 +118,6 @@ function urlContext(url: string): PageEvaluationContext {
     port: u.port,
     pathname: u.pathname,
     search: u.search,
-    cookies: {},
-    localStorage: {},
-    sessionStorage: {},
   };
 }
 

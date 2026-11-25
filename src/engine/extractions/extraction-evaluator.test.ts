@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { Extraction } from "../../schema/configuration";
-import type { PageEvaluationContext } from "../context/page-context";
+import { recordPageData, type PageDataRecords, type PageEvaluationContext } from "../context/page-context";
 import { executeExtractions } from "./extraction-evaluator";
 
 function ctxFromUrl(
   url: string,
-  extra: Partial<PageEvaluationContext> = {}
+  records: PageDataRecords = {}
 ): PageEvaluationContext {
   const u = new URL(url);
   return {
@@ -13,10 +13,7 @@ function ctxFromUrl(
     pathname: u.pathname,
     search: u.search,
     href: u.href,
-    cookies: {},
-    localStorage: {},
-    sessionStorage: {},
-    ...extra,
+    data: recordPageData(records),
   };
 }
 

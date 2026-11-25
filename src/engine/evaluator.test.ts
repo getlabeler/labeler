@@ -5,6 +5,7 @@ import {
   resolveBannerText,
   getActiveBanners,
   getActiveTabAction,
+  recordPageData,
   type PageEvaluationContext,
 } from "./evaluator";
 import type { Label, Rule } from "../schema/labeler-rules";
@@ -14,6 +15,7 @@ const mockContext: PageEvaluationContext = {
   hostname: "app.prod.example.com",
   pathname: "/dashboard/settings",
   search: "?account=admin&region=us-east-1",
+  data: recordPageData({
   cookies: {
     session_env: "production",
     user_id: "user-42",
@@ -25,6 +27,7 @@ const mockContext: PageEvaluationContext = {
   sessionStorage: {
     authToken: "token-abc",
   },
+  }),
 };
 
 describe("Rule Evaluation Engine", () => {

@@ -11,7 +11,12 @@
 export {
   getCurrentPageContext,
   extractValue,
+  createPageDataReader,
+  recordPageData,
   type PageEvaluationContext,
+  type PageDataReader,
+  type PageDataKind,
+  type CachingPageDataReader,
 } from "./context";
 
 export {
@@ -47,4 +52,8 @@ export {
   getActiveTabAction,
   getActiveTabActions,
   type ResolvedTabAction,
+  referencedKeys,
+  watchedKeys,
+  hasNoKeys,
+  type ReferencedKeys,
 } from "./pipeline";

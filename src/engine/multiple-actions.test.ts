@@ -14,9 +14,6 @@ const mockContext: PageEvaluationContext = {
   hostname: "staging.app.net",
   pathname: "/dashboard",
   search: "",
-  cookies: {},
-  localStorage: {},
-  sessionStorage: {},
 };
 
 describe("Multiple Actions Configuration & Ordering Engine", () => {
