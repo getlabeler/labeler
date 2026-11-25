@@ -30,6 +30,8 @@ export class IndicatorRenderer {
   private lastLayoutKey: string | null = null;
   /** When the current pulse animation started, so a live redraw can continue it. */
   private pulseStartedAt = 0;
+  /** True while a drawn page border pulses. */
+  private pulseRunning = false;
 
   constructor() {
     this.ensureHost();
@@ -120,11 +122,13 @@ export class IndicatorRenderer {
     const shadow = this.ensureHost();
     this.clear();
 
-    if (resolvedBanners.length === 0) return;
-
     const live = Boolean(options.live);
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
-    if (!live) this.pulseStartedAt = now;
+    // A pulse that first appears on a live change starts now, not at an old time.
+    if (!live || !this.pulseRunning) this.pulseStartedAt = now;
+    this.pulseRunning = resolvedBanners.some((b) => b.banner.type === "page_border" && b.banner.pulse);
+
+    if (resolvedBanners.length === 0) return;
 
     const container = document.createElement("div");
     container.className = "labeler-container";

@@ -23,6 +23,8 @@ type ContentGlobal = typeof globalThis & { [CONTENT_LOADED_FLAG]?: boolean };
 type EvaluationReason = "load" | "configuration" | "navigation" | "live";
 
 let liveValues: LiveValueWatcher | null = null;
+/** Increases on each evaluation; an evaluation that a later one overtook draws nothing. */
+let evaluationGeneration = 0;
 /** The tab actions last applied, so an unchanged result writes no title. */
 let lastTabActionsKey: string | null = null;
 
@@ -31,7 +33,11 @@ let lastTabActionsKey: string | null = null;
  * on demand, only for referenced keys (specs/02-extract/spec.md rule 6).
  */
 async function evaluateAndRender(reason: EvaluationReason): Promise<void> {
+  const generation = ++evaluationGeneration;
   const configs = await getConfigurations();
+  // A later evaluation (navigation, configuration or live change) started while this one
+  // waited for the configurations: it has newer data, so this one stops here.
+  if (generation !== evaluationGeneration) return;
   const context = getCurrentPageContext();
   const activeBanners = getActiveBanners(configs, context);
   const activeTabs = getActiveTabActions(configs, context);

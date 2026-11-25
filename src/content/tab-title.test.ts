@@ -53,6 +53,42 @@ describe("TabIndicatorManager with SPA title changes", () => {
     expect(doc.title).toBe("[PROD] Cloud Portal - /dashboard");
   });
 
+  it("does not write the title again when the tab actions and the title are unchanged", () => {
+    const m = new TabIndicatorManager();
+    m.apply(prefix);
+    let writes = 0;
+    let value = doc.title;
+    Object.defineProperty(doc, "title", {
+      get: () => value,
+      set: (v: string) => {
+        writes++;
+        value = v;
+      },
+      configurable: true,
+    });
+    m.apply([{ ...prefix[0] }]);
+    expect(writes).toBe(0);
+  });
+
+  it("treats a title that the browser trimmed as unchanged", () => {
+    doc.title = "";
+    const empty = doc;
+    const m = new TabIndicatorManager();
+    m.apply(prefix); // computes "[PROD] " with a trailing space
+    let writes = 0;
+    let value = empty.title.trim(); // the browser strips the space
+    Object.defineProperty(empty, "title", {
+      get: () => value,
+      set: (v: string) => {
+        writes++;
+        value = v.trim();
+      },
+      configurable: true,
+    });
+    m.apply(prefix);
+    expect(writes).toBe(0);
+  });
+
   it("clear keeps a title the page set after the prefix was applied", () => {
     doc.title = "Cloud Portal - /home";
     const m = new TabIndicatorManager();

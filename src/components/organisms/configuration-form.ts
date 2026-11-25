@@ -30,7 +30,8 @@ export function storedVariableName(name: string): string {
 export function buildFormExtraction(e: ExtractionData): Extraction {
   const targetVariable = storedVariableName(e.targetVariable);
   const defaultValue = e.defaultValue || undefined;
-  if (e.source === "domain" || e.type === "domain") {
+  // `source` is the row's discriminator; a stale `type` must never turn a row into a domain row.
+  if (e.source === "domain") {
     // Same normaliser and default as ExtractionRow, so the saved value matches the option the user sees.
     const sourceVariable: DomainSourceVariable =
       normaliseDomainSourceVariable(e.sourceVariable) ??

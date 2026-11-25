@@ -12,6 +12,11 @@ interface SavedFavicon {
   sizes?: string;
 }
 
+/** The title as `document.title` returns it: outer whitespace removed, inner runs collapsed. */
+function normalizeTitle(title: string): string {
+  return title.replace(/\s+/g, " ").trim();
+}
+
 export function computeSequentialTitle(originalTitle: string, configs: TabActionOptions[]): string {
   let targetTitle = originalTitle;
   for (const config of configs) {
@@ -93,7 +98,8 @@ export class TabIndicatorManager {
     if (
       configs.length > 0 &&
       this.currentAppliedTitle !== null &&
-      document.title === this.currentAppliedTitle &&
+      // Browsers strip and collapse whitespace in document.title, so compare the normalized form.
+      normalizeTitle(document.title) === normalizeTitle(this.currentAppliedTitle) &&
       JSON.stringify(configs) === JSON.stringify(this.activeConfigs)
     ) {
       return;

@@ -26,6 +26,10 @@ describe("buildFormExtraction for storage rows", () => {
     expect(ext).not.toHaveProperty("source");
   });
 
+  it("follows the row's source, even when a stale type says domain", () => {
+    expect(buildFormExtraction(storageRow({ type: "domain", storageKey: "k" }))).toMatchObject({ type: "localStorage", key: "k" });
+  });
+
   it("writes a trimmed jsonPath", () => {
     expect(buildFormExtraction(storageRow({ jsonPath: " user.roles[0] " }))).toMatchObject({ jsonPath: "user.roles[0]" });
   });
