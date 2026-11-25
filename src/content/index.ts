@@ -10,6 +10,7 @@ import { getIndicatorRenderer } from "./renderer";
 import { createLiveValueWatcher, type LiveValueWatcher } from "./live-values";
 import { getTabIndicatorManager } from "./tab-title";
 import { watchUrlChanges } from "./url-change";
+import { evaluateTabContext } from "../engine/tab-context";
 
 /**
  * Flag set on the content-script isolated world after the first run. The background worker
@@ -99,8 +100,42 @@ export function initContentScript(): boolean {
   // replaceState calls happen in the main world and cannot be wrapped from this isolated world,
   // so watchUrlChanges listens to the Navigation API, popstate/hashchange and the background's
   // url-changed message, and runs once per real URL change.
+  // We provide a unified onMessage adapter so that only one runtime message listener is registered
+  // for both SPA URL changes and Tab Context requests (specs/06-user-interface/tab-context/spec.md).
+  const onMessageAdapter = {
+    addListener: (urlListener: (msg: unknown) => void) => {
+      if (typeof chrome !== "undefined" && chrome.runtime?.onMessage?.addListener) {
+        chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+          urlListener(message);
+          if (message && typeof message === "object" && (message as { type?: unknown }).type === "labeler/tab-context-request") {
+            try {
+              const context = getCurrentPageContext();
+              const response = evaluateTabContext((message as any).draft, context, (message as any).requestId);
+              sendResponse(response);
+            } catch {
+              sendResponse({
+                type: "labeler/tab-context-response",
+                requestId: (message as any).requestId,
+                state: "unavailable",
+                reason: "Labeler could not read the values on this page.",
+              });
+            }
+          }
+          return false;
+        });
+      }
+    },
+    removeListener: () => {},
+  };
+
+  const nav = typeof window !== "undefined" ? (window as { navigation?: any }).navigation : undefined;
   watchUrlChanges(() => {
     evaluateAndRender("navigation");
+  }, {
+    window,
+    navigation: nav && typeof nav.addEventListener === "function" ? nav : undefined,
+    onMessage: onMessageAdapter,
+    getHref: () => window.location.href,
   });
 
   return true;

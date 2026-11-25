@@ -28,6 +28,7 @@ Some details about cookies and storage:
 - While a page that uses such a value is visible, Labeler checks the referenced keys about once per second and listens for the page's storage events, so the indicator updates when the value changes. It stops checking when the tab is hidden.
 - Labeler cannot read `HttpOnly` cookies. It does not request the browser's `cookies` permission.
 - Values that are read are kept in memory for one evaluation and then discarded. They are not written to extension storage, logs or files.
+- While a configuration form is open in the side panel, the editor displays the live values that variables have on the active tab (Tab Context), only when the draft triggers match the active tab's URL. These values are kept in memory only while the form is open and are discarded when the form closes. They are never written to extension storage, never logged and never sent anywhere else.
 
 Labeler does not read page text, form contents, passwords, keystrokes, browsing history or bookmarks.
 
