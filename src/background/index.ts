@@ -21,6 +21,27 @@ if (typeof chrome !== "undefined" && chrome.sidePanel) {
     });
 }
 
+/**
+ * Firefox has no side panel. It shows the same page in a sidebar (`sidebar_action` in the
+ * Firefox manifest). Firefox opens the sidebar only from a user gesture, so the toggle
+ * runs directly in the toolbar click handler.
+ */
+type SidebarActionApi = { toggle: () => Promise<void> };
+
+export function firefoxSidebarAction(scope: unknown = globalThis): SidebarActionApi | undefined {
+  const g = scope as { browser?: { sidebarAction?: SidebarActionApi }; chrome?: { sidebarAction?: SidebarActionApi } };
+  return g.browser?.sidebarAction ?? g.chrome?.sidebarAction;
+}
+
+const sidebarAction = firefoxSidebarAction();
+if (sidebarAction && typeof chrome !== "undefined") {
+  chrome.action?.onClicked?.addListener(() => {
+    sidebarAction.toggle().catch((error: unknown) => {
+      console.error("[Labeler] Failed to toggle the sidebar:", error);
+    });
+  });
+}
+
 export type ChromeTabGroupColor =
   | "grey"
   | "blue"

@@ -9,6 +9,8 @@ import type { PreviewSource } from "./components/molecules/PreviewControls";
 import { Toast } from "./components/atoms/Toast";
 import { useCurrentTabUrl } from "./hooks/useCurrentTabUrl";
 import { useConfigurations } from "./hooks/useConfigurations";
+import { useHostAccess } from "./hooks/useHostAccess";
+import { HostAccessBanner } from "./components/molecules/HostAccessBanner";
 import { CONFIGURATION_FILE_NAME, type Configuration } from "./schema";
 import { importSuccessMessage, serializeConfigurationFile } from "./services/config-transfer";
 import { downloadTextFile } from "./services/download";
@@ -46,6 +48,7 @@ export function App() {
   const [previewSampleUrl, setPreviewSampleUrl] = useState("");
 
   const currentTabUrl = useCurrentTabUrl();
+  const hostAccess = useHostAccess();
   const { configs, clone, toggleActive, remove, reorder, save, replaceAll } = useConfigurations();
   // Raw stored items, invalid included: the import confirmation counts them (import-export spec §1.5).
   // null while it is read: the view keeps Import disabled until the count is known.
@@ -145,6 +148,8 @@ export function App() {
         onAddClick={() => openForm(null)}
         onImportExportClick={openImportExport}
       />
+
+      {hostAccess.missing && <HostAccessBanner onGrantAccess={hostAccess.grant} />}
 
       <main className="labeler-main-content">
         {view === "current-tab" && (
