@@ -43,6 +43,22 @@ describe("previewTransformations (live debugger, URL values)", () => {
     expect(r.inputs.find((i) => i.name === "TOKEN")).toEqual({ name: "TOKEN", value: undefined });
   });
 
+  test("storage extractions show their type in the reason", () => {
+    const r = previewTransformations(
+      [
+        { type: "localStorage", key: "ws", targetVariable: "WS" },
+        { source: "sessionStorage", key: "role", targetVariable: "ROLE" },
+      ],
+      [],
+      "https://qa.example.com/"
+    );
+    if (!r.ok) throw new Error(r.error);
+    expect(r.inputs).toEqual([
+      { name: "WS", value: undefined, reason: "Not available in preview (localstorage)" },
+      { name: "ROLE", value: undefined, reason: "Not available in preview (sessionstorage)" },
+    ]);
+  });
+
   test("works on IP hosts and hosts with ports; missing values stay undefined", () => {
     for (const url of ["http://10.0.0.5:3000/?token=cHJvZA", "http://10.0.0.5/?token=cHJvZA", "https://qa.example.com:8443/?token=cHJvZA"]) {
       const r = previewTransformations(extractions, steps, url);
