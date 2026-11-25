@@ -5,6 +5,7 @@ import {
   importSuccessMessage,
   parseConfigurationImport,
   serializeConfigurationFile,
+  MAX_IMPORT_SIZE_BYTES,
 } from "./config-transfer";
 import { configurationFileSchema, CONFIGURATION_FILE_VERSION } from "../schema/configuration-file";
 import type { Configuration } from "../schema/configuration";
@@ -84,6 +85,15 @@ describe("parseConfigurationImport", () => {
   it("applies schema defaults to optional fields", () => {
     const result = parseConfigurationImport(JSON.stringify([{ id: "min", name: "Minimal" }]));
     expect(result.ok && result.configurations[0]).toMatchObject({ id: "min", isActive: true, triggers: [], actions: [] });
+  });
+
+  it("rejects text that exceeds the maximum size limit", () => {
+    const largeText = '{"a":"' + 'x'.repeat(MAX_IMPORT_SIZE_BYTES) + '"}';
+    const result = parseConfigurationImport(largeText);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toBe("The import exceeds the maximum size limit of 1 MB.");
+    }
   });
 
   it("rejects empty text", () => {
