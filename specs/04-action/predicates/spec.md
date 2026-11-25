@@ -39,6 +39,30 @@
    - It contains a syntax error.
    - It refers to an **undeclared** variable: a name that is not the `targetVariable` of any extraction or transformation step in the same configuration (for example, the typo `$EVN`). The editor should show this as a configuration error.
    - A declared variable that holds `undefined` is not an error (see rule 5).
+8. **Error Location**: A syntax error identifies the part of the predicate at fault, so that an editor can mark it:
+   - `start`: the index of the first character of the token at fault (0-based, in UTF-16 code units).
+   - `end`: the index after the last character of that token. For an unclosed string, `end` is the end of the predicate.
+   - When the predicate ends too early, `start` and `end` are both the length of the predicate (an empty span at the end).
+   - The message names the problem and the fix in plain words, for example `Use == to compare. A single = is not allowed.`, `Put text in quotes, for example 'prod'.` or `A ")" is missing.`. It does not contain a character number.
+   - An undeclared variable is reported with the span of each occurrence of that variable.
+9. **Action Outcome**: Each action of the applied configuration has exactly one outcome on a page. The outcome is computed with the same rules that decide if the action runs, and it never changes what runs. The checks run in this order:
+   1. `skipped-disabled`: the action has `isActive: false`. The predicate is not evaluated.
+   2. `skipped-invalid`: the predicate is not a string, has a syntax error, or uses an undeclared variable (rule 7). The outcome includes the problem (rule 8).
+   3. `skipped-condition`: the predicate evaluates to false.
+   4. `shown`: the predicate is omitted, empty, or evaluates to true.
+10. **Explanation**: For an action with a valid predicate, the engine can return an explanation of the result:
+    - **Trace**: a tree with the same shape as the parsed predicate. Each node holds its source text and its result (`true` or `false`). Each comparison, `defined` and truthiness node also holds, for each variable it reads, the variable name and its value state:
+      - `value`: a non-empty string, with the string.
+      - `empty`: the empty string `""`.
+      - `missing`: `undefined`. A missing value is never shown as `""`.
+    - Every node in the trace is evaluated, also the nodes that a short-circuit evaluation would skip. The root result is always equal to the result of rule 1.
+    - **Deciding clause**: the one node that explains the result in a short sentence:
+      - A comparison, `defined` or truthiness node decides by itself.
+      - `not X`: the deciding clause of `X`.
+      - `A and B`: when false, the deciding clause of the first operand (left to right) that is false. When true, the `and` node itself.
+      - `A or B`: when true, the deciding clause of the first operand that is true. When false, the `or` node itself.
+      - `A xor B`: the `xor` node itself.
+    - The explanation needs only the variable values and the predicate. It reads nothing from the page.
 
 ---
 
@@ -150,4 +174,77 @@ Feature: Action Predicate Evaluation
     When an action predicate "$EVN != 'dev'" is evaluated
     Then the predicate result must be false
     And the configuration editor must report "$EVN" as an undeclared variable
+```
+
+```gherkin
+@action @predicate @explanation
+Feature: Predicate error location, action outcome and explanation
+  As a rule creator
+  I want to see where a predicate is wrong and why an action did or did not run
+  So that I can fix a condition without reading the console of the page
+
+  Scenario Outline: A syntax error names the token at fault
+    When the predicate "<predicate>" is checked
+    Then the result must be a syntax error
+    And the error span must be from <start> to <end>
+    And the error message must not contain a character number
+
+    Examples:
+      | predicate               | start | end |
+      | $ENV = 'prod'           | 5     | 6   |
+      | $ENV == prod            | 8     | 12  |
+      | $ENV == 'prod           | 8     | 13  |
+      | ($ENV == 'prod'         | 15    | 15  |
+      | $ENV == 'prod' and      | 18    | 18  |
+
+  Scenario: Every occurrence of an undeclared variable is marked
+    Given a configuration whose extractions and transformations declare only "ENV"
+    When the predicate "$EVN == 'dev' or $EVN == 'qa'" is checked
+    Then the result must be an undeclared variable error for "$EVN"
+    And the error spans must be from 0 to 4 and from 17 to 21
+
+  Scenario Outline: Each action has exactly one outcome
+    Given variable "$ROLE" equals "viewer"
+    And a configuration that declares "ROLE"
+    And an action with isActive "<isActive>" and predicate "<predicate>"
+    When the outcome of the action is computed
+    Then the outcome must be "<outcome>"
+
+    Examples:
+      | isActive | predicate          | outcome           |
+      | true     |                    | shown             |
+      | true     | $ROLE == 'viewer'  | shown             |
+      | true     | $ROLE == 'admin'   | skipped-condition |
+      | true     | $ROLE ==           | skipped-invalid   |
+      | true     | $RLOE == 'viewer'  | skipped-invalid   |
+      | false    | $ROLE == 'viewer'  | skipped-disabled  |
+      | false    | $ROLE ==           | skipped-disabled  |
+
+  Scenario: The deciding clause of a false "and" is its first false operand
+    Given variable "$ENV" equals "prod"
+    And variable "$ROLE" equals "viewer"
+    When the explanation of "$ENV == 'prod' and $ROLE == 'admin'" is computed
+    Then the result must be false
+    And the deciding clause must be "$ROLE == 'admin'"
+    And the deciding clause must show "$ROLE" with value state "value" and value "viewer"
+
+  Scenario: The deciding clause of a true "or" is its first true operand
+    Given variable "$ENV" equals "staging"
+    When the explanation of "$ENV == 'prod' or $ENV == 'staging'" is computed
+    Then the result must be true
+    And the deciding clause must be "$ENV == 'staging'"
+
+  Scenario: A missing value is explained as missing
+    Given variable "$DEBUG" is undefined
+    And a configuration that declares "DEBUG"
+    When the explanation of "$DEBUG" is computed
+    Then the result must be false
+    And the deciding clause must show "$DEBUG" with value state "missing"
+
+  Scenario: The trace evaluates the nodes that short-circuit evaluation skips
+    Given variable "$ENV" equals "dev"
+    And variable "$ROLE" equals "admin"
+    When the explanation of "$ENV == 'prod' and $ROLE == 'admin'" is computed
+    Then the trace node "$ROLE == 'admin'" must have the result true
+    And the root result must be false
 ```

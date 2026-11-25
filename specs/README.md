@@ -83,7 +83,7 @@ specs/
 │   │   └── spec.md
 │   ├── tab-title/                               # Browser tab renaming & prefixes
 │   │   └── spec.md
-│   └── predicates/                              # Conditional action logic (and, or, xor, not, parens)
+│   └── predicates/                              # Conditional action logic (and, or, xor, not, parens), outcome & explanation
 │       └── spec.md
 ├── 05-configuration/                            # JSON Configuration & Team Sync
 │   ├── spec.md                                  # JSON-driven config architecture & lifecycle
@@ -104,6 +104,10 @@ specs/
     │   └── reordering/                          # Configuration evaluation order (Reorderable List)
     │       └── spec.md
     ├── multiple-actions/                        # Multiple Actions Configuration & Ordering
+    │   └── spec.md
+    ├── tab-context/                             # Live variable values of the active tab for the editor
+    │   └── spec.md
+    ├── condition-workbench/                     # Conditional action editor: Always / Only when, Visual ⇄ Formula, live result
     │   └── spec.md
     └── design-system/                           # Shared UI patterns (project style guide)
         ├── reorderable-list/                    # Lift-to-move & drag reorder pattern for ordered lists

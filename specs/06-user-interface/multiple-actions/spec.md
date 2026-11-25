@@ -22,7 +22,16 @@
        - A preview thumbnail (`action-thumbnail-${index}`): a small drawing of a page that shows the indicator in the action's color. A page border is drawn around the page, a banner at the top or bottom, a tab title in a tab bar, and a corner badge in its chosen corner. The thumbnail is decorative (`aria-hidden`), because the text next to it names the type.
        - The action type label (e.g. `Page Border`, `Top Banner`, `Bottom Banner`, `Tab Title`, `Corner Badge`), followed by the action's color as text (e.g. `#dc2626`).
        - A concise summary of parameters (e.g. `"4px solid, pulse: 3s"`, `"Top banner: 'PROD - SENSITIVE'"`, `"Prefix: '[PROD] '"`). The summary wraps to at most 2 lines and is never cut to a few characters. The full summary is in its tooltip.
-       - For a conditional action, a predicate line: `⚡ if` followed by the full predicate expression in a monospace font.
+       - For a conditional action, a condition line (`action-conditional-${index}`): an `Only when` tag followed by the condition.
+         - When the Condition Workbench can show the predicate as rows (`specs/06-user-interface/condition-workbench/spec.md` rule 5), the condition is a plain-language sentence made from the rows, for example `ENV is one of "prod", "staging" and ROLE is not "admin"`. Variable names show in a monospace font, values in quotes. An `xor` join reads `…, or …, but not both`.
+         - Otherwise the condition is the full predicate in a monospace font with ligatures off.
+         - The condition line wraps to at most 3 lines and is never cut to a few characters. The full predicate is in its tooltip.
+       - A status tag at the right of line 1, before the menu trigger (`action-status-${index}`, with `data-state`). It uses the action outcome of `specs/04-action/predicates/spec.md` rule 9, computed in the side panel with the Tab Context values (`specs/06-user-interface/tab-context/spec.md`) and the form's unsaved actions:
+         - `Shows here` (`data-state="shows"`): outcome `shown`.
+         - `Hidden here` (`data-state="hidden"`): outcome `skipped-condition`. The tooltip holds the deciding clause, for example `False: $DEBUG ($DEBUG is missing)`.
+         - `Never shows` (`data-state="invalid"`, danger style): outcome `skipped-invalid`.
+         - No status tag when the action is disabled (the `Disabled` tag shows instead), or when the Tab Context is not `ready`.
+       - For an action with an invalid predicate (syntax error, undeclared variable or not a string), a danger border and an error line (`action-condition-error-${index}`) with the problem and its fix, for example `$REGOIN is not declared. Add an extraction for it, or edit the condition.`. The card shows this without the editor open, for example after an import.
        - For a disabled action (`isActive: false`), a dashed card border, dimmed content and a `Disabled` tag (`action-disabled-${index}`).
        - One control at the right of line 1: the action menu trigger (`btn-action-menu-${index}`, accessible name `Action <n> menu`). The trigger shows the Edit icon (a pen over an open square, Feather `edit`). The card has no other top-level buttons: there is no top-level trash can.
    - **Action Menu**:
@@ -81,7 +90,9 @@
    - Action Type Label: `data-testid="action-type-badge-${index}"`
    - Action Color Text: `data-testid="action-swatch-${index}"`
    - Action Summary Text: `data-testid="action-summary-${index}"`
-   - Action Predicate Line (conditional actions only): `data-testid="action-conditional-${index}"`
+   - Action Condition Line (conditional actions only): `data-testid="action-conditional-${index}"`
+   - Action Status Tag (enabled actions, Tab Context ready): `data-testid="action-status-${index}"`, with `data-state` `shows`, `hidden` or `invalid`
+   - Action Condition Error (invalid predicates only): `data-testid="action-condition-error-${index}"`
    - Action Disabled Tag (disabled actions only): `data-testid="action-disabled-${index}"`
    - Action Menu Trigger (Edit icon): `data-testid="btn-action-menu-${index}"`
    - Action Menu Edit Item: `data-testid="btn-edit-action-${index}"`
@@ -338,4 +349,36 @@ Feature: Multiple Actions Configuration and Sequential Ordering
     And the original document title is "Dashboard"
     When the actions are applied in order
     Then the final document title must be "[PROD] Dashboard - CLUSTER"
+
+  Scenario: Action cards show the condition as a sentence and the status on this tab
+    Given the active tab is "http://state.labeler.test/?cookie.env=prod&cookie.role=viewer"
+    And a configuration form whose draft has the trigger "state.labeler.test"
+    And the draft extracts the cookies "env", "role" and "debug" into "ENV", "ROLE" and "DEBUG"
+    And the form has actions:
+      | Index | Type        | Predicate                            | isActive |
+      | 0     | tab_title   |                                      | true     |
+      | 1     | page_border | $ENV == 'prod' and $ROLE != 'admin'  | true     |
+      | 2     | banner      | $DEBUG                               | true     |
+      | 3     | corner_badge| $REGOIN contains 'eu'                | true     |
+      | 4     | banner      | $ENV == 'prod'                       | false    |
+    When the Tab Context is ready
+    Then "action-status-0" must have data-state "shows"
+    And "action-conditional-0" must not exist
+    And "action-conditional-1" must contain "ENV is \"prod\" and ROLE is not \"admin\""
+    And "action-status-1" must have data-state "shows"
+    And "action-status-2" must have data-state "hidden"
+    And "action-status-3" must have data-state "invalid"
+    And "action-condition-error-3" must contain "$REGOIN is not declared"
+    And "action-status-4" must not exist
+    And "action-disabled-4" must be visible
+
+  Scenario: A complex condition shows as a formula
+    Given an action with the predicate "$ENV == 'prod' and $ROLE == 'admin' or $DEBUG"
+    Then its condition line must show "$ENV == 'prod' and $ROLE == 'admin' or $DEBUG" in a monospace font
+
+  Scenario: No status without tab values
+    Given the active tab is "chrome://extensions"
+    And a configuration form with a conditional action at index 0
+    Then "action-status-0" must not exist
+    And "action-conditional-0" must be visible
 ```

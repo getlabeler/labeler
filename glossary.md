@@ -33,7 +33,10 @@ $$\mathbf{Trigger\ (1:m) \longrightarrow Extract\ (0:m) \longrightarrow Transfor
     * `banner`: Horizontal status bar docked to the `top` or `bottom` edge of the viewport. A top banner shifts the whole page down by its height by default (`positionMode: "push-content"`); `"fixed-overlay"` floats it over the page instead.
     * `corner_badge`: Compact indicator pinned to a viewport corner (`top-left`, `top-right`, `bottom-left`, `bottom-right`) styled as a pill or ribbon.
     * `tab_title`: Dynamic modification of the browser tab title (`prefix`, `suffix`, or `replace`).
-  * **Predicate (Conditional Action)**: Boolean expression gating individual action execution using operators `and`, `or`, `xor`, `not`, and parentheses `(...)` for nested grouping (e.g. `($ROLE == 'admin' and not ($DEBUG == 'true'))`).
+  * **Predicate (Conditional Action)**: Boolean expression gating individual action execution using operators `and`, `or`, `xor`, `not`, and parentheses `(...)` for nested grouping (e.g. `($ROLE == 'admin' and not ($DEBUG == 'true'))`). UI text calls it a **condition**; the JSON field stays `predicate`.
+  * **Value State**: Each variable value is one of `value` (a non-empty string), `empty` (`""`) or `missing` (`undefined`). The UI shows a missing value as `missing`, never as `""`.
+  * **Action Outcome**: What happens to one action of the applied configuration on a page: `shown`, `skipped-condition`, `skipped-disabled` or `skipped-invalid` (`specs/04-action/predicates/spec.md` rule 9). The UI shows it as `Shows here`, `Hidden here` or `Never shows`.
+  * **Deciding Clause**: The one part of a condition that explains its result, for example the first false part of an `and` (`specs/04-action/predicates/spec.md` rule 10).
 * **Evaluation Precedence (First-Match-Wins)**: When multiple configurations match the active webpage, the first matching configuration in array order executes. Subsequent matching configurations are skipped.
 * **Enabled / Disabled**: The user-facing state of a configuration's `isActive` flag. A disabled configuration never matches any page. An action has the same optional `isActive` flag: a disabled action is skipped at runtime, but its configuration still matches. Do not use "active" for this state in UI text; reserve it for the JSON field name only.
 * **Match (Configuration Match)**: A configuration matches a page when it is enabled and at least one of its triggers matches the page URL. Predicates and actions play no part in matching; a configuration with zero actions, or with every action gated off by its predicate, still matches.
@@ -89,7 +92,7 @@ The extension interface runs inside the Chrome Side Panel and consists of dedica
 
 ### 4. Edit Configuration View (`viewEdit`)
 * **Alternative Names**: *Configuration Editor Screen*, *Rule Details Screen*.
-* **Purpose**: Detailed editing screen allowing full customization of triggers, variable extractions, lookup transformations, and multi-action predicate trees.
+* **Purpose**: Detailed editing screen allowing full customization of triggers, variable extractions, lookup transformations, and multiple actions with their conditions (Condition Workbench, §6).
 
 ### 5. Import / Export View (`view-import-export`)
 * **Alternative Names**: *Backup & Restore Screen*, *Config Transfer Screen*. Earlier documents call it the *Import / Export Modal* (`ioModal`); it is now a dedicated side panel view, not a pop-up.
@@ -105,9 +108,16 @@ The extension interface runs inside the Chrome Side Panel and consists of dedica
 * **Lifted Row**: A row picked up for keyboard or click moving. Arrow keys (or its up/down chevrons) move it, Home/End jump to the ends, Enter/Space/click-away drop it, Escape cancels and restores the original order. Only one row is lifted at a time.
 * **Drop**: The moment a move is committed. Each list decides what a drop does (configurations save immediately; actions update the unsaved form).
 
-### 6. Visual Rule Tree Builder (`ruleTreeGroup`)
-* **Alternative Names**: *Predicate Tree Builder*, *Condition Logic Editor*.
-* **Purpose**: Component for visually authoring nested boolean predicate logic with depth-coded indentation (Root, Level 1, Level 2), logical operator selectors (`AND`, `OR`, `XOR`), and `NOT` inversion toggles.
+### 6. Condition Workbench (`section-action-condition`)
+* **Alternative Names**: *Unified Hybrid Workbench* (wireframe name), *Condition Editor*.
+* **Spec**: `specs/06-user-interface/condition-workbench/spec.md`.
+* **Purpose**: The part of the action editor that decides when an action shows. `Always` or `Only when…`, then one of two modes on the same predicate text:
+  * **Visual mode**: rows of variable, test and value (`is`, `is not`, `contains`, `is one of`, `has a value`, `is empty`, `is missing`, …), joined by `all`, `any` or (for two rows) `only one`. No nesting.
+  * **Formula mode**: the full predicate language in a text area with syntax colors, error marks, variable buttons and variable suggestions.
+* **Result Line**: Shows if the action shows on the current tab (`Shows on this tab`, `Hidden on this tab`, `Never shows`) and the deciding clause.
+* **Test Values**: Values the user sets to try a condition (`From tab`, `Text`, `Empty`, `Missing`). Never saved.
+* **Tab Context**: The values of the draft configuration's variables on the active tab, sent by its content script (`specs/06-user-interface/tab-context/spec.md`).
+* **Replaces**: The *Visual Rule Tree Builder* (`ruleTreeGroup`) of the earlier wireframes, with nested groups. Nested logic is now written in Formula mode.
 
 ---
 
