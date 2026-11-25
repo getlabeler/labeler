@@ -1,0 +1,21 @@
+Labeler
+Copyright 2026 Benjamin Poling
+
+This product is licensed under the Apache License, Version 2.0.
+See the LICENSE file for the full license text.
+
+This product includes third-party software:
+
+  psl (https://github.com/lupomontero/psl), licensed under the MIT License.
+  It bundles data from the Public Suffix List (https://publicsuffix.org/),
+  licensed under the Mozilla Public License, Version 2.0
+  (https://mozilla.org/MPL/2.0/).
+
+This product includes artwork from Twemoji:
+
+  The extension icon (public/icon.svg and the icon-*.png files) is adapted
+  from the Twemoji "label" emoji (https://github.com/jdecked/twemoji),
+  Copyright Twitter, Inc. and other contributors, licensed under the
+  Creative Commons Attribution 4.0 International License
+  (https://creativecommons.org/licenses/by/4.0/).
+  Changes: added a black outline and recoloured the cord.
