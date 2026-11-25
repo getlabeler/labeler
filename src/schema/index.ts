@@ -53,3 +53,14 @@ export type {
   Transformation,
   TransformationOperation,
 } from "./configuration";
+
+export {
+  configurationFileSchema,
+  configurationFileMetadataSchema,
+  CONFIGURATION_FILE_VERSION,
+  CONFIGURATION_FILE_SCHEMA_URL,
+  CONFIGURATION_FILE_NAME,
+  CONFIGURATION_FILE_TITLE,
+} from "./configuration-file";
+
+export type { ConfigurationFile, ConfigurationFileMetadata } from "./configuration-file";

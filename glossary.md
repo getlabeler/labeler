@@ -88,11 +88,13 @@ The extension interface runs inside the Chrome Side Panel and consists of dedica
 * **Alternative Names**: *Configuration Editor Screen*, *Rule Details Screen*.
 * **Purpose**: Detailed editing screen allowing full customization of triggers, variable extractions, lookup transformations, and multi-action predicate trees.
 
-### 5. Import / Export Modal (`ioModal` / `ioModalOverlay`)
-* **Alternative Names**: *Backup & Restore Dialog*, *Config Transfer Screen*.
-* **Purpose**: Modal interface enabling team synchronization and rule transfer:
-  * **Export Configuration**: Downloads stored rules as `labeler-config.json`.
-  * **Import Configuration**: File picker (`📂 Choose .json File`) and raw JSON text paste with conflict resolution strategies (`overwrite`, `merge-skip`, `merge-replace`).
+### 5. Import / Export View (`view-import-export`)
+* **Alternative Names**: *Backup & Restore Screen*, *Config Transfer Screen*. Earlier documents call it the *Import / Export Modal* (`ioModal`); it is now a dedicated side panel view, not a pop-up.
+* **Opened from**: the header `⋮` menu, item `Import / Export…`.
+* **Purpose**: Backup and transfer of configurations (`specs/05-configuration/import-export/spec.md`):
+  * **Export Configuration**: Downloads the valid stored configurations as `labeler-config.json`.
+  * **Import Configuration**: File picker (`📂 Choose .json file`) that loads into a JSON text box for pasting. v1 supports only the `overwrite` strategy (the import replaces all stored items). `merge-skip` and `merge-replace` are future work.
+  * **Replace Confirmation**: The *"Are you sure?"* dialog (`dialog-confirm-import`) that shows before an import replaces existing data.
 
 ### 5a. Reorderable List (design-system pattern)
 * **Purpose**: The one project-wide pattern for any list whose order matters (configurations, actions; later transformations and extractions).

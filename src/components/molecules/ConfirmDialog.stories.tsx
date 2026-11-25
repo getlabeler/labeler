@@ -70,3 +70,31 @@ export const CancelInteraction: Story = {
     await expect(args.onCancel).toHaveBeenCalled();
   },
 };
+
+/** The import replace confirmation (specs/05-configuration/import-export/spec.md §1.5). */
+export const ReplaceConfigurations: Story = {
+  args: {
+    isOpen: true,
+    title: 'Replace all configurations?',
+    message: (
+      <>
+        You have <strong>3 configurations</strong>. This import deletes all of them and adds{' '}
+        <strong>2 configurations</strong> from the file. You cannot undo this. To keep a backup, export your
+        configurations first.
+      </>
+    ),
+    confirmLabel: 'Proceed',
+    cancelLabel: 'Cancel',
+    testId: 'dialog-confirm-import',
+    confirmTestId: 'btn-confirm-proceed',
+    cancelTestId: 'btn-confirm-cancel',
+    focusCancelOnOpen: true,
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement.ownerDocument.body);
+    const cancelBtn = canvas.getByTestId('btn-confirm-cancel');
+    await expect(cancelBtn).toHaveFocus();
+    await userEvent.click(canvas.getByTestId('btn-confirm-proceed'));
+    await expect(args.onConfirm).toHaveBeenCalled();
+  },
+};

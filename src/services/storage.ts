@@ -75,7 +75,7 @@ function rawItemId(item: unknown): string | undefined {
   return undefined;
 }
 
-function validateItems(items: unknown[]): { configs: Configuration[]; rejected: RejectedConfiguration[] } {
+export function validateItems(items: unknown[]): { configs: Configuration[]; rejected: RejectedConfiguration[] } {
   const configs: Configuration[] = [];
   const rejected: RejectedConfiguration[] = [];
   items.forEach((item, index) => {
@@ -103,7 +103,7 @@ function warnRejected(source: string, rejected: RejectedConfiguration[]): void {
  * When both keys are present, `configurations` wins. Returns null when there
  * is no array.
  */
-function findItems(raw: unknown): unknown[] | null {
+export function findItems(raw: unknown): unknown[] | null {
   if (Array.isArray(raw)) return raw;
   if (!raw || typeof raw !== "object") return null;
   const obj = raw as Record<string, unknown>;
@@ -148,6 +148,19 @@ export async function getConfigurations(): Promise<Configuration[]> {
     console.warn("[Labeler] Failed to read configurations from storage:", err);
   }
   return [];
+}
+
+/**
+ * Counts the raw stored items, valid and invalid. The import confirmation uses it,
+ * because an import replaces invalid items too. An unreadable payload counts as 0.
+ */
+export async function getStoredItemCount(): Promise<number> {
+  try {
+    return (await readStoredItems()).length;
+  } catch (err) {
+    console.warn("[Labeler] Failed to read configurations from storage:", err);
+    return 0;
+  }
 }
 
 /** A stored item: the validated configuration, or null when the raw item is invalid. */
@@ -214,6 +227,39 @@ async function writeItems(items: unknown[]): Promise<void> {
  */
 export async function saveConfigurations(configs: Configuration[]): Promise<void> {
   await enqueueMutation(() => writeItems(configs));
+}
+
+/** The stored items changed between the import confirmation and the write. */
+export class StoredItemsChangedError extends Error {
+  readonly actualCount: number;
+  readonly expectedCount: number;
+
+  constructor(actualCount: number, expectedCount: number) {
+    super(
+      `storage now holds ${actualCount} item${actualCount === 1 ? "" : "s"}, not ${expectedCount}. Check the counts and import again.`
+    );
+    this.name = "StoredItemsChangedError";
+    this.actualCount = actualCount;
+    this.expectedCount = expectedCount;
+  }
+}
+
+/**
+ * Replaces every stored item, valid and invalid, with `configs` in one write to both
+ * keys (import `overwrite`, specs/05-configuration/import-export/spec.md §1.4).
+ * When `expectedItemCount` is set, the write happens only if storage still holds that
+ * many raw items; otherwise it throws StoredItemsChangedError and changes nothing.
+ * The check and the write run in the mutation queue, so no other write in this
+ * context can come between them.
+ */
+export async function replaceConfigurations(configs: Configuration[], expectedItemCount?: number): Promise<void> {
+  await enqueueMutation(async () => {
+    if (expectedItemCount !== undefined) {
+      const actual = (await readStoredItems()).length;
+      if (actual !== expectedItemCount) throw new StoredItemsChangedError(actual, expectedItemCount);
+    }
+    await writeItems(configs);
+  });
 }
 
 /**

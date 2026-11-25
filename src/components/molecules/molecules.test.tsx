@@ -705,6 +705,27 @@ describe('Molecules', () => {
       expect(html).toContain('Yes, Remove');
       expect(html).toContain('No, Keep');
     });
+
+    it('uses custom button test IDs and plain styling when not danger', () => {
+      const html = renderToStaticMarkup(
+        <ConfirmDialog
+          isOpen={true}
+          title="Replace all configurations?"
+          message={<>You have <strong>3 configurations</strong>.</>}
+          confirmLabel="Proceed"
+          onConfirm={() => {}}
+          onCancel={() => {}}
+          testId="dialog-confirm-import"
+          confirmTestId="btn-confirm-proceed"
+          cancelTestId="btn-confirm-cancel"
+          danger={false}
+        />
+      );
+      expect(html).toContain('data-testid="btn-confirm-proceed"');
+      expect(html).toContain('data-testid="btn-confirm-cancel"');
+      expect(html).not.toContain('btn-confirm-delete');
+      expect(html).toContain('<strong>3 configurations</strong>');
+    });
   });
 });
 

@@ -12,6 +12,9 @@ import {
   orderByIds,
   getConfigurations,
   addConfiguration,
+  getStoredItemCount,
+  replaceConfigurations,
+  StoredItemsChangedError,
 } from "./storage";
 import type { Label } from "../schema/labeler-rules";
 
@@ -460,5 +463,51 @@ describe("Storage validation (legacy and existing shapes still load)", () => {
     const ids = (await getConfigurations()).map((c) => c.id);
     expect(ids[0]).toBe("dup");
     expect(ids[1]).toMatch(/^config-\d+-[a-z0-9]+$/);
+  });
+
+  describe("replaceConfigurations (import overwrite)", () => {
+    const stored = [{ id: "a", name: "A" }, { name: "invalid, no id" }, { id: "b", name: "B" }];
+
+    it("counts raw stored items, invalid ones included", async () => {
+      expect(await getStoredItemCount()).toBe(0);
+      localStorage.setItem("configurations", JSON.stringify(stored));
+      expect(await getStoredItemCount()).toBe(3);
+    });
+
+    it("replaces every item, invalid ones included, under both keys", async () => {
+      localStorage.setItem("configurations", JSON.stringify(stored));
+      await replaceConfigurations([{ id: "new", name: "New" } as never], 3);
+      expect(JSON.parse(localStorage.getItem("configurations")!).map((c: { id: string }) => c.id)).toEqual(["new"]);
+      expect(JSON.parse(localStorage.getItem("labeler_rules")!).map((c: { id: string }) => c.id)).toEqual(["new"]);
+    });
+
+    it("writes an empty list", async () => {
+      localStorage.setItem("configurations", JSON.stringify(stored));
+      await replaceConfigurations([], 3);
+      expect(await getStoredItemCount()).toBe(0);
+    });
+
+    it("refuses the write when the stored count is not the expected one", async () => {
+      localStorage.setItem("configurations", JSON.stringify(stored));
+      const error = await replaceConfigurations([{ id: "new", name: "New" } as never], 2).catch((e) => e);
+      expect(error).toBeInstanceOf(StoredItemsChangedError);
+      expect(error.actualCount).toBe(3);
+      expect(error.expectedCount).toBe(2);
+      expect(await getStoredItemCount()).toBe(3);
+    });
+
+    it("refuses an import into storage that is no longer empty", async () => {
+      await addConfiguration({ id: "late", name: "Late" } as never);
+      await expect(replaceConfigurations([{ id: "new", name: "New" } as never], 0)).rejects.toBeInstanceOf(
+        StoredItemsChangedError
+      );
+      expect((await getConfigurations()).map((c) => c.id)).toEqual(["late"]);
+    });
+
+    it("writes without a check when no count is given", async () => {
+      localStorage.setItem("configurations", JSON.stringify(stored));
+      await replaceConfigurations([{ id: "new", name: "New" } as never]);
+      expect((await getConfigurations()).map((c) => c.id)).toEqual(["new"]);
+    });
   });
 });

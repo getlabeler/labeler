@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { fn } from '@storybook/test';
+import { fn, within, userEvent, expect } from '@storybook/test';
 import { SidepanelHeader } from './SidepanelHeader';
 
 const meta = {
@@ -11,6 +11,7 @@ const meta = {
     onHomeClick: fn(),
     onManageClick: fn(),
     onAddClick: fn(),
+    onImportExportClick: fn(),
   },
   parameters: {
     layout: 'padded',
@@ -37,5 +38,27 @@ export const OnManageView: Story = {
 export const WithVersionBadge: Story = {
   args: {
     badge: 'v2.4',
+  },
+};
+
+export const WithoutMoreMenu: Story = {
+  args: {
+    onImportExportClick: undefined,
+  },
+};
+
+/** The `⋮` button is highlighted while the Import / Export View shows. */
+export const OnImportExportView: Story = {
+  args: {
+    activeView: 'import-export',
+  },
+};
+
+export const OpenImportExportFromMenu: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByTestId('btn-header-menu'));
+    await userEvent.click(canvas.getByTestId('menu-item-import-export'));
+    await expect(args.onImportExportClick).toHaveBeenCalled();
   },
 };

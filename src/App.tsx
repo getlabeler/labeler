@@ -3,14 +3,22 @@ import { Header } from "./components/Header";
 import { CurrentTabView } from "./components/organisms/CurrentTabView";
 import { ManagementView } from "./components/organisms/ManagementView";
 import { ConfigurationFormView } from "./components/organisms/ConfigurationFormView";
+import { ImportExportView } from "./components/organisms/ImportExportView";
 import { hostnameForNewForm, type ConfigurationFormResult } from "./components/organisms/configuration-form";
 import type { PreviewSource } from "./components/molecules/PreviewControls";
+import { Toast } from "./components/atoms/Toast";
 import { useCurrentTabUrl } from "./hooks/useCurrentTabUrl";
 import { useConfigurations } from "./hooks/useConfigurations";
-import type { Configuration } from "./schema";
+import { CONFIGURATION_FILE_NAME, type Configuration } from "./schema";
+import { importSuccessMessage, serializeConfigurationFile } from "./services/config-transfer";
+import { downloadTextFile } from "./services/download";
+import { getStoredItemCount, StoredItemsChangedError } from "./services/storage";
 import "./App.css";
 
 type ListView = "current-tab" | "manage";
+
+/** How long the import success message shows. */
+const TOAST_MS = 4000;
 
 /** One opening of the Add/Edit form. A new `key` mounts a fresh form. */
 interface OpenForm {
@@ -24,7 +32,7 @@ const HIGHLIGHT_MS = 2000;
 
 export function App() {
   // The side panel always opens on the Current Tab View; the last view is not remembered.
-  const [view, setView] = useState<ListView | "add">("current-tab");
+  const [view, setView] = useState<ListView | "add" | "import-export">("current-tab");
   // The view that opened the Add/Edit form; Save and Cancel return to it.
   const [formReturnView, setFormReturnView] = useState<ListView>("current-tab");
   const [form, setForm] = useState<OpenForm | null>(null);
@@ -38,13 +46,35 @@ export function App() {
   const [previewSampleUrl, setPreviewSampleUrl] = useState("");
 
   const currentTabUrl = useCurrentTabUrl();
-  const { configs, clone, toggleActive, remove, reorder, save } = useConfigurations();
+  const { configs, clone, toggleActive, remove, reorder, save, replaceAll } = useConfigurations();
+  // Raw stored items, invalid included: the import confirmation counts them (import-export spec §1.5).
+  // null while it is read: the view keeps Import disabled until the count is known.
+  const [storedItemCount, setStoredItemCount] = useState<number | null>(null);
+  const [toast, setToast] = useState<{ message: string } | null>(null);
 
   useEffect(() => {
     if (!highlight) return;
     const timer = setTimeout(() => setHighlight(null), HIGHLIGHT_MS);
     return () => clearTimeout(timer);
   }, [highlight]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  // Recount when the view opens and whenever the stored configurations change.
+  useEffect(() => {
+    if (view !== "import-export") return;
+    let current = true;
+    void getStoredItemCount().then((count) => {
+      if (current) setStoredItemCount(count);
+    });
+    return () => {
+      current = false;
+    };
+  }, [view, configs]);
 
   const showList = (next: ListView) => {
     setForm(null);
@@ -53,7 +83,9 @@ export function App() {
   };
 
   const openForm = (configuration: Configuration | null) => {
-    if (view !== "add") setFormReturnView(view);
+    // Save and Cancel return to the list view that opened the form; from Import / Export, to Manage.
+    if (view === "current-tab" || view === "manage") setFormReturnView(view);
+    else if (view === "import-export") setFormReturnView("manage");
     setForm((prev) => ({
       key: (prev?.key ?? 0) + 1,
       configuration,
@@ -78,6 +110,32 @@ export function App() {
     closeForm();
   };
 
+  const openImportExport = () => {
+    setForm(null);
+    setHighlight(null);
+    if (view !== "import-export") setStoredItemCount(null);
+    setView("import-export");
+  };
+
+  const handleExport = () => {
+    downloadTextFile(CONFIGURATION_FILE_NAME, serializeConfigurationFile(configs));
+  };
+
+  // A failed write rejects, so the Import / Export View stays open and shows the error.
+  const handleImport = async (imported: Configuration[], expectedStoredCount: number) => {
+    // The write checks that storage still holds what the user confirmed (import-export spec §1.5).
+    try {
+      await replaceAll(imported, expectedStoredCount);
+    } catch (err) {
+      if (err instanceof StoredItemsChangedError) setStoredItemCount(err.actualCount);
+      throw err;
+    }
+    // Every imported card must be visible, so the Management View search is cleared.
+    setSearchQuery("");
+    showList("manage");
+    setToast({ message: importSuccessMessage(imported.length) });
+  };
+
   return (
     <div className="labeler-app-root">
       <Header
@@ -85,6 +143,7 @@ export function App() {
         onHomeClick={() => showList("current-tab")}
         onManageClick={() => showList("manage")}
         onAddClick={() => openForm(null)}
+        onImportExportClick={openImportExport}
       />
 
       <main className="labeler-main-content">
@@ -134,7 +193,19 @@ export function App() {
             onCancel={closeForm}
           />
         )}
+
+        {view === "import-export" && (
+          <ImportExportView
+            exportableCount={configs.length}
+            storedItemCount={storedItemCount}
+            onBack={() => showList("manage")}
+            onExport={handleExport}
+            onImport={handleImport}
+          />
+        )}
       </main>
+
+      {toast && <Toast message={toast.message} testId="toast-import-success" onDismiss={() => setToast(null)} />}
     </div>
   );
 }

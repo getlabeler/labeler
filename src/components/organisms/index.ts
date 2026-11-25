@@ -9,3 +9,4 @@ export * from './TargetStage';
 export * from './ExtractionsList';
 export * from './ActionEditor';
 export * from './ConfigurationFormView';
+export * from './ImportExportView';
