@@ -14,6 +14,7 @@ bun test                 # unit tests under src/ (bunfig root = src)
 bun run lint             # ESLint 9 flat config (has pre-existing errors; don't add new ones)
 bun run build            # tsc -b + popup/sidepanel + content + background bundles -> build/chrome/ + build/firefox/
 bun run storybook        # component workbench on :6006
+bun run test:ui          # Storybook :6006 + mock sites :4100 + Playwright UI :9323, all together
 bun run test:e2e         # Playwright against mock sites; requires `bun run build` first
 MOCK_BASE_PORT=4200 bun run test:e2e   # isolated ports when running from a worktree
 bun run test:e2e:firefox # cross-browser smoke + host-access specs on Firefox (test:install-browsers:firefox once)
