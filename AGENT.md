@@ -86,8 +86,7 @@ labeler/
 │   ├── icon-16.png              # 16x16 icon (🏷️)
 │   ├── icon-32.png              # 32x32 icon (🏷️)
 │   ├── icon-48.png              # 48x48 icon (🏷️)
-│   ├── icon-128.png             # 128x128 extension icon (🏷️)
-│   └── stamp.png                # Extension icon / brand asset (🏷️)
+│   └── icon-128.png             # 128x128 extension icon (🏷️)
 ├── design_docs/
 │   ├── prd.md                   # Product Requirements Document
 │   └── tdd.md                   # Technical Design Document (WIP)
