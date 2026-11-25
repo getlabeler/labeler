@@ -14,6 +14,16 @@ build
 storybook-static
 *.local
 
+# Secrets and credentials
+.env*
+!.env*.template
+!.env*.example
+*.key
+*.pem
+*.zip
+.scratch/
+.claude/
+
 # Test artifacts
 tests/test-results
 tests/playwright-report

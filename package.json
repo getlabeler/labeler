@@ -20,7 +20,9 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "build-storybook": "storybook build",
+    "secrets:scan": "./scripts/scan_secrets.sh dir",
+    "secrets:install-hook": "./scripts/scan_secrets.sh install-hook"
   },
   "dependencies": {
     "psl": "^1.15.0",

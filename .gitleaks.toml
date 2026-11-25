@@ -1,0 +1,28 @@
+title = "Project Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlists for sanitized templates, test fixtures, and dummy placeholders"
+paths = [
+    '''(?i)(^|/)\.env(\..*)?\.template$''',
+    '''(?i)(^|/)\.env\.example$''',
+    '''(?i)(^|/)\.gitleaks\.toml$''',
+    '''(^|/)node_modules/''',
+    '''(^|/)storybook-static/''',
+    '''(^|/)build/''',
+    '''(^|/)dist/''',
+    '''(^|/)tests/tmp/''',
+    '''(^|/)src/engine/transforms/decoding\.test\.ts$''',
+    '''(^|/)tests/e2e/decoding-editor\.spec\.ts$''',
+]
+regexes = [
+    '''(?i)your_[a-z0-9_]+_here''',
+    '''(?i)example[_-]?(?:api[_-]?key|secret|token|password)''',
+    '''(?i)placeholder''',
+    '''(?i)change[_-]?me''',
+    '''(?i)insert[_-]?here''',
+    '''(?i)dummy[_-]?(?:secret|token|key|password)''',
+    '''eyJhbGciOiJIUzI1NiJ9\.eyJlbnYiOiJwcm9kIn0\.c2ln''',
+]
