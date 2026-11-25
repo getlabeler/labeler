@@ -1,5 +1,8 @@
 /* eslint-disable */
-import { test as base, chromium, type BrowserContext, type Page } from '@playwright/test';
+import { test as base, chromium, firefox, type BrowserContext, type Page } from '@playwright/test';
+import { withExtension } from 'playwright-webextext';
+import net from 'node:net';
+import { FirefoxExtensionDebugger } from './firefox-rdp';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -7,9 +10,60 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+/** Browser that a Playwright project runs. Set per project in playwright.config.ts. */
+export type BrowserTarget = 'chromium' | 'msedge' | 'firefox';
+
+/** Must match browser_specific_settings.gecko.id in manifest/firefox.json. */
+export const FIREFOX_ADDON_ID = 'labeler@benjamin3878.github.io';
+/**
+ * Test host names that Firefox resolves to localhost (`network.dns.localDomains`).
+ * Firefox has no `--host-resolver-rules`, so every host a Firefox test opens must be here.
+ */
+const FIREFOX_LOCAL_DOMAINS = [
+  'app.labeler.test',
+  'mpa.labeler.test',
+  'www.labeler.test',
+  'spa.labeler.test',
+  'state.labeler.test',
+  'stress.labeler.test',
+];
+
+export type ExtensionPageDriver = {
+  /** Evaluates a JavaScript expression in the page; promises are awaited. Result must be JSON. */
+  evaluate<T>(expression: string): Promise<T>;
+};
+
+const firefoxDebuggers = new WeakMap<BrowserContext, FirefoxExtensionDebugger>();
+
+async function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address() as net.AddressInfo;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+export type ExtensionTestOptions = {
+  browserTarget: BrowserTarget;
+};
+
 export type ExtensionTestFixtures = {
   context: BrowserContext;
+  /** Chromium: the extension ID. Firefox: the moz-extension UUID. */
   extensionId: string;
+  /** `chrome-extension://<id>` or `moz-extension://<uuid>`, with no trailing slash. */
+  extensionOrigin: string;
+  /**
+   * Opens an extension page (for example `index.html`, the side panel page) and returns a
+   * browser-neutral driver. Use it in specs that run on Firefox: Playwright cannot drive
+   * moz-extension pages, so Firefox evaluates through the remote debugging protocol.
+   */
+  openExtensionPage: (pagePath: string) => Promise<ExtensionPageDriver>;
+  /** Firefox only: runs code in Labeler's extension contexts. */
+  firefoxExtension: FirefoxExtensionDebugger;
   page: Page;
   seedConfigurations: (configs: unknown[]) => Promise<void>;
   currentTab: CurrentTabHarness;
@@ -37,37 +91,78 @@ export type CurrentTabHarness = {
   openSidePanel: (windowId?: number) => Promise<Page>;
 };
 
-export const test = base.extend<ExtensionTestFixtures>({
-  context: async ({}, use) => {
-    const pathToExtension = path.resolve(__dirname, '../../../build/chrome');
+export const test = base.extend<ExtensionTestFixtures & ExtensionTestOptions>({
+  browserTarget: ['chromium', { option: true }],
 
-    if (!fs.existsSync(pathToExtension)) {
+  context: async ({ browserTarget }, use, testInfo) => {
+    const buildDir = browserTarget === 'firefox' ? 'firefox' : 'chrome';
+    const pathToExtension = path.resolve(__dirname, '../../../build', buildDir);
+
+    if (!fs.existsSync(path.join(pathToExtension, 'manifest.json'))) {
       throw new Error(
-        `Extension build directory not found at ${pathToExtension}. Run 'bun run build' first.`
+        `Extension build not found at ${pathToExtension}. Run 'bun run build' first.`
       );
     }
 
     const userDataDir = path.resolve('/tmp', 'labeler-user-data-' + Date.now() + '-' + Math.random().toString(36).substring(7));
 
-    const context = await chromium.launchPersistentContext(userDataDir, {
-      channel: 'chromium',
-      args: [
-        '--headless=new',
-        `--disable-extensions-except=${pathToExtension}`,
-        `--load-extension=${pathToExtension}`,
-        '--no-sandbox',
-        '--remote-debugging-port=0',
-        '--host-resolver-rules=MAP *.test 127.0.0.1, MAP *.internal 127.0.0.1, MAP *.local 127.0.0.1',
-      ],
-    });
+    let context: BrowserContext;
+    if (browserTarget === 'firefox') {
+      // playwright-webextext installs the add-on as a temporary add-on over the Firefox
+      // remote debugging protocol, and grants its host permissions before launch.
+      const debuggerPort = await freePort();
+      context = await withExtension(firefox, pathToExtension).launchPersistentContext(userDataDir, {
+        headless: true,
+        args: ['--start-debugger-server', String(debuggerPort)],
+        firefoxUserPrefs: {
+          'network.dns.localDomains': FIREFOX_LOCAL_DOMAINS.join(','),
+          // Lets the harness grant host access the way the user does (parent-process code).
+          'devtools.chrome.enabled': true,
+        },
+      });
+      firefoxDebuggers.set(context, await FirefoxExtensionDebugger.attach(debuggerPort, FIREFOX_ADDON_ID));
+    } else {
+      try {
+        context = await chromium.launchPersistentContext(userDataDir, {
+          channel: browserTarget,
+          args: [
+            '--headless=new',
+            `--disable-extensions-except=${pathToExtension}`,
+            `--load-extension=${pathToExtension}`,
+            '--no-sandbox',
+            '--remote-debugging-port=0',
+            '--host-resolver-rules=MAP *.test 127.0.0.1, MAP *.internal 127.0.0.1, MAP *.local 127.0.0.1',
+          ],
+        });
+      } catch (error) {
+        // Edge is optional: report the test as skipped where it is not installed.
+        if (browserTarget === 'msedge' && /msedge|distribution|executable/i.test(String(error))) {
+          fs.rmSync(userDataDir, { recursive: true, force: true });
+          testInfo.skip(true, 'Microsoft Edge is not installed');
+        }
+        throw error;
+      }
+    }
 
     await use(context);
+    firefoxDebuggers.get(context)?.close();
     await context.close();
     await new Promise((resolve) => setTimeout(resolve, 200));
     fs.rmSync(userDataDir, { recursive: true, force: true });
   },
 
-  extensionId: async ({ context }, use) => {
+  firefoxExtension: async ({ context, browserTarget }, use) => {
+    const dbg = firefoxDebuggers.get(context);
+    if (browserTarget !== 'firefox' || !dbg) throw new Error('firefoxExtension is only available on Firefox');
+    await use(dbg);
+  },
+
+  extensionId: async ({ context, browserTarget }, use) => {
+    if (browserTarget === 'firefox') {
+      // Firefox runs the background as an event page, not a service worker.
+      await use(await firefoxDebuggers.get(context)!.background<string>('location.host'));
+      return;
+    }
     // For MV3 background service workers
     let background = context.serviceWorkers()[0];
     if (!background) {
@@ -91,16 +186,36 @@ export const test = base.extend<ExtensionTestFixtures>({
     await use(extensionId);
   },
 
+  extensionOrigin: async ({ extensionId, browserTarget }, use) => {
+    const scheme = browserTarget === 'firefox' ? 'moz-extension' : 'chrome-extension';
+    await use(`${scheme}://${extensionId}`);
+  },
+
+  openExtensionPage: async ({ context, browserTarget, extensionOrigin }, use) => {
+    await use(async (pagePath) => {
+      if (browserTarget === 'firefox') return firefoxDebuggers.get(context)!.openPage(`/${pagePath}`);
+      const page = await context.newPage();
+      await page.goto(`${extensionOrigin}/${pagePath}`);
+      return { evaluate: <T>(expression: string) => page.evaluate(expression) as Promise<T> };
+    });
+  },
+
   page: async ({ context }, use) => {
     const page = context.pages()[0] || (await context.newPage());
     await use(page);
   },
 
-  seedConfigurations: async ({ context, extensionId }, use) => {
+  seedConfigurations: async ({ context, extensionOrigin, browserTarget }, use) => {
     const seeder = async (configs: unknown[]) => {
+      if (browserTarget === 'firefox') {
+        await firefoxDebuggers.get(context)!.background(
+          `chrome.storage.local.set({ configurations: ${JSON.stringify(configs)} }).then(() => true)`
+        );
+        return;
+      }
       // Seed configurations into chrome.storage.local via background page or extension page
       const page = await context.newPage();
-      await page.goto(`chrome-extension://${extensionId}/index.html`);
+      await page.goto(`${extensionOrigin}/index.html`);
       await page.evaluate((data) => {
         return new Promise<void>((resolve) => {
           chrome.storage.local.set({ configurations: data }, () => resolve());
@@ -111,8 +226,9 @@ export const test = base.extend<ExtensionTestFixtures>({
     await use(seeder);
   },
 
-  currentTab: async ({ context, extensionId }, use) => {
-    const panelUrl = `chrome-extension://${extensionId}/index.html`;
+  currentTab: async ({ context, extensionOrigin, browserTarget }, use) => {
+    if (browserTarget === 'firefox') throw new Error('The currentTab harness needs Playwright-driven extension pages (Chromium only)');
+    const panelUrl = `${extensionOrigin}/index.html`;
     let helper: Page | undefined;
     // An extension page that stays open to call chrome.windows / chrome.tabs.
     const api = async () => {
