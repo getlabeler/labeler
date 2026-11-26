@@ -202,7 +202,7 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
       </span>
       {predicate && (
         <div className="action-predicate-line" data-testid={`action-conditional-${index}`}>
-          <span className="action-predicate-kw">Only when</span>
+          <span className="action-predicate-kw">Only when</span>{" "}
           <span className="action-predicate-expr" title={predicate}>
             {conditionDisplay}
           </span>
