@@ -8,5 +8,6 @@ export * from './TransformationsList';
 export * from './TargetStage';
 export * from './ExtractionsList';
 export * from './ActionEditor';
+export * from './ConditionWorkbench';
 export * from './ConfigurationFormView';
 export * from './ImportExportView';

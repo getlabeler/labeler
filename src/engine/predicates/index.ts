@@ -23,6 +23,7 @@ export {
 } from "./outcome";
 export {
   formatVisualSentence,
+  predicateToVisualModel,
   recognizeVisualModel,
   serializeRowCanonical,
   serializeVisualModel,

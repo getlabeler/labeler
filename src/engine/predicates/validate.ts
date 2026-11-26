@@ -11,9 +11,10 @@ export type PredicateProblem =
  */
 export function validatePredicate(
   source: string | null | undefined,
-  declared: ReadonlySet<string>
+  declared: ReadonlySet<string> | readonly string[]
 ): PredicateProblem | null {
   if (typeof source !== "string" || source.trim() === "") return null;
+  const declaredSet = declared instanceof Set ? declared : new Set(declared);
   const parsed = parsePredicate(source);
   if (!parsed.ok) {
     return {
@@ -23,7 +24,7 @@ export function validatePredicate(
       message: parsed.error,
     };
   }
-  const names = undeclaredVariables(parsed, declared);
+  const names = undeclaredVariables(parsed, declaredSet);
   if (names.length > 0) {
     const undeclaredSet = new Set(names);
     const spans: ErrorSpan[] = parsed.variableOccurrences

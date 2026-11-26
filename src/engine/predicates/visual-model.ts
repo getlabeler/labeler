@@ -1,4 +1,4 @@
-import type { PredicateNode } from "./predicate";
+import { parsePredicate, type PredicateNode } from "./predicate";
 
 export type VisualJoin = "and" | "or" | "xor";
 
@@ -293,4 +293,15 @@ export function formatVisualSentence(model: VisualModel): string {
 
   const joinWord = model.join === "or" ? " or " : " and ";
   return rowSentences.join(joinWord);
+}
+
+/**
+ * Parses predicate text and recognizes visual model if compatible.
+ */
+export function predicateToVisualModel(predicate: string): VisualModel | null {
+  const trimmed = predicate.trim();
+  if (!trimmed) return null;
+  const parsed = parsePredicate(trimmed);
+  if (!parsed.ok) return null;
+  return recognizeVisualModel(parsed.ast);
 }

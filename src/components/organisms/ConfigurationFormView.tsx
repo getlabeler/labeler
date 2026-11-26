@@ -124,6 +124,10 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
 
   /** Builds the action in the open editor. When the draft is invalid, the editor shows the error. */
   const buildEditorAction = (): BuildActionResult => {
+    if (actionEditor.draft.conditionError) {
+      dispatch({ type: "set-error", error: actionEditor.draft.conditionError });
+      return { ok: false, error: actionEditor.draft.conditionError };
+    }
     const result: BuildActionResult = draftPredicateProblem
       ? { ok: false, error: draftPredicateProblem.message }
       : buildActionFromDraft(actionEditor.draft);
@@ -157,8 +161,8 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
     }
 
     const { actions, editingIndex, isEditorOpen } = actionEditor;
-    if (isEditorOpen && draftPredicateProblem) {
-      setFormError(`Action predicate: ${draftPredicateProblem.message}`);
+    if (isEditorOpen && (draftPredicateProblem || actionEditor.draft.conditionError)) {
+      setFormError(`Action predicate: ${draftPredicateProblem?.message ?? actionEditor.draft.conditionError}`);
       return;
     }
     const storedProblem = storedPredicateProblem(actions, declaredSet, isEditorOpen ? editingIndex : null);
@@ -285,6 +289,7 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
                 formErrorMessage={fieldError?.message ?? null}
                 predicateError={draftPredicateProblem?.message}
                 declaredVariables={declaredNames}
+                tabContext={tabContext}
                 onDraftChange={(patch) => dispatch({ type: "patch-draft", patch })}
                 onClearActionError={() => dispatch({ type: "set-error", error: null })}
                 onClearFormError={(onlyIf) => {
