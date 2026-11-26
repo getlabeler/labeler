@@ -74,6 +74,7 @@ export const ConditionWorkbench: React.FC<ConditionWorkbenchProps> = ({
 
   const nextFocusRef = useRef<HTMLInputElement | null>(null);
   const shouldFocusNewRow = useRef(false);
+  const hasVisualEdited = useRef(false);
 
   // Check visual availability
   const declaredSet = useMemo(() => new Set(declaredVariables), [declaredVariables]);
@@ -148,25 +149,29 @@ export const ConditionWorkbench: React.FC<ConditionWorkbenchProps> = ({
     } else if (predicate.trim() === "") {
       setVisualRows([]);
     }
+    hasVisualEdited.current = false;
     setActiveTab("visual");
   };
 
   // Switch Tab to Formula
   const handleSwitchToFormula = () => {
-    // Remove rows that have row errors (rule 3)
-    const validRows = visualRows.filter((_, idx) => !rowErrors[idx]);
-    setVisualRows(validRows);
-    if (validRows.length > 0) {
-      const text = serializeVisualModel({ join: visualJoin, rows: validRows });
-      onChange(text);
-    } else {
-      onChange("");
+    if (hasVisualEdited.current) {
+      // Remove rows that have row errors (rule 3)
+      const validRows = visualRows.filter((_, idx) => !rowErrors[idx]);
+      setVisualRows(validRows);
+      if (validRows.length > 0) {
+        const text = serializeVisualModel({ join: visualJoin, rows: validRows });
+        onChange(text);
+      } else {
+        onChange("");
+      }
     }
     setActiveTab("formula");
   };
 
   // Sync visual row changes
   const updateVisualRows = (newRows: VisualRow[], newJoin = visualJoin) => {
+    hasVisualEdited.current = true;
     setVisualRows(newRows);
     setVisualJoin(newJoin);
 

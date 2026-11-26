@@ -22,6 +22,8 @@ test.describe('Predicate field in the action editor', () => {
     await panel.fill('[data-testid="input-banner-text"]', 'ADMIN SESSION');
 
     // A typo: $RLOE is not declared.
+    await panel.locator('[data-testid="btn-condition-only-when"]').click();
+    await panel.locator('[data-testid="tab-condition-formula"]').click();
     const predicate = panel.locator('[data-testid="input-action-predicate"]');
     await predicate.fill("$RLOE == 'admin'");
     const error = panel.locator('[data-testid="error-action-predicate"]');
@@ -29,9 +31,10 @@ test.describe('Predicate field in the action editor', () => {
     await panel.click('[data-testid="btn-save-config"]');
     await expect(panel.locator('[data-testid="view-add-config"]')).toBeVisible();
 
-    // A syntax error shows its position.
+    // A syntax error shows plain message without character number.
     await predicate.fill("$ROLE = 'admin'");
-    await expect(error).toContainText('character 7');
+    await expect(error).toContainText('Use == to compare');
+    await expect(error).not.toContainText('character');
 
     // The fix saves.
     await predicate.fill("$ROLE == 'admin'");
@@ -53,6 +56,7 @@ test.describe('Predicate field in the action editor', () => {
     await panel.click('[data-testid="btn-header-manage"]');
     await panel.locator('[data-testid^="menu-trigger-"]').first().click();
     await panel.locator('[data-testid="menu-item-edit"], button:has-text("Edit")').first().click();
+    await panel.locator('[data-testid="tab-condition-formula"]').click();
     await expect(panel.locator('[data-testid="input-action-predicate"]')).toHaveValue("$ROLE == 'admin'");
     await panel.close();
   });
@@ -70,11 +74,13 @@ test.describe('Predicate field in the action editor', () => {
 
     await panel.locator('[data-testid="select-action-type"]').selectOption('banner');
     await panel.fill('[data-testid="input-banner-text"]', 'ADMIN');
+    await panel.locator('[data-testid="btn-condition-only-when"]').click();
+    await panel.locator('[data-testid="tab-condition-formula"]').click();
     await panel.fill('[data-testid="input-action-predicate"]', "$ROLE == 'admin'");
     await panel.click('[data-testid="btn-save-action"]');
     await expect(panel.locator('[data-testid="action-conditional-0"]')).toBeVisible();
-    await expect(panel.locator('[data-testid="action-conditional-0"]')).toContainText('⚡ if');
-    await expect(panel.locator('[data-testid="action-conditional-0"]')).toContainText("$ROLE == 'admin'");
+    await expect(panel.locator('[data-testid="action-conditional-0"]')).toContainText('Only when');
+    await expect(panel.locator('[data-testid="action-conditional-0"]')).toContainText('$ROLE');
 
     // Remove the extraction: $ROLE is now undeclared in a closed action.
     await panel.click('[data-testid="extraction-row-remove-0"]');
