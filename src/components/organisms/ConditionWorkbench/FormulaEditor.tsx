@@ -271,15 +271,15 @@ export const FormulaEditor: React.FC<FormulaEditorProps> = ({
         <div
           id={errorId}
           data-testid="error-action-predicate"
-          className="text-xs text-red-600 mt-1 font-sans"
+          style={{ fontSize: "11px", color: "var(--danger-color)", marginTop: "4px" }}
         >
           {problem.message}
         </div>
       )}
 
       {/* Variable insert buttons */}
-      <div className="variable-insert-buttons flex flex-wrap items-center gap-1.5 mt-2">
-        <span className="text-xs text-gray-500 font-sans">Insert variable:</span>
+      <div className="formula-tokens-drawer">
+        <span className="formula-tokens-label">Insert variable:</span>
         {declaredVariables.map((name) => {
           let hint = "";
           if (tabVariablesMap) {
@@ -293,22 +293,22 @@ export const FormulaEditor: React.FC<FormulaEditorProps> = ({
               key={name}
               type="button"
               data-testid={`btn-insert-variable-${name}`}
-              className="text-xs bg-gray-100 hover:bg-gray-200 border rounded px-2 py-0.5 text-gray-700 font-mono focus:outline-none"
+              className="formula-token-pill"
               onClick={() => insertVariable(name)}
             >
               ${name}
-              {hint && <span className="text-gray-400 font-sans">{hint}</span>}
+              {hint && <span style={{ color: "var(--text-dim)", fontFamily: "var(--font-sans)" }}>{hint}</span>}
             </button>
           );
         })}
       </div>
 
       {/* Help accordion */}
-      <div className="help-section mt-3 text-xs text-gray-600 border-t pt-2 font-sans">
+      <div style={{ marginTop: "12px", fontSize: "11px", color: "var(--text-muted)", borderTop: "1px solid var(--border-subtle)", paddingTop: "8px" }}>
         <button
           type="button"
           data-testid="help-action-predicate"
-          className="font-medium text-blue-600 hover:underline flex items-center gap-1 focus:outline-none"
+          style={{ fontWeight: 600, color: "var(--green-dark)", background: "transparent", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: "4px", padding: 0 }}
           onClick={() => setIsHelpOpen(!isHelpOpen)}
         >
           <span>{isHelpOpen ? "▾" : "▸"}</span>
@@ -316,49 +316,49 @@ export const FormulaEditor: React.FC<FormulaEditorProps> = ({
         </button>
 
         {isHelpOpen && (
-          <div className="help-content mt-2 bg-gray-50 p-2.5 rounded border text-gray-700 space-y-2">
-            <p className="font-semibold text-gray-800">
+          <div style={{ marginTop: "8px", background: "var(--bg-card)", padding: "10px", borderRadius: "6px", border: "1px solid var(--border-card)", color: "var(--text-main)" }}>
+            <p style={{ fontWeight: 600, marginBottom: "6px" }}>
               Values are case-sensitive. A missing value is equal to no text.
             </p>
-            <table className="w-full text-left text-xs border-collapse">
+            <table style={{ width: "100%", textAlign: "left", fontSize: "11px", borderCollapse: "collapse" }}>
               <thead>
-                <tr className="border-b font-medium text-gray-600">
-                  <th className="py-1 pr-2">Pattern</th>
-                  <th className="py-1">Description</th>
+                <tr style={{ borderBottom: "1px solid var(--border-subtle)", fontWeight: 600, color: "var(--text-muted)" }}>
+                  <th style={{ padding: "4px 8px 4px 0" }}>Pattern</th>
+                  <th style={{ padding: "4px 0" }}>Description</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-200 font-mono">
-                <tr>
-                  <td className="py-1 pr-2 font-bold">$V == 'prod'</td>
-                  <td className="py-1 font-sans">True if $V equals 'prod'</td>
+              <tbody style={{ fontFamily: "var(--font-mono)" }}>
+                <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                  <td style={{ padding: "4px 8px 4px 0", fontWeight: 700 }}>$V == 'prod'</td>
+                  <td style={{ padding: "4px 0", fontFamily: "var(--font-sans)" }}>True if $V equals 'prod'</td>
+                </tr>
+                <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                  <td style={{ padding: "4px 8px 4px 0", fontWeight: 700 }}>$V != 'prod'</td>
+                  <td style={{ padding: "4px 0", fontFamily: "var(--font-sans)" }}>True if $V does not equal 'prod'</td>
+                </tr>
+                <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                  <td style={{ padding: "4px 8px 4px 0", fontWeight: 700 }}>$V contains 'x'</td>
+                  <td style={{ padding: "4px 0", fontFamily: "var(--font-sans)" }}>True if $V contains substring 'x'</td>
+                </tr>
+                <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                  <td style={{ padding: "4px 8px 4px 0", fontWeight: 700 }}>$V</td>
+                  <td style={{ padding: "4px 0", fontFamily: "var(--font-sans)" }}>Has a value (set and not empty)</td>
+                </tr>
+                <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                  <td style={{ padding: "4px 8px 4px 0", fontWeight: 700 }}>$V == ''</td>
+                  <td style={{ padding: "4px 0", fontFamily: "var(--font-sans)" }}>Is empty (set to empty text)</td>
+                </tr>
+                <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                  <td style={{ padding: "4px 8px 4px 0", fontWeight: 700 }}>not defined $V</td>
+                  <td style={{ padding: "4px 0", fontFamily: "var(--font-sans)" }}>Is missing (not set at all)</td>
+                </tr>
+                <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                  <td style={{ padding: "4px 8px 4px 0", fontWeight: 700 }}>and, or, xor, not</td>
+                  <td style={{ padding: "4px 0", fontFamily: "var(--font-sans)" }}>Logical operators</td>
                 </tr>
                 <tr>
-                  <td className="py-1 pr-2 font-bold">$V != 'prod'</td>
-                  <td className="py-1 font-sans">True if $V does not equal 'prod'</td>
-                </tr>
-                <tr>
-                  <td className="py-1 pr-2 font-bold">$V contains 'x'</td>
-                  <td className="py-1 font-sans">True if $V contains substring 'x'</td>
-                </tr>
-                <tr>
-                  <td className="py-1 pr-2 font-bold">$V</td>
-                  <td className="py-1 font-sans">Has a value (set and not empty)</td>
-                </tr>
-                <tr>
-                  <td className="py-1 pr-2 font-bold">$V == ''</td>
-                  <td className="py-1 font-sans">Is empty (set to empty text)</td>
-                </tr>
-                <tr>
-                  <td className="py-1 pr-2 font-bold">not defined $V</td>
-                  <td className="py-1 font-sans">Is missing (not set at all)</td>
-                </tr>
-                <tr>
-                  <td className="py-1 pr-2 font-bold">and, or, xor, not</td>
-                  <td className="py-1 font-sans">Logical operators</td>
-                </tr>
-                <tr>
-                  <td className="py-1 pr-2 font-bold">( )</td>
-                  <td className="py-1 font-sans">Explicit grouping for evaluation order</td>
+                  <td style={{ padding: "4px 8px 4px 0", fontWeight: 700 }}>( )</td>
+                  <td style={{ padding: "4px 0", fontFamily: "var(--font-sans)" }}>Explicit grouping for evaluation order</td>
                 </tr>
               </tbody>
             </table>

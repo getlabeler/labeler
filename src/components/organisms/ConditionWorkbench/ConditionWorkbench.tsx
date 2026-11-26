@@ -254,16 +254,16 @@ export const ConditionWorkbench: React.FC<ConditionWorkbenchProps> = ({
 
   return (
     <div
-      className="condition-workbench pipeline-spec-box my-4 p-4 border rounded-md bg-white shadow-sm"
+      className="condition-workbench"
       data-testid="section-action-condition"
     >
-      <div className="section-header flex items-center justify-between mb-3 border-b pb-2">
-        <h3 className="font-semibold text-sm text-gray-800">Show this action</h3>
+      <div className="section-header">
+        <h3 className="workbench-title">Show this action</h3>
       </div>
 
-      {/* Mode Switch: Always vs Only when… */}
-      <div className="condition-mode-switch flex items-center gap-4 mb-3">
-        <label className="flex items-center gap-1.5 cursor-pointer text-xs font-medium text-gray-700">
+      {/* Mode Switch: Always vs Only when… (Segmented Control matching Wireframe) */}
+      <div className="condition-mode-switch">
+        <label className={`condition-mode-btn${mode === "always" ? " active" : ""}`}>
           <input
             type="radio"
             name="condition-mode"
@@ -271,9 +271,9 @@ export const ConditionWorkbench: React.FC<ConditionWorkbenchProps> = ({
             checked={mode === "always"}
             onChange={handleSelectAlways}
           />
-          <span>Always</span>
+          Always
         </label>
-        <label className="flex items-center gap-1.5 cursor-pointer text-xs font-medium text-gray-700">
+        <label className={`condition-mode-btn${mode === "only-when" ? " active" : ""}`}>
           <input
             type="radio"
             name="condition-mode"
@@ -281,48 +281,40 @@ export const ConditionWorkbench: React.FC<ConditionWorkbenchProps> = ({
             checked={mode === "only-when"}
             onChange={handleSelectOnlyWhen}
           />
-          <span>Only when…</span>
+          Only when…
         </label>
       </div>
 
       {/* Only when… editor */}
       {mode === "only-when" && (
-        <div className="condition-editor-body mb-3">
+        <div className="condition-editor-body">
           {/* Mode Tabs: Visual vs Formula */}
-          <div className="condition-tabs flex items-center border-b mb-3">
-            <button
-              type="button"
-              data-testid="tab-condition-visual"
-              disabled={!isVisualAvailable}
-              className={`px-3 py-1.5 text-xs font-medium border-b-2 -mb-px transition-colors ${
-                activeTab === "visual"
-                  ? "border-blue-600 text-blue-600 font-semibold"
-                  : isVisualAvailable
-                  ? "border-transparent text-gray-500 hover:text-gray-700"
-                  : "border-transparent text-gray-300 cursor-not-allowed"
-              }`}
-              onClick={handleSwitchToVisual}
-            >
-              Visual
-            </button>
-            <button
-              type="button"
-              data-testid="tab-condition-formula"
-              className={`px-3 py-1.5 text-xs font-medium border-b-2 -mb-px transition-colors ${
-                activeTab === "formula"
-                  ? "border-blue-600 text-blue-600 font-semibold"
-                  : "border-transparent text-gray-500 hover:text-gray-700"
-              }`}
-              onClick={handleSwitchToFormula}
-            >
-              Formula
-            </button>
+          <div className="condition-tabs">
+            <div className="condition-tab-buttons">
+              <button
+                type="button"
+                data-testid="tab-condition-visual"
+                disabled={!isVisualAvailable}
+                className={`condition-tab-btn${activeTab === "visual" ? " active" : ""}`}
+                onClick={handleSwitchToVisual}
+              >
+                Visual
+              </button>
+              <button
+                type="button"
+                data-testid="tab-condition-formula"
+                className={`condition-tab-btn${activeTab === "formula" ? " active" : ""}`}
+                onClick={handleSwitchToFormula}
+              >
+                Formula
+              </button>
+            </div>
           </div>
 
           {/* Visual tab unavailable notice */}
           {!isVisualAvailable && (
             <div
-              className="notice-visual-unavailable p-2 mb-3 bg-gray-50 border border-gray-200 text-xs text-gray-600 rounded"
+              className="notice-visual-unavailable"
               data-testid="notice-condition-visual-unavailable"
             >
               {visualUnavailableReason}
@@ -333,7 +325,7 @@ export const ConditionWorkbench: React.FC<ConditionWorkbenchProps> = ({
           {activeTab === "visual" && (
             declaredVariables.length === 0 ? (
               <div
-                className="p-3 bg-amber-50 text-amber-800 border border-amber-200 rounded text-xs mb-3"
+                className="condition-no-variables-alert"
                 data-testid="condition-no-variables"
               >
                 A condition tests a variable. Add an extraction first.
@@ -342,10 +334,10 @@ export const ConditionWorkbench: React.FC<ConditionWorkbenchProps> = ({
               <div className="visual-mode-body">
                 {/* Join selector */}
                 {visualRows.length > 1 && (
-                  <div className="join-selector-row mb-3 flex items-center gap-2">
-                    <span className="text-xs text-gray-600">Join with:</span>
+                  <div className="join-selector-row">
+                    <span>Join with:</span>
                     <select
-                      className="form-select text-xs py-1 px-2 border rounded"
+                      className="form-select"
                       data-testid="select-condition-join"
                       aria-label="Condition join operator"
                       value={visualJoin}
@@ -361,7 +353,7 @@ export const ConditionWorkbench: React.FC<ConditionWorkbenchProps> = ({
                 )}
 
                 {/* Rows */}
-                <div className="visual-rows-list space-y-2 mb-3">
+                <div className="visual-rows-list">
                   {visualRows.map((row, idx) => (
                     <VisualConditionRow
                       key={idx}
@@ -379,10 +371,10 @@ export const ConditionWorkbench: React.FC<ConditionWorkbenchProps> = ({
                 </div>
 
                 {/* Add condition button */}
-                <div className="flex items-center gap-3 mb-2">
+                <div style={{ margin: '8px 0' }}>
                   <button
                     type="button"
-                    className="btn-tool text-xs py-1 px-2.5 bg-gray-100 hover:bg-gray-200 border rounded font-medium text-gray-700"
+                    className="btn-add-condition"
                     data-testid="btn-add-condition"
                     onClick={handleAddCondition}
                   >
@@ -391,23 +383,23 @@ export const ConditionWorkbench: React.FC<ConditionWorkbenchProps> = ({
                 </div>
 
                 {/* Values are case-sensitive notice */}
-                <div className="text-[11px] text-gray-400 mb-3">
+                <div className="condition-case-note">
                   Values are case-sensitive.
                 </div>
 
                 {/* Suggestions: Match pages like this one */}
                 {suggestions.length > 0 && (
-                  <div className="condition-suggestions border-t pt-2 mt-3">
-                    <div className="text-xs font-semibold text-gray-600 mb-1.5">
+                  <div className="condition-suggestions">
+                    <div className="condition-suggestions-title">
                       Match pages like this one:
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="condition-suggestions-list">
                       {suggestions.map((sug) => (
                         <button
                           key={sug.name}
                           type="button"
                           data-testid={`condition-suggestion-${sug.name}`}
-                          className="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded px-2 py-0.5"
+                          className="condition-suggestion-pill"
                           onClick={() => handleSuggestionClick(sug.name, sug.test, sug.value)}
                         >
                           {sug.label}

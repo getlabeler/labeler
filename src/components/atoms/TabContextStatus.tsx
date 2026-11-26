@@ -29,7 +29,7 @@ export const TabContextStatus: React.FC<TabContextStatusProps> = ({ state, reaso
   }
 
   return (
-    <div className="tab-context-status-row flex items-center gap-2 text-xs text-gray-500">
+    <div className="tab-context-status-row" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
       <span data-testid="tab-context-status" data-state={state}>
         {label}
       </span>
@@ -37,13 +37,14 @@ export const TabContextStatus: React.FC<TabContextStatusProps> = ({ state, reaso
         <button
           type="button"
           data-testid="btn-refresh-tab-context"
-          className="text-gray-400 hover:text-gray-600 focus:outline-none"
+          style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center', color: 'inherit' }}
           title="Refresh tab context"
           aria-label="Refresh tab context"
           onClick={onRefresh}
         >
           <svg
-            className="w-3.5 h-3.5"
+            width="14"
+            height="14"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"

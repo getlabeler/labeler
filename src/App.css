@@ -840,3 +840,522 @@
 .io-import-actions {
   justify-content: flex-end;
 }
+
+/* ==========================================================================
+   Condition Workbench (Option D: Unified Hybrid Workbench)
+   ========================================================================== */
+
+.condition-workbench {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 12px 0;
+  box-sizing: border-box;
+}
+
+.condition-workbench .section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 4px;
+}
+
+.condition-workbench .workbench-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--green-dark);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Mode Switch (Segmented Radio Group) */
+.condition-mode-switch {
+  display: flex;
+  gap: 4px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-card);
+  padding: 3px;
+  border-radius: 6px;
+  margin-bottom: 12px;
+}
+
+.condition-mode-btn {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  user-select: none;
+}
+
+.condition-mode-btn.active {
+  background: var(--green-card-tint);
+  border-color: var(--green-border);
+  color: var(--green-text);
+}
+
+.condition-mode-btn input[type="radio"] {
+  accent-color: var(--green-primary);
+  cursor: pointer;
+  margin: 0;
+}
+
+/* Tabs: Visual vs Formula */
+.condition-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 12px;
+  padding-bottom: 4px;
+}
+
+.condition-tab-buttons {
+  display: flex;
+  gap: 12px;
+}
+
+.condition-tab-btn {
+  background: transparent;
+  border: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 4px 2px;
+  cursor: pointer;
+  position: relative;
+}
+
+.condition-tab-btn.active {
+  color: var(--green-dark);
+}
+
+.condition-tab-btn.active::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--green-primary);
+}
+
+.condition-tab-btn:disabled {
+  color: var(--text-dim);
+  cursor: not-allowed;
+}
+
+/* No variables warning */
+.condition-no-variables-alert {
+  background: var(--amber-light);
+  border: 1px solid var(--amber-color);
+  color: var(--amber-text);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 11px;
+  font-weight: 500;
+  margin-bottom: 12px;
+}
+
+/* Visual unavailable notice */
+.notice-visual-unavailable {
+  background: var(--bg-root);
+  border: 1px solid var(--border-card);
+  color: var(--text-muted);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 11px;
+  margin-bottom: 10px;
+}
+
+/* Join selector bar */
+.join-selector-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--green-card-tint);
+  border: 1px solid var(--green-border);
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  margin-bottom: 8px;
+  color: var(--green-text);
+  font-weight: 600;
+}
+
+.join-selector-row select {
+  background: var(--bg-panel);
+  border: 1px solid var(--green-border);
+  color: var(--green-text);
+  font-weight: 700;
+  font-size: 11px;
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+
+/* Visual condition row */
+.visual-condition-row {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-card);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.visual-row-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.visual-row-controls .form-select {
+  padding: 4px 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.visual-row-controls .form-text-input {
+  padding: 4px 6px;
+  font-size: 11px;
+  flex: 1;
+  min-width: 100px;
+}
+
+.btn-remove-condition {
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-left: auto;
+}
+
+.btn-remove-condition:hover {
+  color: var(--danger-color);
+  background: var(--danger-light);
+}
+
+.visual-row-error {
+  color: var(--danger-color);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.visual-row-help {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+/* List values container for 'is one of' */
+.list-items-container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-left: 8px;
+  margin-top: 4px;
+}
+
+.list-value-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+
+.list-value-item button {
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0 2px;
+}
+
+.list-value-item button:hover {
+  color: var(--danger-color);
+}
+
+/* Add condition button */
+.btn-add-condition {
+  background: var(--bg-card);
+  border: 1px dashed var(--border-card);
+  color: var(--green-primary);
+  font-weight: 700;
+  font-size: 11px;
+  padding: 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: center;
+  width: 100%;
+  display: block;
+  box-sizing: border-box;
+  transition: all 0.15s ease;
+}
+
+.btn-add-condition:hover {
+  background: var(--green-light);
+  border-color: var(--green-primary);
+}
+
+/* Values case-sensitive note */
+.condition-case-note {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 6px;
+  margin-bottom: 8px;
+}
+
+/* Suggestions: Match pages like this one */
+.condition-suggestions {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 8px;
+  margin-top: 10px;
+}
+
+.condition-suggestions-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.condition-suggestions-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.condition-suggestion-pill {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-card);
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.condition-suggestion-pill:hover {
+  border-color: var(--green-primary);
+  color: var(--green-primary);
+  background: var(--green-light);
+}
+
+/* Formula Editor */
+.formula-editor-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.formula-textarea-box {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.formula-textarea-box textarea {
+  width: 100%;
+  min-height: 56px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-card);
+  border-radius: 6px;
+  padding: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-main);
+  line-height: 1.4;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.formula-textarea-box textarea:focus {
+  border-color: var(--green-primary);
+  outline: none;
+}
+
+.formula-tokens-drawer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.formula-tokens-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.formula-token-pill {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-card);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--green-dark);
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.formula-token-pill:hover {
+  background: var(--green-light);
+  border-color: var(--green-primary);
+}
+
+/* Live HUD Strip / Result Line */
+.condition-result-section {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 8px;
+  margin-top: 10px;
+}
+
+.live-hud-strip {
+  background: #0f172a;
+  border-radius: 6px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #f8fafc;
+  font-size: 11px;
+}
+
+.hud-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.hud-live-tag {
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+.hud-live-tag[data-state="shows"] {
+  background: var(--green-primary);
+  color: #ffffff;
+}
+
+.hud-live-tag[data-state="hidden"] {
+  background: var(--amber-color);
+  color: #ffffff;
+}
+
+.hud-live-tag[data-state="invalid"] {
+  background: var(--danger-color);
+  color: #ffffff;
+}
+
+.hud-live-tag[data-state="disabled"] {
+  background: #64748b;
+  color: #ffffff;
+}
+
+.hud-live-tag[data-state="unknown"] {
+  background: #475569;
+  color: #ffffff;
+}
+
+.hud-predicate-view {
+  color: #94a3b8;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.hud-refresh-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+}
+
+.hud-refresh-btn:hover {
+  color: #ffffff;
+}
+
+.hud-refresh-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Test values drawer */
+.test-values-details {
+  margin-top: 8px;
+}
+
+.test-values-summary {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--green-dark);
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.test-values-summary:hover {
+  text-decoration: underline;
+}
+
+.test-values-body {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

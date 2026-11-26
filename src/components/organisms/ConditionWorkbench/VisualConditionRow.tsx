@@ -103,11 +103,11 @@ export const VisualConditionRow: React.FC<VisualConditionRowProps> = ({
   };
 
   return (
-    <div className="condition-row mb-2" data-testid={`condition-row-${index}`}>
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="visual-condition-row" data-testid={`condition-row-${index}`}>
+      <div className="visual-row-controls">
         {/* Variable Select */}
         <select
-          className="form-select text-xs py-1 px-2 border rounded"
+          className="form-select visual-select mono"
           data-testid={`select-condition-variable-${index}`}
           aria-label={`Row ${index + 1} variable`}
           value={row.variable}
@@ -136,7 +136,7 @@ export const VisualConditionRow: React.FC<VisualConditionRowProps> = ({
 
         {/* Test Select */}
         <select
-          className="form-select text-xs py-1 px-2 border rounded"
+          className="form-select visual-select"
           data-testid={`select-condition-test-${index}`}
           aria-label={`Row ${index + 1} test`}
           value={row.test}
@@ -159,7 +159,7 @@ export const VisualConditionRow: React.FC<VisualConditionRowProps> = ({
           <input
             ref={valueInputRef}
             type="text"
-            className="form-text-input text-xs py-1 px-2 border rounded flex-1 min-w-[120px]"
+            className="form-text-input visual-input"
             data-testid={`input-condition-value-${index}`}
             aria-label={`Row ${index + 1} value`}
             placeholder="Value"
@@ -171,7 +171,7 @@ export const VisualConditionRow: React.FC<VisualConditionRowProps> = ({
         {/* Remove Row Button */}
         <button
           type="button"
-          className="btn-remove text-gray-400 hover:text-red-500 text-sm px-2 py-0.5 rounded focus:outline-none"
+          className="btn-del-rule"
           data-testid={`btn-remove-condition-${index}`}
           aria-label={`Remove condition ${index + 1}`}
           onClick={onRemove}
@@ -183,17 +183,16 @@ export const VisualConditionRow: React.FC<VisualConditionRowProps> = ({
 
       {/* List Values Input for 'is one of' and 'is not one of' */}
       {isListTest && (
-        <div className="list-items-container mt-1 pl-4 flex flex-wrap items-center gap-1.5">
+        <div className="list-items-container">
           {(row.values ?? []).map((val, j) => (
             <span
               key={j}
-              className="list-value-item inline-flex items-center gap-1 bg-gray-100 border text-xs px-2 py-0.5 rounded"
+              className="list-value-item"
               data-testid={`condition-value-item-${index}-${j}`}
             >
               <span>{val}</span>
               <button
                 type="button"
-                className="text-gray-400 hover:text-red-600 focus:outline-none"
                 data-testid={`btn-remove-condition-value-item-${index}-${j}`}
                 aria-label={`Remove item ${j + 1}`}
                 onClick={() => handleRemoveListItem(j)}
@@ -205,7 +204,8 @@ export const VisualConditionRow: React.FC<VisualConditionRowProps> = ({
           <input
             ref={valueInputRef}
             type="text"
-            className="form-text-input text-xs py-0.5 px-2 border rounded w-28"
+            className="form-text-input visual-input"
+            style={{ width: "120px", flex: "none" }}
             placeholder="Type & press Enter"
             data-testid={`input-condition-value-item-${index}`}
             aria-label={`Add value for row ${index + 1}`}
@@ -227,7 +227,7 @@ export const VisualConditionRow: React.FC<VisualConditionRowProps> = ({
         row.test === "is empty" ||
         row.test === "is missing" ||
         row.test === "is present") && (
-        <div className="text-[11px] text-gray-500 mt-0.5 pl-1">
+        <div className="visual-row-help">
           has a value (set and not empty), is empty (set to empty text), is missing (not set at all).
         </div>
       )}
@@ -235,7 +235,7 @@ export const VisualConditionRow: React.FC<VisualConditionRowProps> = ({
       {/* Row Error */}
       {error && (
         <div
-          className="error-condition-row text-xs text-red-600 mt-1"
+          className="visual-row-error"
           data-testid={`error-condition-row-${index}`}
         >
           {error}

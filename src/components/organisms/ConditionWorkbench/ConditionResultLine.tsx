@@ -145,22 +145,22 @@ export const ConditionResultLine: React.FC<ConditionResultLineProps> = ({
     : "";
 
   return (
-    <div className="condition-result-section mt-3 pt-2 border-t">
+    <div className="condition-result-section">
       {/* Live Result Line */}
       <div
-        className="condition-result-line flex items-center justify-between gap-2 text-xs py-1"
+        className="condition-result-line"
         data-testid="condition-result"
         data-state={resultState}
         aria-live="polite"
       >
-        <span className="font-medium text-gray-800">
+        <span style={{ fontWeight: 600 }}>
           {prefix}{resultText}
         </span>
-        <div className="flex items-center gap-2 flex-shrink-0">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
           <span
             data-testid="tab-context-status"
             data-state={tabContextState}
-            className="text-gray-500 text-[11px]"
+            style={{ fontSize: '10px', opacity: 0.8 }}
           >
             {tabContextState}
           </span>
@@ -169,11 +169,20 @@ export const ConditionResultLine: React.FC<ConditionResultLineProps> = ({
             data-testid="btn-refresh-tab-context"
             aria-label="Refresh tab context"
             title="Refresh tab values"
-            className="text-gray-400 hover:text-gray-600 focus:outline-none"
+            style={{
+              background: 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+              padding: '2px',
+              display: 'flex',
+              alignItems: 'center',
+              color: 'inherit',
+            }}
             onClick={onRefreshTabContext}
           >
             <svg
-              className="w-3.5 h-3.5"
+              width="14"
+              height="14"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -191,22 +200,22 @@ export const ConditionResultLine: React.FC<ConditionResultLineProps> = ({
 
       {/* Test Values Simulator Section */}
       <details
-        className="test-values-wrapper mt-2"
+        className="test-values-details"
         data-testid="section-test-values"
         open={isTestValuesOpen}
         onToggle={(e) => setIsTestValuesOpen(e.currentTarget.open)}
       >
-        <summary className="text-xs text-blue-600 hover:underline cursor-pointer focus:outline-none font-medium">
+        <summary className="test-values-summary">
           Test values
         </summary>
 
-        <div className="section-test-values-body mt-2 bg-gray-50 border rounded p-2.5 space-y-2">
-          <div className="flex items-center justify-between text-xs text-gray-600 border-b pb-1">
+        <div className="test-values-body">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-muted)', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '4px', marginBottom: '6px' }}>
             <span>Try condition with test values (does not affect page)</span>
             <button
               type="button"
               data-testid="btn-reset-test-values"
-              className="text-xs text-gray-500 hover:text-gray-800 underline focus:outline-none"
+              style={{ fontSize: '11px', color: 'var(--green-primary)', background: 'transparent', border: 'none', cursor: 'pointer', textDecoration: 'underline' }}
               onClick={handleReset}
             >
               Reset
@@ -226,15 +235,16 @@ export const ConditionResultLine: React.FC<ConditionResultLineProps> = ({
             return (
               <div
                 key={name}
-                className="test-value-row flex items-center gap-2 text-xs"
+                style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', marginBottom: '4px' }}
                 data-testid={`test-value-row-${name}`}
               >
-                <span className="w-24 font-mono truncate" title={`$${name} (${tabValHint})`}>
-                  ${name} <span className="text-gray-400 font-sans">({tabValHint})</span>
+                <span style={{ width: '100px', fontFamily: 'var(--font-mono)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`$${name} (${tabValHint})`}>
+                  ${name} <span style={{ color: 'var(--text-dim)', fontFamily: 'var(--font-sans)' }}>({tabValHint})</span>
                 </span>
 
                 <select
-                  className="form-select text-xs py-0.5 px-2 border rounded"
+                  className="form-select"
+                  style={{ padding: '2px 4px', fontSize: '11px' }}
                   data-testid={`select-test-value-state-${name}`}
                   value={rowVal.state}
                   onChange={(e) => setRowState(name, e.target.value as TestValueState)}
@@ -247,7 +257,8 @@ export const ConditionResultLine: React.FC<ConditionResultLineProps> = ({
 
                 <input
                   type="text"
-                  className="form-text-input text-xs py-0.5 px-2 border rounded flex-1 disabled:opacity-40 disabled:bg-gray-100"
+                  className="form-text-input"
+                  style={{ flex: 1, padding: '2px 6px', fontSize: '11px' }}
                   data-testid={`input-test-value-${name}`}
                   placeholder="Test value"
                   disabled={rowVal.state !== "Text"}
