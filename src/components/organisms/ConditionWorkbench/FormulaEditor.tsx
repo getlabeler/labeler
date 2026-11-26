@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState, useEffect } from "react";
+import React, { useId, useRef, useState } from "react";
 import type { ErrorSpan, PredicateProblem } from "../../../engine/predicates";
 
 export interface FormulaEditorProps {

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef, useId, useMemo } from "react";
-import type { VisualRow, VisualModel, VisualTest, PredicateProblem } from "../../../engine/predicates";
+import React, { useState, useEffect, useRef, useMemo } from "react";
+import type { VisualRow, VisualTest } from "../../../engine/predicates";
 import {
   predicateToVisualModel,
   serializeVisualModel,

@@ -44,7 +44,6 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
   editingIndex,
   errorMessage,
   formErrorMessage,
-  predicateError,
   declaredVariables,
   tabContext,
   onDraftChange,

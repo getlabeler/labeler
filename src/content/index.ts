@@ -108,14 +108,15 @@ export function initContentScript(): boolean {
         chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
           urlListener(message);
           if (message && typeof message === "object" && (message as { type?: unknown }).type === "labeler/tab-context-request") {
+            const req = message as { draft: Parameters<typeof evaluateTabContext>[0]; requestId: number };
             try {
               const context = getCurrentPageContext();
-              const response = evaluateTabContext((message as any).draft, context, (message as any).requestId);
+              const response = evaluateTabContext(req.draft, context, req.requestId);
               sendResponse(response);
             } catch {
               sendResponse({
                 type: "labeler/tab-context-response",
-                requestId: (message as any).requestId,
+                requestId: req.requestId,
                 state: "unavailable",
                 reason: "Labeler could not read the values on this page.",
               });
@@ -128,7 +129,9 @@ export function initContentScript(): boolean {
     removeListener: () => {},
   };
 
-  const nav = typeof window !== "undefined" ? (window as { navigation?: any }).navigation : undefined;
+  const nav = typeof window !== "undefined" && "navigation" in window
+    ? (window as { navigation?: EventTarget }).navigation
+    : undefined;
   watchUrlChanges(() => {
     evaluateAndRender("navigation");
   }, {

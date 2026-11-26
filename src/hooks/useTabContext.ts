@@ -52,12 +52,13 @@ export function useTabContext(draft: TabContextDraft, isFormOpen = true): TabCon
     setReason(response.reason);
   }, [draft, isFormOpen]);
 
+  const triggersKey = JSON.stringify(draft.triggers);
+  const extractionsKey = JSON.stringify(draft.extractions);
+  const transformationsKey = JSON.stringify(draft.transformations);
+
   // Debounced fetch on draft triggers, extractions, transformations, or tab navigation
   useEffect(() => {
     if (!isFormOpen) {
-      // Discard memory when form closes (spec rule 6)
-      setVariables([]);
-      setState("loading");
       return;
     }
 
@@ -77,10 +78,9 @@ export function useTabContext(draft: TabContextDraft, isFormOpen = true): TabCon
   }, [
     isFormOpen,
     currentTabUrl,
-    // JSON dependencies for triggers, extractions, transformations:
-    JSON.stringify(draft.triggers),
-    JSON.stringify(draft.extractions),
-    JSON.stringify(draft.transformations),
+    triggersKey,
+    extractionsKey,
+    transformationsKey,
     performFetch,
   ]);
 
@@ -106,11 +106,11 @@ export function useTabContext(draft: TabContextDraft, isFormOpen = true): TabCon
   }, [variables]);
 
   return {
-    state,
-    variables,
-    variablesMap,
-    url: responseUrl || currentTabUrl || undefined,
-    reason,
+    state: isFormOpen ? state : "loading",
+    variables: isFormOpen ? variables : [],
+    variablesMap: isFormOpen ? variablesMap : {},
+    url: isFormOpen ? responseUrl || currentTabUrl || undefined : undefined,
+    reason: isFormOpen ? reason : undefined,
     refresh,
   };
 }

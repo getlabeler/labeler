@@ -16,10 +16,8 @@ describe("specs/06-user-interface/tab-context/spec.md", () => {
       hostname: u.hostname,
       pathname: u.pathname,
       search: u.search,
-      hash: u.hash,
       port: u.port,
-      protocol: u.protocol,
-      data: dummyReader as any,
+      data: dummyReader,
     };
   };
 
@@ -53,25 +51,20 @@ describe("specs/06-user-interface/tab-context/spec.md", () => {
       hostname: "other.labeler.test",
       pathname: "/",
       search: "",
-      hash: "",
       port: "",
-      protocol: "http:",
       data: {
-        reader: {
-          cookie: () => {
-            storageRead = true;
-            return null;
-          },
-          localStorage: () => {
-            storageRead = true;
-            return null;
-          },
-          sessionStorage: () => {
-            storageRead = true;
-            return null;
-          },
-        } as any,
-        cached: () => undefined,
+        cookie: () => {
+          storageRead = true;
+          return null;
+        },
+        localStorage: () => {
+          storageRead = true;
+          return null;
+        },
+        sessionStorage: () => {
+          storageRead = true;
+          return null;
+        },
       },
     };
 

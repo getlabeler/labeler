@@ -1,6 +1,5 @@
 import type { Configuration } from "../../schema/configuration";
 import {
-  evaluatePredicateAst,
   parsePredicate,
   type Operand,
   type PredicateNode,

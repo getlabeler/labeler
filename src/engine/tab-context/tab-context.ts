@@ -161,7 +161,7 @@ export function evaluateTabContext(
       url: ctx.href,
       variables,
     };
-  } catch (err) {
+  } catch {
     return {
       type: "labeler/tab-context-response",
       requestId,

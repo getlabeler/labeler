@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import type { TabContextState, TabContextVariable } from "../../../engine/tab-context";
 import {
-  evaluatePredicateAst,
   explainPredicate,
   parsePredicate,
   type PredicateProblem,
@@ -34,7 +33,6 @@ export const ConditionResultLine: React.FC<ConditionResultLineProps> = ({
   isActive,
   declaredVariables,
   tabContextState,
-  tabVariables,
   tabVariablesMap,
   rowError,
   syntaxProblem,
