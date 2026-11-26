@@ -510,4 +510,77 @@ describe("Storage validation (legacy and existing shapes still load)", () => {
       expect((await getConfigurations()).map((c) => c.id)).toEqual(["new"]);
     });
   });
+
+  describe("Extension context invalidation handling", () => {
+    it("returns empty array and does not log warning when chrome.storage throws context invalidated", async () => {
+      const origChrome = (globalThis as unknown as { chrome?: unknown }).chrome;
+      const warnCalls: string[] = [];
+      const origWarn = console.warn;
+      console.warn = (...args: unknown[]) => {
+        warnCalls.push(args.join(" "));
+      };
+
+      try {
+        (globalThis as unknown as { chrome: unknown }).chrome = {
+          runtime: { id: "test-id" },
+          storage: {
+            local: {
+              get: async () => {
+                throw new Error("Extension context invalidated.");
+              },
+            },
+          },
+        };
+
+        const configs = await getConfigurations();
+        expect(configs).toEqual([]);
+        expect(warnCalls.length).toBe(0);
+
+        const count = await getStoredItemCount();
+        expect(count).toBe(0);
+        expect(warnCalls.length).toBe(0);
+      } finally {
+        console.warn = origWarn;
+        if (origChrome === undefined) {
+          delete (globalThis as unknown as { chrome?: unknown }).chrome;
+        } else {
+          (globalThis as unknown as { chrome: unknown }).chrome = origChrome;
+        }
+      }
+    });
+
+    it("falls back to empty array when chrome.runtime.id is undefined", async () => {
+      const origChrome = (globalThis as unknown as { chrome?: unknown }).chrome;
+      const warnCalls: string[] = [];
+      const origWarn = console.warn;
+      console.warn = (...args: unknown[]) => {
+        warnCalls.push(args.join(" "));
+      };
+
+      try {
+        (globalThis as unknown as { chrome: unknown }).chrome = {
+          runtime: { id: undefined },
+          storage: {
+            local: {
+              get: async () => {
+                throw new Error("Should not be called");
+              },
+            },
+          },
+        };
+
+        const configs = await getConfigurations();
+        // Since chrome storage is unavailable when runtime.id is undefined, it falls back to localStorage
+        expect(configs).toEqual([]);
+        expect(warnCalls.length).toBe(0);
+      } finally {
+        console.warn = origWarn;
+        if (origChrome === undefined) {
+          delete (globalThis as unknown as { chrome?: unknown }).chrome;
+        } else {
+          (globalThis as unknown as { chrome: unknown }).chrome = origChrome;
+        }
+      }
+    });
+  });
 });

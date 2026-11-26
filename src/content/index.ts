@@ -1,4 +1,5 @@
 import { getConfigurations, onStorageChange } from "../services/storage";
+import { isExtensionContextInvalidated } from "../services/context-invalidation";
 import {
   createPageDataReader,
   getCurrentPageContext,
@@ -35,7 +36,15 @@ let lastTabActionsKey: string | null = null;
  */
 async function evaluateAndRender(reason: EvaluationReason): Promise<void> {
   const generation = ++evaluationGeneration;
+  if (isExtensionContextInvalidated()) {
+    liveValues?.stop();
+    return;
+  }
   const configs = await getConfigurations();
+  if (isExtensionContextInvalidated()) {
+    liveValues?.stop();
+    return;
+  }
   // A later evaluation (navigation, configuration or live change) started while this one
   // waited for the configurations: it has newer data, so this one stops here.
   if (generation !== evaluationGeneration) return;
@@ -106,6 +115,9 @@ export function initContentScript(): boolean {
     addListener: (urlListener: (msg: unknown) => void) => {
       if (typeof chrome !== "undefined" && chrome.runtime?.onMessage?.addListener) {
         chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+          if (isExtensionContextInvalidated()) {
+            return false;
+          }
           urlListener(message);
           if (message && typeof message === "object" && (message as { type?: unknown }).type === "labeler/tab-context-request") {
             const req = message as { draft: Parameters<typeof evaluateTabContext>[0]; requestId: number };
