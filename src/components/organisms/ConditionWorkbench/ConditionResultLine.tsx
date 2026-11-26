@@ -160,7 +160,7 @@ export const ConditionResultLine: React.FC<ConditionResultLineProps> = ({
           <span
             data-testid="tab-context-status"
             data-state={tabContextState}
-            className="text-gray-400 text-xs hidden"
+            className="text-gray-500 text-[11px]"
           >
             {tabContextState}
           </span>

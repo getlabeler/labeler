@@ -665,9 +665,6 @@
 
 .action-predicate-expr {
   min-width: 0;
-  font-family: var(--font-mono);
-  /* Show == and != as typed, not as joined ligature signs. */
-  font-variant-ligatures: none;
   color: var(--text-muted);
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -675,6 +672,16 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   word-break: break-word;
+}
+
+.action-predicate-expr.is-formula {
+  font-family: var(--font-mono);
+  /* Show == and != as typed, not as joined ligature signs. */
+  font-variant-ligatures: none;
+}
+
+.action-predicate-var {
+  font-family: var(--font-mono);
 }
 
 .action-status-tag {

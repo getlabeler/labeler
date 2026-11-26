@@ -663,7 +663,9 @@ describe('Molecules', () => {
       );
       expect(html).toContain('data-testid="action-conditional-0"');
       expect(html).toContain('Only when');
-      expect(html).toContain('ENV is one of &quot;prod&quot;, &quot;staging&quot; and ROLE is not &quot;admin&quot;');
+      expect(html).toContain(
+        '<span><span class="action-predicate-var">ENV</span> is one of &quot;prod&quot;, &quot;staging&quot;</span> and <span><span class="action-predicate-var">ROLE</span> is not &quot;admin&quot;</span>'
+      );
     });
 
     it('renders status tags correctly when tab context is ready', () => {

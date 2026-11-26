@@ -68,12 +68,11 @@ export const VisualConditionRow: React.FC<VisualConditionRowProps> = ({
   };
 
   const handleAddListItem = (text: string) => {
-    const val = text.trim();
-    if (!val) return;
+    if (!text) return;
     const current = row.values ?? [];
     onChange({
       ...row,
-      values: [...current, val],
+      values: [...current, text],
     });
     setNewItemText("");
   };
@@ -92,8 +91,7 @@ export const VisualConditionRow: React.FC<VisualConditionRowProps> = ({
       e.preventDefault();
       const lines = paste
         .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean);
+        .filter((l) => l.length > 0);
       if (lines.length > 0) {
         const current = row.values ?? [];
         onChange({
@@ -196,6 +194,7 @@ export const VisualConditionRow: React.FC<VisualConditionRowProps> = ({
               <button
                 type="button"
                 className="text-gray-400 hover:text-red-600 focus:outline-none"
+                data-testid={`btn-remove-condition-value-item-${index}-${j}`}
                 aria-label={`Remove item ${j + 1}`}
                 onClick={() => handleRemoveListItem(j)}
               >
@@ -208,6 +207,7 @@ export const VisualConditionRow: React.FC<VisualConditionRowProps> = ({
             type="text"
             className="form-text-input text-xs py-0.5 px-2 border rounded w-28"
             placeholder="Type & press Enter"
+            data-testid={`input-condition-value-item-${index}`}
             aria-label={`Add value for row ${index + 1}`}
             value={newItemText}
             onChange={(e) => setNewItemText(e.target.value)}
@@ -219,6 +219,16 @@ export const VisualConditionRow: React.FC<VisualConditionRowProps> = ({
             }}
             onPaste={handleListPaste}
           />
+        </div>
+      )}
+
+      {/* Help text for existence tests (rule 6) */}
+      {(row.test === "has a value" ||
+        row.test === "is empty" ||
+        row.test === "is missing" ||
+        row.test === "is present") && (
+        <div className="text-[11px] text-gray-500 mt-0.5 pl-1">
+          has a value (set and not empty), is empty (set to empty text), is missing (not set at all).
         </div>
       )}
 

@@ -8,10 +8,11 @@ import { displayColor } from '../color';
 import { getActionColor, getActionSummary, getActionThumbnail } from './action-display';
 import {
   computeActionOutcome,
-  formatVisualSentence,
   parsePredicate,
   recognizeVisualModel,
   validatePredicate,
+  type VisualModel,
+  type VisualRow,
 } from '../../engine/predicates';
 import type { TabContextState } from '../../engine/tab-context';
 
@@ -42,6 +43,57 @@ export interface ActionListItemProps {
     variablesMap?: Record<string, string | undefined>;
   };
   config?: Pick<Configuration, "extractions" | "transformations" | "name">;
+}
+
+function renderVisualRow(row: VisualRow, key: number): React.ReactNode {
+  const v = <span className="action-predicate-var">{row.variable}</span>;
+  switch (row.test) {
+    case 'is':
+      return <span key={key}>{v} is "{row.value ?? ''}"</span>;
+    case 'is not':
+      return <span key={key}>{v} is not "{row.value ?? ''}"</span>;
+    case 'contains':
+      return <span key={key}>{v} contains "{row.value ?? ''}"</span>;
+    case 'does not contain':
+      return <span key={key}>{v} does not contain "{row.value ?? ''}"</span>;
+    case 'is one of': {
+      const items = (row.values ?? []).map((x) => `"${x}"`).join(', ');
+      return <span key={key}>{v} is one of {items}</span>;
+    }
+    case 'is not one of': {
+      const items = (row.values ?? []).map((x) => `"${x}"`).join(', ');
+      return <span key={key}>{v} is not one of {items}</span>;
+    }
+    case 'has a value':
+      return <span key={key}>{v} has a value</span>;
+    case 'is empty':
+      return <span key={key}>{v} is empty</span>;
+    case 'is missing':
+      return <span key={key}>{v} is missing</span>;
+    case 'is present':
+      return <span key={key}>{v} is present</span>;
+  }
+}
+
+function renderVisualSentence(model: VisualModel): React.ReactNode {
+  if (model.rows.length === 0) return '';
+  if (model.rows.length === 1) return renderVisualRow(model.rows[0], 0);
+
+  if (model.join === 'xor' && model.rows.length === 2) {
+    return (
+      <>
+        {renderVisualRow(model.rows[0], 0)}, or {renderVisualRow(model.rows[1], 1)}, but not both
+      </>
+    );
+  }
+
+  const joinWord = model.join === 'or' ? ' or ' : ' and ';
+  return model.rows.map((row, idx) => (
+    <React.Fragment key={idx}>
+      {idx > 0 && joinWord}
+      {renderVisualRow(row, idx)}
+    </React.Fragment>
+  ));
 }
 
 export const ActionListItem: React.FC<ActionListItemProps> = ({
@@ -83,13 +135,15 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
     : null;
 
   // Format condition line sentence if recognized as visual rows, otherwise raw formula
-  let conditionDisplay = predicate;
+  let conditionDisplay: React.ReactNode = predicate;
+  let isFormula = true;
   if (predicate) {
     const parsed = parsePredicate(rawPredicate as string);
     if (parsed.ok) {
       const visualModel = recognizeVisualModel(parsed.ast);
       if (visualModel) {
-        conditionDisplay = formatVisualSentence(visualModel);
+        conditionDisplay = renderVisualSentence(visualModel);
+        isFormula = false;
       }
     }
   }
@@ -203,7 +257,7 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
       {predicate && (
         <div className="action-predicate-line" data-testid={`action-conditional-${index}`}>
           <span className="action-predicate-kw">Only when</span>{" "}
-          <span className="action-predicate-expr" title={predicate}>
+          <span className={`action-predicate-expr${isFormula ? ' is-formula' : ''}`} title={predicate}>
             {conditionDisplay}
           </span>
         </div>
