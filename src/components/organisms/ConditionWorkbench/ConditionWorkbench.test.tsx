@@ -158,3 +158,12 @@ describe("ConditionWorkbench Organism", () => {
     expect(html).toContain('data-testid="btn-reset-test-values"');
   });
 });
+
+describe("ConditionWorkbench stored conditions (review findings)", () => {
+  it("opens a stored `$ENV != ''` condition without a row error", () => {
+    const html = renderToStaticMarkup(
+      <ConditionWorkbench predicate="$ENV != ''" declaredVariables={["ENV"]} onChange={() => {}} />
+    );
+    expect(html).not.toContain("Type a value, or use &quot;is empty&quot;.");
+  });
+});

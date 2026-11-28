@@ -77,18 +77,25 @@ function recognizeIsOneOf(node: PredicateNode): VisualRow | null {
   };
 }
 
+/**
+ * Recognizes one row. `allowIsOneOf` is false inside an `or` join, where each `==` test is its
+ * own `is` row (rule 5). `is not one of` is always allowed: its `not (…)` wrapper keeps it apart
+ * from the `or` chain, so a Visual `or` model with that row reopens in the Visual editor.
+ * A test that needs a value but has an empty one is Formula only, because the Visual editor
+ * shows a row error for it (rule 4) and the condition could not be saved again.
+ */
 function recognizeSingleRow(node: PredicateNode, allowIsOneOf: boolean): VisualRow | null {
-  if (allowIsOneOf) {
-    if (node.kind === "not") {
-      const inner = recognizeIsOneOf(node.operand);
-      if (inner) {
-        return {
-          variable: inner.variable,
-          test: "is not one of",
-          values: inner.values,
-        };
-      }
+  if (node.kind === "not") {
+    const inner = recognizeIsOneOf(node.operand);
+    if (inner) {
+      return {
+        variable: inner.variable,
+        test: "is not one of",
+        values: inner.values,
+      };
     }
+  }
+  if (allowIsOneOf) {
     const isOneOfRow = recognizeIsOneOf(node);
     if (isOneOfRow) return isOneOfRow;
   }
@@ -109,7 +116,8 @@ function recognizeSingleRow(node: PredicateNode, allowIsOneOf: boolean): VisualR
       node.operand.kind === "compare" &&
       node.operand.op === "contains" &&
       node.operand.left.kind === "var" &&
-      node.operand.right.kind === "string"
+      node.operand.right.kind === "string" &&
+      node.operand.right.value !== ""
     ) {
       return {
         variable: node.operand.left.name,
@@ -128,10 +136,10 @@ function recognizeSingleRow(node: PredicateNode, allowIsOneOf: boolean): VisualR
         }
         return { variable: node.left.name, test: "is", value: node.right.value };
       }
-      if (node.op === "!=") {
+      if (node.op === "!=" && node.right.value !== "") {
         return { variable: node.left.name, test: "is not", value: node.right.value };
       }
-      if (node.op === "contains") {
+      if (node.op === "contains" && node.right.value !== "") {
         return { variable: node.left.name, test: "contains", value: node.right.value };
       }
     }
@@ -142,7 +150,7 @@ function recognizeSingleRow(node: PredicateNode, allowIsOneOf: boolean): VisualR
         }
         return { variable: node.right.name, test: "is", value: node.left.value };
       }
-      if (node.op === "!=") {
+      if (node.op === "!=" && node.left.value !== "") {
         return { variable: node.right.name, test: "is not", value: node.left.value };
       }
     }

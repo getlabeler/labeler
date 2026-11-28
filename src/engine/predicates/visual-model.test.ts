@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { evaluatePredicateAst, parsePredicate } from "./predicate";
 import {
   formatVisualSentence,
+  predicateToVisualModel,
   recognizeVisualModel,
   serializeVisualModel,
   type VisualModel,
@@ -211,5 +212,41 @@ describe("specs/06-user-interface/condition-workbench/spec.md rules 4-6 Visual m
       ],
     };
     expect(formatVisualSentence(xorModel)).toBe('A is "1", or B is "2", but not both');
+  });
+});
+
+describe("Visual model round trip (review findings)", () => {
+  test("an 'is not one of' row inside an 'or' join reopens in the Visual editor", () => {
+    const model: VisualModel = {
+      join: "or",
+      rows: [
+        { variable: "ENV", test: "is not one of", values: ["a", "b"] },
+        { variable: "ROLE", test: "is", value: "admin" },
+      ],
+    };
+    const text = serializeVisualModel(model);
+    expect(predicateToVisualModel(text)).toEqual(model);
+  });
+
+  test("an 'or' join still reads each == test as its own 'is' row", () => {
+    expect(predicateToVisualModel("$ENV == 'a' or $ENV == 'b' or $ROLE == 'x'")).toEqual({
+      join: "or",
+      rows: [
+        { variable: "ENV", test: "is", value: "a" },
+        { variable: "ENV", test: "is", value: "b" },
+        { variable: "ROLE", test: "is", value: "x" },
+      ],
+    });
+  });
+
+  test("tests with an empty value that the Visual editor rejects are Formula only", () => {
+    for (const expr of ["$ENV != ''", "$ENV contains ''", "not ($ENV contains '')", "'' != $ENV"]) {
+      expect(predicateToVisualModel(expr)).toBeNull();
+    }
+    // "is empty" stays a Visual row.
+    expect(predicateToVisualModel("$ENV == ''")).toEqual({
+      join: "and",
+      rows: [{ variable: "ENV", test: "is empty" }],
+    });
   });
 });

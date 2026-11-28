@@ -198,21 +198,21 @@ export const ConditionWorkbench: React.FC<ConditionWorkbenchProps> = ({
     updateVisualRows(next);
   };
 
-  const handleRowRemove = (index: number) => {
-    const next = visualRows.filter((_, i) => i !== index);
-    let nextJoin = visualJoin;
-    if (next.length !== 2 && nextJoin === "xor") {
-      nextJoin = "and";
-    }
+  /** Sets new rows. `xor` is only for exactly 2 rows (rule 4), so other counts reset it to `and`. */
+  const setRowsKeepingJoinValid = (next: VisualRow[]) => {
+    const nextJoin = next.length !== 2 && visualJoin === "xor" ? "and" : visualJoin;
     updateVisualRows(next, nextJoin);
+  };
+
+  const handleRowRemove = (index: number) => {
+    setRowsKeepingJoinValid(visualRows.filter((_, i) => i !== index));
   };
 
   const handleAddCondition = () => {
     const firstVar = declaredVariables[0] ?? "";
     const newRow: VisualRow = { variable: firstVar, test: "is", value: "" };
     shouldFocusNewRow.current = true;
-    const next = [...visualRows, newRow];
-    updateVisualRows(next);
+    setRowsKeepingJoinValid([...visualRows, newRow]);
   };
 
   const handleJoinChange = (join: "and" | "or" | "xor") => {
@@ -231,9 +231,9 @@ export const ConditionWorkbench: React.FC<ConditionWorkbenchProps> = ({
       visualRows[0].test === "is" &&
       (!visualRows[0].value || visualRows[0].value === "")
     ) {
-      updateVisualRows([newRow]);
+      setRowsKeepingJoinValid([newRow]);
     } else {
-      updateVisualRows([...visualRows, newRow]);
+      setRowsKeepingJoinValid([...visualRows, newRow]);
     }
   };
 
