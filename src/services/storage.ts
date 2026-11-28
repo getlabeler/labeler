@@ -13,9 +13,9 @@ function isChromeStorageAvailable(): boolean {
   ) {
     return false;
   }
-  if (chrome.runtime && "id" in chrome.runtime && !chrome.runtime.id) {
-    return false;
-  }
+  // An invalidated extension context (empty chrome.runtime.id) still counts as chrome storage.
+  // The calls below then fail and are caught. Falling back to localStorage here would read and
+  // write the host page's own storage from the content script.
   return true;
 }
 
@@ -513,15 +513,14 @@ export function onStorageChange(
       chrome.storage.onChanged.addListener(listener);
       return () => {
         try {
-          if (isChromeStorageAvailable()) {
-            chrome.storage.onChanged.removeListener(listener);
-          }
+          chrome.storage.onChanged.removeListener(listener);
         } catch {
           // ignore context invalidation
         }
       };
     } catch {
-      // ignore context invalidation
+      // Context invalidated: never subscribe to the host page's storage events instead.
+      return () => {};
     }
   }
 
