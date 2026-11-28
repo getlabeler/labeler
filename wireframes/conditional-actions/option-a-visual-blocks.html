@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Option A: Visual Block Condition Builder · Labeler Wireframes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-root: #f8fafc;
+      --bg-panel: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-card-hover: #f1f5f9;
+      --bg-input: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+      --border-subtle: #e2e8f0;
+      --border-card: #cbd5e1;
+
+      --green-primary: #059669;
+      --green-dark: #047857;
+      --green-light: #ecfdf5;
+      --green-card-tint: #f0fdf4;
+      --green-border: #a7f3d0;
+      --green-text: #065f46;
+      --green-badge-bg: #d1fae5;
+      --green-badge-text: #065f46;
+
+      --orange-accent: #ff6600;
+      --orange-hover: #ea580c;
+      --orange-light: #fff7ed;
+      --orange-border: #fed7aa;
+
+      --danger-color: #ef4444;
+      --danger-light: #fef2f2;
+      --amber-color: #d97706;
+      --amber-light: #fffbeb;
+      --purple-color: #8b5cf6;
+      --purple-light: #f5f3ff;
+      --blue-color: #2563eb;
+      --blue-light: #eff6ff;
+
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-root: #090d16;
+      --bg-panel: #0f172a;
+      --bg-card: #131d35;
+      --bg-card-hover: #192542;
+      --bg-input: #111a2e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --border-subtle: #1e293b;
+      --border-card: #28354f;
+
+      --green-primary: #10b981;
+      --green-dark: #059669;
+      --green-light: #064e3b33;
+      --green-card-tint: #064e3b22;
+      --green-border: #05966955;
+      --green-text: #34d399;
+      --green-badge-bg: #064e3b66;
+      --green-badge-text: #6ee7b7;
+
+      --orange-accent: #ff771a;
+      --orange-hover: #ff8833;
+      --orange-light: #7c2d1233;
+      --orange-border: #ea580c55;
+
+      --danger-color: #f87171;
+      --danger-light: #7f1d1d33;
+      --amber-color: #fbbf24;
+      --amber-light: #78350f33;
+      --purple-color: #a78bfa;
+      --purple-light: #581c8733;
+      --blue-color: #60a5fa;
+      --blue-light: #1e3a8a33;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-root);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* TOP NAV */
+    .top-bar {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .top-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .back-link {
+      color: var(--green-primary);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .back-link:hover { text-decoration: underline; }
+    .badge-opt {
+      background: var(--orange-accent);
+      color: #fff;
+      font-weight: 800;
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .top-bar-title {
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .theme-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    /* WORKSPACE LAYOUT */
+    .workspace {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      padding: 24px 16px;
+      gap: 24px;
+    }
+
+    /* SIDE PANEL CONTAINER (440px) */
+    .panel-frame {
+      width: 440px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 12px;
+      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel-title {
+      font-size: 14px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-body {
+      padding: 16px;
+      overflow-y: auto;
+      max-height: calc(100vh - 120px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* ACTION STAGE HEADER CARD */
+    .action-summary-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .action-badge-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .action-type-pill {
+      background: var(--danger-light);
+      color: var(--danger-color);
+      border: 1px solid #fca5a5;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .field-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: block;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .form-input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      color: var(--text-main);
+      outline: none;
+    }
+    .form-input:focus { border-color: var(--green-primary); }
+
+    /* CONDITIONAL GATING ACCORDION / CONTAINER */
+    .condition-section {
+      background: var(--bg-panel);
+      border: 1.5px solid var(--green-border);
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: 0 2px 8px rgba(5, 150, 105, 0.06);
+    }
+    .condition-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .condition-title {
+      font-weight: 800;
+      font-size: 13px;
+      color: var(--green-dark);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    [data-theme="dark"] .condition-title { color: var(--green-text); }
+
+    /* RUN MODE TOGGLE (ALWAYS vs CONDITIONAL) */
+    .mode-switch-group {
+      display: flex;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+      margin-bottom: 12px;
+    }
+    .mode-btn {
+      flex: 1;
+      padding: 5px 8px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 4px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+    .mode-btn.active {
+      background: var(--green-primary);
+      color: white;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    }
+
+    /* MATCH LOGIC SELECTOR */
+    .logic-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--green-card-tint);
+      border: 1px solid var(--green-border);
+      padding: 6px 10px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+      font-size: 11px;
+    }
+    .logic-select {
+      background: var(--bg-panel);
+      border: 1px solid var(--green-border);
+      color: var(--green-text);
+      font-weight: 700;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    /* CONDITION ROW CARDS */
+    .condition-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .condition-row {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+      transition: border-color 0.15s ease;
+    }
+    .condition-row:hover {
+      border-color: var(--green-primary);
+    }
+    .row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .row-controls {
+      display: grid;
+      grid-template-columns: 110px 100px 1fr 34px;
+      gap: 6px;
+      align-items: center;
+    }
+    .cond-select {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 6px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-main);
+      outline: none;
+      font-family: var(--font-sans);
+    }
+    .cond-select.mono {
+      font-family: var(--font-mono);
+      color: var(--green-dark);
+      font-weight: 700;
+    }
+    [data-theme="dark"] .cond-select.mono { color: var(--green-text); }
+    .cond-input {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 11px;
+      color: var(--text-main);
+      outline: none;
+      font-family: var(--font-mono);
+    }
+    .cond-input:focus { border-color: var(--green-primary); }
+    .btn-icon-del {
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      cursor: pointer;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 28px;
+      width: 28px;
+      border-radius: 4px;
+    }
+    .btn-icon-del:hover {
+      color: var(--danger-color);
+      background: var(--danger-light);
+    }
+
+    /* ROW NOT TOGGLE & ROW RESULT */
+    .row-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 4px;
+      border-top: 1px dashed var(--border-subtle);
+      font-size: 10px;
+    }
+    .not-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .not-pill {
+      font-size: 9px;
+      font-family: var(--font-mono);
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+    .not-toggle.active .not-pill {
+      background: var(--purple-light);
+      border-color: var(--purple-color);
+      color: var(--purple-color);
+    }
+    .row-eval-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+    .row-eval-badge.true {
+      background: var(--green-badge-bg);
+      color: var(--green-badge-text);
+    }
+    .row-eval-badge.false {
+      background: var(--amber-light);
+      color: var(--amber-color);
+    }
+
+    /* ADD CONDITION / GROUP BUTTONS */
+    .add-btns-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .btn-add-cond {
+      flex: 1;
+      background: var(--bg-card);
+      border: 1px dashed var(--border-card);
+      color: var(--green-primary);
+      font-weight: 700;
+      font-size: 11px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .btn-add-cond:hover {
+      background: var(--green-light);
+      border-color: var(--green-primary);
+    }
+
+    /* PRESET CHIPS DRAWER */
+    .presets-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 12px;
+    }
+    .presets-title {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .preset-chip {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .preset-chip:hover {
+      border-color: var(--green-primary);
+      color: var(--green-primary);
+      background: var(--green-light);
+    }
+
+    /* LIVE PREDICATE PREVIEW CODE */
+    .compiled-code-box {
+      background: #0f172a;
+      color: #94a3b8;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .compiled-code-text {
+      color: #38bdf8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .eval-pill-live {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .eval-pill-live.pass {
+      background: #059669;
+      color: white;
+    }
+    .eval-pill-live.fail {
+      background: #d97706;
+      color: white;
+    }
+
+    /* FOOTER CTAS */
+    .panel-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .btn-secondary {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--orange-accent);
+      color: white;
+      border: none;
+      padding: 6px 16px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-primary:hover { background: var(--orange-hover); }
+
+    /* RIGHT SIDE: INTERACTIVE DEMO CONTEXT & SIMULATOR */
+    .simulator-pane {
+      width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .sim-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .sim-header {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text-main);
+    }
+    .sim-context-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    .sim-context-table th, .sim-context-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: left;
+    }
+    .sim-context-table th { color: var(--text-dim); }
+    .sim-var-name {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--green-primary);
+    }
+    .sim-var-input {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      padding: 3px 6px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      width: 120px;
+      color: var(--text-main);
+    }
+
+    /* BROWSER TAB SIMULATOR PREVIEW */
+    .tab-view-box {
+      background: #0f172a;
+      border-radius: 8px;
+      padding: 10px;
+      color: white;
+    }
+    .mock-browser-banner {
+      background: #dc2626;
+      color: white;
+      text-align: center;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 6px;
+      border-radius: 4px;
+      margin-top: 8px;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .mock-browser-banner.is-hidden {
+      opacity: 0.2;
+      background: #475569;
+      text-decoration: line-through;
+    }
+
+    /* DESIGN NOTES CALLOUT */
+    .design-notes {
+      background: var(--orange-light);
+      border: 1px solid var(--orange-border);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .design-notes strong { color: var(--orange-hover); }
+  </style>
+</head>
+<body>
+
+  <!-- TOP BAR -->
+  <header class="top-bar">
+    <div class="top-bar-left">
+      <a href="index.html" class="back-link">← Hub / All Options</a>
+      <span class="badge-opt">Option A</span>
+      <span class="top-bar-title">Visual Block Condition Builder</span>
+    </div>
+    <div>
+      <button class="theme-btn" onclick="toggleTheme()">☀️ / 🌙 Theme</button>
+    </div>
+  </header>
+
+  <!-- WORKSPACE -->
+  <main class="workspace">
+
+    <!-- EXTENSION SIDEPANEL -->
+    <div class="panel-frame">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span>🏷️ Edit Action #1</span>
+        </div>
+        <span class="action-type-pill">Top Banner</span>
+      </div>
+
+      <div class="panel-body">
+
+        <!-- BASIC ACTION PROPERTIES -->
+        <div class="action-summary-card">
+          <label class="field-label">Banner Text</label>
+          <input type="text" class="form-input" id="bannerTextInput" value="PRODUCTION ALERT ($ROLE)" oninput="updateSimulator()" />
+          <div style="display: flex; gap: 8px; margin-top: 8px;">
+            <div style="flex: 1;">
+              <label class="field-label">Color</label>
+              <input type="text" class="form-input" value="#dc2626 (Red)" disabled />
+            </div>
+            <div style="flex: 1;">
+              <label class="field-label">Position</label>
+              <input type="text" class="form-input" value="Top of Page" disabled />
+            </div>
+          </div>
+        </div>
+
+        <!-- CONDITIONAL ACTIONS GATING SECTION (OPTION A) -->
+        <div class="condition-section">
+          <div class="condition-header">
+            <span class="condition-title">⚡ Execution Condition</span>
+            <span class="preset-chip" style="font-size: 9px; background: var(--green-badge-bg); color: var(--green-badge-text);" id="conditionStatusBadge">Gating Active</span>
+          </div>
+
+          <!-- ALWAYS RUN VS CONDITIONAL -->
+          <div class="mode-switch-group">
+            <button class="mode-btn" id="btnModeAlways" onclick="setRunMode('always')">Always Run</button>
+            <button class="mode-btn active" id="btnModeCond" onclick="setRunMode('conditional')">Run Conditionally</button>
+          </div>
+
+          <div id="conditionalBuilderWrap">
+            <!-- LOGICAL OPERATOR SELECTOR (AND / OR / XOR) -->
+            <div class="logic-bar">
+              <span>Execute this action when:</span>
+              <select class="logic-select" id="groupLogicSelect" onchange="recalculatePredicate()">
+                <option value="and">ALL conditions match (AND)</option>
+                <option value="or">ANY condition matches (OR)</option>
+                <option value="xor">EXACTLY ONE matches (XOR)</option>
+              </select>
+            </div>
+
+            <!-- PRESET QUICK CLICKS -->
+            <div class="presets-box">
+              <div class="presets-title">Quick Presets</div>
+              <div class="preset-chips">
+                <span class="preset-chip" onclick="applyPreset('$ENV', '==', 'prod')">+ Only in Prod</span>
+                <span class="preset-chip" onclick="applyPreset('$ROLE', '==', 'admin')">+ Admin Role</span>
+                <span class="preset-chip" onclick="applyPreset('$CLUSTER', 'contains', 'prod')">+ Prod Cluster</span>
+                <span class="preset-chip" onclick="applyPreset('$TENANT', 'defined', '')">+ Tenant Defined</span>
+              </div>
+            </div>
+
+            <!-- CONDITION ROWS CONTAINER -->
+            <div class="condition-list" id="conditionRowsContainer">
+              <!-- Dynamically populated rows -->
+            </div>
+
+            <!-- ADD CONDITION BUTTON -->
+            <div class="add-btns-row">
+              <button class="btn-add-cond" onclick="addConditionRow()">+ Add Condition Rule</button>
+            </div>
+
+            <!-- LIVE SYNTACTIC PREVIEW -->
+            <div style="margin-bottom: 6px; font-size: 10px; font-weight: 700; color: var(--text-dim); text-transform: uppercase;">
+              Generated Predicate Expression
+            </div>
+            <div class="compiled-code-box">
+              <span class="compiled-code-text" id="compiledPredicateCode">$ENV == 'prod' and $ROLE == 'admin'</span>
+              <span class="eval-pill-live pass" id="liveEvalPill">PASS: TRUE</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="panel-footer">
+        <button class="btn-secondary">Cancel</button>
+        <button class="btn-primary" onclick="alert('Configuration saved with predicate: ' + currentPredicate)">Save Action</button>
+      </div>
+    </div>
+
+    <!-- RIGHT SIMULATOR AND AUDIT PANE -->
+    <div class="simulator-pane">
+
+      <!-- LIVE CONTEXT TESTER -->
+      <div class="sim-card">
+        <div class="sim-header">
+          <span>🧪 Active Tab Mock Context</span>
+          <span style="font-size: 11px; color: var(--text-muted);">Change values to test gating:</span>
+        </div>
+        <table class="sim-context-table">
+          <thead>
+            <tr>
+              <th>Variable</th>
+              <th>Live Value on Tab</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="sim-var-name">$ENV</td>
+              <td><input type="text" class="sim-var-input" id="var_ENV" value="prod" oninput="updateSimulator()" /></td>
+              <td><span style="color: var(--green-primary); font-weight: 700;">Defined</span></td>
+            </tr>
+            <tr>
+              <td class="sim-var-name">$ROLE</td>
+              <td><input type="text" class="sim-var-input" id="var_ROLE" value="admin" oninput="updateSimulator()" /></td>
+              <td><span style="color: var(--green-primary); font-weight: 700;">Defined</span></td>
+            </tr>
+            <tr>
+              <td class="sim-var-name">$CLUSTER</td>
+              <td><input type="text" class="sim-var-input" id="var_CLUSTER" value="us-east-1" oninput="updateSimulator()" /></td>
+              <td><span style="color: var(--green-primary); font-weight: 700;">Defined</span></td>
+            </tr>
+            <tr>
+              <td class="sim-var-name">$TENANT</td>
+              <td><input type="text" class="sim-var-input" id="var_TENANT" value="acme-corp" oninput="updateSimulator()" /></td>
+              <td><span style="color: var(--green-primary); font-weight: 700;">Defined</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- SIMULATED BROWSER INJECTION RESULT -->
+      <div class="sim-card">
+        <div class="sim-header">
+          <span>🌐 Injected Visual Overlay Result</span>
+          <span id="overlayExecutionStatus" style="font-weight: 700; color: var(--green-primary); font-size: 11px;">Fired (Active)</span>
+        </div>
+        <div class="tab-view-box">
+          <div style="font-size: 10px; color: #64748b; margin-bottom: 6px; display: flex; justify-content: space-between;">
+            <span>https://cloud.acme.corp/console</span>
+            <span id="tabStateLabel">Tab #4 (Active)</span>
+          </div>
+          <div id="mockBannerDisplay" class="mock-browser-banner">
+            🚨 <span id="bannerTextDisplay">PRODUCTION ALERT (admin)</span>
+          </div>
+          <div style="margin-top: 12px; font-size: 11px; color: #cbd5e1; text-align: center; padding: 12px; border: 1px dashed #334155; border-radius: 4px;">
+            [Host Web App Content: AWS / GCP Cloud Dashboard]
+          </div>
+        </div>
+      </div>
+
+      <!-- UX REVIEW NOTES -->
+      <div class="design-notes">
+        <strong>Option A UX Characteristics:</strong>
+        <ul style="padding-left: 16px; margin-top: 6px;">
+          <li><b>Zero Code Syntax</b>: Users never type quotes, parenthesis errors, or boolean operators manually.</li>
+          <li><b>Guided Variables</b>: Dropdown pulls solely from declared variables ($ENV, $ROLE, etc.), preventing typo bugs like <code>$EVN</code>.</li>
+          <li><b>Visual NOT toggle</b>: One-click inversion with clear purple tag.</li>
+          <li><b>Best for</b>: 80% of everyday users who create straightforward single- or dual-condition checks.</li>
+        </ul>
+      </div>
+
+    </div>
+
+  </main>
+
+  <script>
+    let runMode = 'conditional';
+    let currentPredicate = "$ENV == 'prod' and $ROLE == 'admin'";
+
+    const availableVariables = ['$ENV', '$ROLE', '$CLUSTER', '$TENANT'];
+    let conditions = [
+      { id: 1, variable: '$ENV', operator: '==', value: 'prod', isNot: false },
+      { id: 2, variable: '$ROLE', operator: '==', value: 'admin', isNot: false }
+    ];
+
+    function renderConditions() {
+      const container = document.getElementById('conditionRowsContainer');
+      container.innerHTML = '';
+
+      conditions.forEach((cond, index) => {
+        const row = document.createElement('div');
+        row.className = 'condition-row';
+        row.id = `row-${cond.id}`;
+
+        const isDefinedOp = cond.operator === 'defined' || cond.operator === 'not_defined';
+
+        row.innerHTML = `
+          <div class="row-top">
+            <span style="font-size: 10px; font-weight: 700; color: var(--text-dim);">Rule #${index + 1}</span>
+            <span class="row-eval-badge ${evaluateCondition(cond) ? 'true' : 'false'}" id="badge-${cond.id}">
+              ${evaluateCondition(cond) ? 'Matches (TRUE)' : 'Fails (FALSE)'}
+            </span>
+          </div>
+          <div class="row-controls">
+            <select class="cond-select mono" onchange="updateCondVariable(${cond.id}, this.value)">
+              ${availableVariables.map(v => `<option value="${v}" ${cond.variable === v ? 'selected' : ''}>${v}</option>`).join('')}
+            </select>
+            <select class="cond-select" onchange="updateCondOperator(${cond.id}, this.value)">
+              <option value="==" ${cond.operator === '==' ? 'selected' : ''}>equals (==)</option>
+              <option value="!=" ${cond.operator === '!=' ? 'selected' : ''}>not equals (!=)</option>
+              <option value="contains" ${cond.operator === 'contains' ? 'selected' : ''}>contains</option>
+              <option value="defined" ${cond.operator === 'defined' ? 'selected' : ''}>is defined</option>
+            </select>
+            <input type="text" class="cond-input" value="${cond.value}" placeholder="value" 
+                   style="${isDefinedOp ? 'opacity: 0.3; pointer-events: none;' : ''}"
+                   oninput="updateCondValue(${cond.id}, this.value)" />
+            <button class="btn-icon-del" onclick="removeConditionRow(${cond.id})" title="Remove condition">✕</button>
+          </div>
+          <div class="row-footer">
+            <div class="not-toggle ${cond.isNot ? 'active' : ''}" onclick="toggleCondNot(${cond.id})">
+              <span class="not-pill">NOT</span>
+              <span>Invert condition</span>
+            </div>
+            <span style="color: var(--text-dim); font-size: 10px;">${cond.isNot ? 'Evaluates inverted' : 'Standard'}</span>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+
+      recalculatePredicate();
+    }
+
+    function addConditionRow() {
+      const newId = Date.now();
+      conditions.push({ id: newId, variable: '$CLUSTER', operator: '==', value: 'us-east-1', isNot: false });
+      renderConditions();
+    }
+
+    function removeConditionRow(id) {
+      if (conditions.length <= 1) {
+        alert('At least one condition rule is required when conditional gating is enabled.');
+        return;
+      }
+      conditions = conditions.filter(c => c.id !== id);
+      renderConditions();
+    }
+
+    function updateCondVariable(id, val) {
+      const c = conditions.find(item => item.id === id);
+      if (c) c.variable = val;
+      renderConditions();
+    }
+
+    function updateCondOperator(id, val) {
+      const c = conditions.find(item => item.id === id);
+      if (c) c.operator = val;
+      renderConditions();
+    }
+
+    function updateCondValue(id, val) {
+      const c = conditions.find(item => item.id === id);
+      if (c) c.value = val;
+      recalculatePredicate();
+    }
+
+    function toggleCondNot(id) {
+      const c = conditions.find(item => item.id === id);
+      if (c) c.isNot = !c.isNot;
+      renderConditions();
+    }
+
+    function applyPreset(v, op, val) {
+      conditions.push({ id: Date.now(), variable: v, operator: op, value: val, isNot: false });
+      renderConditions();
+    }
+
+    function setRunMode(mode) {
+      runMode = mode;
+      document.getElementById('btnModeAlways').classList.toggle('active', mode === 'always');
+      document.getElementById('btnModeCond').classList.toggle('active', mode === 'conditional');
+      document.getElementById('conditionalBuilderWrap').style.display = mode === 'conditional' ? 'block' : 'none';
+      document.getElementById('conditionStatusBadge').textContent = mode === 'conditional' ? 'Gating Active' : 'Unconditional';
+      document.getElementById('conditionStatusBadge').style.background = mode === 'conditional' ? 'var(--green-badge-bg)' : 'var(--bg-card)';
+      document.getElementById('conditionStatusBadge').style.color = mode === 'conditional' ? 'var(--green-badge-text)' : 'var(--text-muted)';
+      recalculatePredicate();
+    }
+
+    function evaluateCondition(cond) {
+      const varKey = cond.variable.replace('$', '');
+      const inputEl = document.getElementById(`var_${varKey}`);
+      const liveVal = inputEl ? inputEl.value : undefined;
+
+      let res = false;
+      if (cond.operator === '==') res = (liveVal === cond.value);
+      else if (cond.operator === '!=') res = (liveVal !== cond.value);
+      else if (cond.operator === 'contains') res = (liveVal && liveVal.includes(cond.value));
+      else if (cond.operator === 'defined') res = (liveVal !== undefined && liveVal !== '');
+
+      return cond.isNot ? !res : res;
+    }
+
+    function recalculatePredicate() {
+      if (runMode === 'always') {
+        currentPredicate = '';
+        document.getElementById('compiledPredicateCode').textContent = '(None - Always Executes)';
+        document.getElementById('liveEvalPill').textContent = 'ALWAYS RUNS';
+        document.getElementById('liveEvalPill').className = 'eval-pill-live pass';
+        updateSimulator();
+        return;
+      }
+
+      const logic = document.getElementById('groupLogicSelect').value;
+      const parts = conditions.map(c => {
+        let expr = '';
+        if (c.operator === 'defined') expr = `defined ${c.variable}`;
+        else expr = `${c.variable} ${c.operator} '${c.value}'`;
+        return c.isNot ? `not (${expr})` : expr;
+      });
+
+      currentPredicate = parts.join(` ${logic} `);
+      document.getElementById('compiledPredicateCode').textContent = currentPredicate;
+
+      // Calculate overall result
+      let overallPass = false;
+      const results = conditions.map(c => evaluateCondition(c));
+
+      if (logic === 'and') overallPass = results.every(r => r === true);
+      else if (logic === 'or') overallPass = results.some(r => r === true);
+      else if (logic === 'xor') overallPass = results.filter(r => r === true).length === 1;
+
+      const evalPill = document.getElementById('liveEvalPill');
+      if (overallPass) {
+        evalPill.textContent = 'PASS: TRUE';
+        evalPill.className = 'eval-pill-live pass';
+      } else {
+        evalPill.textContent = 'FAIL: FALSE';
+        evalPill.className = 'eval-pill-live fail';
+      }
+
+      updateSimulator(overallPass);
+    }
+
+    function updateSimulator(overridePass) {
+      let isPass = (runMode === 'always');
+      if (runMode === 'conditional') {
+        if (overridePass !== undefined) {
+          isPass = overridePass;
+        } else {
+          const logic = document.getElementById('groupLogicSelect').value;
+          const results = conditions.map(c => evaluateCondition(c));
+          if (logic === 'and') isPass = results.every(r => r === true);
+          else if (logic === 'or') isPass = results.some(r => r === true);
+          else if (logic === 'xor') isPass = results.filter(r => r === true).length === 1;
+        }
+      }
+
+      const roleVal = document.getElementById('var_ROLE').value;
+      const rawText = document.getElementById('bannerTextInput').value;
+      const finalText = rawText.replace('($ROLE)', `(${roleVal})`);
+      document.getElementById('bannerTextDisplay').textContent = finalText;
+
+      const bannerEl = document.getElementById('mockBannerDisplay');
+      const statusEl = document.getElementById('overlayExecutionStatus');
+
+      if (isPass) {
+        bannerEl.classList.remove('is-hidden');
+        statusEl.textContent = 'Fired (Active)';
+        statusEl.style.color = 'var(--green-primary)';
+      } else {
+        bannerEl.classList.add('is-hidden');
+        statusEl.textContent = 'Skipped (Gated False)';
+        statusEl.style.color = 'var(--amber-color)';
+      }
+
+      // Update row badges
+      conditions.forEach(c => {
+        const badge = document.getElementById(`badge-${c.id}`);
+        if (badge) {
+          const isTrue = evaluateCondition(c);
+          badge.className = `row-eval-badge ${isTrue ? 'true' : 'false'}`;
+          badge.textContent = isTrue ? 'Matches (TRUE)' : 'Fails (FALSE)';
+        }
+      });
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme');
+      document.documentElement.setAttribute('data-theme', current === 'dark' ? 'light' : 'dark');
+    }
+
+    // Init on load
+    renderConditions();
+  </script>
+</body>
+</html>

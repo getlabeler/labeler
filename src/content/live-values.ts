@@ -1,5 +1,6 @@
 import type { PageDataKind, PageDataReader } from "../engine/context/page-context";
 import type { ReferencedKeys } from "../engine/pipeline/watched-keys";
+import { isExtensionContextInvalidated } from "../services/context-invalidation";
 
 /**
  * Live values (specs/02-extract/live-values/spec.md): checks the watched cookie and web
@@ -80,14 +81,20 @@ export function createLiveValueWatcher(deps: LiveValueWatcherDeps): LiveValueWat
       const reader = deps.createReader();
       changed = watched.some((w) => safeRead(reader, w.kind, w.key) !== w.value);
     } catch (err) {
-      console.warn("[Labeler] live values: check failed", err);
+      if (!isExtensionContextInvalidated(err)) {
+        console.warn("[Labeler] live values: check failed", err);
+      }
       return;
     }
     if (!changed) return;
     evaluating = true;
     Promise.resolve()
       .then(() => deps.onChange())
-      .catch((err) => console.warn("[Labeler] live values: evaluation failed", err))
+      .catch((err) => {
+        if (!isExtensionContextInvalidated(err)) {
+          console.warn("[Labeler] live values: evaluation failed", err);
+        }
+      })
       .finally(() => {
         evaluating = false;
       });
@@ -127,8 +134,8 @@ export function createLiveValueWatcher(deps: LiveValueWatcherDeps): LiveValueWat
     stop() {
       stopped = true;
       syncTimer();
-      doc.removeEventListener("visibilitychange", onVisibility);
-      win.removeEventListener("storage", onStorage);
+      doc.removeEventListener?.("visibilitychange", onVisibility);
+      win.removeEventListener?.("storage", onStorage);
     },
     isTimerRunning: () => timer !== null,
   };

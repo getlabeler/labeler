@@ -1,3 +1,5 @@
+import { isExtensionContextInvalidated } from "../services/context-invalidation";
+
 /**
  * Detects client-side (SPA) URL changes from the content script.
  *
@@ -80,7 +82,9 @@ export function watchUrlChanges(
       onChange(href);
     } catch (err) {
       // Never break the host page's own event dispatch.
-      console.warn("[Labeler] URL change handler:", err);
+      if (!isExtensionContextInvalidated(err)) {
+        console.warn("[Labeler] URL change handler:", err);
+      }
     }
   };
 

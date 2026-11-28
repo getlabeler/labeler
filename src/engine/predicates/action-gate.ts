@@ -1,5 +1,6 @@
 import type { Configuration } from "../../schema/configuration";
-import { evaluatePredicateAst, parsePredicate, undeclaredVariables, type Variables } from "./predicate";
+import { type Variables } from "./predicate";
+import { computeActionOutcome } from "./outcome";
 
 const LOG_PREFIX = "[Labeler] predicate:";
 const warned = new Set<string>();
@@ -46,20 +47,22 @@ export function actionPredicatePasses(
   }
   if (predicate.trim() === "") return true;
   try {
-    const parsed = parsePredicate(predicate);
-    if (!parsed.ok) {
-      warnOnce(`syntax:${predicate}`, `syntax error in "${predicate}" at ${parsed.position}: ${parsed.error}`);
+    const res = computeActionOutcome({ isActive: true, predicate }, config, variables);
+    if (res.outcome === "skipped-invalid") {
+      if (res.problem?.kind === "undeclared") {
+        warnOnce(
+          `undeclared:${config.name}:${predicate}`,
+          `"${predicate}" in "${config.name}" uses undeclared variable(s) ${res.problem.names.map((n) => "$" + n).join(", ")}`
+        );
+      } else if (res.problem?.kind === "syntax") {
+        warnOnce(
+          `syntax:${predicate}`,
+          `syntax error in "${predicate}" at ${res.problem.position}: ${res.problem.message}`
+        );
+      }
       return false;
     }
-    const undeclared = undeclaredVariables(parsed, declaredVariables(config));
-    if (undeclared.length > 0) {
-      warnOnce(
-        `undeclared:${config.name}:${predicate}`,
-        `"${predicate}" in "${config.name}" uses undeclared variable(s) ${undeclared.map((n) => "$" + n).join(", ")}`
-      );
-      return false;
-    }
-    return evaluatePredicateAst(parsed.ast, variables ?? {});
+    return res.outcome === "shown";
   } catch (err) {
     warnOnce(`error:${predicate}`, `failed to evaluate "${predicate}": ${String(err)}`);
     return false;

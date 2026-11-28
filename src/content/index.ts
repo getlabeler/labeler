@@ -1,4 +1,5 @@
 import { getConfigurations, onStorageChange } from "../services/storage";
+import { isExtensionContextInvalidated } from "../services/context-invalidation";
 import {
   createPageDataReader,
   getCurrentPageContext,
@@ -10,6 +11,7 @@ import { getIndicatorRenderer } from "./renderer";
 import { createLiveValueWatcher, type LiveValueWatcher } from "./live-values";
 import { getTabIndicatorManager } from "./tab-title";
 import { watchUrlChanges } from "./url-change";
+import { evaluateTabContext } from "../engine/tab-context";
 
 /**
  * Flag set on the content-script isolated world after the first run. The background worker
@@ -34,7 +36,15 @@ let lastTabActionsKey: string | null = null;
  */
 async function evaluateAndRender(reason: EvaluationReason): Promise<void> {
   const generation = ++evaluationGeneration;
+  if (isExtensionContextInvalidated()) {
+    liveValues?.stop();
+    return;
+  }
   const configs = await getConfigurations();
+  if (isExtensionContextInvalidated()) {
+    liveValues?.stop();
+    return;
+  }
   // A later evaluation (navigation, configuration or live change) started while this one
   // waited for the configurations: it has newer data, so this one stops here.
   if (generation !== evaluationGeneration) return;
@@ -99,8 +109,48 @@ export function initContentScript(): boolean {
   // replaceState calls happen in the main world and cannot be wrapped from this isolated world,
   // so watchUrlChanges listens to the Navigation API, popstate/hashchange and the background's
   // url-changed message, and runs once per real URL change.
+  // We provide a unified onMessage adapter so that only one runtime message listener is registered
+  // for both SPA URL changes and Tab Context requests (specs/06-user-interface/tab-context/spec.md).
+  const onMessageAdapter = {
+    addListener: (urlListener: (msg: unknown) => void) => {
+      if (typeof chrome !== "undefined" && chrome.runtime?.onMessage?.addListener) {
+        chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+          if (isExtensionContextInvalidated()) {
+            return false;
+          }
+          urlListener(message);
+          if (message && typeof message === "object" && (message as { type?: unknown }).type === "labeler/tab-context-request") {
+            const req = message as { draft: Parameters<typeof evaluateTabContext>[0]; requestId: number };
+            try {
+              const context = getCurrentPageContext();
+              const response = evaluateTabContext(req.draft, context, req.requestId);
+              sendResponse(response);
+            } catch {
+              sendResponse({
+                type: "labeler/tab-context-response",
+                requestId: req.requestId,
+                state: "unavailable",
+                reason: "Labeler could not read the values on this page.",
+              });
+            }
+          }
+          return false;
+        });
+      }
+    },
+    removeListener: () => {},
+  };
+
+  const nav = typeof window !== "undefined" && "navigation" in window
+    ? (window as { navigation?: EventTarget }).navigation
+    : undefined;
   watchUrlChanges(() => {
     evaluateAndRender("navigation");
+  }, {
+    window,
+    navigation: nav && typeof nav.addEventListener === "function" ? nav : undefined,
+    onMessage: onMessageAdapter,
+    getHref: () => window.location.href,
   });
 
   return true;

@@ -14,6 +14,7 @@ export type BadgeCorner = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-le
 export interface ActionDraft {
   actionType: ActionDraftType;
   actionPredicate: string;
+  conditionError?: string | null;
 
   outlineThickness: string;
   outlineColor: string;
@@ -70,6 +71,7 @@ export function createActionDraft(actionType: ActionDraftType = 'page_border'): 
   return {
     actionType,
     actionPredicate: '',
+    conditionError: null,
     outlineThickness: '4',
     outlineColor: 'rgb(255, 0, 0)',
     outlineColorPicker: '#ff0000',
@@ -293,6 +295,7 @@ function buildDiagonalBanner(d: ActionDraft): BuildActionResult {
  * The predicate itself is validated by the caller, which knows the declared variables.
  */
 export function buildActionFromDraft(d: ActionDraft): BuildActionResult {
+  if (d.conditionError) return { ok: false, error: d.conditionError };
   let body: Action;
   if (d.actionType === 'diagonal_banner') {
     const built = buildDiagonalBanner(d);

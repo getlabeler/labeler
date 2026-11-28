@@ -651,6 +651,110 @@ describe('Molecules', () => {
       expect(html).toContain('Inline Editor Content');
       expect(html).not.toContain('action-item-controls');
     });
+
+    it('renders condition line as plain sentence when visual model recognizes it', () => {
+      const html = renderToStaticMarkup(
+        <ActionListItem
+          action={{ type: 'banner', content: 'TEST', predicate: "($ENV == 'prod' or $ENV == 'staging') and $ROLE != 'admin'" }}
+          index={0}
+          onEdit={() => {}}
+          onDelete={() => {}}
+        />
+      );
+      expect(html).toContain('data-testid="action-conditional-0"');
+      expect(html).toContain('Only when');
+      expect(html).toContain(
+        '<span><span class="action-predicate-var">ENV</span> is one of &quot;prod&quot;, &quot;staging&quot;</span> and <span><span class="action-predicate-var">ROLE</span> is not &quot;admin&quot;</span>'
+      );
+    });
+
+    it('renders status tags correctly when tab context is ready', () => {
+      const config = {
+        name: 'Test',
+        extractions: [{ type: 'localStorage' as const, key: 'role', targetVariable: 'ROLE' }],
+        transformations: [],
+      };
+
+      // Shows here
+      const showsHtml = renderToStaticMarkup(
+        <ActionListItem
+          action={{ type: 'banner', content: 'TEST', predicate: "$ROLE == 'viewer'" }}
+          index={0}
+          onEdit={() => {}}
+          onDelete={() => {}}
+          tabContext={{ state: 'ready', variablesMap: { ROLE: 'viewer' } }}
+          declaredVariables={new Set(['ROLE'])}
+          config={config}
+        />
+      );
+      expect(showsHtml).toContain('data-testid="action-status-0"');
+      expect(showsHtml).toContain('data-state="shows"');
+      expect(showsHtml).toContain('Shows here');
+
+      // Hidden here
+      const hiddenHtml = renderToStaticMarkup(
+        <ActionListItem
+          action={{ type: 'banner', content: 'TEST', predicate: "$ROLE == 'admin'" }}
+          index={1}
+          onEdit={() => {}}
+          onDelete={() => {}}
+          tabContext={{ state: 'ready', variablesMap: { ROLE: 'viewer' } }}
+          declaredVariables={new Set(['ROLE'])}
+          config={config}
+        />
+      );
+      expect(hiddenHtml).toContain('data-testid="action-status-1"');
+      expect(hiddenHtml).toContain('data-state="hidden"');
+      expect(hiddenHtml).toContain('Hidden here');
+      expect(hiddenHtml).toContain('False: $ROLE == &#x27;admin&#x27; ($ROLE is &quot;viewer&quot;)');
+
+      // Disabled action -> no status tag, only Disabled tag
+      const disabledHtml = renderToStaticMarkup(
+        <ActionListItem
+          action={{ type: 'banner', content: 'TEST', predicate: "$ROLE == 'viewer'", isActive: false }}
+          index={2}
+          onEdit={() => {}}
+          onDelete={() => {}}
+          tabContext={{ state: 'ready', variablesMap: { ROLE: 'viewer' } }}
+          declaredVariables={new Set(['ROLE'])}
+          config={config}
+        />
+      );
+      expect(disabledHtml).toContain('data-testid="action-disabled-2"');
+      expect(disabledHtml).not.toContain('action-status-2');
+
+      // Tab context loading -> no status tag
+      const loadingHtml = renderToStaticMarkup(
+        <ActionListItem
+          action={{ type: 'banner', content: 'TEST', predicate: "$ROLE == 'viewer'" }}
+          index={3}
+          onEdit={() => {}}
+          onDelete={() => {}}
+          tabContext={{ state: 'loading' }}
+          declaredVariables={new Set(['ROLE'])}
+          config={config}
+        />
+      );
+      expect(loadingHtml).not.toContain('action-status-3');
+    });
+
+    it('renders danger border, error line and Never shows for invalid predicate', () => {
+      const html = renderToStaticMarkup(
+        <ActionListItem
+          action={{ type: 'banner', content: 'TEST', predicate: "$EVN == 'dev'" }}
+          index={0}
+          onEdit={() => {}}
+          onDelete={() => {}}
+          tabContext={{ state: 'ready', variablesMap: {} }}
+          declaredVariables={new Set(['ROLE'])}
+        />
+      );
+      expect(html).toContain('has-condition-error');
+      expect(html).toContain('data-testid="action-condition-error-0"');
+      expect(html).toContain('$EVN is not declared');
+      expect(html).toContain('data-state="invalid"');
+      expect(html).toContain('Never shows');
+    });
   });
 
   describe('ConfirmDialog', () => {

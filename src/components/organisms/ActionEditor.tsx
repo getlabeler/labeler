@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { PredicateInput } from '../molecules/PredicateInput';
+import { ConditionWorkbench } from './ConditionWorkbench';
+import type { TabContextHookResult } from '../../hooks/useTabContext';
 import { DiagonalBannerPreview } from '../atoms/DiagonalBannerPreview';
 import { DiagonalBannerOptions } from './DiagonalBannerOptions';
 import {
@@ -23,6 +24,8 @@ export interface ActionEditorProps {
   predicateError?: string;
   /** Variables the predicate may use, without `$`. */
   declaredVariables: readonly string[];
+  /** Live Tab Context for evaluating conditions in real time. */
+  tabContext?: TabContextHookResult;
   /** Called with the changed fields only. */
   onDraftChange: (patch: Partial<ActionDraft>) => void;
   onClearActionError: () => void;
@@ -41,8 +44,8 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
   editingIndex,
   errorMessage,
   formErrorMessage,
-  predicateError,
   declaredVariables,
+  tabContext,
   onDraftChange,
   onClearActionError,
   onClearFormError,
@@ -106,18 +109,6 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           <option value="diagonal_banner">Diagonal Banner</option>
         </select>
       </div>
-
-      {/* Predicate: run this action only when it is true */}
-      <PredicateInput
-        value={draft.actionPredicate}
-        error={predicateError}
-        declaredVariables={declaredVariables}
-        onChange={(value) => {
-          onDraftChange({ actionPredicate: value });
-          onClearActionError();
-          onClearFormError();
-        }}
-      />
 
       {/* Outline Configuration Options */}
       {draft.actionType === "page_border" && (
@@ -809,6 +800,22 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
         </>
       )}
       <p className="stage-desc">{typeMeta.description}</p>
+
+      {/* Condition Workbench: decide when this action shows */}
+      <ConditionWorkbench
+        predicate={draft.actionPredicate}
+        isActive={true}
+        declaredVariables={declaredVariables}
+        tabContext={tabContext}
+        onChange={(value) => {
+          onDraftChange({ actionPredicate: value });
+          onClearActionError();
+          onClearFormError();
+        }}
+        onConditionErrorChange={(conditionError) => {
+          onDraftChange({ conditionError });
+        }}
+      />
 
       {/* Action Form Save and Cancel Controls */}
       <div className="action-editor-actions-row">

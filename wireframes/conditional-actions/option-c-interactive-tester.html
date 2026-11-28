@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Option C: Interactive Logic Debugger & Sub-Clause Truth Tracer · Labeler Wireframes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-root: #f8fafc;
+      --bg-panel: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-card-hover: #f1f5f9;
+      --bg-input: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+      --border-subtle: #e2e8f0;
+      --border-card: #cbd5e1;
+
+      --green-primary: #059669;
+      --green-dark: #047857;
+      --green-light: #ecfdf5;
+      --green-card-tint: #f0fdf4;
+      --green-border: #a7f3d0;
+      --green-text: #065f46;
+      --green-badge-bg: #d1fae5;
+      --green-badge-text: #065f46;
+
+      --orange-accent: #ff6600;
+      --orange-hover: #ea580c;
+      --orange-light: #fff7ed;
+      --orange-border: #fed7aa;
+
+      --danger-color: #ef4444;
+      --danger-light: #fef2f2;
+      --amber-color: #d97706;
+      --amber-light: #fffbeb;
+      --purple-color: #8b5cf6;
+      --purple-light: #f5f3ff;
+      --blue-color: #2563eb;
+      --blue-light: #eff6ff;
+      --cyan-color: #06b6d4;
+      --cyan-light: #ecfeff;
+
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-root: #090d16;
+      --bg-panel: #0f172a;
+      --bg-card: #131d35;
+      --bg-card-hover: #192542;
+      --bg-input: #111a2e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --border-subtle: #1e293b;
+      --border-card: #28354f;
+
+      --green-primary: #10b981;
+      --green-dark: #059669;
+      --green-light: #064e3b33;
+      --green-card-tint: #064e3b22;
+      --green-border: #05966955;
+      --green-text: #34d399;
+      --green-badge-bg: #064e3b66;
+      --green-badge-text: #6ee7b7;
+
+      --orange-accent: #ff771a;
+      --orange-hover: #ff8833;
+      --orange-light: #7c2d1233;
+      --orange-border: #ea580c55;
+
+      --danger-color: #f87171;
+      --danger-light: #7f1d1d33;
+      --amber-color: #fbbf24;
+      --amber-light: #78350f33;
+      --purple-color: #a78bfa;
+      --purple-light: #581c8733;
+      --blue-color: #60a5fa;
+      --blue-light: #1e3a8a33;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-root);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .top-bar {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .top-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .back-link {
+      color: var(--green-primary);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .badge-opt {
+      background: var(--blue-color);
+      color: #fff;
+      font-weight: 800;
+      font-size: 10px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .top-bar-title {
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .theme-btn {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .workspace {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      padding: 24px 16px;
+      gap: 24px;
+    }
+
+    /* EXTENSION SIDEPANEL */
+    .panel-frame {
+      width: 450px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 12px;
+      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel-title {
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .panel-body {
+      padding: 16px;
+      overflow-y: auto;
+      max-height: calc(100vh - 120px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* ACTION DETAILS */
+    .action-summary-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .field-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: block;
+      text-transform: uppercase;
+    }
+    .form-input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    /* DEBUGGER SHELL */
+    .debugger-section {
+      background: var(--bg-panel);
+      border: 1.5px solid var(--blue-color);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .debugger-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .debugger-title {
+      font-weight: 800;
+      font-size: 13px;
+      color: var(--blue-color);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* FORMULA EXPRESSION EDIT BAR */
+    .expr-input-box {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-main);
+      outline: none;
+      margin-bottom: 12px;
+    }
+
+    /* LOGIC CLAUSE BREAKDOWN CARD */
+    .clause-breakdown-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 12px;
+    }
+    .clause-breakdown-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* CLAUSE ROWS */
+    .clause-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 6px;
+      font-size: 11px;
+      transition: all 0.15s ease;
+    }
+    .clause-expr {
+      font-family: var(--font-mono);
+      font-weight: 600;
+    }
+    .clause-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .clause-badge {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .clause-badge.pass {
+      background: var(--green-badge-bg);
+      color: var(--green-badge-text);
+    }
+    .clause-badge.fail {
+      background: var(--amber-light);
+      color: var(--amber-color);
+    }
+
+    /* LOGICAL OPERATOR CONNECTOR PILL */
+    .logic-connector {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--blue-color);
+      margin: 2px 0 6px;
+      position: relative;
+    }
+    .logic-connector::before, .logic-connector::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      width: 40%;
+      height: 1px;
+      background: var(--border-subtle);
+    }
+    .logic-connector::before { left: 0; }
+    .logic-connector::after { right: 0; }
+
+    /* AUDIT DECISION NARRATIVE */
+    .audit-narrative-box {
+      background: #0f172a;
+      color: #94a3b8;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .narrative-headline {
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .narrative-headline.pass { color: #34d399; }
+    .narrative-headline.fail { color: #fbbf24; }
+
+    /* SIMULATED PRESET SCENARIOS */
+    .scenario-picker-wrap {
+      margin-top: 10px;
+    }
+    .scenario-btns {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .btn-scenario {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 5px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+    .btn-scenario:hover, .btn-scenario.active {
+      border-color: var(--blue-color);
+      color: var(--blue-color);
+      background: var(--blue-light);
+    }
+
+    /* FOOTER */
+    .panel-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .btn-secondary {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      color: var(--text-main);
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--orange-accent);
+      color: white;
+      border: none;
+      padding: 6px 16px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* RIGHT SIDE TESTBENCH */
+    .simulator-pane {
+      width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .sim-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-card);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .sim-header {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sim-context-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    .sim-context-table th, .sim-context-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: left;
+    }
+    .sim-context-table th { color: var(--text-dim); }
+    .sim-var-name {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--green-primary);
+    }
+    .sim-var-input {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      padding: 3px 6px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      width: 120px;
+      color: var(--text-main);
+    }
+
+    .tab-view-box {
+      background: #0f172a;
+      border-radius: 8px;
+      padding: 10px;
+      color: white;
+    }
+    .mock-browser-tab-outline {
+      border: 3px solid #06b6d4;
+      padding: 12px;
+      border-radius: 6px;
+      margin-top: 8px;
+      transition: all 0.2s ease;
+    }
+    .mock-browser-tab-outline.is-hidden {
+      border-color: #334155;
+      opacity: 0.3;
+    }
+
+    .design-notes {
+      background: var(--blue-light);
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .design-notes strong { color: var(--blue-color); }
+  </style>
+</head>
+<body>
+
+  <!-- TOP BAR -->
+  <header class="top-bar">
+    <div class="top-bar-left">
+      <a href="index.html" class="back-link">← Hub / All Options</a>
+      <span class="badge-opt">Option C</span>
+      <span class="top-bar-title">Interactive Logic Debugger & Sub-Clause Truth Tracer</span>
+    </div>
+    <div>
+      <button class="theme-btn" onclick="toggleTheme()">☀️ / 🌙 Theme</button>
+    </div>
+  </header>
+
+  <!-- WORKSPACE -->
+  <main class="workspace">
+
+    <!-- EXTENSION SIDEPANEL -->
+    <div class="panel-frame">
+      <div class="panel-header">
+        <span class="panel-title">🏷️ Edit Action #3</span>
+        <span style="background: var(--cyan-light); color: var(--cyan-color); font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 4px;">Page Outline Border</span>
+      </div>
+
+      <div class="panel-body">
+
+        <div class="action-summary-card">
+          <label class="field-label">Outline Color & Thickness</label>
+          <input type="text" class="form-input" value="#06b6d4 (Cyan), 4px border" disabled />
+        </div>
+
+        <!-- DEBUGGER SECTION (OPTION C) -->
+        <div class="debugger-section">
+          <div class="debugger-header">
+            <span class="debugger-title">🔍 Clause Truth Trace</span>
+            <span style="font-size: 10px; color: var(--text-muted);">Real-time AST Gate Trace</span>
+          </div>
+
+          <label class="field-label">Predicate Expression</label>
+          <input 
+            type="text" 
+            id="predicateExprInput" 
+            class="expr-input-box" 
+            value="($CLUSTER == 'us-east-1' or $CLUSTER == 'us-west-2') and $ROLE == 'admin'"
+            oninput="handleExprChange()" 
+          />
+
+          <!-- CLAUSE BREAKDOWN HIERARCHY -->
+          <div class="clause-breakdown-card">
+            <div class="clause-breakdown-title">
+              <span>Sub-Expression Truth Gates</span>
+              <span id="overallGateBadge" class="clause-badge pass">OVERALL: TRUE</span>
+            </div>
+
+            <!-- CLAUSE 1 -->
+            <div class="clause-row" id="clauseRow1">
+              <div>
+                <span style="color: var(--text-dim); font-size: 10px; margin-right: 4px;">[Gate 1A]</span>
+                <span class="clause-expr">$CLUSTER == 'us-east-1'</span>
+              </div>
+              <div class="clause-status">
+                <span style="font-size: 10px; color: var(--text-muted);" id="valDesc1">('us-east-1' == 'us-east-1')</span>
+                <span class="clause-badge pass" id="badgeClause1">TRUE</span>
+              </div>
+            </div>
+
+            <!-- CONNECTOR -->
+            <div class="logic-connector">OR</div>
+
+            <!-- CLAUSE 2 -->
+            <div class="clause-row" id="clauseRow2">
+              <div>
+                <span style="color: var(--text-dim); font-size: 10px; margin-right: 4px;">[Gate 1B]</span>
+                <span class="clause-expr">$CLUSTER == 'us-west-2'</span>
+              </div>
+              <div class="clause-status">
+                <span style="font-size: 10px; color: var(--text-muted);" id="valDesc2">('us-east-1' == 'us-west-2')</span>
+                <span class="clause-badge fail" id="badgeClause2">FALSE</span>
+              </div>
+            </div>
+
+            <!-- CONNECTOR -->
+            <div class="logic-connector">AND</div>
+
+            <!-- CLAUSE 3 -->
+            <div class="clause-row" id="clauseRow3">
+              <div>
+                <span style="color: var(--text-dim); font-size: 10px; margin-right: 4px;">[Gate 2]</span>
+                <span class="clause-expr">$ROLE == 'admin'</span>
+              </div>
+              <div class="clause-status">
+                <span style="font-size: 10px; color: var(--text-muted);" id="valDesc3">('admin' == 'admin')</span>
+                <span class="clause-badge pass" id="badgeClause3">TRUE</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- PLAIN-ENGLISH AUDIT EXPLANATION -->
+          <div class="audit-narrative-box">
+            <div class="narrative-headline pass" id="narrativeHead">
+              <span>✅ ACTION EXECUTES</span>
+            </div>
+            <div id="narrativeBody">
+              Gate 1 evaluated to <b>TRUE</b> because <code>$CLUSTER</code> matches 'us-east-1'. Gate 2 evaluated to <b>TRUE</b> because <code>$ROLE</code> is 'admin'. Both sides of the <b>AND</b> operator are satisfied.
+            </div>
+          </div>
+
+          <!-- ONE-CLICK SCENARIO SIMULATOR -->
+          <div class="scenario-picker-wrap">
+            <label class="field-label">Quick Test Scenarios</label>
+            <div class="scenario-btns">
+              <button class="btn-scenario active" id="btnScen1" onclick="applyScenario('prod-admin')">US-East Admin</button>
+              <button class="btn-scenario" id="btnScen2" onclick="applyScenario('eu-admin')">EU Cluster</button>
+              <button class="btn-scenario" id="btnScen3" onclick="applyScenario('viewer-role')">Viewer Role</button>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="panel-footer">
+        <button class="btn-secondary">Cancel</button>
+        <button class="btn-primary" onclick="alert('Predicate Saved!')">Save Action</button>
+      </div>
+    </div>
+
+    <!-- RIGHT SIMULATOR AND AUDIT PANE -->
+    <div class="simulator-pane">
+
+      <!-- LIVE CONTEXT SLIDERS -->
+      <div class="sim-card">
+        <div class="sim-header">
+          <span>🧪 Active Tab Mock Context</span>
+          <span style="font-size: 11px; color: var(--text-muted);">Live Context Inspection</span>
+        </div>
+        <table class="sim-context-table">
+          <thead>
+            <tr>
+              <th>Variable</th>
+              <th>Current Extracted Value</th>
+              <th>Origin</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="sim-var-name">$CLUSTER</td>
+              <td><input type="text" class="sim-var-input" id="sim_CLUSTER" value="us-east-1" oninput="runEvaluationTrace()" /></td>
+              <td><span style="color: var(--text-muted);">Query Param (cluster)</span></td>
+            </tr>
+            <tr>
+              <td class="sim-var-name">$ROLE</td>
+              <td><input type="text" class="sim-var-input" id="sim_ROLE" value="admin" oninput="runEvaluationTrace()" /></td>
+              <td><span style="color: var(--text-muted);">Header Token (role)</span></td>
+            </tr>
+            <tr>
+              <td class="sim-var-name">$ENV</td>
+              <td><input type="text" class="sim-var-input" id="sim_ENV" value="prod" oninput="runEvaluationTrace()" /></td>
+              <td><span style="color: var(--text-muted);">Subdomain (env)</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- SIMULATED BROWSER INJECTION RESULT -->
+      <div class="sim-card">
+        <div class="sim-header">
+          <span>🌐 Injected Visual Overlay Result</span>
+          <span id="overlayExecutionStatus" style="font-weight: 700; color: var(--green-primary); font-size: 11px;">Border Active</span>
+        </div>
+        <div class="tab-view-box">
+          <div style="font-size: 10px; color: #64748b; margin-bottom: 6px; display: flex; justify-content: space-between;">
+            <span>https://cloud.acme.corp/clusters</span>
+            <span>Tab #1 (Active)</span>
+          </div>
+          <div id="mockBrowserOutline" class="mock-browser-tab-outline">
+            <div style="font-size: 11px; font-weight: 700; color: #06b6d4; margin-bottom: 6px;">
+              [Page Outline 4px Solid Cyan]
+            </div>
+            <div style="font-size: 11px; color: #cbd5e1; text-align: center; padding: 16px; border: 1px dashed #334155; border-radius: 4px;">
+              Kubernetes Cluster Workloads Console
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DESIGN NOTES -->
+      <div class="design-notes">
+        <strong>Option C UX Characteristics:</strong>
+        <ul style="padding-left: 16px; margin-top: 6px;">
+          <li><b>Clause-by-Clause Inspection</b>: Instead of a mysterious "False", users see exactly which sub-clause passed and which failed.</li>
+          <li><b>One-Click Scenarios</b>: Test "Admin in US", "Viewer in EU", or missing variables with one click.</li>
+          <li><b>Natural Language Narrative</b>: Explains in plain English why the action is firing or why it was gated.</li>
+          <li><b>Best for</b>: Complex multi-operator predicates (`xor`, `and`, nested parentheses) where debugging is otherwise frustrating.</li>
+        </ul>
+      </div>
+
+    </div>
+
+  </main>
+
+  <script>
+    function handleExprChange() {
+      runEvaluationTrace();
+    }
+
+    function applyScenario(scen) {
+      document.getElementById('btnScen1').classList.toggle('active', scen === 'prod-admin');
+      document.getElementById('btnScen2').classList.toggle('active', scen === 'eu-admin');
+      document.getElementById('btnScen3').classList.toggle('active', scen === 'viewer-role');
+
+      if (scen === 'prod-admin') {
+        document.getElementById('sim_CLUSTER').value = 'us-east-1';
+        document.getElementById('sim_ROLE').value = 'admin';
+      } else if (scen === 'eu-admin') {
+        document.getElementById('sim_CLUSTER').value = 'eu-west-1';
+        document.getElementById('sim_ROLE').value = 'admin';
+      } else if (scen === 'viewer-role') {
+        document.getElementById('sim_CLUSTER').value = 'us-east-1';
+        document.getElementById('sim_ROLE').value = 'viewer';
+      }
+      runEvaluationTrace();
+    }
+
+    function runEvaluationTrace() {
+      const cluster = document.getElementById('sim_CLUSTER').value;
+      const role = document.getElementById('sim_ROLE').value;
+
+      // Evaluate sub-clauses
+      const pass1A = (cluster === 'us-east-1');
+      const pass1B = (cluster === 'us-west-2');
+      const gate1 = pass1A || pass1B;
+      const gate2 = (role === 'admin');
+      const overall = gate1 && gate2;
+
+      // Update gate 1A
+      document.getElementById('valDesc1').textContent = `('${cluster}' == 'us-east-1')`;
+      document.getElementById('badgeClause1').className = `clause-badge ${pass1A ? 'pass' : 'fail'}`;
+      document.getElementById('badgeClause1').textContent = pass1A ? 'TRUE' : 'FALSE';
+
+      // Update gate 1B
+      document.getElementById('valDesc2').textContent = `('${cluster}' == 'us-west-2')`;
+      document.getElementById('badgeClause2').className = `clause-badge ${pass1B ? 'pass' : 'fail'}`;
+      document.getElementById('badgeClause2').textContent = pass1B ? 'TRUE' : 'FALSE';
+
+      // Update gate 2
+      document.getElementById('valDesc3').textContent = `('${role}' == 'admin')`;
+      document.getElementById('badgeClause3').className = `clause-badge ${gate2 ? 'pass' : 'fail'}`;
+      document.getElementById('badgeClause3').textContent = gate2 ? 'TRUE' : 'FALSE';
+
+      // Overall badge
+      const overallBadge = document.getElementById('overallGateBadge');
+      overallBadge.className = `clause-badge ${overall ? 'pass' : 'fail'}`;
+      overallBadge.textContent = overall ? 'OVERALL: TRUE' : 'OVERALL: FALSE';
+
+      // Update Narrative
+      const headEl = document.getElementById('narrativeHead');
+      const bodyEl = document.getElementById('narrativeBody');
+      const outlineEl = document.getElementById('mockBrowserOutline');
+      const statusEl = document.getElementById('overlayExecutionStatus');
+
+      if (overall) {
+        headEl.className = 'narrative-headline pass';
+        headEl.innerHTML = '<span>✅ ACTION EXECUTES</span>';
+        bodyEl.innerHTML = `Gate 1 passed (cluster <code>"${cluster}"</code> matches eligible region) and Gate 2 passed (role <code>"${role}"</code> is admin). The action outline will render on the active tab.`;
+        outlineEl.classList.remove('is-hidden');
+        statusEl.textContent = 'Border Active';
+        statusEl.style.color = 'var(--green-primary)';
+      } else {
+        headEl.className = 'narrative-headline fail';
+        headEl.innerHTML = '<span>⛔ ACTION GATED (SKIPPED)</span>';
+        if (!gate1) {
+          bodyEl.innerHTML = `Gate 1 failed: cluster <code>"${cluster}"</code> is neither 'us-east-1' nor 'us-west-2'. The condition was not met, so the action is skipped.`;
+        } else if (!gate2) {
+          bodyEl.innerHTML = `Gate 2 failed: role <code>"${role}"</code> is not 'admin' (equals <code>"${role}"</code>). The condition was not met, so the action is skipped.`;
+        }
+        outlineEl.classList.add('is-hidden');
+        statusEl.textContent = 'Gated False (Skipped)';
+        statusEl.style.color = 'var(--amber-color)';
+      }
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme');
+      document.documentElement.setAttribute('data-theme', current === 'dark' ? 'light' : 'dark');
+    }
+
+    // Init
+    runEvaluationTrace();
+  </script>
+</body>
+</html>

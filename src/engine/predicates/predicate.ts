@@ -24,22 +24,42 @@ export type PredicateNode =
 
 export type Operand = { kind: "var"; name: string } | { kind: "string"; value: string };
 
+export interface ErrorSpan {
+  start: number;
+  end: number;
+}
+
+export interface VariableOccurrence {
+  name: string;
+  start: number;
+  end: number;
+}
+
 export type ParseResult =
-  | { ok: true; ast: PredicateNode; variables: string[] }
-  | { ok: false; error: string; position: number };
+  | {
+      ok: true;
+      ast: PredicateNode;
+      variables: string[];
+      variableOccurrences: VariableOccurrence[];
+    }
+  | { ok: false; error: string; position: number; start: number; end: number };
 
-type Token =
-  | { type: "var"; value: string; pos: number }
-  | { type: "string"; value: string; pos: number }
-  | { type: "op"; value: "==" | "!=" | "(" | ")"; pos: number }
-  | { type: "word"; value: string; pos: number }
-  | { type: "end"; pos: number };
+export type Token =
+  | { type: "var"; value: string; pos: number; end: number }
+  | { type: "string"; value: string; pos: number; end: number }
+  | { type: "op"; value: "==" | "!=" | "(" | ")"; pos: number; end: number }
+  | { type: "word"; value: string; pos: number; end: number }
+  | { type: "end"; pos: number; end: number };
 
-class PredicateSyntaxError extends Error {
+export class PredicateSyntaxError extends Error {
   readonly position: number;
-  constructor(message: string, position: number) {
+  readonly start: number;
+  readonly end: number;
+  constructor(message: string, start: number, end: number) {
     super(message);
-    this.position = position;
+    this.position = start;
+    this.start = start;
+    this.end = end;
   }
 }
 
@@ -55,17 +75,20 @@ function tokenize(src: string): Token[] {
       continue;
     }
     if (ch === "(" || ch === ")") {
-      tokens.push({ type: "op", value: ch, pos: i });
+      tokens.push({ type: "op", value: ch, pos: i, end: i + 1 });
       i++;
       continue;
     }
     if (ch === "=" || ch === "!") {
       if (src[i + 1] === "=") {
-        tokens.push({ type: "op", value: (ch + "=") as "==" | "!=", pos: i });
+        tokens.push({ type: "op", value: (ch + "=") as "==" | "!=", pos: i, end: i + 2 });
         i += 2;
         continue;
       }
-      throw new PredicateSyntaxError(`Unexpected "${ch}". Use == or !=.`, i);
+      if (ch === "=") {
+        throw new PredicateSyntaxError("Use == to compare. A single = is not allowed.", i, i + 1);
+      }
+      throw new PredicateSyntaxError("Use != to compare. A single ! is not allowed.", i, i + 1);
     }
     if (ch === "'" || ch === '"') {
       const start = i;
@@ -79,15 +102,15 @@ function tokenize(src: string): Token[] {
           value += src[i++];
         }
       }
-      if (i >= src.length) throw new PredicateSyntaxError("Unclosed string.", start);
+      if (i >= src.length) throw new PredicateSyntaxError("Unclosed string. Add a closing quote.", start, src.length);
       i++;
-      tokens.push({ type: "string", value, pos: start });
+      tokens.push({ type: "string", value, pos: start, end: i });
       continue;
     }
     if (ch === "$") {
       const m = /^\$([a-zA-Z][a-zA-Z0-9_]*)/.exec(src.slice(i));
-      if (!m) throw new PredicateSyntaxError("A variable must be $ followed by a name.", i);
-      tokens.push({ type: "var", value: m[1], pos: i });
+      if (!m) throw new PredicateSyntaxError("A variable must be $ followed by a name.", i, i + 1);
+      tokens.push({ type: "var", value: m[1], pos: i, end: i + m[0].length });
       i += m[0].length;
       continue;
     }
@@ -96,26 +119,30 @@ function tokenize(src: string): Token[] {
       const lower = word[0].toLowerCase();
       if (!KEYWORDS.has(lower)) {
         throw new PredicateSyntaxError(
-          `Unexpected word "${word[0]}". Put text in quotes and variables after $.`,
-          i
+          "Put text in quotes, for example 'prod'.",
+          i,
+          i + word[0].length
         );
       }
-      tokens.push({ type: "word", value: lower, pos: i });
+      tokens.push({ type: "word", value: lower, pos: i, end: i + word[0].length });
       i += word[0].length;
       continue;
     }
-    throw new PredicateSyntaxError(`Unexpected character "${ch}".`, i);
+    throw new PredicateSyntaxError(`Unexpected character "${ch}".`, i, i + 1);
   }
-  tokens.push({ type: "end", pos: src.length });
+  tokens.push({ type: "end", pos: src.length, end: src.length });
   return tokens;
 }
 
 class Parser {
   private i = 0;
   private readonly tokens: Token[];
+  private readonly sourceLength: number;
   readonly variables = new Set<string>();
-  constructor(tokens: Token[]) {
+  readonly variableOccurrences: VariableOccurrence[] = [];
+  constructor(tokens: Token[], sourceLength: number) {
     this.tokens = tokens;
+    this.sourceLength = sourceLength;
   }
 
   private peek(): Token {
@@ -132,7 +159,7 @@ class Parser {
   parse(): PredicateNode {
     const ast = this.expr();
     const t = this.peek();
-    if (t.type !== "end") throw new PredicateSyntaxError("Unexpected text after the end of the expression.", t.pos);
+    if (t.type !== "end") throw new PredicateSyntaxError("Unexpected text after the end of the expression.", t.pos, t.end);
     return ast;
   }
 
@@ -163,14 +190,22 @@ class Parser {
       this.next();
       const inner = this.expr();
       const close = this.next();
-      if (close.type !== "op" || close.value !== ")") throw new PredicateSyntaxError('Missing ")".', close.pos);
+      if (close.type !== "op" || close.value !== ")") {
+        const isEnd = close.type === "end";
+        throw new PredicateSyntaxError(
+          'A ")" is missing.',
+          isEnd ? this.sourceLength : close.pos,
+          isEnd ? this.sourceLength : close.end
+        );
+      }
       return inner;
     }
     if (this.isWord("defined")) {
       this.next();
       const v = this.next();
-      if (v.type !== "var") throw new PredicateSyntaxError("defined must be followed by a variable, for example defined $ENV.", v.pos);
+      if (v.type !== "var") throw new PredicateSyntaxError("defined must be followed by a variable, for example defined $ENV.", v.pos, v.end);
       this.variables.add(v.value);
+      this.variableOccurrences.push({ name: v.value, start: v.pos, end: v.end });
       return { kind: "defined", name: v.value };
     }
     const left = this.operand();
@@ -190,23 +225,37 @@ class Parser {
     const t = this.next();
     if (t.type === "var") {
       this.variables.add(t.value);
+      this.variableOccurrences.push({ name: t.value, start: t.pos, end: t.end });
       return { kind: "var", name: t.value };
     }
     if (t.type === "string") return { kind: "string", value: t.value };
-    if (t.type === "end") throw new PredicateSyntaxError("The expression ends too early.", t.pos);
-    throw new PredicateSyntaxError("Expected a variable or a quoted string.", t.pos);
+    if (t.type === "end") throw new PredicateSyntaxError("The expression ends too early.", t.pos, t.end);
+    throw new PredicateSyntaxError("Expected a variable or a quoted string.", t.pos, t.end);
   }
 }
 
 /** Parses a predicate. Never throws: a syntax error is returned with its position. */
 export function parsePredicate(source: string): ParseResult {
   try {
-    const parser = new Parser(tokenize(source));
+    const parser = new Parser(tokenize(source), source.length);
     const ast = parser.parse();
-    return { ok: true, ast, variables: [...parser.variables] };
+    return {
+      ok: true,
+      ast,
+      variables: [...parser.variables],
+      variableOccurrences: parser.variableOccurrences,
+    };
   } catch (err) {
-    if (err instanceof PredicateSyntaxError) return { ok: false, error: err.message, position: err.position };
-    return { ok: false, error: String(err), position: 0 };
+    if (err instanceof PredicateSyntaxError) {
+      return {
+        ok: false,
+        error: err.message,
+        position: err.position,
+        start: err.start,
+        end: err.end,
+      };
+    }
+    return { ok: false, error: String(err), position: 0, start: 0, end: 0 };
   }
 }
 

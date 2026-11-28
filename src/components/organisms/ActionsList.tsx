@@ -1,10 +1,11 @@
 import React from 'react';
-import type { Action } from '../../schema/configuration';
+import type { Action, Configuration } from '../../schema/configuration';
 import { ActionListItem } from '../molecules/ActionListItem';
 import { getActionTypeLabel } from '../molecules/action-type-label';
 import { PipelineStage } from '../molecules/PipelineStage';
 import { ReorderableList } from './ReorderableList';
 import type { ReorderState } from './reorderable-list-machine';
+import type { TabContextState } from '../../engine/tab-context';
 
 export interface ActionsListProps {
   actions: Action[];
@@ -24,6 +25,14 @@ export interface ActionsListProps {
   onReorderActions: (from: number, to: number) => void;
   /** Seeds the reorder interaction state. For stories and static tests only. */
   initialReorderState?: ReorderState;
+  /** Declared variables in configuration */
+  declaredVariables?: ReadonlySet<string>;
+  /** Tab context state and variable values */
+  tabContext?: {
+    state: TabContextState;
+    variablesMap?: Record<string, string | undefined>;
+  };
+  config?: Pick<Configuration, "extractions" | "transformations" | "name">;
 }
 
 const actionRowLabel = (action: Action, index: number) => `Action #${index + 1} ${getActionTypeLabel(action)}`;
@@ -58,6 +67,9 @@ export const ActionsList: React.FC<ActionsListProps> = ({
   onToggleActionActive,
   onReorderActions,
   initialReorderState,
+  declaredVariables,
+  tabContext,
+  config,
 }) => {
   const isEditingNew = editorContent && (editingIndex === null || editingIndex === undefined);
 
@@ -103,6 +115,9 @@ export const ActionsList: React.FC<ActionsListProps> = ({
                 onDelete={onDeleteAction}
                 onClone={onCloneAction}
                 onToggleActive={onToggleActionActive}
+                declaredVariables={declaredVariables}
+                tabContext={tabContext}
+                config={config}
               >
                 {editingIndex === row.index ? editorContent : null}
               </ActionListItem>

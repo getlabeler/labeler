@@ -1,15 +1,22 @@
 import { labelSchema, type Label } from "../schema/labeler-rules";
 import { configurationSchema, newConfigurationId, type Configuration } from "../schema/configuration";
+import { isExtensionContextInvalidated } from "./context-invalidation";
 
 const CONFIGURATIONS_KEY = "configurations";
 const STORAGE_KEY = "labeler_rules";
 
 function isChromeStorageAvailable(): boolean {
-  return (
-    typeof chrome !== "undefined" &&
-    chrome.storage !== undefined &&
-    chrome.storage.local !== undefined
-  );
+  if (
+    typeof chrome === "undefined" ||
+    chrome.storage === undefined ||
+    chrome.storage.local === undefined
+  ) {
+    return false;
+  }
+  // An invalidated extension context (empty chrome.runtime.id) still counts as chrome storage.
+  // The calls below then fail and are caught. Falling back to localStorage here would read and
+  // write the host page's own storage from the content script.
+  return true;
 }
 
 function getFallbackStorage(): Storage | null {
@@ -122,8 +129,15 @@ function extractItems(raw: unknown): unknown[] {
  */
 async function readStoredItems(): Promise<unknown[]> {
   if (isChromeStorageAvailable()) {
-    const data = (await chrome.storage.local.get([CONFIGURATIONS_KEY, STORAGE_KEY])) as Record<string, unknown>;
-    return extractItems(data[CONFIGURATIONS_KEY] || data[STORAGE_KEY]);
+    try {
+      const data = (await chrome.storage.local.get([CONFIGURATIONS_KEY, STORAGE_KEY])) as Record<string, unknown>;
+      return extractItems(data[CONFIGURATIONS_KEY] || data[STORAGE_KEY]);
+    } catch (err) {
+      if (isExtensionContextInvalidated(err)) {
+        return [];
+      }
+      throw err;
+    }
   }
   const fallback = getFallbackStorage();
   if (fallback) {
@@ -145,7 +159,9 @@ export async function getConfigurations(): Promise<Configuration[]> {
     warnRejected("storage", rejected);
     return configs;
   } catch (err) {
-    console.warn("[Labeler] Failed to read configurations from storage:", err);
+    if (!isExtensionContextInvalidated(err)) {
+      console.warn("[Labeler] Failed to read configurations from storage:", err);
+    }
   }
   return [];
 }
@@ -158,7 +174,9 @@ export async function getStoredItemCount(): Promise<number> {
   try {
     return (await readStoredItems()).length;
   } catch (err) {
-    console.warn("[Labeler] Failed to read configurations from storage:", err);
+    if (!isExtensionContextInvalidated(err)) {
+      console.warn("[Labeler] Failed to read configurations from storage:", err);
+    }
     return 0;
   }
 }
@@ -178,7 +196,9 @@ async function readEntriesForWrite(): Promise<StoredEntry[]> {
   try {
     items = await readStoredItems();
   } catch (err) {
-    console.warn("[Labeler] Failed to read configurations from storage:", err);
+    if (!isExtensionContextInvalidated(err)) {
+      console.warn("[Labeler] Failed to read configurations from storage:", err);
+    }
   }
   return items.map((raw) => {
     const result = parseConfigItem(raw);
@@ -208,10 +228,16 @@ function enqueueMutation<T>(task: () => Promise<T>): Promise<T> {
 
 async function writeItems(items: unknown[]): Promise<void> {
   if (isChromeStorageAvailable()) {
-    await chrome.storage.local.set({
-      [CONFIGURATIONS_KEY]: items,
-      [STORAGE_KEY]: items,
-    });
+    try {
+      await chrome.storage.local.set({
+        [CONFIGURATIONS_KEY]: items,
+        [STORAGE_KEY]: items,
+      });
+    } catch (err) {
+      if (!isExtensionContextInvalidated(err)) {
+        throw err;
+      }
+    }
   } else {
     const fallback = getFallbackStorage();
     if (fallback) {
@@ -470,6 +496,9 @@ export function onStorageChange(
       changes: Record<string, chrome.storage.StorageChange>,
       areaName: string
     ) => {
+      if (isExtensionContextInvalidated()) {
+        return;
+      }
       if (areaName === "local" && (changes[CONFIGURATIONS_KEY] || changes[STORAGE_KEY])) {
         const change = changes[CONFIGURATIONS_KEY] || changes[STORAGE_KEY];
         const newValues = change?.newValue;
@@ -480,8 +509,19 @@ export function onStorageChange(
         }
       }
     };
-    chrome.storage.onChanged.addListener(listener);
-    return () => chrome.storage.onChanged.removeListener(listener);
+    try {
+      chrome.storage.onChanged.addListener(listener);
+      return () => {
+        try {
+          chrome.storage.onChanged.removeListener(listener);
+        } catch {
+          // ignore context invalidation
+        }
+      };
+    } catch {
+      // Context invalidated: never subscribe to the host page's storage events instead.
+      return () => {};
+    }
   }
 
   // Fallback for window storage event (cross-tab/window)
