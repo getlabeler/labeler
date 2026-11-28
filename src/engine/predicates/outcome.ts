@@ -107,7 +107,9 @@ function buildTrace(node: PredicateNode, vars: Variables): ExplanationTraceNode 
     }
     case "not": {
       const operand = buildTrace(node.operand, vars);
-      const needsParens = operand.kind === "or" || operand.kind === "xor" || operand.kind === "and";
+      // A comparison also gets parentheses: `not $URL contains 'x'` reads like `(not $URL) contains 'x'`.
+      const needsParens =
+        operand.kind === "or" || operand.kind === "xor" || operand.kind === "and" || operand.kind === "compare";
       return {
         kind: "not",
         source: needsParens ? `not (${operand.source})` : `not ${operand.source}`,
@@ -184,17 +186,17 @@ function formatDecidingClause(text: string, result: boolean, variables: Variable
 
 function findDecidingClause(trace: ExplanationTraceNode): DecidingClause {
   switch (trace.kind) {
+    // `not X` decides as a whole, so the clause result always equals the shown result (rule 10).
     case "compare":
     case "defined":
     case "truthy":
+    case "not":
       return {
         text: trace.source,
         result: trace.result,
         variables: trace.variables,
         formatted: formatDecidingClause(trace.source, trace.result, trace.variables),
       };
-    case "not":
-      return findDecidingClause(trace.operand!);
     case "and": {
       if (!trace.result) {
         if (!trace.left!.result) return findDecidingClause(trace.left!);

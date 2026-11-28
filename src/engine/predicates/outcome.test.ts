@@ -98,3 +98,49 @@ describe("specs/04-action/predicates/spec.md rules 9-10", () => {
     });
   });
 });
+
+describe("Deciding clause of not (specs/04-action/predicates/spec.md rule 10)", () => {
+  const explain = (expr: string, vars: Record<string, string | undefined>) => {
+    const parsed = parsePredicate(expr);
+    if (!parsed.ok) throw new Error(parsed.error);
+    return explainPredicate(parsed.ast, vars);
+  };
+
+  test('The deciding clause of "not" is the "not" node itself', () => {
+    const exp = explain("not defined $DEBUG", {});
+    expect(exp.result).toBe(true);
+    expect(exp.decidingClause.text).toBe("not defined $DEBUG");
+    expect(exp.decidingClause.result).toBe(true);
+    expect(exp.decidingClause.formatted).toBe("True: not defined $DEBUG ($DEBUG is missing)");
+  });
+
+  test('A "not" around a comparison keeps its parentheses', () => {
+    const exp = explain("not ($URL contains 'test')", { URL: "https://example.com/test" });
+    expect(exp.result).toBe(false);
+    expect(exp.decidingClause.formatted).toBe(
+      'False: not ($URL contains \'test\') ($URL is "https://example.com/test")'
+    );
+  });
+
+  test('"is not one of" names the whole list', () => {
+    const exp = explain("not ($ENV == 'a' or $ENV == 'b')", { ENV: "prod" });
+    expect(exp.decidingClause.formatted).toBe(
+      'True: not ($ENV == \'a\' or $ENV == \'b\') ($ENV is "prod")'
+    );
+  });
+
+  test('A false "and" with a "not" operand names that "not" node', () => {
+    const exp = explain("$ENV == 'prod' and not defined $DEBUG", { ENV: "prod", DEBUG: "1" });
+    expect(exp.result).toBe(false);
+    expect(exp.decidingClause.formatted).toBe('False: not defined $DEBUG ($DEBUG is "1")');
+  });
+
+  test("The clause result always equals the root result for not-rooted predicates", () => {
+    for (const expr of ["not defined $X", "not $X", "not ($X == 'a')", "not ($X == 'a' and $Y == 'b')"]) {
+      for (const vars of [{}, { X: "a" }, { X: "a", Y: "b" }, { X: "" }]) {
+        const exp = explain(expr, vars);
+        expect(exp.decidingClause.result).toBe(exp.result);
+      }
+    }
+  });
+});

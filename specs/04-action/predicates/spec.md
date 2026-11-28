@@ -58,7 +58,7 @@
     - Every node in the trace is evaluated, also the nodes that a short-circuit evaluation would skip. The root result is always equal to the result of rule 1.
     - **Deciding clause**: the one node that explains the result in a short sentence:
       - A comparison, `defined` or truthiness node decides by itself.
-      - `not X`: the deciding clause of `X`.
+      - `not X`: the `not` node itself, with its own result. Its source text puts `X` in parentheses when `X` is a comparison or a join, for example `not ($URL contains 'test')`. The result of the deciding clause is then always equal to the result that the line shows.
       - `A and B`: when false, the deciding clause of the first operand (left to right) that is false. When true, the `and` node itself.
       - `A or B`: when true, the deciding clause of the first operand that is true. When false, the `or` node itself.
       - `A xor B`: the `xor` node itself.
@@ -233,6 +233,21 @@ Feature: Predicate error location, action outcome and explanation
     When the explanation of "$ENV == 'prod' or $ENV == 'staging'" is computed
     Then the result must be true
     And the deciding clause must be "$ENV == 'staging'"
+
+  Scenario: The deciding clause of "not" is the "not" node itself
+    Given variable "$DEBUG" is undefined
+    And a configuration that declares "DEBUG"
+    When the explanation of "not defined $DEBUG" is computed
+    Then the result must be true
+    And the deciding clause must be "not defined $DEBUG"
+    And the deciding clause must have the result true
+    And the deciding clause must show "$DEBUG" with value state "missing"
+
+  Scenario: A "not" around a comparison keeps its parentheses
+    Given variable "$URL" equals "https://example.com/test"
+    When the explanation of "not ($URL contains 'test')" is computed
+    Then the result must be false
+    And the deciding clause must be "not ($URL contains 'test')"
 
   Scenario: A missing value is explained as missing
     Given variable "$DEBUG" is undefined
