@@ -15,15 +15,15 @@ Only the latest released version of Labeler gets security fixes. Store installs 
 
 **Do not open a public issue, discussion or pull request for a security problem.**
 
-Report it privately through GitHub:
+Report it privately by email to <security@getlabeler.com>. Only the maintainers read this address.
+
+If the repository is public, you can also report through GitHub:
 
 1. Go to the repository's **Security** tab.
 2. Select **Report a vulnerability**.
 3. Fill in the form.
 
 This uses [GitHub private vulnerability reporting](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability). Only the maintainers can see the report.
-
-If the form is not available, open a public issue that says only that you have a security report and need a private contact. Do not include any details in it.
 
 ### What to include
 
