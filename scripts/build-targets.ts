@@ -3,7 +3,8 @@
  *
  * Vite writes the shared bundles to build/chrome/. This script writes the Chrome manifest
  * there, then copies the bundles to build/<browser>/ for every other browser and writes
- * that browser's manifest. Edge loads build/chrome/.
+ * that browser's manifest. Edge loads build/chrome/. It also copies the license and
+ * attribution files into every build.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +17,12 @@ const base = readJson('manifest/base.json');
 const bundles = path.join(root, 'build', 'chrome');
 if (!fs.existsSync(path.join(bundles, 'index.html'))) {
   throw new Error(`No bundles in ${bundles}. Run the Vite builds first.`);
+}
+
+// Ship the license and attribution files in every package. Store users cannot see the repo,
+// so the credits for Twemoji (CC-BY 4.0) and the Public Suffix List (MPL-2.0) must travel with the build.
+for (const file of ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md']) {
+  fs.copyFileSync(path.join(root, file), path.join(bundles, file));
 }
 
 for (const browser of BROWSER_TARGETS) {
