@@ -1,6 +1,6 @@
 # Labeler Privacy Policy
 
-**Last updated:** 2026-11-25
+**Last updated:** 2026-11-28
 
 Labeler is a browser extension that shows visual indicators — banners, borders, corner badges, tab titles and tab groups — on websites, based on rules that you write. This policy explains what the extension reads, what it stores, and what it does not do.
 
@@ -89,5 +89,5 @@ If Labeler ever starts sending data off your device, for example a future option
 
 ## Contact
 
-Questions about this policy: open an issue at <https://github.com/benjamin3878/labeler/issues>.
-To report a security problem privately, use the repository's private vulnerability reporting (see `SECURITY.md`).
+Questions about this policy: email <privacy@getlabeler.com>.
+To report a security problem privately, email <security@getlabeler.com> (see `SECURITY.md`).

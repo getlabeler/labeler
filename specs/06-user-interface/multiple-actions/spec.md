@@ -114,7 +114,7 @@ An example configuration exhibiting multiple ordered actions:
 
 ```json
 {
-  "$schema": "https://labeler.dev/schemas/v1/config.schema.json",
+  "$schema": "https://getlabeler.com/schemas/v1/config.schema.json",
   "version": "1.0.0",
   "configurations": [
     {

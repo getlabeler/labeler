@@ -14,7 +14,7 @@ const __dirname = path.dirname(__filename);
 export type BrowserTarget = 'chromium' | 'msedge' | 'firefox';
 
 /** Must match browser_specific_settings.gecko.id in manifest/firefox.json. */
-export const FIREFOX_ADDON_ID = 'labeler@benjamin3878.github.io';
+export const FIREFOX_ADDON_ID = 'labeler@getlabeler.com';
 /**
  * Test host names that Firefox resolves to localhost (`network.dns.localDomains`).
  * Firefox has no `--host-resolver-rules`, so every host a Firefox test opens must be here.

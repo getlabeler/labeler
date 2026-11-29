@@ -19,7 +19,7 @@
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://labeler.dev/schemas/v1/config.schema.json",
+  "$id": "https://getlabeler.com/schemas/v1/config.schema.json",
   "title": "LabelerConfiguration",
   "type": "object",
   "required": ["version"],

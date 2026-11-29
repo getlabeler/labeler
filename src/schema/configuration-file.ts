@@ -10,7 +10,7 @@ import type { Configuration } from "./configuration";
  * `configurationSchema`, so one bad item can be named in the error.
  */
 export const CONFIGURATION_FILE_VERSION = "1.0.0";
-export const CONFIGURATION_FILE_SCHEMA_URL = "https://labeler.dev/schemas/v1/config.schema.json";
+export const CONFIGURATION_FILE_SCHEMA_URL = "https://getlabeler.com/schemas/v1/config.schema.json";
 export const CONFIGURATION_FILE_NAME = "labeler-config.json";
 export const CONFIGURATION_FILE_TITLE = "Exported Labeler Rules";
 
