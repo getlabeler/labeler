@@ -28,3 +28,33 @@ export function mergeManifest(base: ManifestJson, overlay: ManifestJson): Manife
   }
   return result;
 }
+
+/**
+ * Chrome, Edge and Firefox accept 1 to 4 dot-separated integers from 0 to 65535, with no
+ * leading zeros. Semver extras such as `-beta.1` or `+build` are rejected by the stores.
+ */
+const STORE_VERSION = /^(0|[1-9]\d{0,4})(\.(0|[1-9]\d{0,4})){0,3}$/;
+
+export function assertStoreVersion(version: string): void {
+  const valid = STORE_VERSION.test(version) && version.split('.').every((part) => Number(part) <= 65535);
+  if (!valid) {
+    throw new Error(
+      `Invalid extension version "${version}" in package.json: use 1 to 4 dot-separated integers from 0 to 65535 (e.g. 1.2.3).`
+    );
+  }
+}
+
+/**
+ * Builds one browser's manifest. `version` comes from package.json, the single source of the
+ * version: the base and the overlays must not set it.
+ */
+export function buildManifest(base: ManifestJson, overlay: ManifestJson, version: string): ManifestJson {
+  for (const [source, json] of [['manifest/base.json', base], ['the browser overlay', overlay]] as const) {
+    if ('version' in json) {
+      throw new Error(`Remove "version" from ${source}: the build takes the version from package.json.`);
+    }
+  }
+  assertStoreVersion(version);
+  const { manifest_version, name, ...rest } = mergeManifest(base, overlay);
+  return { manifest_version, name, version, ...rest };
+}
