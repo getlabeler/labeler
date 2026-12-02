@@ -34,6 +34,7 @@ test.describe('Cross-browser smoke', () => {
     const panel = await openExtensionPage('index.html');
     const query = (testId: string) => `document.querySelector('[data-testid="${testId}"]')`;
     await expect.poll(() => panel.evaluate<boolean>(`!!${query('btn-header-manage')}`)).toBe(true);
+    expect(await panel.evaluate<string>('document.title')).toBe('Labeler');
     await panel.evaluate(`${query('btn-header-manage')}.click()`);
     await expect.poll(() => panel.evaluate<boolean>(`!!${query('view-manage')}`)).toBe(true);
     await expect
