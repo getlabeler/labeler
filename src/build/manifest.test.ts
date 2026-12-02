@@ -62,4 +62,8 @@ describe('buildManifest', () => {
       expect(() => buildManifest(base, {}, version)).toThrow(/version/);
     }
   );
+
+  test('rejects a version that is not a string, such as a JSON number in package.json', () => {
+    expect(() => buildManifest(base, {}, 1.2 as unknown as string)).toThrow(/Invalid extension version/);
+  });
 });
