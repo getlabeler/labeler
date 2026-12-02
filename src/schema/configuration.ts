@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "./z";
 import { bannerPositionModeSchema, ruleSchema, uiLabelsSchema } from "./labeler-rules";
 
 // --- Trigger ---

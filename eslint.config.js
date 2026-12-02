@@ -21,6 +21,17 @@ export default defineConfig([
     },
   },
   {
+    // src/schema/z.ts turns on zod's jitless mode. Importing "zod" directly could skip it.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/schema/z.ts', 'src/**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [{ name: 'zod', message: 'Import { z } from "src/schema/z" so jitless mode is on.' }] },
+      ],
+    },
+  },
+  {
     // Unit tests walk untyped React element trees (props.children[i].props.onClick()).
     files: ['src/**/*.test.{ts,tsx}'],
     rules: {
