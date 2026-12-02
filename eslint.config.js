@@ -27,7 +27,10 @@ export default defineConfig([
     rules: {
       'no-restricted-imports': [
         'error',
-        { paths: [{ name: 'zod', message: 'Import { z } from "src/schema/z" so jitless mode is on.' }] },
+        {
+          paths: [{ name: 'zod', message: 'Import { z } from src/schema/z.ts (a relative path) so jitless mode is on.' }],
+          patterns: [{ group: ['zod/*'], message: 'Import { z } from src/schema/z.ts (a relative path) so jitless mode is on.' }],
+        },
       ],
     },
   },

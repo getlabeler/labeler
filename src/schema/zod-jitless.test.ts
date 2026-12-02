@@ -1,12 +1,19 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 // Importing the schemas must switch zod to jitless mode for the whole bundle.
-import { configurationSchema } from './configuration';
+import './configuration';
+import './configuration-file';
+import './labeler-rules';
 
 /**
  * zod v4 compiles a fast parser with `new Function(...)` and probes for eval support the
  * same way. Store review scanners flag eval, and the extension CSP blocks it. With
  * `jitless` on, zod must never call the Function constructor.
+ *
+ * zod reads `jitless` and runs the eval probe when a schema is CREATED, and caches the
+ * compiled parser on the schema after its first parse. So these tests create fresh schemas
+ * inside the counter: a shared schema that other test files already parsed would pass
+ * even with jit on.
  */
 describe('zod jitless mode', () => {
   const RealFunction = globalThis.Function;
@@ -34,18 +41,22 @@ describe('zod jitless mode', () => {
     return calls;
   };
 
-  it('parses an object schema without calling the Function constructor', () => {
-    // A fresh schema, so no fast path is cached from an earlier parse.
-    const schema = z.object({ name: z.string(), count: z.number() });
-    const calls = countFunctionConstructorCalls(() => {
-      expect(schema.parse({ name: 'a', count: 1 })).toEqual({ name: 'a', count: 1 });
-    });
-    expect(calls).toBe(0);
+  it('turns on jitless mode when the schemas are imported', () => {
+    expect(z.config().jitless).toBe(true);
   });
 
-  it('parses a configuration without calling the Function constructor', () => {
+  it('creates and parses object schemas without calling the Function constructor', () => {
     const calls = countFunctionConstructorCalls(() => {
-      configurationSchema.safeParse({ id: 'c1', name: 'C1', triggers: [], actions: [] });
+      const schema = z.object({
+        name: z.string(),
+        nested: z.object({ count: z.number() }),
+        items: z.array(z.object({ id: z.string() })),
+      });
+      expect(schema.parse({ name: 'a', nested: { count: 1 }, items: [{ id: 'x' }] })).toEqual({
+        name: 'a',
+        nested: { count: 1 },
+        items: [{ id: 'x' }],
+      });
     });
     expect(calls).toBe(0);
   });
