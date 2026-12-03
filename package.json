@@ -28,6 +28,7 @@
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
+    "package": "bun run build && bun run scripts/package.ts",
     "secrets:scan": "./scripts/scan_secrets.sh dir",
     "secrets:install-hook": "./scripts/scan_secrets.sh install-hook"
   },
@@ -57,6 +58,7 @@
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
+    "fflate": "^0.8.3",
     "globals": "^16.5.0",
     "playwright-webextext": "^0.0.5",
     "storybook": "^8.6.19",
