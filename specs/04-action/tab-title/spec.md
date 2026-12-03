@@ -12,6 +12,13 @@
    - The `<meta name="theme-color">` content is set to the color. If the page has no such tag, Labeler adds one.
    - When several active tab actions have a color, the last one wins.
 5. **Color Reversion on Teardown**: The colored favicon is removed and the page's own favicons are put back. The page's own theme color is restored. A theme-color tag that Labeler added is removed.
+6. **Native Tab Groups (optional, `groupTab: true`)**: In browsers with the `tabGroups` API (Chrome, Edge), the background worker puts a matching tab into a native tab group titled with the tab action `text` and colored with the nearest tab group color.
+   - **One group per label:** tabs in the same window whose winning tab action has the same group title and the same group color share one Labeler group. A second matching tab joins the existing group. It does not get a group of its own.
+   - Tabs in different windows never share a group.
+   - When a tab in a Labeler group gets a different label (for example, it navigates from production to staging), it moves to the group for its new label, or to a new group when there is none. The group it leaves keeps its title and color, so the other tabs in it are not relabelled.
+   - When a tab stops matching, or its tab action turns off `groupTab`, it leaves its Labeler group.
+   - **User groups are never touched:** a tab that is in a group the user made stays in that group, and Labeler never renames, recolors or joins that group.
+   - Browsers without the `tabGroups` API (Firefox) skip grouping. The title prefix still applies.
 
 ---
 
@@ -67,6 +74,20 @@ Feature: Tab Title Renaming
     Then the favicon with data-testid "tab-favicon" must have data-tab-color "#ef4444"
     And the page's own favicon must be removed
     And the theme-color meta tag content must be "#ef4444"
+
+  Scenario: Matching tabs share one Labeler tab group
+    Given a configuration for "app.acme.corp" with a tab action text "PROD", color "#ef4444" and groupTab true
+    And two tabs in the same window that open "app.acme.corp"
+    When both tabs are synced
+    Then both tabs must be in the same tab group
+    And that group must have the title "PROD" and the color "red"
+
+  Scenario: A relabelled tab moves to the group for its new label
+    Given two tabs share the Labeler group "PROD"
+    And a configuration for "staging.acme.corp" with tab action text "STAGING" and groupTab true
+    When one tab navigates to "staging.acme.corp"
+    Then that tab must be in a group titled "STAGING"
+    And the other tab must stay in the group titled "PROD"
 
   Scenario: Restore the favicon and theme color on teardown
     Given the tab was colored "#ef4444" on a page with its own favicon and theme color "#123456"
