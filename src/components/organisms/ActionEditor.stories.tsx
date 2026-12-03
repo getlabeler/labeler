@@ -37,6 +37,26 @@ export const EditBanner: Story = {
   },
 };
 
+/** With a ready Tab Context, the preview fills in `{{$ROLE}}`; the stored text keeps the token. */
+export const BannerPreviewWithTabValues: Story = {
+  args: {
+    editingIndex: 0,
+    declaredVariables: ['ROLE'],
+    draft: draftFromAction({ type: 'banner', position: 'top', content: 'Signed in as {{$ROLE}} on staging', color: '#b45309' }),
+    tabContext: {
+      state: 'ready',
+      variables: [{ name: 'ROLE', state: 'value', value: 'admin' }],
+      variablesMap: { ROLE: 'admin' },
+      url: 'https://staging.acme.corp/',
+      refresh: fn(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('preview-banner')).toHaveTextContent('Signed in as admin on staging');
+  },
+};
+
 export const BannerTextRequired: Story = {
   args: { draft: createActionDraft('banner'), errorMessage: 'Banner text is required' },
 };

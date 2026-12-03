@@ -62,6 +62,13 @@ The side panel can read the URL of the active tab, but only the page can read it
    - Tab Context status line: `data-testid="tab-context-status"`, with `data-state` set to `loading`, `ready`, `no-match` or `unavailable`.
    - Refresh button: `data-testid="btn-refresh-tab-context"`.
 
+10. **Action previews**:
+    - When the state is `ready`, the previews in the action editor (`preview-banner`, `preview-diagonal-banner`, `preview-corner-badge`, `preview-tab-title`) show the text with the Tab Context values filled in, the same way the page does.
+    - A token `{{$NAME}}` or `{{NAME}}` is filled in when `NAME` is a declared variable with the state `value` or `empty`. Spaces inside the braces are allowed (`{{ $NAME }}`).
+    - A token for a `missing` variable, and any other token (for example a query parameter or `{{hostname}}`), stays as typed. The preview does not read the page for it.
+    - In every other state (`loading`, `no-match`, `unavailable`) the previews show the text as typed.
+    - The preview only changes what is shown. The stored action text keeps its tokens.
+
 ---
 
 ## 2. Configuration Schema (JSON)
@@ -166,4 +173,17 @@ Feature: Tab Context
     Given a configuration form with a ready Tab Context
     When I cancel the form
     Then extension storage must hold no extracted value
+
+  Scenario: The banner preview shows the value from the tab
+    Given a configuration form whose draft extracts the query parameter "role" into "ROLE"
+    And the active tab is "http://state.labeler.test/?role=admin"
+    And the Tab Context is ready
+    When I edit a banner action with the text "Signed in as {{$ROLE}}"
+    Then "preview-banner" must show "Signed in as admin"
+    And the stored action text must stay "Signed in as {{$ROLE}}"
+
+  Scenario: The preview keeps a token it cannot fill
+    Given the Tab Context is ready and the variable "DEBUG" is missing
+    When I edit a banner action with the text "Debug {{$DEBUG}} on {{hostname}}"
+    Then "preview-banner" must show "Debug {{$DEBUG}} on {{hostname}}"
 ```

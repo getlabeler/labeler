@@ -16,6 +16,7 @@ export interface DiagonalBannerPreviewProps {
   font: string;
   /** px. */
   textSize: number;
+  /** Drawn as given. The editor passes its own placeholder when no text is typed. */
   text: string;
   /** Size of the drawn page in px. The drawing scales to the width of its container. */
   pageWidth?: number;
@@ -91,7 +92,7 @@ export const DiagonalBannerPreview: React.FC<DiagonalBannerPreviewProps> = ({
               dominantBaseline="central"
               transform={`rotate(${layout.text.rotation} ${layout.text.x} ${layout.text.y})`}
             >
-              {text || 'PROD'}
+              {text}
             </text>
           )}
         </g>
