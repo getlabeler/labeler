@@ -22,7 +22,10 @@ type SavedStyle = { element: StyleTarget; property: string; value: string; prior
 
 export type ComputedStyleReader = (
   element: Element
-) => Pick<CSSStyleDeclaration, "position" | "top" | "paddingTop" | "boxSizing" | "overflowX" | "overflowY">;
+) => Pick<
+  CSSStyleDeclaration,
+  "position" | "top" | "paddingTop" | "boxSizing" | "overflowX" | "overflowY" | "minHeight"
+>;
 
 const SCROLLING_OVERFLOW = new Set(["auto", "scroll", "hidden", "overlay"]);
 
@@ -55,6 +58,8 @@ export class PageShift {
   private readonly readStyle: ComputedStyleReader;
   private saved: SavedStyle[] = [];
   private shifted = new Set<Element>();
+  /** Direct body children whose min-height was reduced (full-height app shells). */
+  private shells = new Set<Element>();
   private offset = 0;
   private observer: MutationObserver | null = null;
   private pending = new Set<Element>();
@@ -96,10 +101,38 @@ export class PageShift {
         this.setStyle(body, "box-sizing", "border-box");
       }
       this.setStyle(body, "padding-top", addPixels(computed.paddingTop || "0px", offset));
+      this.shrinkViewportShells(body);
       this.shiftAll(this.collect([body]));
       this.observe(body);
     } catch (err) {
       console.warn("[Labeler] Could not shift the page for the top banner:", err);
+    }
+  }
+
+  /**
+   * App shells often put `min-height: 100vh` on a wrapper inside the body. After the shift
+   * that wrapper plus the offset is taller than the viewport, so the page gets a scrollbar
+   * for the banner height alone. Such direct children of the body get their minimum height
+   * reduced by the offset (top-banner spec §1.2).
+   */
+  private shrinkViewportShells(body: HTMLElement): void {
+    const viewportHeight = this.doc.defaultView?.innerHeight;
+    if (viewportHeight === undefined || !(this.offset > 0)) return;
+    // Only when the offset alone makes the page taller than the viewport. On a long page the
+    // scrollbar is there anyway, and the wrapper keeps its height.
+    const bodyHeight = body.getBoundingClientRect?.().height;
+    if (bodyHeight === undefined || bodyHeight > viewportHeight + this.offset + 1) return;
+    for (const child of Array.from(body.children ?? [])) {
+      if (this.shells.has(child) || !(child as unknown as StyleTarget).style) continue;
+      try {
+        const minHeight = parsePixels(this.readStyle(child).minHeight ?? "");
+        if (minHeight === undefined || Math.abs(minHeight - viewportHeight) >= 1) continue;
+        // 100vh keeps following the viewport when the window is resized.
+        this.setStyle(child as unknown as StyleTarget, "min-height", `calc(100vh - ${this.offset}px)`);
+        this.shells.add(child);
+      } catch (err) {
+        console.warn("[Labeler] Could not fit a full-height page wrapper below the top banner:", err);
+      }
     }
   }
 
@@ -115,6 +148,7 @@ export class PageShift {
     for (let i = this.saved.length - 1; i >= 0; i--) this.restoreEntry(this.saved[i]);
     this.saved = [];
     this.shifted.clear();
+    this.shells.clear();
     this.offset = 0;
   }
 
@@ -141,7 +175,8 @@ export class PageShift {
   private unshift(element: Element): void {
     if (!this.shifted.delete(element)) return;
     this.saved = this.saved.filter((entry) => {
-      if (entry.element !== (element as unknown as StyleTarget)) return true;
+      // Only the shifted `top`: a reduced shell min-height stays while the banner is shown.
+      if (entry.element !== (element as unknown as StyleTarget) || entry.property !== "top") return true;
       this.restoreEntry(entry);
       return false;
     });
@@ -247,5 +282,11 @@ export class PageShift {
     }
 
     if (roots.length > 0) this.shiftAll(this.collect(roots));
+
+    // An SPA can mount its full-height shell, or switch to one, after the banner is shown.
+    const body = this.doc.body;
+    if (body && roots.some((el) => el === body || el.parentElement === body)) {
+      this.shrinkViewportShells(body);
+    }
   }
 }
