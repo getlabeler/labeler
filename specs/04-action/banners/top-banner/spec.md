@@ -8,6 +8,7 @@
    - Elements with a negative `top` (off-screen drawers, skip links) do not move. Sticky elements inside a scroll box (for example, sticky table headers) do not move.
    - Elements that the page adds later, or that a class change pins or unpins, are followed.
    - A body that fills the viewport exactly (app-shell layouts) must not grow taller than the viewport because of the shift.
+   - In such a body, a direct child with a minimum height equal to the viewport height (for example `min-height: 100vh`) gets its minimum height reduced by the offset, so the shift alone never adds a page scrollbar. Its own inline value is restored on teardown.
    - The page scroll position is not changed by the shift. When the user scrolls to the top of the page, the first line of page content is fully visible below the banner.
    - When two or more top banners are active, they stack below each other. The "push-content" banners stack first. The offset equals their total rendered height. "fixed-overlay" banners stack below them and do not add to the offset. If a banner height changes (for example, text that wraps), the offset updates to match.
 3. **Overlay Opt-Out**: A top banner with `positionMode: "fixed-overlay"` floats over the page and does not shift it. This keeps the earlier overlay behavior for users who want it.
@@ -63,6 +64,13 @@ Feature: Top Banner Positioning
     When the banner is injected into the page
     Then the first page content element must start at or below 28px from the top edge of the viewport
     And no page content element may be hidden behind the banner
+
+  Scenario: A full-height app shell gets no scrollbar from the shift
+    Given a host page whose only body child has "min-height: 100vh" and whose content is shorter than the viewport
+    And a top banner action with height "28px" and no positionMode
+    When the banner is injected into the page
+    Then the page must not be scrollable
+    And when the banner is removed the wrapper's own min-height must be restored
 
   Scenario: Fixed app header moves below the banner
     Given a host page with a header fixed at the top edge of the viewport

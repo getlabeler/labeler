@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ConditionWorkbench } from './ConditionWorkbench';
 import type { TabContextHookResult } from '../../hooks/useTabContext';
 import { DiagonalBannerPreview } from '../atoms/DiagonalBannerPreview';
+import { fillPreviewText } from '../../engine/tab-context/preview-text';
 import { DiagonalBannerOptions } from './DiagonalBannerOptions';
 import {
   actionTypeMeta,
@@ -53,6 +54,10 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
   onCancel,
 }) => {
   const [previewFlashing, setPreviewFlashing] = useState(false);
+  // Previews show the Tab Context values; the stored text keeps its tokens (tab-context spec rule 10).
+  // The placeholder shows only when nothing is typed: a variable with an empty value shows as empty.
+  const previewOr = (text: string, placeholder: string) =>
+    text ? fillPreviewText(text, tabContext?.state, tabContext?.variablesMap) : placeholder;
 
   const pickColor = (field: Parameters<typeof colorPickerPatch>[0]) => (e: React.ChangeEvent<HTMLInputElement>) =>
     onDraftChange(colorPickerPatch(field, e.target.value));
@@ -676,7 +681,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 textTransform: "uppercase",
               }}
             >
-              {draft.tabText || "Group"}
+              {previewOr(draft.tabText, "Group")}
             </div>
           )}
           <div
@@ -690,10 +695,10 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
             />
             <span className="preview-tab-title" data-testid="preview-tab-title">
               {draft.tabMode === "prefix"
-                ? `${draft.tabText || "[ENV] "}Acme Console`
+                ? `${previewOr(draft.tabText, "[ENV] ")}Acme Console`
                 : draft.tabMode === "suffix"
-                ? `Acme Console ${draft.tabText || "[ENV]"}`
-                : draft.tabText || "(Enter tab name...)"}
+                ? `Acme Console ${previewOr(draft.tabText, "[ENV]")}`
+                : previewOr(draft.tabText, "(Enter tab name...)")}
             </span>
           </div>
         </div>
@@ -723,7 +728,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
             whiteSpace: "nowrap",
           }}
         >
-          <span>{draft.bannerText || "(Enter banner text...)"}</span>
+          <span>{previewOr(draft.bannerText, "(Enter banner text...)")}</span>
         </div>
       ) : draft.actionType === "diagonal_banner" ? (
         <DiagonalBannerPreview
@@ -736,7 +741,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           opacity={draft.diagonalOpacity.trim() === "" ? 1 : parseFloat(draft.diagonalOpacity)}
           font={draft.diagonalFont}
           textSize={parseFloat(draft.diagonalTextSize)}
-          text={draft.diagonalText}
+          text={previewOr(draft.diagonalText, "PROD")}
         />
       ) : draft.actionType === "corner_badge" ? (
         <div
@@ -753,7 +758,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
             margin: "8px 0",
           }}
         >
-          <span>{draft.badgeText || "LIVE DB"}</span>
+          <span>{previewOr(draft.badgeText, "LIVE DB")}</span>
         </div>
       ) : (
         <>

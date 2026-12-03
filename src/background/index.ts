@@ -139,16 +139,96 @@ function isInGroup(groupId: number | undefined): groupId is number {
   );
 }
 
+/**
+ * Runs group changes one at a time. Two matching tabs that load together must not both see
+ * "no group for this label yet" and create one group each (tab-title spec §1.6).
+ */
+let groupQueue: Promise<unknown> = Promise.resolve();
+function withGroupLock<T>(task: () => Promise<T>): Promise<T> {
+  const run = groupQueue.then(task, task);
+  groupQueue = run.catch(() => undefined);
+  return run;
+}
+
+/** A Labeler-owned group in `windowId` with this title and color, other than `excludeId`. */
+async function findLabelerGroup(
+  windowId: number | undefined,
+  title: string,
+  color: ChromeTabGroupColor,
+  excludeId?: number
+): Promise<number | undefined> {
+  if (windowId === undefined) return undefined;
+  const groups = await chrome.tabGroups.query({ windowId });
+  const owned = await readOwnedGroups();
+  const match = groups
+    .filter((g) => g.id !== excludeId && g.title === title && g.color === color && owned.has(g.id))
+    .sort((a, b) => a.id - b.id)[0];
+  return match?.id;
+}
+
+/**
+ * Puts the tab into the Labeler group for its label (tab-title spec §1.6): tabs in one window
+ * with the same title and color share one group. A tab in a user-made group is left alone.
+ */
+async function placeInLabelerGroup(
+  tabId: number,
+  syncedUrl: string,
+  title: string,
+  color: ChromeTabGroupColor
+): Promise<void> {
+  // Read the tab again: an earlier queued change can have moved it since the sync started.
+  const tab = await chrome.tabs.get(tabId);
+  // The tab navigated after this sync read its URL. The sync for the new URL decides.
+  if (tab.url !== syncedUrl) return;
+  const currentId = isInGroup(tab.groupId) ? tab.groupId : undefined;
+  if (currentId !== undefined) {
+    if (!(await isOwnedGroup(currentId))) return;
+    const current = await chrome.tabGroups.get(currentId);
+    if (current.title === title && current.color === color) return;
+  }
+
+  const shared = await findLabelerGroup(tab.windowId, title, color, currentId);
+  if (shared !== undefined) {
+    await chrome.tabs.group({ groupId: shared, tabIds: [tabId] });
+    return;
+  }
+
+  if (currentId !== undefined) {
+    // The tab is alone in its group: relabel that group instead of making a new one.
+    const members = await chrome.tabs.query({ groupId: currentId });
+    if (members.length <= 1) {
+      await chrome.tabGroups.update(currentId, { title, color });
+      return;
+    }
+  }
+
+  // A new group in the tab's own window (the default is the last focused window).
+  const createdId = await chrome.tabs.group({
+    tabIds: [tabId],
+    ...(tab.windowId !== undefined ? { createProperties: { windowId: tab.windowId } } : {}),
+  });
+  await updateOwnedGroups((ids) => ids.add(createdId));
+  await chrome.tabGroups.update(createdId, { title, color });
+}
+
 /** Removes the tab from its group, but only when Labeler created that group. */
 async function ungroupIfOwned(tab: chrome.tabs.Tab): Promise<void> {
   if (typeof chrome === "undefined" || !chrome.tabs || !tab.id) return;
-  try {
-    if (isInGroup(tab.groupId) && (await isOwnedGroup(tab.groupId))) {
-      await chrome.tabs.ungroup(tab.id);
+  const tabId = tab.id;
+  const syncedUrl = tab.url;
+  await withGroupLock(async () => {
+    try {
+      // Read the tab again: a queued group change can have moved it since the sync started.
+      const current = await chrome.tabs.get(tabId);
+      // The tab navigated after this sync read its URL. The sync for the new URL decides.
+      if (current.url !== syncedUrl) return;
+      if (isInGroup(current.groupId) && (await isOwnedGroup(current.groupId))) {
+        await chrome.tabs.ungroup(tabId);
+      }
+    } catch {
+      // Ignore ungroup failure (for example, the tab was closed).
     }
-  } catch {
-    // Ignore ungroup failure
-  }
+  });
 }
 
 /**
@@ -163,7 +243,11 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
   // are empty. urlContextFromUrl returns null for browser-internal and extension
   // pages (chrome://, chrome-extension://, edge://, about:, view-source:).
   const ctx = urlContextFromUrl(url);
-  if (!ctx) return;
+  if (!ctx) {
+    // No configuration can match a browser page, so the tab leaves its Labeler group.
+    await ungroupIfOwned(tab);
+    return;
+  }
 
   const configs = await getConfigurations();
   const winner = findWinningConfiguration(configs, ctx);
@@ -184,21 +268,7 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
       try {
         const tabId = tab.id;
         const groupColor = mapToChromeTabGroupColor(matchingTabAction.color);
-        let groupId: number | null = null;
-        if (!isInGroup(tab.groupId)) {
-          groupId = await chrome.tabs.group({ tabIds: [tabId] });
-          const createdId = groupId;
-          await updateOwnedGroups((ids) => ids.add(createdId));
-        } else if (await isOwnedGroup(tab.groupId)) {
-          groupId = tab.groupId;
-        }
-        // A tab in a group the user created stays there, and that group is left as is.
-        if (groupId !== null) {
-          await chrome.tabGroups.update(groupId, {
-            title: matchingTabAction.text,
-            color: groupColor,
-          });
-        }
+        await withGroupLock(() => placeInLabelerGroup(tabId, url, matchingTabAction.text, groupColor));
       } catch (err) {
         console.warn("[Labeler] Tab group update:", err);
       }

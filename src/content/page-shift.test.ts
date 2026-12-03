@@ -27,6 +27,7 @@ type Computed = {
   boxSizing: string;
   overflowX: string;
   overflowY: string;
+  minHeight: string;
 };
 
 type FakeEl = {
@@ -50,6 +51,7 @@ function el(computed: Partial<Computed> = {}, children: FakeEl[] = []): FakeEl {
       boxSizing: "content-box",
       overflowX: "visible",
       overflowY: "visible",
+      minHeight: "0px",
       ...computed,
     },
     children,
@@ -214,6 +216,28 @@ describe("PageShift", () => {
     expect(body.style.getPropertyValue("box-sizing")).toBe("border-box");
     shift.restore();
     expect(body.style.getPropertyValue("box-sizing")).toBe("");
+  });
+
+  test("a full-height wrapper in a full-height body is reduced by the offset, then restored", () => {
+    const shell = el({ minHeight: "800px" });
+    shell.style.setProperty("min-height", "50vh", "");
+    const other = el({ minHeight: "0px" });
+    const { shift } = setup([shell, other], {}, 800);
+    shift.apply(28);
+    expect(shell.style.getPropertyValue("min-height")).toBe("calc(100vh - 28px)");
+    expect(other.style.getPropertyValue("min-height")).toBe("");
+    shift.apply(40);
+    expect(shell.style.getPropertyValue("min-height")).toBe("calc(100vh - 40px)");
+    shift.restore();
+    expect(shell.style.getPropertyValue("min-height")).toBe("50vh");
+    expect(shell.style.getPropertyPriority("min-height")).toBe("");
+  });
+
+  test("a full-height wrapper is left alone when the body is taller than the viewport", () => {
+    const shell = el({ minHeight: "800px" });
+    const { shift } = setup([shell]);
+    shift.apply(28);
+    expect(shell.style.getPropertyValue("min-height")).toBe("");
   });
 
   test("a normal tall body keeps its box-sizing", () => {

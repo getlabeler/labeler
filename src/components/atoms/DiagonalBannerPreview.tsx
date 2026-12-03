@@ -16,6 +16,7 @@ export interface DiagonalBannerPreviewProps {
   font: string;
   /** px. */
   textSize: number;
+  /** Drawn as given. The editor passes its own placeholder when no text is typed. */
   text: string;
   /** Size of the drawn page in px. The drawing scales to the width of its container. */
   pageWidth?: number;
@@ -79,20 +80,23 @@ export const DiagonalBannerPreview: React.FC<DiagonalBannerPreviewProps> = ({
           </clipPath>
           <polygon points={points} fill={color || '#dc2626'} data-testid={`${testId}-strip`} />
           {layout.text && (
-            <text
-              clipPath={`url(#${clipId})`}
-              x={layout.text.x}
-              y={layout.text.y}
-              fill={textColor || '#ffffff'}
-              fontFamily={font || 'sans-serif'}
-              fontSize={safe(textSize, 14)}
-              fontWeight={700}
-              textAnchor="middle"
-              dominantBaseline="central"
-              transform={`rotate(${layout.text.rotation} ${layout.text.x} ${layout.text.y})`}
-            >
-              {text || 'PROD'}
-            </text>
+            // The clip sits on a wrapper without a transform. On the <text> itself, the clip
+            // would be rotated with the text and cut off both ends of the word.
+            <g clipPath={`url(#${clipId})`} data-testid={`${testId}-text-clip`}>
+              <text
+                x={layout.text.x}
+                y={layout.text.y}
+                fill={textColor || '#ffffff'}
+                fontFamily={font || 'sans-serif'}
+                fontSize={safe(textSize, 14)}
+                fontWeight={700}
+                textAnchor="middle"
+                dominantBaseline="central"
+                transform={`rotate(${layout.text.rotation} ${layout.text.x} ${layout.text.y})`}
+              >
+                {text}
+              </text>
+            </g>
           )}
         </g>
       )}
