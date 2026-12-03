@@ -110,6 +110,12 @@ async function diagonalTextFits(panel: Page): Promise<{ fits: boolean; detail: s
       [box.x + box.width, box.y + box.height],
     ].map(([x, y]) => new DOMPoint(x, y).matrixTransform(matrix));
     const outside = corners.filter((p) => !strip.isPointInFill(p));
+    // A clip-path is drawn in the user space of its element, transform included. A clip on
+    // the rotated <text> itself turns with the text and cuts off the ends of the word.
+    const rotatedClip = Array.from(svg.querySelectorAll('[clip-path]')).some(
+      (el) => el.hasAttribute('transform')
+    );
+    if (rotatedClip) return { fits: false, detail: 'a clipped element in the preview has a transform' };
     return {
       fits: outside.length === 0,
       detail: `text "${text.textContent}" ${box.width.toFixed(1)}×${box.height.toFixed(1)}, ${outside.length} corner(s) outside the strip`,
