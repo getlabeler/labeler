@@ -3,13 +3,28 @@
  * stored schema, and the checks that run on Save. No React and no `chrome.*`, so it is unit-tested.
  */
 import type { ExtractionData } from "../molecules/ExtractionRow";
-import { editorSourceOf } from "../molecules/extraction-source-types";
+import {
+  COOKIE_NAME_REQUIRED,
+  PATTERN_INVALID,
+  STORAGE_KEY_REQUIRED,
+  editorSourceOf,
+  isKeyedValueSource,
+} from "../molecules/extraction-source-types";
 import { mergeStoredExtraction } from "../molecules/extraction-merge";
 import { bareName } from "../molecules/transformation-editing";
 import { compilePattern, parseSlashPattern } from "../../engine/regex";
 import { validatePredicate } from "../../engine/predicates";
 import { normaliseDomainSourceVariable } from "../../schema";
-import type { Action, Configuration, DomainSourceVariable, Extraction, StorageExtraction, Transformation, Trigger } from "../../schema";
+import type {
+  Action,
+  Configuration,
+  CookieExtraction,
+  DomainSourceVariable,
+  Extraction,
+  StorageExtraction,
+  Transformation,
+  Trigger,
+} from "../../schema";
 import { triggerPattern } from "./trigger-pattern";
 import { newConfigurationId } from "../../schema/configuration";
 
@@ -24,6 +39,11 @@ export interface FormFieldError {
 /** A variable name as stored: trimmed and without a leading `$`. */
 export function storedVariableName(name: string): string {
   return name.trim().replace(/^\$/, "");
+}
+
+/** A Pattern as stored: as typed (spaces can be part of a regex), or undefined when empty or only whitespace. */
+function storedPattern(pattern: string | undefined): string | undefined {
+  return pattern && pattern.trim() ? pattern : undefined;
 }
 
 /** The extraction that the form fields of one editable row describe (without stored-only fields). */
@@ -57,10 +77,23 @@ export function buildFormExtraction(e: ExtractionData): Extraction {
       type: e.source,
       key: (e.storageKey ?? "").trim(),
       jsonPath: e.jsonPath?.trim() || undefined,
+      pattern: storedPattern(e.pattern),
       targetVariable,
       defaultValue,
     };
     return storage;
+  }
+  if (e.source === "cookie") {
+    // Standard stored form (specs/02-extract/cookies/spec.md §2). Empty optional fields are left out.
+    const cookie: CookieExtraction = {
+      type: "cookie",
+      key: (e.cookieName ?? "").trim(),
+      jsonPath: e.jsonPath?.trim() || undefined,
+      pattern: storedPattern(e.pattern),
+      targetVariable,
+      defaultValue,
+    };
+    return cookie;
   }
   // Hash: the URL fragment, read as a URL component (specs/02-extract/url/spec.md).
   return { type: "url", key: "hash", targetVariable, defaultValue };
@@ -95,8 +128,10 @@ export function rowsFromExtractions(extractions: Extraction[], now: number = Dat
       subdomainLevel: e.sourceVariable || e.subdomainLevel,
       subdomainIndex: e.subdomainIndex,
       queryKey: source === "query" ? e.paramKey || e.key : undefined,
-      ...(source === "localStorage" || source === "sessionStorage"
-        ? { storageKey: e.key ?? "", jsonPath: (e as { jsonPath?: string }).jsonPath }
+      ...(source === "localStorage" || source === "sessionStorage" ? { storageKey: e.key ?? "" } : {}),
+      ...(source === "cookie" ? { cookieName: e.key ?? "" } : {}),
+      ...(isKeyedValueSource(source)
+        ? { jsonPath: (e as { jsonPath?: string }).jsonPath, pattern: (e as { pattern?: string }).pattern }
         : {}),
       targetVariable: e.targetVariable || e.variable || "",
       defaultValue: e.defaultValue,
@@ -105,19 +140,25 @@ export function rowsFromExtractions(extractions: Extraction[], now: number = Dat
   });
 }
 
-export const STORAGE_KEY_REQUIRED = "Storage key is required.";
+export { COOKIE_NAME_REQUIRED, PATTERN_INVALID, STORAGE_KEY_REQUIRED };
 
 /**
- * Save-blocking problems of the editable extraction rows, by row index. Today: a storage
- * row needs a Storage Key that is not empty after trimming (specs/06-user-interface/spec.md).
+ * Save-blocking problems of the editable extraction rows, by row index
+ * (specs/06-user-interface/spec.md, Stage 2):
+ * - a storage row needs a Storage Key, and a cookie row a Cookie Name, that is not empty after trimming;
+ * - the Pattern of a cookie or storage row must pass the shared regex compiler.
+ * When both apply, the key error shows.
  */
 export function extractionRowErrors(rows: readonly ExtractionData[]): Record<number, string> {
   const errors: Record<number, string> = {};
   rows.forEach((row, i) => {
-    if (row.preserved) return;
-    if ((row.source === "localStorage" || row.source === "sessionStorage") && !(row.storageKey ?? "").trim()) {
-      errors[i] = STORAGE_KEY_REQUIRED;
+    if (row.preserved || !isKeyedValueSource(row.source)) return;
+    if (row.source === "cookie" ? !(row.cookieName ?? "").trim() : !(row.storageKey ?? "").trim()) {
+      errors[i] = row.source === "cookie" ? COOKIE_NAME_REQUIRED : STORAGE_KEY_REQUIRED;
+      return;
     }
+    const pattern = storedPattern(row.pattern);
+    if (pattern !== undefined && !compilePattern(pattern).ok) errors[i] = PATTERN_INVALID;
   });
   return errors;
 }

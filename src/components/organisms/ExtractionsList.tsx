@@ -35,7 +35,7 @@ export const ExtractionsList: React.FC<ExtractionsListProps> = ({
     testId="section-extractions-summary"
   >
     {extractions.length === 0 ? (
-      <p className="stage-desc">No variables extracted from the URL, local storage or session storage.</p>
+      <p className="stage-desc">No variables extracted from the URL, cookies, local storage or session storage.</p>
     ) : (
       <div className="stage-items">
         {extractions.map((ext, idx) => (

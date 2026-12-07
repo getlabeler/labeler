@@ -34,8 +34,8 @@ export const ReadOnlyRow: Story = {
       {
         id: 'c1',
         source: 'domain',
-        targetVariable: 'ROLE',
-        preserved: { type: 'cookie', key: 'role', targetVariable: 'ROLE' },
+        targetVariable: 'TENANT',
+        preserved: { type: 'url', key: 'href', pattern: '/tenants/(\\w+)', targetVariable: 'TENANT' },
       },
     ],
   },

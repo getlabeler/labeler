@@ -165,6 +165,23 @@ export const storageExtractionSchema = z.object({
 });
 export type StorageExtraction = z.infer<typeof storageExtractionSchema>;
 
+/**
+ * The standard stored form of a cookie extraction (specs/02-extract/cookies/spec.md), as the
+ * side panel saves it. `pattern` is applied after `jsonPath`. Stored configurations may still use
+ * the legacy `source: "cookie"` field or another casing of `type`; those parse through
+ * `genericExtractionSchema`.
+ */
+export const cookieExtractionSchema = z.object({
+  type: z.literal("cookie"),
+  key: z.string().trim().min(1, "Cookie name is required."),
+  jsonPath: z.string().min(1).optional(),
+  pattern: z.string().optional(),
+  defaultValue: z.string().optional(),
+  targetVariable: z.string(),
+  id: z.string().optional(),
+});
+export type CookieExtraction = z.infer<typeof cookieExtractionSchema>;
+
 export const extractionSchema = z.union([domainExtractionSchema, genericExtractionSchema]);
 export type Extraction = z.infer<typeof extractionSchema>;
 

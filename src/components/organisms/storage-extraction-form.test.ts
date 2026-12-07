@@ -82,10 +82,10 @@ describe("rowsFromExtractions for storage extractions", () => {
     ]);
   });
 
-  it("keeps a cookie extraction read-only", () => {
-    const cookie = { type: "cookie", key: "account_type", targetVariable: "ACC" } as Extraction;
-    const [row] = rowsFromExtractions([cookie]);
-    expect(row.preserved).toBe(cookie);
+  it("keeps a URL regex capture read-only", () => {
+    const capture = { type: "url", key: "href", pattern: "/t/(\\w+)", targetVariable: "T" } as Extraction;
+    const [row] = rowsFromExtractions([capture]);
+    expect(row.preserved).toBe(capture);
   });
 });
 
