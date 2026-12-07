@@ -11,6 +11,7 @@ describe('SOURCE_TYPES', () => {
       hash: 'url',
       localStorage: 'localStorage',
       sessionStorage: 'sessionStorage',
+      cookie: 'cookie',
     });
   });
 });
@@ -33,6 +34,10 @@ describe('editorSourceOf', () => {
     [{ source: 'localStorage', key: 'k', targetVariable: 'A' }, 'localStorage'],
     [{ type: 'sessionStorage', key: 'k', targetVariable: 'A' }, 'sessionStorage'],
     [{ source: 'SESSIONSTORAGE', key: 'k', targetVariable: 'A' }, 'sessionStorage'],
+    // Cookie: any casing of type, and the legacy source field.
+    [{ type: 'cookie', key: 'session', targetVariable: 'A' }, 'cookie'],
+    [{ type: 'Cookie', key: 'session', targetVariable: 'A' }, 'cookie'],
+    [{ source: 'cookie', key: 'session', targetVariable: 'A' }, 'cookie'],
   ])('%j is editable as %s', (stored, expected) => {
     expect(editorSourceOf(stored)).toBe(expected as never);
   });
@@ -44,13 +49,13 @@ describe('editorSourceOf', () => {
     { type: 'url', key: 'HASH', targetVariable: 'A' },
     { type: 'url', key: 'hash ', targetVariable: 'A' },
     { type: 'url', targetVariable: 'A' },
-    { type: 'cookie', key: 'session', targetVariable: 'A' },
   ])('%j is not editable (kept read-only)', (stored) => {
     expect(editorSourceOf(stored)).toBeUndefined();
   });
 
   test('type wins over source, as in the engine', () => {
-    expect(editorSourceOf({ type: 'cookie', source: 'domain', key: 'k', targetVariable: 'A' })).toBeUndefined();
+    expect(editorSourceOf({ type: 'cookie', source: 'domain', key: 'k', targetVariable: 'A' })).toBe('cookie');
+    expect(editorSourceOf({ type: 'url', source: 'cookie', key: 'href', pattern: 'x', targetVariable: 'A' })).toBeUndefined();
     expect(editorSourceOf({ type: 'path', source: 'domain', targetVariable: 'A' })).toBe('path');
   });
 });

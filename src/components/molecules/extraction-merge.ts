@@ -1,7 +1,7 @@
 import type { Extraction } from '../../schema/configuration';
 
 /**
- * Fields that the Stage 2 form owns for the kinds it can edit (domain, path, query, hash, storage),
+ * Fields that the Stage 2 form owns for the kinds it can edit (domain, path, query, hash, storage, cookie),
  * including the legacy spellings it reads (`source`, `variable`, `subdomainLevel`, `key`).
  * Save always writes these from the form; every other stored field is kept.
  */
@@ -18,8 +18,11 @@ const FORM_OWNED_FIELDS = [
   'defaultValue',
 ] as const;
 
-/** Storage rows also own the JSON Path field (specs/06-user-interface/spec.md, Stage 2). */
-const STORAGE_KINDS = new Set(['localstorage', 'sessionstorage']);
+/**
+ * Cookie and storage rows also own the JSON Path and Pattern fields (specs/06-user-interface/spec.md,
+ * Stage 2). For other kinds a stored `pattern` is kept, because the form has no field for it.
+ */
+const STORAGE_KINDS = new Set(['localstorage', 'sessionstorage', 'cookie']);
 
 /** The extraction kind as the engine reads it (`type` before `source`), with aliases folded. */
 function kindOf(e: Extraction): string {
@@ -47,7 +50,10 @@ export function mergeStoredExtraction(stored: Extraction | undefined, built: Ext
   if (kindOf(stored) === kindOf(built)) {
     base = { ...stored };
     for (const field of FORM_OWNED_FIELDS) delete base[field];
-    if (STORAGE_KINDS.has(kindOf(stored))) delete base.jsonPath;
+    if (STORAGE_KINDS.has(kindOf(stored))) {
+      delete base.jsonPath;
+      delete base.pattern;
+    }
   } else {
     base = stored.id !== undefined ? { id: stored.id } : {};
   }

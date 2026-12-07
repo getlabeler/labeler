@@ -94,6 +94,7 @@ MOCK_BASE_PORT=4200 bun run test:e2e
 > - Direct SPA: `http://localhost:4202`
 > - Direct Mutator: `http://localhost:4203`
 > - Direct CSS Lab: `http://localhost:4204`
+> - Direct Cloud Console: `http://localhost:4205` (router host `console.labeler.test`)
 
 ### Step 4: Committing Changes
 Commit code directly inside the worktree:

@@ -1,10 +1,10 @@
 import React from 'react';
 import { normaliseDomainSourceVariable, type Extraction } from '../../schema/configuration';
-import { SOURCE_TYPES, isStorageSource } from './extraction-source-types';
+import { PATTERN_INVALID, SOURCE_TYPES, isKeyedValueSource, isStorageSource } from './extraction-source-types';
 import { IconButton } from '../atoms/IconButton';
 import { TrashIcon } from '../atoms/Icons';
 
-export type ExtractionSource = 'domain' | 'path' | 'query' | 'hash' | 'localStorage' | 'sessionStorage';
+export type ExtractionSource = 'domain' | 'path' | 'query' | 'hash' | 'localStorage' | 'sessionStorage' | 'cookie';
 
 export interface ExtractionData {
   id?: string;
@@ -18,12 +18,19 @@ export interface ExtractionData {
   hashKey?: string;
   /** Storage Key of a Local Storage or Session Storage row (required). */
   storageKey?: string;
-  /** Optional JSON Path of a storage row (specs/02-extract/storage/json-path/spec.md). */
+  /** Cookie Name of a Cookie row (required). */
+  cookieName?: string;
+  /** Optional JSON Path of a cookie or storage row (specs/02-extract/storage/json-path/spec.md). */
   jsonPath?: string;
+  /**
+   * Optional regex of a cookie or storage row, applied after the JSON Path
+   * (specs/02-extract/cookies/spec.md §1 rule 6). Kept as typed: spaces can be part of a regex.
+   */
+  pattern?: string;
   targetVariable: string;
   defaultValue?: string;
   /**
-   * A stored extraction that this editor cannot edit (cookie, URL regex...).
+   * A stored extraction that this editor cannot edit (URL regex capture, URL components other than hash).
    * The row is read-only and Save writes this object back unchanged.
    */
   preserved?: Extraction;
@@ -94,8 +101,13 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
     );
   }
 
-  // The error belongs to the field it describes: the Storage Key on storage rows.
+  // The error belongs to the field it describes: the Pattern, the Storage Key or the Cookie Name
+  // on cookie and storage rows, and the Assign Variable on the other rows.
   const storageRow = isStorageSource(data.source);
+  const cookieRow = data.source === 'cookie';
+  const keyedRow = isKeyedValueSource(data.source);
+  const patternError = keyedRow && error === PATTERN_INVALID;
+  const keyError = keyedRow && Boolean(error) && !patternError;
   const errorMessage = error ? (
     <span className="form-error-msg" data-testid={`${testId}-error-${index}`}>
       {error}
@@ -105,10 +117,15 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
   const handleSourceChange = (newSource: ExtractionSource) => {
     // The type must follow the source: the save step reads `type`, so a stale
     // "domain" type would save a domain extraction for a Query/Path/Hash row.
+    // JSON Path and Pattern belong to the old source's value, so they are cleared
+    // (specs/06-user-interface/spec.md, Stage 2): they must not change what the new
+    // source extracts, and must not stay hidden on a row that has no such fields.
     onChange({
       ...data,
       source: newSource,
       type: SOURCE_TYPES[newSource],
+      jsonPath: undefined,
+      pattern: undefined,
     });
   };
 
@@ -149,6 +166,7 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
             <option value="hash">URL Hash</option>
             <option value="localStorage">Local Storage</option>
             <option value="sessionStorage">Session Storage</option>
+            <option value="cookie">Cookie</option>
           </select>
         </div>
 
@@ -272,7 +290,7 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
               <input
                 id={`ext-storage-key-${index}`}
                 type="text"
-                className={`form-text-input form-text-input-mono ${error ? 'is-invalid' : ''}`.trim()}
+                className={`form-text-input form-text-input-mono ${keyError ? 'is-invalid' : ''}`.trim()}
                 placeholder="e.g. active_workspace"
                 value={data.storageKey || ''}
                 onChange={(e) => handleFieldChange('storageKey', e.target.value)}
@@ -280,8 +298,41 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
                 aria-required="true"
                 data-testid={`${testId}-storageKey-${index}`}
               />
-              {errorMessage}
+              {keyError && errorMessage}
             </div>
+          </>
+        )}
+
+        {cookieRow && (
+          <div className="form-group-block">
+            <label className="form-label-title" htmlFor={`ext-cookie-name-${index}`}>
+              Cookie Name <span className="required-star">*</span>
+            </label>
+            <input
+              id={`ext-cookie-name-${index}`}
+              type="text"
+              className={`form-text-input form-text-input-mono ${keyError ? 'is-invalid' : ''}`.trim()}
+              placeholder="e.g. session_role"
+              value={data.cookieName || ''}
+              onChange={(e) => handleFieldChange('cookieName', e.target.value)}
+              disabled={disabled}
+              aria-required="true"
+              aria-describedby={`ext-cookie-help-${index}`}
+              data-testid={`${testId}-cookieName-${index}`}
+            />
+            <span
+              id={`ext-cookie-help-${index}`}
+              className="form-help-text"
+              data-testid={`${testId}-cookie-help-${index}`}
+            >
+              Only cookies that the page can read. HttpOnly cookies cannot be read, so the fallback value is used.
+            </span>
+            {keyError && errorMessage}
+          </div>
+        )}
+
+        {keyedRow && (
+          <>
             <div className="form-group-block">
               <label className="form-label-title" htmlFor={`ext-json-path-${index}`}>
                 JSON Path
@@ -297,6 +348,30 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
                 data-testid={`${testId}-jsonPath-${index}`}
               />
             </div>
+            <div className="form-group-block">
+              <label className="form-label-title" htmlFor={`ext-pattern-${index}`}>
+                Pattern
+              </label>
+              <input
+                id={`ext-pattern-${index}`}
+                type="text"
+                className={`form-text-input form-text-input-mono ${patternError ? 'is-invalid' : ''}`.trim()}
+                placeholder="e.g. ^env-(\w+)$"
+                value={data.pattern || ''}
+                onChange={(e) => handleFieldChange('pattern', e.target.value)}
+                disabled={disabled}
+                aria-describedby={`ext-pattern-help-${index}`}
+                data-testid={`${testId}-pattern-${index}`}
+              />
+              <span
+                id={`ext-pattern-help-${index}`}
+                className="form-help-text"
+                data-testid={`${testId}-pattern-help-${index}`}
+              >
+                Optional regex. Capture group 1 is used; with no groups, the whole match.
+              </span>
+              {patternError && errorMessage}
+            </div>
           </>
         )}
       </div>
@@ -309,14 +384,14 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
           <input
             id={`ext-target-${index}`}
             type="text"
-            className={`form-text-input form-text-input-mono ${error && !storageRow ? 'is-invalid' : ''}`.trim()}
+            className={`form-text-input form-text-input-mono ${error && !keyedRow ? 'is-invalid' : ''}`.trim()}
             placeholder="$VAR"
             value={data.targetVariable}
             onChange={(e) => handleFieldChange('targetVariable', e.target.value)}
             disabled={disabled}
             data-testid={`${testId}-targetVariable-${index}`}
           />
-          {!storageRow && errorMessage}
+          {!keyedRow && errorMessage}
         </div>
 
         <div className="form-group-block">

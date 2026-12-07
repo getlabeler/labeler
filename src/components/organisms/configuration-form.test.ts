@@ -59,15 +59,15 @@ describe("buildFormExtraction", () => {
 
 describe("buildExtractions and rowsFromExtractions", () => {
   it("drops editable rows without a target variable and keeps preserved rows unchanged", () => {
-    const cookie = { type: "cookie", cookieName: "sid", targetVariable: "SID" } as unknown as Extraction;
+    const capture = { type: "url", key: "href", pattern: "/t/(\\w+)", targetVariable: "TENANT" } as Extraction;
     const rows: ExtractionData[] = [
       row({ targetVariable: "  " }),
-      row({ targetVariable: "", preserved: cookie }),
+      row({ targetVariable: "", preserved: capture }),
       row({ source: "path", targetVariable: "P" }),
     ];
     const built = buildExtractions(rows);
     expect(built).toHaveLength(2);
-    expect(built[0]).toBe(cookie);
+    expect(built[0]).toBe(capture);
     expect(built[1]).toMatchObject({ type: "path", targetVariable: "P" });
   });
 
@@ -82,9 +82,9 @@ describe("buildExtractions and rowsFromExtractions", () => {
   });
 
   it("makes read-only rows for extractions the editor cannot edit", () => {
-    const cookie = { type: "cookie", cookieName: "sid", targetVariable: "$SID" } as unknown as Extraction;
-    const [r] = rowsFromExtractions([cookie], 42);
-    expect(r).toEqual({ id: "ext-0-42", source: "domain", type: "cookie", targetVariable: "SID", preserved: cookie });
+    const capture = { type: "url", key: "href", pattern: "/t/(\\w+)", targetVariable: "$TENANT" } as Extraction;
+    const [r] = rowsFromExtractions([capture], 42);
+    expect(r).toEqual({ id: "ext-0-42", source: "domain", type: "url", targetVariable: "TENANT", preserved: capture });
   });
 });
 

@@ -13,16 +13,29 @@ export const SOURCE_TYPES: Record<ExtractionSource, string> = {
   hash: 'url',
   localStorage: 'localStorage',
   sessionStorage: 'sessionStorage',
+  cookie: 'cookie',
 };
+
+/** Save-blocking messages of an editable extraction row (specs/06-user-interface/spec.md, Stage 2). */
+export const STORAGE_KEY_REQUIRED = 'Storage key is required.';
+export const COOKIE_NAME_REQUIRED = 'Cookie name is required.';
+export const PATTERN_INVALID = 'Pattern is not a valid regular expression.';
 
 /** True for the web storage sources (Local Storage, Session Storage). */
 export function isStorageSource(source: ExtractionSource): source is 'localStorage' | 'sessionStorage' {
   return source === 'localStorage' || source === 'sessionStorage';
 }
 
+/** True for the sources that read a keyed value and own JSON Path and Pattern (cookie and storage). */
+export function isKeyedValueSource(
+  source: ExtractionSource
+): source is 'localStorage' | 'sessionStorage' | 'cookie' {
+  return isStorageSource(source) || source === 'cookie';
+}
+
 /**
  * The editor source for a stored extraction, or undefined when the Stage 2 editor
- * cannot edit it (cookie, URL regex capture, other URL components...).
+ * cannot edit it (URL regex capture, other URL components...).
  * Reads `type` before `source`, as the engine does. A legacy `type: "hash"` (saved
  * by older editor builds) maps to Hash, so the next save stores the spec form.
  */
@@ -43,6 +56,8 @@ export function editorSourceOf(e: Extraction): ExtractionSource | undefined {
       return 'localStorage';
     case 'sessionstorage':
       return 'sessionStorage';
+    case 'cookie':
+      return 'cookie';
     case 'url': {
       const { key, pattern } = e as { key?: string; pattern?: string };
       // Exact match, as in the engine: any other spelling stays a read-only row.

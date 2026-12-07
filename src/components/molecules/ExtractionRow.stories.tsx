@@ -137,14 +137,14 @@ export const RemoveInteraction: Story = {
   },
 };
 
-/** A stored extraction that the editor cannot edit (cookie, storage, URL regex) is read-only and kept on save. */
-export const PreservedCookieExtraction: Story = {
+/** A stored extraction that the editor cannot edit (URL regex capture) is read-only and kept on save. */
+export const PreservedUrlRegexExtraction: Story = {
   args: {
     index: 2,
     data: {
       source: 'domain',
-      targetVariable: 'SESSION',
-      preserved: { type: 'cookie', key: 'session', targetVariable: 'SESSION' },
+      targetVariable: 'TENANT',
+      preserved: { type: 'url', key: 'href', pattern: '/tenants/(\\w+)', targetVariable: 'TENANT' },
     },
   },
 };
@@ -198,5 +198,82 @@ export const StorageKeyRequired: Story = {
       targetVariable: 'WS',
     },
     error: 'Storage key is required.',
+  },
+};
+
+export const StorageWithPattern: Story = {
+  args: {
+    data: {
+      id: 'ext-pattern',
+      source: 'sessionStorage',
+      type: 'sessionStorage',
+      storageKey: 'active_role',
+      pattern: '^role-(\\w+)$',
+      targetVariable: 'ROLE',
+      defaultValue: 'viewer',
+    },
+  },
+};
+
+/** Cookie source: only cookies that the page can read (HttpOnly cookies give the fallback value). */
+export const CookieSource: Story = {
+  args: {
+    data: {
+      id: 'ext-cookie',
+      source: 'cookie',
+      type: 'cookie',
+      cookieName: 'session_role',
+      targetVariable: 'ROLE',
+      defaultValue: 'guest',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('extraction-row-source-0')).toHaveValue('cookie');
+    await expect(canvas.getByTestId('extraction-row-cookieName-0')).toHaveValue('session_role');
+    await expect(canvas.getByTestId('extraction-row-cookie-help-0')).toHaveTextContent('HttpOnly cookies cannot be read');
+  },
+};
+
+/** A cloud console identity cookie: URL-encoded JSON, read with a JSON Path and an account ID Pattern. */
+export const CookieWithJsonPathAndPattern: Story = {
+  args: {
+    data: {
+      id: 'ext-account',
+      source: 'cookie',
+      type: 'cookie',
+      cookieName: 'console-userInfo',
+      jsonPath: 'arn',
+      pattern: '^arn:aws[\\w-]*:[^:]*::(\\d{12}):',
+      targetVariable: 'ACCOUNT_ID',
+      defaultValue: 'unknown',
+    },
+  },
+};
+
+export const CookieNameRequired: Story = {
+  args: {
+    data: {
+      id: 'ext-cookie-empty',
+      source: 'cookie',
+      type: 'cookie',
+      cookieName: '',
+      targetVariable: 'ROLE',
+    },
+    error: 'Cookie name is required.',
+  },
+};
+
+export const CookieInvalidPattern: Story = {
+  args: {
+    data: {
+      id: 'ext-cookie-bad-pattern',
+      source: 'cookie',
+      type: 'cookie',
+      cookieName: 'session_role',
+      pattern: '(?=admin)',
+      targetVariable: 'ROLE',
+    },
+    error: 'Pattern is not a valid regular expression.',
   },
 };

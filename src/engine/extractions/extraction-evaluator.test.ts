@@ -145,6 +145,61 @@ describe("cookie extraction", () => {
   });
 });
 
+// --- Cookie JSON Path + Pattern (specs/02-extract/cookies/spec.md §1 rule 6) ---
+describe("cookie extraction with jsonPath and pattern (cloud console identity cookie)", () => {
+  const ACCOUNT_PATTERN = "^arn:aws[\\w-]*:[^:]*::(\\d{12}):";
+  const identityCookie = (identity: Record<string, string>) =>
+    ctxFromUrl("https://console.example.test/", {
+      cookies: { "console-userInfo": encodeURIComponent(JSON.stringify(identity)) },
+    });
+  const accountExtraction = (extra: Partial<Extraction> = {}): Extraction => ({
+    type: "cookie",
+    key: "console-userInfo",
+    jsonPath: "arn",
+    pattern: ACCOUNT_PATTERN,
+    targetVariable: "ACCOUNT_ID",
+    ...extra,
+  });
+
+  test("decodes, reads the JSON path, then captures the account ID", () => {
+    const vars = run(
+      accountExtraction(),
+      identityCookie({ arn: "arn:aws:iam::123456789012:user/dev-admin", alias: "acme-dev" })
+    );
+    expect(vars.ACCOUNT_ID).toBe("123456789012");
+  });
+
+  test("an assumed-role STS ARN gives the same kind of account ID", () => {
+    const vars = run(accountExtraction(), identityCookie({ arn: "arn:aws:sts::210987654321:assumed-role/Admin/session" }));
+    expect(vars.ACCOUNT_ID).toBe("210987654321");
+  });
+
+  test("a pattern without groups gives the whole match", () => {
+    const vars = run(
+      accountExtraction({ pattern: "\\d{12}" }),
+      identityCookie({ arn: "arn:aws:iam::123456789012:user/dev-admin" })
+    );
+    expect(vars.ACCOUNT_ID).toBe("123456789012");
+  });
+
+  test("a pattern that does not match applies the defaultValue", () => {
+    const vars = run(accountExtraction({ defaultValue: "unknown" }), identityCookie({ arn: "not-an-arn" }));
+    expect(vars.ACCOUNT_ID).toBe("unknown");
+  });
+
+  test("an invalid pattern applies the defaultValue and does not throw", () => {
+    let vars: Record<string, string | undefined> = {};
+    expect(() => {
+      vars = run(
+        accountExtraction({ pattern: "(?=arn)(\\d+", defaultValue: "unknown" }),
+        identityCookie({ arn: "arn:aws:iam::123456789012:user/dev-admin" })
+      );
+    }).not.toThrow();
+    expect(vars.ACCOUNT_ID).toBe("unknown");
+    expect(warnSpy).toHaveBeenCalled();
+  });
+});
+
 // --- Finding 2: web storage extraction (specs/02-extract/storage/**) ---
 describe("storage extraction", () => {
   test("reads a flat key from localStorage", () => {

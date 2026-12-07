@@ -90,6 +90,25 @@ describe('mergeStoredExtraction', () => {
     ).toEqual({ id: 'd', type: 'domain', sourceVariable: 'HOSTNAME', targetVariable: 'H' });
   });
 
+  test('cookie and storage rows own jsonPath and pattern: cleared fields are removed', () => {
+    for (const type of ['cookie', 'localStorage', 'sessionStorage']) {
+      const stored: Extraction = { id: 'c', type, key: 'k', jsonPath: 'a', pattern: '(x)', targetVariable: 'C' };
+      const merged = mergeStoredExtraction(stored, { type, key: 'k', targetVariable: 'C' });
+      expect(merged).toEqual({ id: 'c', type, key: 'k', targetVariable: 'C' });
+    }
+  });
+
+  test('a cookie row writes the pattern from the form', () => {
+    const stored: Extraction = { id: 'c', source: 'cookie', key: 'k', pattern: 'old', targetVariable: 'C' };
+    expect(mergeStoredExtraction(stored, { type: 'cookie', key: 'k', pattern: 'new', targetVariable: 'C' })).toEqual({
+      id: 'c',
+      type: 'cookie',
+      key: 'k',
+      pattern: 'new',
+      targetVariable: 'C',
+    });
+  });
+
   test('does not change its inputs', () => {
     const stored: Extraction = { id: 'x', type: 'path', targetVariable: 'P', defaultValue: 'root' };
     const built: Extraction = { type: 'path', targetVariable: 'Q', defaultValue: undefined };
