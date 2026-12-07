@@ -8,6 +8,7 @@
 /wireframes/ export-ignore
 /.storybook/ export-ignore
 *.stories.tsx export-ignore
+/src/stories/ export-ignore
 /AGENT.md export-ignore
 /CLAUDE.md export-ignore
 /glossary.md export-ignore
