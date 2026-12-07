@@ -52,6 +52,8 @@ test.describe('Cookie extraction on a cloud console', () => {
   });
 
   test.afterEach(() => {
+    // A test that the fixture skips (Edge not installed) never ran beforeEach.
+    if (test.info().status === 'skipped') return;
     expect(pageErrors).toEqual([]);
   });
 

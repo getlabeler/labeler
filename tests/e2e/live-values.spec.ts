@@ -46,6 +46,8 @@ test.describe('Live values', () => {
 
   // Step 8: no page errors during steps 1 to 7.
   test.afterEach(() => {
+    // A test that the fixture skips (Edge not installed) never ran beforeEach.
+    if (test.info().status === 'skipped') return;
     expect(pageErrors).toEqual([]);
   });
 
