@@ -80,7 +80,13 @@
 Standard stored form of a web storage extraction:
 
 ```json
-{ "type": "localStorage" | "sessionStorage", "key": "<key>", "jsonPath"?: "<path>", "defaultValue"?: "<value>", "targetVariable": "<NAME>" }
+{ "type": "localStorage" | "sessionStorage", "key": "<key>", "jsonPath"?: "<path>", "pattern"?: "<regex>", "defaultValue"?: "<value>", "targetVariable": "<NAME>" }
+```
+
+Standard stored form of a cookie extraction (`specs/02-extract/cookies/spec.md`):
+
+```json
+{ "type": "cookie", "key": "<name>", "jsonPath"?: "<path>", "pattern"?: "<regex>", "defaultValue"?: "<value>", "targetVariable": "<NAME>" }
 ```
 
 ### JSON Compatibility Contract
