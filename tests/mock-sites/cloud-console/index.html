@@ -52,7 +52,9 @@
       var parts = document.cookie ? document.cookie.split('; ') : [];
       for (var i = 0; i < parts.length; i++) {
         var eq = parts[i].indexOf('=');
-        if (parts[i].slice(0, eq) === name) return parts[i].slice(eq + 1);
+        // A cookie with no "=" has a name and an empty value.
+        var key = eq === -1 ? parts[i] : parts[i].slice(0, eq);
+        if (key === name) return eq === -1 ? '' : parts[i].slice(eq + 1);
       }
       return null;
     }

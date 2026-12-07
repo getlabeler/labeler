@@ -117,10 +117,15 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
   const handleSourceChange = (newSource: ExtractionSource) => {
     // The type must follow the source: the save step reads `type`, so a stale
     // "domain" type would save a domain extraction for a Query/Path/Hash row.
+    // JSON Path and Pattern belong to the old source's value, so they are cleared
+    // (specs/06-user-interface/spec.md, Stage 2): they must not change what the new
+    // source extracts, and must not stay hidden on a row that has no such fields.
     onChange({
       ...data,
       source: newSource,
       type: SOURCE_TYPES[newSource],
+      jsonPath: undefined,
+      pattern: undefined,
     });
   };
 

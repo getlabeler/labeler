@@ -44,7 +44,7 @@ export function consoleUserInfo(account: string, role: string, rawArn?: string |
   return { arn, alias: CONSOLE_ALIASES[account] ?? `acct-${account}`, username, signinType: 'PUBLIC' };
 }
 
-function consolePageHeaders(req: http.IncomingMessage, url: URL): Record<string, string[]> {
+function consolePageHeaders(req: http.IncomingMessage, url: URL): Record<string, string | string[]> {
   const cookies = [`console-session=${crypto.randomUUID().replace(/-/g, '')}; Path=/; HttpOnly; SameSite=Lax`];
   const params = url.searchParams;
   const hasUserInfo = /(?:^|;\s*)console-userInfo=/.test(req.headers.cookie ?? '');
