@@ -53,7 +53,7 @@ The gatekeeper. One or more trigger conditions evaluated against the current pag
 Zero or more extractor definitions that extract dynamic values from the browser environment and assign them to user-defined variables (e.g., `$MY_SUBDOMAIN`, `$TENANT_ID`, `$ACCOUNT_ROLE`):
 * **URL Components**: Hostname, pathname segments, query parameters, or regex capture groups.
 * **Web Storage**: Keys or JSON-path queries inside `localStorage` or `sessionStorage`.
-* **Cookies**: Specific cookie names or parsed attributes.
+* **Cookies**: One named cookie that the page can read, optionally through a JSON Path and a regex Pattern (for example, an account ID from a URL-encoded JSON identity cookie). `HttpOnly` cookies cannot be read, so the fallback value is used.
 
 #### 3. Transform (`0:m`, Optional)
 Zero or more transformation rules applied to extracted variables before actions are executed:
