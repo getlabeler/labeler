@@ -72,9 +72,11 @@ test.describe('Current Tab View: Applied section', () => {
     await expect(applied(panel)).toHaveCount(0);
   });
 
-  test('shows the empty state on a chrome:// page without errors', async ({ seedConfigurations, currentTab }) => {
+  test('shows the empty state on a browser page (chrome://, edge://) without errors', async ({ seedConfigurations, currentTab, browserTarget }) => {
     await seedConfigurations(CONFIGS);
-    const { windowId } = await currentTab.openWindow('chrome://version/');
+    // Edge redirects chrome:// URLs to edge://, so open its own scheme.
+    const scheme = browserTarget === 'msedge' ? 'edge' : 'chrome';
+    const { windowId } = await currentTab.openWindow(`${scheme}://version/`);
     const panel = await currentTab.openSidePanel(windowId);
     const errors: string[] = [];
     panel.on('pageerror', (e) => errors.push(e.message));

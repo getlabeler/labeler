@@ -15,11 +15,13 @@ export default defineConfig<ExtensionTestOptions>({
     trace: 'on-first-retry',
     headless: false, // Chrome extensions are only supported in headed/new-headless mode
   },
-  // One project per browser. `bun run test:e2e` runs only chromium (the full suite).
-  // msedge runs the cross-browser smoke spec; firefox also runs the host-access spec.
+  // One project per browser. `bun run test:e2e` runs only chromium.
+  // chromium and msedge run the full suite. Firefox runs only the specs that use the
+  // browser-neutral helpers (Playwright cannot drive moz-extension pages).
+  // `bun run test:e2e:all` (or `bun run test:e2e:docker`) is the full regression.
   projects: [
     { name: 'chromium', use: { browserTarget: 'chromium' } },
-    { name: 'msedge', testMatch: 'cross-browser-smoke.spec.ts', use: { browserTarget: 'msedge' } },
+    { name: 'msedge', use: { browserTarget: 'msedge' } },
     { name: 'firefox', testMatch: /(cross-browser-smoke|host-access)\.spec\.ts/, use: { browserTarget: 'firefox' } },
   ],
   webServer: {

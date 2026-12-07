@@ -18,8 +18,9 @@ bun run test:ui          # Storybook :6006 + mock sites :4100 + Playwright UI :9
 bun run test:e2e         # Playwright against mock sites; requires `bun run build` first
 MOCK_BASE_PORT=4200 bun run test:e2e   # isolated ports when running from a worktree
 bun run test:e2e:firefox # cross-browser smoke + host-access specs on Firefox (test:install-browsers:firefox once)
-bun run test:e2e:edge    # cross-browser smoke spec on Edge; skipped when Edge is not installed
+bun run test:e2e:edge    # full suite on Edge; skipped when Edge is not installed
 bun run test:e2e:all     # every Playwright project
+bun run test:e2e:docker  # full regression (Chromium, Edge, Firefox) in Docker; builds inside the image, needs only Docker
 ```
 
 To try the extension, load `build/chrome/` unpacked at `chrome://extensions` with Developer mode on. Manifests are generated from `manifest/` (shared base + one overlay per browser); never hand-edit a `manifest.json`.
@@ -101,7 +102,8 @@ git worktree remove ../.worktrees/<name>                # after the branch is me
 - **The harness is self-contained:** Playwright's `webServer` starts the mock server. Each run gets a fresh Chromium profile, and `--host-resolver-rules` maps `*.test`, `*.internal` and `*.local` to 127.0.0.1, so e2e runs need no `/etc/hosts` changes.
 - **State mutator seeding:** `state.labeler.test` seeds storage from the URL: `?clear=1&local.<k>=<v>&session.<k>=<v>&cookie.<k>=<v>&delay=<ms>` (`seed-status` shows `pending`/`applied`).
 - **Manual inspection:** run `MOCK_BASE_PORT=<base> bun run test:mocks`. Opening `*.labeler.test` in a normal browser needs host entries, which you can set up with `bun run test:setup-hosts`.
-- **Browsers:** each browser is a Playwright project (`chromium`, `msedge`, `firefox`) chosen by the `browserTarget` fixture option. Edge loads `build/chrome/`; Firefox loads `build/firefox/` through `playwright-webextext` and resolves test hosts with the `network.dns.localDomains` pref (add new test hosts to `FIREFOX_LOCAL_DOMAINS` in the fixture). Playwright cannot drive `moz-extension://` pages, so specs that run on Firefox use `openExtensionPage` and `seedConfigurations`, which go through the Firefox remote debugging protocol (`tests/e2e/fixtures/firefox-rdp.ts`). The `currentTab` harness is Chromium only.
+- **Browsers:** each browser is a Playwright project (`chromium`, `msedge`, `firefox`) chosen by the `browserTarget` fixture option. Edge loads `build/chrome/`; Firefox loads `build/firefox/` through `playwright-webextext` and resolves test hosts with the `network.dns.localDomains` pref (add new test hosts to `FIREFOX_LOCAL_DOMAINS` in the fixture). Playwright cannot drive `moz-extension://` pages, so specs that run on Firefox use `openExtensionPage` and `seedConfigurations`, which go through the Firefox remote debugging protocol (`tests/e2e/fixtures/firefox-rdp.ts`). The `currentTab` harness runs on Chromium and Edge only.
+- **Docker regression:** `bun run test:e2e:docker` builds `tests/docker/Dockerfile` (Playwright image + Edge for Linux + Bun), builds the extension inside it and runs every project. Arguments go to `playwright test` (e.g. `--project=msedge`). Results are copied to `tests/test-results` and `tests/playwright-report`. It covers the browsers, not Windows itself (paths, line endings, hosts file).
 - **Playwright constraints:** it uses 1 worker, runs in headed/new-headless mode (extensions require it), and needs Chromium, which you install once with `bun run test:install-browsers`.
 - **No `git stash`:** do not use `git stash` while other worktrees are active. All worktrees share one stash list, so the changes of parallel sessions can cross. Save work in progress as a WIP commit or with `git diff > file.patch`.
 

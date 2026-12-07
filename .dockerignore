@@ -1,0 +1,14 @@
+.git
+node_modules
+build
+storybook-static
+tests/test-results
+tests/playwright-report
+tests/tmp
+.worktrees
+.scratch
+.claude
+.env*
+*.pem
+*.key
+*.zip

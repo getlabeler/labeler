@@ -17,6 +17,7 @@
     "test:e2e:firefox": "playwright test --project=firefox",
     "test:e2e:all": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:e2e:docker": "bash tests/docker/run-e2e.sh",
     "test:ui": "bun run scripts/test-ui.ts",
     "test:install-browsers": "playwright install chromium",
     "test:install-browsers:edge": "playwright install msedge",
