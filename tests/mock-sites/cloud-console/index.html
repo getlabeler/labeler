@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Cloud Console (mock)</title>
+  <!--
+    Generic cloud console mock for cookie extraction tests (tests/e2e/cookie-extraction*.spec.ts).
+    The server (tests/server/mock-server.ts) sets on each page response:
+      console-session   HttpOnly session cookie (not visible in document.cookie)
+      console-userInfo  readable, URL-encoded JSON {"arn","alias","username","signinType"}
+    Query parameters: account=<12 digits>, role=user|assumed-role, arn=<raw>, signout=1.
+    The buttons below rewrite console-userInfo through document.cookie without a reload.
+  -->
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; background: #f2f3f3; color: #16191f; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1.5rem; background: #232f3e; color: #fff; }
+    header .brand { font-weight: 700; }
+    main { padding: 1.5rem; }
+    .panel { background: #fff; border: 1px solid #d5dbdb; border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem; }
+    button { background: #0972d3; color: #fff; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; margin: 0.25rem 0.25rem 0.25rem 0; }
+    pre { background: #f3f4f6; padding: 0.75rem; border-radius: 4px; overflow-x: auto; font-size: 0.85rem; white-space: pre-wrap; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="brand">Cloud Console</span>
+    <span data-testid="account-menu">
+      <span data-testid="account-alias">-</span>
+      (<span data-testid="account-id">-</span>)
+    </span>
+  </header>
+  <main>
+    <h1>Console Home</h1>
+    <div class="panel">
+      <h3>Switch account (no reload)</h3>
+      <button data-testid="btn-switch-account-123456789012" onclick="switchAccount('123456789012', 'user')">Account 123456789012 (IAM user)</button>
+      <button data-testid="btn-switch-account-999988887777" onclick="switchAccount('999988887777', 'user')">Account 999988887777 (IAM user)</button>
+      <button data-testid="btn-switch-role-210987654321" onclick="switchAccount('210987654321', 'assumed-role')">Assume role in 210987654321</button>
+      <button data-testid="btn-sign-out" onclick="signOut()">Sign out</button>
+    </div>
+    <div class="panel">
+      <h3>Signed-in identity (console-userInfo, decoded)</h3>
+      <pre data-testid="user-info">(none)</pre>
+      <h3>document.cookie</h3>
+      <pre data-testid="cookie-dump">(empty)</pre>
+    </div>
+  </main>
+  <script>
+    var ALIASES = { '123456789012': 'acme-dev', '999988887777': 'acme-prod' };
+
+    function readCookie(name) {
+      var parts = document.cookie ? document.cookie.split('; ') : [];
+      for (var i = 0; i < parts.length; i++) {
+        var eq = parts[i].indexOf('=');
+        if (parts[i].slice(0, eq) === name) return parts[i].slice(eq + 1);
+      }
+      return null;
+    }
+
+    function userInfo() {
+      var raw = readCookie('console-userInfo');
+      if (raw === null) return null;
+      try { return JSON.parse(decodeURIComponent(raw)); } catch (e) { return null; }
+    }
+
+    function render() {
+      var info = userInfo();
+      var match = info && /^arn:aws[\w-]*:[^:]*::(\d{12}):/.exec(info.arn || '');
+      document.querySelector('[data-testid="account-alias"]').textContent = info ? info.alias : 'Signed out';
+      document.querySelector('[data-testid="account-id"]').textContent = match ? match[1] : '-';
+      document.querySelector('[data-testid="user-info"]').textContent = info ? JSON.stringify(info) : '(none)';
+      document.querySelector('[data-testid="cookie-dump"]').textContent = document.cookie || '(empty)';
+    }
+
+    function switchAccount(account, role) {
+      var username = 'dev-admin';
+      var arn = role === 'assumed-role'
+        ? 'arn:aws:sts::' + account + ':assumed-role/Admin/' + username
+        : 'arn:aws:iam::' + account + ':user/' + username;
+      var info = { arn: arn, alias: ALIASES[account] || 'acct-' + account, username: username, signinType: 'PUBLIC' };
+      document.cookie = 'console-userInfo=' + encodeURIComponent(JSON.stringify(info)) + '; path=/; SameSite=Lax';
+      render();
+    }
+
+    function signOut() {
+      document.cookie = 'console-userInfo=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+      render();
+    }
+
+    render();
+  </script>
+</body>
+</html>

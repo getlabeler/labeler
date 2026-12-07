@@ -102,7 +102,7 @@ test.describe('Storage sources in the Stage 2 editor', () => {
     await panel.close();
   });
 
-  test('steps 7-8: legacy round trip, cookie stays read-only, source change keeps only the id', async ({
+  test('steps 7-8: legacy round trip, URL regex stays read-only, source change keeps only the id', async ({
     context,
     extensionId,
     seedConfigurations,
@@ -115,14 +115,14 @@ test.describe('Storage sources in the Stage 2 editor', () => {
       targetVariable: 'TIER',
       id: 'e1',
     };
-    const cookie = { type: 'cookie', key: 'account_type', targetVariable: 'ACC' };
+    const urlRegex = { type: 'url', key: 'href', pattern: '^https?://([a-z]+)\\.', targetVariable: 'SUB' };
     await seedConfigurations([
       {
         id: 'rt',
         name: 'Round trip',
         isActive: true,
         triggers: [{ type: 'domain', pattern: 'state.labeler.test', matchType: 'exact' }],
-        extractions: [legacy, cookie],
+        extractions: [legacy, urlRegex],
         transformations: [],
         actions: [],
       },
@@ -144,7 +144,7 @@ test.describe('Storage sources in the Stage 2 editor', () => {
         targetVariable: 'TIER',
         id: 'e1',
       });
-      expect(exts[1]).toEqual(cookie);
+      expect(exts[1]).toEqual(urlRegex);
     });
 
     await test.step('8. Source change', async () => {

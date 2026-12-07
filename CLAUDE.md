@@ -98,7 +98,7 @@ MOCK_BASE_PORT=4200 bun run test:e2e                    # one base port per work
 git worktree remove ../.worktrees/<name>                # after the branch is merged
 ```
 
-- **Ports:** main uses `4100`. Give each worktree its own base port (`4200`, `4300`, …). On the base port, the mock server runs a virtual-host router (`app.`, `spa.`, `state.` and `stress.labeler.test:<base>`). The individual sites also run directly on base+1 through base+4 (MPA, SPA, state mutator, CSS stress test).
+- **Ports:** main uses `4100`. Give each worktree its own base port (`4200`, `4300`, …). On the base port, the mock server runs a virtual-host router (`app.`, `spa.`, `state.`, `stress.` and `console.labeler.test:<base>`). The individual sites also run directly on base+1 through base+5 (MPA, SPA, state mutator, CSS stress test, cloud console). The cloud console (`console.labeler.test`) sets an HttpOnly `console-session` cookie and a readable, URL-encoded JSON `console-userInfo` cookie from the server: `?account=<12 digits>&role=user|assumed-role&arn=<raw>&signout=1`.
 - **The harness is self-contained:** Playwright's `webServer` starts the mock server. Each run gets a fresh Chromium profile, and `--host-resolver-rules` maps `*.test`, `*.internal` and `*.local` to 127.0.0.1, so e2e runs need no `/etc/hosts` changes.
 - **State mutator seeding:** `state.labeler.test` seeds storage from the URL: `?clear=1&local.<k>=<v>&session.<k>=<v>&cookie.<k>=<v>&delay=<ms>` (`seed-status` shows `pending`/`applied`).
 - **Manual inspection:** run `MOCK_BASE_PORT=<base> bun run test:mocks`. Opening `*.labeler.test` in a normal browser needs host entries, which you can set up with `bun run test:setup-hosts`.

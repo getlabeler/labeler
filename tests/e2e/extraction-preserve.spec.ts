@@ -2,8 +2,9 @@ import { test, expect } from './fixtures/extension';
 
 /**
  * Editing a configuration must not change extractions that the editor cannot edit
- * (cookie, storage, URL regex). Before this fix, opening and saving the configuration
- * replaced them with a domain HOSTNAME extraction.
+ * (URL regex capture). Before this fix, opening and saving the configuration replaced them
+ * with a domain HOSTNAME extraction. A cookie extraction is an editable Cookie row and is
+ * also saved unchanged.
  */
 const seeded = {
   id: 'preserve-me',
@@ -29,7 +30,8 @@ test('opening and saving a configuration keeps cookie and URL-regex extractions 
   await panel.locator('[data-testid^="menu-trigger-"]').first().click();
   await panel.locator('[data-testid="menu-item-edit"], button:has-text("Edit")').first().click();
 
-  await expect(panel.locator('[data-testid="extraction-row-readonly-0"]')).toContainText('cookie');
+  await expect(panel.locator('[data-testid="extraction-row-readonly-0"]')).toHaveCount(0);
+  await expect(panel.locator('[data-testid="extraction-row-source-0"]')).toHaveValue('cookie');
   await expect(panel.locator('[data-testid="extraction-row-source-1"]')).toHaveValue('query');
   await expect(panel.locator('[data-testid="extraction-row-readonly-2"]')).toContainText('url');
 

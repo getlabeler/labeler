@@ -13,9 +13,53 @@ interface SiteConfig {
   dir: string;
   domains: string[];
   spaFallback?: boolean;
+  /** Extra response headers for a page (HTML) response, e.g. Set-Cookie. */
+  pageHeaders?: (req: http.IncomingMessage, url: URL) => Record<string, string | string[]>;
 }
 
 const BASE_PORT = Number(process.env.MOCK_BASE_PORT || 4100);
+
+/**
+ * Cloud console mock: the server sets the signed-in identity the way a cloud console does.
+ *   console-session   random value, HttpOnly (the page and the extension cannot read it)
+ *   console-userInfo  URL-encoded JSON {"arn","alias","username","signinType"}, readable
+ * Query parameters (all optional):
+ *   account=<12 digits>      sign in to that account (default 123456789012)
+ *   role=user|assumed-role   IAM user ARN (default) or assumed-role ARN
+ *   arn=<raw>                use this ARN as it is (for non-matching patterns)
+ *   signout=1                clear console-userInfo
+ * Without account, role or arn, an existing console-userInfo cookie is kept, so a reload
+ * keeps a client-side account switch. Without one, the default account is signed in.
+ */
+export const CONSOLE_DEFAULT_ACCOUNT = '123456789012';
+const CONSOLE_ALIASES: Record<string, string> = { '123456789012': 'acme-dev', '999988887777': 'acme-prod' };
+
+export function consoleUserInfo(account: string, role: string, rawArn?: string | null) {
+  const username = 'dev-admin';
+  const arn =
+    rawArn ??
+    (role === 'assumed-role'
+      ? `arn:aws:sts::${account}:assumed-role/Admin/${username}`
+      : `arn:aws:iam::${account}:user/${username}`);
+  return { arn, alias: CONSOLE_ALIASES[account] ?? `acct-${account}`, username, signinType: 'PUBLIC' };
+}
+
+function consolePageHeaders(req: http.IncomingMessage, url: URL): Record<string, string[]> {
+  const cookies = [`console-session=${crypto.randomUUID().replace(/-/g, '')}; Path=/; HttpOnly; SameSite=Lax`];
+  const params = url.searchParams;
+  const hasUserInfo = /(?:^|;\s*)console-userInfo=/.test(req.headers.cookie ?? '');
+  if (params.get('signout') === '1') {
+    cookies.push('console-userInfo=; Path=/; Max-Age=0; SameSite=Lax');
+  } else if (params.has('account') || params.has('role') || params.has('arn') || !hasUserInfo) {
+    const info = consoleUserInfo(
+      params.get('account') || CONSOLE_DEFAULT_ACCOUNT,
+      params.get('role') || 'user',
+      params.get('arn'),
+    );
+    cookies.push(`console-userInfo=${encodeURIComponent(JSON.stringify(info))}; Path=/; SameSite=Lax`);
+  }
+  return { 'Set-Cookie': cookies, 'Cache-Control': 'no-store' };
+}
 
 const SITES: SiteConfig[] = [
   {
@@ -54,6 +98,13 @@ const SITES: SiteConfig[] = [
     dir: path.join(MOCK_ROOT, 'css-stress-test'),
     domains: ['stress.labeler.test', 'css.labeler.test'],
   },
+  {
+    name: 'Cloud Console',
+    port: BASE_PORT + 5,
+    dir: path.join(MOCK_ROOT, 'cloud-console'),
+    domains: ['console.labeler.test'],
+    pageHeaders: consolePageHeaders,
+  },
 ];
 
 function getMimeType(filePath: string): string {
@@ -84,10 +135,12 @@ function serveStaticFile(req: http.IncomingMessage, res: http.ServerResponse, si
   }
 
   if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+    const mimeType = getMimeType(filePath);
     res.writeHead(200, {
-      'Content-Type': getMimeType(filePath),
+      'Content-Type': mimeType,
       'Access-Control-Allow-Origin': '*',
       'X-Served-By': site.name,
+      ...(mimeType === 'text/html' && site.pageHeaders ? site.pageHeaders(req, url) : {}),
     });
     fs.createReadStream(filePath).pipe(res);
   } else {
@@ -106,6 +159,9 @@ function resolveSiteByHostname(hostname: string): SiteConfig {
   }
 
   // Pattern matching fallbacks
+  if (cleanHost.includes('console')) {
+    return SITES[4]; // Cloud Console
+  }
   if (cleanHost.includes('spa') || cleanHost.includes('portal') || cleanHost.includes('cloud')) {
     return SITES[1]; // React SPA
   }
@@ -135,6 +191,8 @@ function startVHostServer(port = BASE_PORT): Promise<http.Server> {
       console.log(`  -> state.labeler.test   => State Mutator Lab (direct: :${BASE_PORT + 3})`);
       console.log(`     seed: ?clear=1&local.<k>=<v>&session.<k>=<v>&cookie.<k>=<v>&delay=<ms>`);
       console.log(`  -> stress.labeler.test  => CSS Stress Lab (direct: :${BASE_PORT + 4})`);
+      console.log(`  -> console.labeler.test => Cloud Console (direct: :${BASE_PORT + 5})`);
+      console.log(`     sign in: ?account=<12 digits>&role=user|assumed-role&arn=<raw>&signout=1`);
       resolve(server);
     });
   });

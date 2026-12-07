@@ -14,6 +14,7 @@ DOMAINS_BLOCK="${START_MARKER}
 127.0.0.1 state.labeler.test
 127.0.0.1 mutator.labeler.test
 127.0.0.1 stress.labeler.test
+127.0.0.1 console.labeler.test
 127.0.0.1 prod.acme.test
 127.0.0.1 staging.acme.test
 ${END_MARKER}"
