@@ -17,7 +17,7 @@ bun run storybook        # component workbench on :6006
 bun run test:ui          # Storybook :6006 + mock sites :4100 + Playwright UI :9323, all together
 bun run test:e2e         # Playwright against mock sites; requires `bun run build` first
 MOCK_BASE_PORT=4200 bun run test:e2e   # isolated ports when running from a worktree
-bun run test:e2e:firefox # cross-browser smoke + host-access specs on Firefox (test:install-browsers:firefox once)
+bun run test:e2e:firefox # smoke, host-access and cookie-extraction specs on Firefox (test:install-browsers:firefox once)
 bun run test:e2e:edge    # full suite on Edge; skipped when Edge is not installed
 bun run test:e2e:all     # every Playwright project
 bun run test:e2e:docker  # full regression (Chromium, Edge, Firefox) in Docker; builds inside the image, needs only Docker
