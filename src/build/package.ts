@@ -67,3 +67,41 @@ export function assertRequiredFiles(paths: string[], label: string): void {
     throw new Error(`${label} is missing ${missing.join(', ')}. Run \`bun run build\` first.`);
   }
 }
+
+export const sourceZipName = (version: string): string => `labeler-source-${version}.zip`;
+
+/**
+ * Reads the pinned Bun version from package.json's `packageManager` field (`bun@x.y.z`).
+ * BUILD.md, CI and the release build all use this version, so the store zips can be rebuilt byte for byte.
+ */
+export function pinnedBunVersion(packageManager: unknown): string {
+  const match = typeof packageManager === 'string' ? /^bun@(\d+\.\d+\.\d+)$/.exec(packageManager) : null;
+  if (!match) throw new Error(`package.json "packageManager" must be "bun@<x.y.z>", got ${JSON.stringify(packageManager)}.`);
+  return match[1];
+}
+
+/** Throws unless the running Bun is the pinned one: another version can bundle different bytes. */
+export function assertBunVersion(pinned: string, running: string): void {
+  if (pinned !== running) {
+    throw new Error(
+      `Packaging needs Bun ${pinned} (package.json "packageManager"), but this is Bun ${running}. ` +
+        `Install it with: curl -fsSL https://bun.sh/install | bash -s "bun-v${pinned}"`
+    );
+  }
+}
+
+/**
+ * Why the source zip cannot be written, or null if it can. The source zip is `git archive HEAD`,
+ * so it only matches the store zips when the build ran on a clean checkout of HEAD.
+ *
+ * @param gitStatus output of `git status --porcelain`, or null when this is not a git checkout
+ *   (for example a reviewer's copy, unzipped from the source zip itself).
+ */
+export function sourceZipSkipReason(gitStatus: string | null): string | null {
+  if (gitStatus === null) return 'not a git checkout (normal when building from the source zip)';
+  const changed = gitStatus.split('\n').filter((line) => line.trim() !== '');
+  if (changed.length === 0) return null;
+  const shown = changed.slice(0, 5).map((line) => `  ${line}`);
+  if (changed.length > 5) shown.push(`  … and ${changed.length - 5} more`);
+  return `the working tree has uncommitted changes, so the store zips may not match HEAD:\n${shown.join('\n')}`;
+}

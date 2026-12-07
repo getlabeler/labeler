@@ -1,6 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 import { unzipSync } from 'fflate';
-import { assertRequiredFiles, createZip, isPackagedFile, zipName, type PackageFile } from './package';
+import {
+  assertBunVersion,
+  assertRequiredFiles,
+  createZip,
+  isPackagedFile,
+  pinnedBunVersion,
+  sourceZipName,
+  sourceZipSkipReason,
+  zipName,
+  type PackageFile,
+} from './package';
 
 const text = (value: string) => new TextEncoder().encode(value);
 
@@ -77,5 +87,59 @@ describe('assertRequiredFiles', () => {
 
   test('names the missing files', () => {
     expect(() => assertRequiredFiles(['manifest.json', 'LICENSE'], 'build/chrome/')).toThrow('build/chrome/ is missing NOTICE, THIRD_PARTY_NOTICES.md');
+  });
+});
+
+describe('sourceZipName', () => {
+  test('names the source zip after the version', () => {
+    expect(sourceZipName('0.1.0')).toBe('labeler-source-0.1.0.zip');
+  });
+});
+
+describe('pinnedBunVersion', () => {
+  test('reads the version from bun@x.y.z', () => {
+    expect(pinnedBunVersion('bun@1.4.5')).toBe('1.4.5');
+  });
+
+  test('refuses a missing, ranged or non-Bun package manager', () => {
+    for (const value of [undefined, 'bun', 'bun@^1.4.5', 'bun@1.4', 'npm@11.0.0', 'bun@1.4.5+sha512.abc']) {
+      expect(() => pinnedBunVersion(value)).toThrow('"packageManager" must be "bun@<x.y.z>"');
+    }
+  });
+});
+
+describe('assertBunVersion', () => {
+  test('passes on the pinned version', () => {
+    expect(() => assertBunVersion('1.4.5', '1.4.5')).not.toThrow();
+  });
+
+  test('names both versions and the install command on a mismatch', () => {
+    expect(() => assertBunVersion('1.4.5', '1.4.6')).toThrow(/needs Bun 1\.4\.5.*this is Bun 1\.4\.6.*bun-v1\.4\.5/);
+  });
+});
+
+describe('sourceZipSkipReason', () => {
+  test('allows a clean git checkout', () => {
+    expect(sourceZipSkipReason('')).toBeNull();
+    expect(sourceZipSkipReason('\n')).toBeNull();
+  });
+
+  test('skips outside git, as when building from the source zip', () => {
+    expect(sourceZipSkipReason(null)).toContain('not a git checkout');
+  });
+
+  test('skips with uncommitted or untracked changes and lists them', () => {
+    const reason = sourceZipSkipReason(' M src/a.ts\n?? src/new.ts\n');
+    expect(reason).toContain('uncommitted changes');
+    expect(reason).toContain('  M src/a.ts');
+    expect(reason).toContain('?? src/new.ts');
+  });
+
+  test('lists at most five changes', () => {
+    const status = Array.from({ length: 8 }, (_, i) => `?? f${i}`).join('\n');
+    const reason = sourceZipSkipReason(status) ?? '';
+    expect(reason).toContain('?? f4');
+    expect(reason).not.toContain('?? f5');
+    expect(reason).toContain('… and 3 more');
   });
 });

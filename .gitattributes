@@ -1,0 +1,17 @@
+# Files left out of the AMO source zip (`git archive`, written by `bun run package`).
+# The zip must hold what BUILD.md needs to rebuild the store zips and run the unit tests,
+# and nothing else a reviewer would have to read.
+/tests/ export-ignore
+/specs/ export-ignore
+/design_docs/ export-ignore
+/docs/ export-ignore
+/wireframes/ export-ignore
+/.storybook/ export-ignore
+*.stories.tsx export-ignore
+/AGENT.md export-ignore
+/CLAUDE.md export-ignore
+/glossary.md export-ignore
+/playwright.config.ts export-ignore
+/.dockerignore export-ignore
+/.gitleaks.toml export-ignore
+/.gitattributes export-ignore
