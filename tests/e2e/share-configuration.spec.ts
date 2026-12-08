@@ -146,6 +146,13 @@ test.describe('Share: open', () => {
     await expect(panel.getByTestId('input-config-name')).toHaveValue('Production Console Guard');
   });
 
+  // Antigravity finding 9: the card edge shows a pointer, so a click there must open the configuration too.
+  test('a click on the edge of the applied card opens the configuration', async ({ seedConfigurations, currentTab }) => {
+    const panel = await openPanel(seedConfigurations, currentTab);
+    await panel.getByTestId('applied-config-card').click({ position: { x: 4, y: 4 } });
+    await expect(panel.getByTestId('view-add-config')).toBeVisible();
+  });
+
   test('Escape, the backdrop and Close close it, and focus goes back to the opener', async ({
     seedConfigurations,
     currentTab,
@@ -393,6 +400,56 @@ test.describe('Paste: add', () => {
     await expect(panel.getByTestId('paste-file-name')).toHaveText('labeler-grafana-prod.json');
     await panel.getByTestId('btn-review-paste').click();
     await expect(panel.getByTestId('paste-review-name')).toHaveText('Grafana prod');
+  });
+});
+
+test.describe('Paste: write failure', () => {
+  // Spec rule 16 (Antigravity finding 10: no test).
+  test('a failed storage write keeps the view open with the review and the error', async ({
+    seedConfigurations,
+    currentTab,
+  }) => {
+    const panel = await openPanel(seedConfigurations, currentTab);
+    await openPasteView(panel);
+    await reviewText(panel, JSON.stringify(GRAFANA));
+    const before = await stored(panel);
+    await panel.evaluate(() => {
+      chrome.storage.local.set = (() => Promise.reject(new Error('QUOTA_BYTES quota exceeded'))) as never;
+    });
+    await panel.getByTestId('btn-add-pasted').click();
+    await expect(panel.getByTestId('paste-error')).toContainText('QUOTA_BYTES');
+    await expect(panel.getByTestId('view-paste-config')).toBeVisible();
+    await expect(panel.getByTestId('section-paste-review')).toBeVisible();
+    expect(await stored(panel)).toEqual(before);
+  });
+});
+
+test.describe('Paste: open again', () => {
+  // Bug found in self-review: opening the view again from the header menu while it is
+  // open left the stored item count unknown, so Add stayed disabled.
+  test('Add is enabled after the view is opened again from the header menu', async ({
+    seedConfigurations,
+    currentTab,
+  }) => {
+    const panel = await openPanel(seedConfigurations, currentTab);
+    await openPasteView(panel);
+    await openPasteView(panel);
+    await reviewText(panel, JSON.stringify(GRAFANA));
+    await expect(panel.getByTestId('btn-add-pasted')).toHaveText('Add as #4');
+    await expect(panel.getByTestId('btn-add-pasted')).toBeEnabled();
+  });
+
+  // Code review finding 4: Escape that closes the header menu must not also leave the view.
+  test('Escape with the header menu open closes only the menu', async ({ seedConfigurations, currentTab }) => {
+    const panel = await openPanel(seedConfigurations, currentTab);
+    await openPasteView(panel);
+    await reviewText(panel, JSON.stringify(GRAFANA));
+    await panel.getByTestId('btn-header-menu').click();
+    await expect(panel.getByTestId('menu-item-paste-config')).toBeVisible();
+    await panel.keyboard.press('Escape');
+    await expect(panel.getByTestId('menu-item-paste-config')).toHaveCount(0);
+    await expect(panel.getByTestId('view-paste-config')).toBeVisible();
+    await expect(panel.getByTestId('section-paste-review')).toBeVisible();
   });
 });
 

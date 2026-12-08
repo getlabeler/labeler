@@ -151,6 +151,9 @@ export function EllipsisMenu({
     if (!isOpen) return;
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      // This Escape is used: views that close on Escape (for example the Paste
+      // Configuration View) check defaultPrevented and stay open.
+      event.preventDefault();
       // Focus was on an item that is about to disappear: give it back to the trigger.
       const focusWasInside = menuRef.current?.contains(document.activeElement) ?? false;
       closeMenu();

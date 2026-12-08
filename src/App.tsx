@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Header } from "./components/Header";
 import { CurrentTabView } from "./components/organisms/CurrentTabView";
 import { ManagementView } from "./components/organisms/ManagementView";
@@ -78,6 +78,11 @@ export function App() {
   const [view, setView] = useState<View>("current-tab");
   const [paste, setPaste] = useState<OpenPaste | null>(null);
   const [share, setShare] = useState<OpenShare | null>(null);
+  // The current view, for async work that must not act after the user left the view.
+  const viewRef = useRef<View>(view);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
   // The view that opened the Add/Edit form; Save and Cancel return to it.
   const [formReturnView, setFormReturnView] = useState<ListView>("current-tab");
   const [form, setForm] = useState<OpenForm | null>(null);
@@ -177,7 +182,8 @@ export function App() {
             : "manage";
       setForm(null);
       setHighlight(null);
-      setStoredItemCount(null);
+      // Reset the count only when the view changes: the recount effect runs on a view change.
+      if (view !== "paste-config") setStoredItemCount(null);
       setPaste((prev) => ({ key: (prev?.key ?? 0) + 1, text, reviewOnOpen, returnView }));
       setView("paste-config");
     },
@@ -222,6 +228,7 @@ export function App() {
   const openShare = async (id: string, returnFocusTestId: string) => {
     const configuration = configs.find((c) => c.id === id);
     if (!configuration) return;
+    const openedFrom = view;
     const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     let code: string;
     try {
@@ -230,6 +237,8 @@ export function App() {
       console.warn("[Labeler] Failed to build the share code:", err);
       code = "";
     }
+    // The user left the view while the code was made: do not open the dialog over another view.
+    if (viewRef.current !== openedFrom) return;
     setShare({
       configuration,
       code,

@@ -251,3 +251,60 @@ describe("round trip", () => {
     }
   });
 });
+
+describe("code review findings", () => {
+  // Finding 2: legacy rules and legacy banner content also read page data.
+  it("counts legacy rule and banner reads as page data", () => {
+    const legacyRules = conf("r", "Rules", "x.example", {
+      triggers: [],
+      rules: [{ dataSource: "cookie", accessor: "session", operator: "=", value: "1" }],
+    } as unknown as Partial<Configuration>);
+    const review = reviewSharedConfiguration(legacyRules, [], null);
+    expect(review.reads).toEqual(["cookie: session"]);
+    expect(review.readsPageData).toBe(true);
+    expect(review.enableByDefault).toBe(false);
+
+    const legacyBanner = conf("b", "Banner", "x.example", {
+      uiLabels: { banners: [{ content: { type: "template", template: "Tenant {{localStorage.tenant}}" } }] },
+    } as unknown as Partial<Configuration>);
+    expect(pageDataReads(legacyBanner)).toEqual(["localStorage: tenant"]);
+  });
+
+  // Finding 3: paste anywhere must also open for the legacy labels form.
+  it("opens paste anywhere for a legacy labels item without triggers", () => {
+    const label = {
+      id: "l1",
+      name: "Legacy",
+      rules: [{ dataSource: "hostname", accessor: "", operator: "equals", value: "x.example" }],
+      uiLabels: { banners: [] },
+    };
+    expect(looksLikeSharedConfiguration(JSON.stringify({ labels: [label] }))).toBe(true);
+  });
+});
+
+describe("Antigravity review findings", () => {
+  // Finding 3: a legacy `enabled: false` disables a configuration as `isActive: false` does.
+  it("treats legacy enabled: false as disabled, and evaluates the tab as if enabled", async () => {
+    const parsed = await parseSharedConfiguration(
+      JSON.stringify({ id: "e", name: "Legacy off", enabled: false, triggers: [{ type: "domain", pattern: "off.example", matchType: "exact" }] }),
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const review = reviewSharedConfiguration(parsed.configuration, [], "https://off.example/");
+    expect(review.enableByDefault).toBe(false);
+    expect(review.tab).toBe("Would apply here");
+  });
+
+  // Finding 6: paste anywhere opens for a configurations item without a triggers key.
+  it("opens paste anywhere for a configurations item without triggers", () => {
+    expect(looksLikeSharedConfiguration(JSON.stringify({ configurations: [{ id: "c1", name: "Draft", actions: [] }] }))).toBe(true);
+    expect(looksLikeSharedConfiguration(JSON.stringify([{ id: "c1", name: "Draft" }]))).toBe(true);
+  });
+
+  // Finding 10: shared content holds no unknown stored properties (spec rule 3).
+  it("drops unknown properties when the stored item is parsed", async () => {
+    const result = await parseSharedConfiguration(JSON.stringify({ ...PROD, secretNote: "x", lastValue: "admin" }));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(JSON.stringify(buildShareFile(result.configuration))).not.toContain("admin");
+  });
+});

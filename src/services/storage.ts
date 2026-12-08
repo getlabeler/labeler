@@ -340,7 +340,9 @@ export async function appendSharedConfiguration(
 ): Promise<{ configuration: Configuration; position: number }> {
   return enqueueMutation(async () => {
     const entries = await readEntriesForWrite();
+    // The legacy `enabled` flag is removed, so the chosen `isActive` alone decides.
     const configuration: Configuration = { ...config, id: newConfigurationId(), isActive };
+    delete configuration.enabled;
     const items = [...entriesToItems(entries), configuration];
     await writeItems(items);
     return { configuration, position: items.length };

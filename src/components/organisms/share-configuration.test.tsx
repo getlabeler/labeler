@@ -55,6 +55,16 @@ describe('ShareDialog', () => {
   });
 });
 
+describe('ShareDialog: no share code (code review finding 5)', () => {
+  it('disables Copy share code when the code could not be made', () => {
+    const html = renderToStaticMarkup(
+      <ShareDialog name="x" shareCode="" onCopyCode={noop} onCopyJson={noop} onDownload={noop} onClose={noop} />,
+    );
+    expect(tag(html, 'btn-copy-share-code')).toContain('disabled');
+    expect(tag(html, 'btn-copy-share-json')).not.toContain('disabled');
+  });
+});
+
 describe('PasteConfigurationView', () => {
   const stored = [{ id: 'a', name: 'A', isActive: true, triggers: [], actions: [] }] as unknown as Configuration[];
   const render = (props: Partial<React.ComponentProps<typeof PasteConfigurationView>> = {}) =>

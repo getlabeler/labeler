@@ -830,16 +830,19 @@ body {
   gap: 16px;
 }
 
-.applied-config-card {
+/* The open button fills the card, padding included, so the whole card opens the configuration. */
+.config-rule-card.applied-config-card {
   position: relative;
   display: block;
   width: 100%;
+  padding: 0;
 }
 
 .applied-config-open {
   display: block;
   width: 100%;
-  padding: 0;
+  padding: 12px;
+  border-radius: inherit;
   border: 0;
   background: none;
   text-align: left;
@@ -850,20 +853,21 @@ body {
 
 .applied-config-open:focus-visible {
   outline: 2px solid var(--green-dark);
-  outline-offset: 2px;
+  outline-offset: -2px;
   border-radius: 4px;
 }
 
 /* Share sits in the top-right corner of the card, outside the open button. */
 .applied-config-share {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 10px;
+  right: 10px;
   padding: 2px 8px;
   font-size: 11px;
 }
 
 .applied-config-card .card-top-row {
+  justify-content: flex-start;
   padding-right: 56px;
 }
 

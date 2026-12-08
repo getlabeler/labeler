@@ -215,7 +215,10 @@ test.describe('Import / Export View: import', () => {
     await panel.getByTestId('input-import-json').fill(envelope([config('cfg-new', 'New one')]));
     await panel.getByTestId('btn-import').click();
 
+    // A file with one configuration also has Add it instead (share-configuration spec rule 19).
     await expect(panel.getByTestId('btn-confirm-cancel')).toBeFocused();
+    await panel.keyboard.press('Tab');
+    await expect(panel.getByTestId('btn-confirm-add-instead')).toBeFocused();
     await panel.keyboard.press('Tab');
     await expect(panel.getByTestId('btn-confirm-proceed')).toBeFocused();
     await panel.keyboard.press('Tab');

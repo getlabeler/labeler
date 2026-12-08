@@ -102,6 +102,8 @@ export const PasteConfigurationView: React.FC<PasteConfigurationViewProps> = ({
     input.value = '';
     if (!file) return;
     if (file.size > MAX_IMPORT_SIZE_BYTES) {
+      // A review that is still running must not replace this error.
+      reviewRun.current++;
       setParsed(null);
       setError({ message: `The file exceeds the maximum size limit of ${MAX_IMPORT_SIZE_LABEL}.`, details: [] });
       return;
@@ -112,6 +114,9 @@ export const PasteConfigurationView: React.FC<PasteConfigurationViewProps> = ({
       changeText(content);
       setFileName(file.name);
     } catch (err) {
+      if (!mounted.current) return;
+      reviewRun.current++;
+      setParsed(null);
       const reason = err instanceof Error ? err.message : String(err);
       setError({ message: `The file could not be read: ${reason}`, details: [] });
     }
@@ -204,7 +209,7 @@ export const PasteConfigurationView: React.FC<PasteConfigurationViewProps> = ({
       </div>
 
       {review && parsed && (
-        <div className="io-section paste-review" data-testid="section-paste-review">
+        <div className="io-section paste-review" data-testid="section-paste-review" role="region" aria-label="Review" aria-live="polite">
           <div className="section-header-row">
             <span className="section-title">Review</span>
           </div>
@@ -224,11 +229,16 @@ export const PasteConfigurationView: React.FC<PasteConfigurationViewProps> = ({
             <dt>Reads</dt>
             <dd data-testid="paste-review-reads" className={review.readsPageData ? 'paste-review-warning' : undefined}>
               {review.readsPageData
-                ? review.reads.map((r, i) => (
-                    <span key={i} className="paste-review-read">
-                      {r}
-                    </span>
-                  ))
+                ? [
+                    <span key="warn" className="paste-review-warning-label">
+                      ⚠ Reads page data:
+                    </span>,
+                    ...review.reads.map((r, i) => (
+                      <span key={i} className="paste-review-read">
+                        {r}
+                      </span>
+                    )),
+                  ]
                 : 'Only the page address'}
             </dd>
             <dt>Shows</dt>
@@ -254,12 +264,13 @@ export const PasteConfigurationView: React.FC<PasteConfigurationViewProps> = ({
               type="checkbox"
               checked={enable}
               onChange={(e) => setEnable(e.target.checked)}
+              aria-describedby={review.readsPageData ? 'paste-enable-hint' : undefined}
               data-testid="toggle-paste-enable"
             />
             Enable it now
           </label>
           {review.readsPageData && (
-            <p className="field-hint" data-testid="paste-enable-hint">
+            <p className="field-hint" id="paste-enable-hint" data-testid="paste-enable-hint">
               Off by default because it reads data from pages.
             </p>
           )}

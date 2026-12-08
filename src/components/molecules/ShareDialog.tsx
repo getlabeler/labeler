@@ -32,9 +32,12 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
 }) => {
   const cardRef = useRef<HTMLDivElement>(null);
   const copyRef = useRef<HTMLButtonElement>(null);
+  const jsonRef = useRef<HTMLButtonElement>(null);
 
+  // Focus goes to Copy share code; when there is no code, to Copy as JSON.
   useEffect(() => {
-    copyRef.current?.focus();
+    (shareCode ? copyRef : jsonRef).current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -101,8 +104,15 @@ export const ShareDialog: React.FC<ShareDialogProps> = ({
           </div>
         )}
         <div className="share-dialog-actions">
-          <Button variant="orange" ref={copyRef} text="Copy share code" onClick={onCopyCode} testId="btn-copy-share-code" />
-          <Button variant="tool" text="Copy as JSON" onClick={onCopyJson} testId="btn-copy-share-json" />
+          <Button
+            variant="orange"
+            ref={copyRef}
+            text="Copy share code"
+            onClick={onCopyCode}
+            disabled={!shareCode}
+            testId="btn-copy-share-code"
+          />
+          <Button variant="tool" ref={jsonRef} text="Copy as JSON" onClick={onCopyJson} testId="btn-copy-share-json" />
           <Button variant="tool" text="Download .json" onClick={onDownload} testId="btn-share-download" />
         </div>
         <div className="modal-actions share-dialog-close-row">

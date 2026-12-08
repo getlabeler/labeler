@@ -90,6 +90,7 @@ test.describe('Management View: status pills', () => {
       'Edit',
       'Clone',
       'Disable',
+      'Share…',
       'Delete',
     ]);
     // Hover does not open the Edit Configuration View; only a card-body click does.

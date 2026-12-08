@@ -488,6 +488,13 @@ describe("Storage validation (legacy and existing shapes still load)", () => {
       }
     });
 
+    // Antigravity finding 3: the saved choice must win over a legacy `enabled` value.
+    it("removes a legacy enabled value so the chosen isActive applies", async () => {
+      const { configuration } = await appendSharedConfiguration({ id: "e", name: "E", enabled: false } as never, true);
+      expect(configuration.isActive).toBe(true);
+      expect("enabled" in configuration).toBe(false);
+    });
+
     it("never replaces the stored configuration with the same id", async () => {
       localStorage.setItem("configurations", JSON.stringify([{ id: "a", name: "A" }]));
       await appendSharedConfiguration({ id: "a", name: "A again" } as never, true);
