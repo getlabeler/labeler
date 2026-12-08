@@ -11,7 +11,7 @@
    - While the tab is visible (`document.visibilityState === "visible"`) and at least one key is watched, the extension checks the watched keys every 1000 ms.
    - With no watched keys, no timer runs.
    - When the tab becomes hidden, the timer stops. When the tab becomes visible again, one check runs at once and the timer starts again.
-   - A `storage` event (a change from another tab of the same origin) for a watched key, or with `key === null` (a `clear()`), runs one check at once.
+   - A `storage` event (a change from another tab of the same origin) for a watched `localStorage` or `sessionStorage` key, or with `key === null` (a `clear()`) while at least one such key is watched, runs one check at once. A storage event never checks because of a watched cookie or meta key.
    - A check reads each watched key with the same key-scoped reader as an evaluation. It never lists keys, never builds a map of all cookies and never lists all meta elements. Meta elements are read again at each check; the extension does not observe DOM changes to find them.
 4. **Change Detection**: A check compares each watched value with the value from the last evaluation. Only a difference, including a value that appears or disappears, runs a full evaluation.
 5. **No Page Patching**: The extension never replaces or wraps page functions (for example `Storage.prototype.setItem` or the `document.cookie` setter) and adds no script to the page's main world.

@@ -65,3 +65,10 @@ describe("Tab Context names the missing meta element for every spelling of the t
     expect(res.variables).toEqual([{ name: "U", state: "value", value: "octocat" }]);
   });
 });
+
+describe("metaAttribute belongs to meta rows only", () => {
+  it("a stored metaAttribute on a cookie extraction is kept on an unchanged save", () => {
+    const stored = [{ id: "c", type: "cookie", key: "sess", metaAttribute: "property", targetVariable: "S" }] as Extraction[];
+    expect(roundTrip(stored)).toEqual(stored);
+  });
+});

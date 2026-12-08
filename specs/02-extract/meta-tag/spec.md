@@ -16,7 +16,7 @@
 7. **Permission Boundaries**:
    - The content script reads the page DOM that it already has access to under the existing host permissions. Meta extraction adds no permission to the manifest.
    - The extension adds no script to the page's main world and does not change the page DOM to read a meta element.
-8. **Privacy**: Some meta elements hold secrets, for example `csrf-token`. The extension reads only the keys that a configuration names. A log message about a meta extraction names the key and never includes the value.
+8. **Privacy**: Some meta elements hold secrets, for example `csrf-token`. The extension reads only the keys that a configuration names. A log message about a meta extraction never includes the value. It names the target variable, as the other extraction types do.
 9. **Fail Gracefully**: A read that throws is counted as a missing value, so `defaultValue` applies. A read never throws into the page.
 
 ---

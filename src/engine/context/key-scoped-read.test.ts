@@ -197,3 +197,46 @@ describe("recordPageData", () => {
     expect(r.localStorage("a")).toBeNull();
   });
 });
+
+describe("key-scoped meta reads (specs/02-extract/meta-tag rule 5)", () => {
+  /** A head spy: records each selector and serves name elements from a record. */
+  function metaSources(metas: Record<string, string>) {
+    const selectors: string[] = [];
+    const head = {
+      querySelectorAll: (selector: string) => {
+        selectors.push(selector);
+        const m = /^meta\[name="(.*)"\]$/.exec(selector);
+        const key = m?.[1];
+        return key !== undefined && key in metas
+          ? [{ getAttribute: (a: string) => (a === "name" ? key : a === "content" ? metas[key] : null) }]
+          : [];
+      },
+    } as unknown as Pick<ParentNode, "querySelectorAll">;
+    const sources: PageDataSources = { ...spySources().sources, head: () => head };
+    return { sources, selectors };
+  }
+  const metaConfig = (patch: Partial<Configuration> = {}) =>
+    config({
+      extractions: [{ type: "meta", key: "user-login", targetVariable: "U" }],
+      actions: [
+        { type: "banner", position: "top", text: "{{$U}}" },
+        { type: "tab_title", mode: "prefix", text: "{{$U}} " },
+      ] as Configuration["actions"],
+      ...patch,
+    });
+
+  it("reads only the referenced meta key, once per evaluation", () => {
+    const { sources, selectors } = metaSources({ "user-login": "octocat", "csrf-token": "secret" });
+    evaluate([metaConfig()], sources);
+    expect(selectors).toEqual(['meta[name="user-login"]']);
+  });
+
+  it("reads no meta element when no configuration uses one, or the trigger does not match", () => {
+    const none = metaSources({ "user-login": "octocat" });
+    evaluate([config({ extractions: [{ type: "cookie", key: "x", targetVariable: "X" }] })], none.sources);
+    expect(none.selectors).toEqual([]);
+    const other = metaSources({ "user-login": "octocat" });
+    evaluate([metaConfig({ triggers: trigger("other.example.com") })], other.sources);
+    expect(other.selectors).toEqual([]);
+  });
+});

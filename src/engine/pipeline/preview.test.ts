@@ -43,6 +43,16 @@ describe("previewTransformations (live debugger, URL values)", () => {
     expect(r.inputs.find((i) => i.name === "TOKEN")).toEqual({ name: "TOKEN", value: undefined });
   });
 
+  test("meta extractions are never read in the preview", () => {
+    const r = previewTransformations(
+      [{ type: "meta", key: "user-login", defaultValue: "signed out", targetVariable: "U" }],
+      [],
+      "https://github.com/"
+    );
+    if (!r.ok) throw new Error(r.error);
+    expect(r.inputs).toEqual([{ name: "U", value: undefined, reason: "Not available in preview (meta)" }]);
+  });
+
   test("storage extractions show their type in the reason", () => {
     const r = previewTransformations(
       [

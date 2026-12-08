@@ -84,7 +84,7 @@ export const PreviewControls: React.FC<PreviewControlsProps> = ({
       )
     )}
     <small className="form-help-text">
-      Cookie and storage values are not read in the preview. The preview never changes the configuration.
+      Cookie, storage and meta tag values are not read in the preview. The preview never changes the configuration.
     </small>
   </div>
 );

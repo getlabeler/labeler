@@ -14,7 +14,6 @@ const FORM_OWNED_FIELDS = [
   'subdomainLevel',
   'paramKey',
   'key',
-  'metaAttribute',
   'targetVariable',
   'defaultValue',
 ] as const;
@@ -55,6 +54,8 @@ export function mergeStoredExtraction(stored: Extraction | undefined, built: Ext
     for (const field of FORM_OWNED_FIELDS) delete base[field];
     if (JSON_PATH_KINDS.has(kindOf(stored))) delete base.jsonPath;
     if (PATTERN_KINDS.has(kindOf(stored))) delete base.pattern;
+    // Match On belongs to meta rows only; on other kinds a stored `metaAttribute` is kept.
+    if (kindOf(stored) === 'meta') delete base.metaAttribute;
   } else {
     base = stored.id !== undefined ? { id: stored.id } : {};
   }

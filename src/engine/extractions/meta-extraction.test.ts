@@ -89,6 +89,11 @@ describe("findMetaContent", () => {
     expect(findMetaContent(head, "name", "tenant")).toBe("acme");
   });
 
+  test("a first match without content wins over a later match with content", () => {
+    const { head } = fakeHead([{ name: "tenant" }, { name: "tenant", content: "globex" }]);
+    expect(findMetaContent(head, "name", "tenant")).toBeNull();
+  });
+
   test("is case-sensitive even when the selector engine is not", () => {
     const { head } = fakeHead([
       { name: "User-Login", content: "wrong-case" },
@@ -232,6 +237,13 @@ describe("executeExtractions with type meta", () => {
 
   test("pattern keeps capture group 1", () => {
     const vars = run({ type: "meta", key: "workspace", pattern: "/(.+)$", targetVariable: "ENV" }, {
+      metaName: { workspace: "acme/prod-eu" },
+    });
+    expect(vars.ENV).toBe("prod-eu");
+  });
+
+  test("a pattern without groups keeps the whole match", () => {
+    const vars = run({ type: "meta", key: "workspace", pattern: "prod-\\w+", targetVariable: "ENV" }, {
       metaName: { workspace: "acme/prod-eu" },
     });
     expect(vars.ENV).toBe("prod-eu");

@@ -110,7 +110,8 @@ export function createLiveValueWatcher(deps: LiveValueWatcherDeps): LiveValueWat
 
   const onStorage = (event: Event) => {
     const key = (event as StorageEvent).key;
-    if (key === null || watched.some((w) => isStorageKind(w.kind) && w.key === key)) check();
+    // Only web storage can change through a storage event; `key === null` is a clear().
+    if (watched.some((w) => isStorageKind(w.kind) && (key === null || w.key === key))) check();
   };
 
   doc.addEventListener("visibilitychange", onVisibility);

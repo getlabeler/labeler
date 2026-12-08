@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import type { Extraction } from "../../schema/configuration";
 import type { PageEvaluationContext } from "../context/page-context";
 import { evaluateTabContext, type TabContextDraft } from "./tab-context";
 
@@ -55,8 +56,14 @@ describe("specs/06-user-interface/tab-context/spec.md", () => {
       search: "",
       port: "",
       data: {
-        metaName: () => null,
-        metaProperty: () => null,
+        metaName: () => {
+          storageRead = true;
+          return null;
+        },
+        metaProperty: () => {
+          storageRead = true;
+          return null;
+        },
         cookie: () => {
           storageRead = true;
           return null;
@@ -74,7 +81,11 @@ describe("specs/06-user-interface/tab-context/spec.md", () => {
 
     const draft: TabContextDraft = {
       triggers: [{ type: "domain", pattern: "state.labeler.test", matchType: "exact" }],
-      extractions: [{ type: "localStorage", key: "tenant", targetVariable: "TENANT" }],
+      extractions: [
+        { type: "localStorage", key: "tenant", targetVariable: "TENANT" },
+        { type: "meta", key: "user-login", targetVariable: "USER" },
+        { type: "meta", key: "og:site_name", metaAttribute: "property", targetVariable: "SITE" } as Extraction,
+      ],
     };
 
     const res = evaluateTabContext(draft, ctx, 1);
