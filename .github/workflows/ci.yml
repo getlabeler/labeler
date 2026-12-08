@@ -49,8 +49,8 @@ jobs:
       - name: Package (type-check, build, zips)
         run: bun run package
 
-      # Errors fail the job. The known warnings (store todo §5) are allowed
-      # until they are fixed; then add --warnings-as-errors.
+      # Fails on any error, on a warning that src/build/web-ext-lint.ts does
+      # not accept, and on an accepted entry that no longer matches.
       - name: Lint the Firefox build
         run: bun run lint:firefox
 

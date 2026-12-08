@@ -35,6 +35,20 @@ export default defineConfig([
     },
   },
   {
+    // No HTML from strings in shipped code. src/build/web-ext-lint.ts accepts the two innerHTML
+    // warnings in the Firefox build because they come from React DOM, not from us; keep it that way.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: 'Do not set HTML from a string. Build elements instead.' },
+        { selector: "AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML)$/]", message: 'Do not set HTML from a string. Use textContent or build elements.' },
+        { selector: "CallExpression[callee.property.name='insertAdjacentHTML']", message: 'Do not set HTML from a string. Build elements instead.' },
+      ],
+    },
+  },
+  {
     // Unit tests walk untyped React element trees (props.children[i].props.onClick()).
     files: ['src/**/*.test.{ts,tsx}'],
     rules: {
