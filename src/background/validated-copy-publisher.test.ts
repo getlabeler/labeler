@@ -115,8 +115,10 @@ describe("publisher scheduling", () => {
     const deps: PublisherDeps = {
       readConfigurations: async () => {
         reads++;
+        // Read first, then wait: a change made during the run is not in this read.
+        const snapshot = configs();
         await new Promise((r) => setTimeout(r, 5));
-        return configs();
+        return snapshot;
       },
       readStored: async () => stored,
       write: async (copy) => {
@@ -152,12 +154,25 @@ describe("publisher scheduling", () => {
 
   it("every caller's promise resolves only after a run that started after its call", async () => {
     let current = [cfg("v1")];
-    const { deps, writes } = fakeDeps(() => current);
+    const { deps, writes, reads } = fakeDeps(() => current);
     const publisher = createValidatedCopyPublisher(deps);
-    void publisher.publish();
+    void publisher.publish(); // this run reads v1
     current = [cfg("v2")];
-    await publisher.publish();
-    expect(writes.at(-1)!.configurations.map((c) => c.id)).toEqual(["v2"]);
+    await publisher.publish(); // must wait for a second run, which reads v2
+    expect(reads()).toBe(2);
+    expect(writes.map((w) => w.configurations.map((c) => c.id))).toEqual([["v1"], ["v2"]]);
+  });
+
+  it("reports a failed publish as false and a good one as true", async () => {
+    let fail = true;
+    const { deps } = fakeDeps(() => {
+      if (fail) throw new Error("QUOTA_BYTES quota exceeded");
+      return [cfg("ok")];
+    });
+    const publisher = createValidatedCopyPublisher(deps);
+    expect(await publisher.publish()).toBe(false);
+    fail = false;
+    expect(await publisher.publish()).toBe(true);
   });
 
   it("logs a failed run and keeps working", async () => {
@@ -191,6 +206,7 @@ describe("startValidatedCopyPublisher", () => {
     startValidatedCopyPublisher({
       publish: async () => {
         runs++;
+        return true;
       },
     });
     await flush();
@@ -210,7 +226,7 @@ describe("startValidatedCopyPublisher", () => {
   });
 
   it("leaves other runtime messages to other listeners", () => {
-    startValidatedCopyPublisher({ publish: async () => {} });
+    startValidatedCopyPublisher({ publish: async () => true });
     expect(messageListeners[0]({ type: "labeler/tab-context-request" }, {}, () => {})).toBeUndefined();
     expect(messageListeners[0](null, {}, () => {})).toBeUndefined();
   });

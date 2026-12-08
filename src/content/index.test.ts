@@ -316,7 +316,9 @@ describe("content script entry: the validated copy", () => {
     expect(sentMessages).toEqual([PUBLISH]);
   });
 
-  it("does not ask when a current copy exists", async () => {
+  it("does not ask when a current copy exists, and re-evaluates only on a new copy", async () => {
+    // Put the real globals back first: installFakePage() saves whatever is installed now.
+    restoreGlobals();
     storedData = { configurations_validated: { version: 1, configurations: [config] } };
     sentMessages = [];
     storageListeners = [];
@@ -324,9 +326,7 @@ describe("content script entry: the validated copy", () => {
     await import(/* cache-busted: fresh module instance */ `./index.ts?labeler-run=copy-present` as string);
     await new Promise((r) => setTimeout(r, 10));
     expect(sentMessages).toEqual([]);
-  });
 
-  it("re-evaluates when the background writes a new copy, and ignores the source keys", async () => {
     const listener = storageListeners[0] as (changes: Record<string, unknown>, area: string) => void;
     const before = storageGetCalls;
     listener({ configurations: { newValue: [config] } }, "local");

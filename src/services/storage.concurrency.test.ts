@@ -154,6 +154,8 @@ describe("Storage writes are serialized (lost-update race)", () => {
       await (globalThis as unknown as { chrome: typeof chrome }).chrome.storage.local.set({
         configurations: [makeConfig("ok"), { id: "bad", name: "Bad", triggers: "not-an-array" }],
       });
+      // The listener reads storage again (both keys), so the callback comes asynchronously.
+      await new Promise((r) => setTimeout(r, 5));
     } finally {
       console.warn = originalWarn;
       unsubscribe();

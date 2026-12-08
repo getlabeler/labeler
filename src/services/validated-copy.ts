@@ -57,15 +57,26 @@ export function readCopyValue(value: unknown): Configuration[] | null {
   return configurations;
 }
 
-/** Asks the background to write the copy. Never throws: the copy then arrives as a storage change. */
-export function requestValidatedCopy(): void {
-  try {
-    const sent = chrome.runtime?.sendMessage?.({ type: PUBLISH_CONFIGURATIONS_MESSAGE });
-    // The promise rejects when the background cannot answer (for example during an update).
-    void (sent as Promise<unknown> | undefined)?.catch?.(() => {});
-  } catch {
-    // Invalidated extension context: there is no background to ask.
-  }
+/**
+ * Asks the background to write the copy. The copy then arrives as a storage change.
+ * When the background cannot answer (it is restarting, or the extension is updating), it
+ * tries again after each delay in `retryDelaysMs`, so one lost message cannot leave the page
+ * empty. Never throws.
+ */
+export function requestValidatedCopy(retryDelaysMs: readonly number[] = [500, 2000]): void {
+  const attempt = (remaining: readonly number[]) => {
+    const retry = () => {
+      if (remaining.length === 0 || isExtensionContextInvalidated()) return;
+      setTimeout(() => attempt(remaining.slice(1)), remaining[0]);
+    };
+    try {
+      const sent = chrome.runtime?.sendMessage?.({ type: PUBLISH_CONFIGURATIONS_MESSAGE }) as Promise<unknown> | undefined;
+      void sent?.catch?.(retry);
+    } catch {
+      // Invalidated extension context: there is no background to ask.
+    }
+  };
+  attempt(retryDelaysMs);
 }
 
 /**
@@ -94,7 +105,9 @@ export function onValidatedCopyChange(callback: (configs: Configuration[]) => vo
     if (configs) {
       callback(configs);
     } else {
-      // Removed (for example storage.local.clear()) or an old format: ask for a new copy.
+      // Removed (for example storage.local.clear()) or an old format: render nothing until a
+      // new copy arrives (spec 05 requirement 8), and ask for one.
+      callback([]);
       requestValidatedCopy();
     }
   };

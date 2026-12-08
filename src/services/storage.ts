@@ -522,6 +522,7 @@ export function onStorageChange(
   callback: (configs: Configuration[]) => void
 ): () => void {
   if (isChromeStorageAvailable()) {
+    let readSequence = 0;
     const listener = (
       changes: Record<string, chrome.storage.StorageChange>,
       areaName: string
@@ -529,14 +530,16 @@ export function onStorageChange(
       if (isExtensionContextInvalidated()) {
         return;
       }
-      if (areaName === "local" && (changes[CONFIGURATIONS_KEY] || changes[STORAGE_KEY])) {
-        const change = changes[CONFIGURATIONS_KEY] || changes[STORAGE_KEY];
-        const newValues = change?.newValue;
-        if (Array.isArray(newValues)) {
-          const { configs, rejected } = validateItems(newValues);
-          warnRejected("storage change", rejected);
-          callback(configs);
-        }
+      if (areaName === "local" && (CONFIGURATIONS_KEY in changes || STORAGE_KEY in changes)) {
+        // Read both keys again, exactly as the background's validated copy does
+        // (src/background/validated-copy-publisher.ts). The change payload alone misses a
+        // removal (storage.local.clear()), a legacy { labels } object and the rule that
+        // `configurations` wins over `labeler_rules`; the side panel and the page would disagree.
+        const read = ++readSequence;
+        void getConfigurations().then((configs) => {
+          // Only the newest read reports: an older one finishing later has older data.
+          if (read === readSequence && !isExtensionContextInvalidated()) callback(configs);
+        });
       }
     };
     try {

@@ -80,6 +80,34 @@ test.describe('Content bundle: the validated copy', () => {
     await expect(page.locator(BANNER)).toContainText('AFTER');
   });
 
+  test('a direct write to configurations (no publish message) reaches the copy and the page', async ({ page, context, extensionId, seedConfigurations }) => {
+    await seedConfigurations([bannerConfig('direct', 'SEEDED')]);
+    await page.goto(APP_URL);
+    await expect(page.locator(BANNER)).toContainText('SEEDED');
+
+    // As a sync or a test runner would write it: only the storage change wakes the background.
+    const worker = getServiceWorker(context, extensionId);
+    await worker.evaluate(async (cfg) => chrome.storage.local.set({ configurations: [cfg] }), bannerConfig('direct', 'WRITTEN DIRECTLY'));
+    await expect(page.locator(BANNER)).toContainText('WRITTEN DIRECTLY');
+    await expect
+      .poll(() => worker.evaluate(async (key) => JSON.stringify((await chrome.storage.local.get(key))[key]), COPY_KEY))
+      .toContain('WRITTEN DIRECTLY');
+  });
+
+  test('storage.local.clear() removes the indicator', async ({ page, context, extensionId, seedConfigurations }) => {
+    await seedConfigurations([bannerConfig('cleared', 'CLEAR ME')]);
+    await page.goto(APP_URL);
+    await expect(page.locator(BANNER)).toContainText('CLEAR ME');
+
+    const worker = getServiceWorker(context, extensionId);
+    await worker.evaluate(async () => chrome.storage.local.clear());
+    await expect(page.locator(BANNER)).toHaveCount(0);
+    // The background publishes an empty copy again.
+    await expect
+      .poll(() => worker.evaluate(async (key) => (await chrome.storage.local.get(key))[key], COPY_KEY))
+      .toEqual({ version: 1, configurations: [] });
+  });
+
   test('a missing copy is rebuilt when a page asks for it', async ({ page, context, extensionId, seedConfigurations }) => {
     await seedConfigurations([bannerConfig('rebuilt', 'REBUILT')]);
     const worker = getServiceWorker(context, extensionId);

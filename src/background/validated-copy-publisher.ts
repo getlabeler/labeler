@@ -43,7 +43,7 @@ const chromeDeps: PublisherDeps = {
  * matches the last stored state, however many changes arrive together.
  */
 export function createValidatedCopyPublisher(deps: PublisherDeps = chromeDeps) {
-  let running: Promise<void> | null = null;
+  let running: Promise<boolean> | null = null;
   let again = false;
 
   async function runOnce(): Promise<void> {
@@ -54,24 +54,29 @@ export function createValidatedCopyPublisher(deps: PublisherDeps = chromeDeps) {
     await deps.write(copy);
   }
 
-  function publish(): Promise<void> {
+  /** Resolves true when the last run wrote the copy or found it current, false when it failed. */
+  function publish(): Promise<boolean> {
     if (running) {
       again = true;
       return running;
     }
     running = (async () => {
+      let ok = false;
       try {
         do {
           again = false;
           try {
             await runOnce();
+            ok = true;
           } catch (err) {
+            ok = false;
             console.error("[Labeler] Failed to publish the validated configurations:", err);
           }
         } while (again);
       } finally {
         running = null;
       }
+      return ok;
     })();
     return running;
   }
@@ -85,7 +90,7 @@ export function isSourceChange(changes: Record<string, unknown>, areaName: strin
 }
 
 /** Registers the listeners. Call once at the top level of the background script. */
-export function startValidatedCopyPublisher(publisher = createValidatedCopyPublisher()): void {
+export function startValidatedCopyPublisher(publisher: { publish: () => Promise<boolean> } = createValidatedCopyPublisher()): void {
   if (typeof chrome === "undefined" || !chrome.storage?.local) return;
 
   // Every start of the worker (browser start, install, update, wake-up) checks the copy.
@@ -97,7 +102,7 @@ export function startValidatedCopyPublisher(publisher = createValidatedCopyPubli
 
   chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
     if ((message as { type?: unknown } | null)?.type !== PUBLISH_CONFIGURATIONS_MESSAGE) return undefined;
-    void publisher.publish().then(() => sendResponse({ ok: true }));
+    void publisher.publish().then((ok) => sendResponse({ ok }));
     return true; // the response is sent asynchronously
   });
 }

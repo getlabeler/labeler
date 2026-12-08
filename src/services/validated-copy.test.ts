@@ -131,7 +131,7 @@ describe("requestValidatedCopy", () => {
 
   it("does not throw when the background cannot answer", async () => {
     sendResult = () => Promise.reject(new Error("Could not establish connection"));
-    expect(() => requestValidatedCopy()).not.toThrow();
+    expect(() => requestValidatedCopy([])).not.toThrow();
     await new Promise((r) => setTimeout(r, 0)); // an unhandled rejection would fail the test run
   });
 
@@ -160,12 +160,14 @@ describe("onValidatedCopyChange", () => {
     expect(sent).toEqual([]);
   });
 
-  it("asks for a new copy when the copy is removed or has another version", () => {
+  it("renders nothing and asks for a new copy when the copy is removed or has another version", () => {
+    // Review finding: without the [] callback, a page kept its old indicators when the copy was
+    // removed and the background could not publish a new one.
     const calls: unknown[] = [];
     onValidatedCopyChange((c) => calls.push(c));
     listeners[0]({ [VALIDATED_COPY_KEY]: { newValue: undefined } }, "local");
     listeners[0]({ [VALIDATED_COPY_KEY]: { newValue: { version: 0, configurations: [] } } }, "local");
-    expect(calls).toEqual([]);
+    expect(calls).toEqual([[], []]);
     expect(sent).toHaveLength(2);
   });
 
@@ -184,5 +186,29 @@ describe("review finding 7: array entries", () => {
       expect(hasConfigurationShape({ id: "x", [field]: ["text"] })).toBe(false);
       expect(hasConfigurationShape({ id: "x", [field]: [{}] })).toBe(true);
     }
+  });
+});
+
+describe("review finding: a lost publish request", () => {
+  it("tries again when the background cannot answer, then stops", async () => {
+    let attempts = 0;
+    sendResult = () => {
+      attempts++;
+      return Promise.reject(new Error("Could not establish connection. Receiving end does not exist."));
+    };
+    requestValidatedCopy([1, 1]);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(attempts).toBe(3); // the first try and 2 retries
+  });
+
+  it("does not try again after an answer", async () => {
+    let attempts = 0;
+    sendResult = async () => {
+      attempts++;
+      return { ok: true };
+    };
+    requestValidatedCopy([1, 1]);
+    await new Promise((r) => setTimeout(r, 30));
+    expect(attempts).toBe(1);
   });
 });
