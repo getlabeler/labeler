@@ -1,6 +1,6 @@
 # Labeler Privacy Policy
 
-**Last updated:** 2026-11-28
+**Last updated:** 2026-12-07
 
 Labeler is a browser extension that shows visual indicators — banners, borders, corner badges, tab titles and tab groups — on websites, based on rules that you write. This policy explains what the extension reads, what it stores, and what it does not do.
 
@@ -63,13 +63,11 @@ Labeler can change a tab's title and put tabs into named tab groups, using text 
 
 | Permission | Why Labeler needs it |
 |---|---|
-| Access to all sites (`<all_urls>`) | You choose which sites to label, and those can be any site. The content script must be able to run on any page to check your triggers. In Firefox you can limit or revoke this access, and the side panel will ask for it again |
+| Access to all sites (`<all_urls>`) | You choose which sites to label, and those can be any site. The content script must be able to run on any page to check your triggers, and the extension reads the address of open tabs so the side panel and the tab indicators can show which configuration matches. In Firefox you can limit or revoke this access, and the side panel will ask for it again |
 | `storage` | Saves your configurations locally (see "What Labeler stores") |
-| `tabs` | Reads the URL of open tabs, so the side panel and the tab indicators can show which configuration matches |
 | `tabGroups` (Chrome, Edge) | Creates and names tab groups when a configuration uses a tab group indicator |
 | `scripting` | Adds Labeler to tabs that were already open when you installed or updated the extension, so they do not need a reload |
 | `sidePanel` (Chrome, Edge) | Shows the Labeler editor in the browser side panel |
-| `activeTab` | Grants access to the current tab when you click the toolbar button |
 
 ## Limited Use
 

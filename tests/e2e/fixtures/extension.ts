@@ -139,6 +139,9 @@ export const test = base.extend<ExtensionTestFixtures & ExtensionTestOptions>({
               '--no-sandbox',
               '--remote-debugging-port=0',
               '--host-resolver-rules=MAP *.test 127.0.0.1, MAP *.internal 127.0.0.1, MAP *.local 127.0.0.1',
+              // Edge waits up to 5 s on close for SmartScreen checks of loaded pages.
+              // It does not affect the extension, so turn it off to keep Edge as fast as Chromium.
+              ...(browserTarget === 'msedge' ? ['--disable-features=msSmartScreenProtection'] : []),
             ],
           });
         } catch (error) {

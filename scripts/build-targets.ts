@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { BROWSER_TARGETS, buildManifest, type ManifestJson } from '../src/build/manifest';
+import { BUILD_INFO_FILE, type BuildInfo } from './release-checks';
 
 const root = path.resolve(import.meta.dir, '..');
 const readJson = (file: string): ManifestJson => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
@@ -42,3 +43,7 @@ for (const [browser, manifest] of manifests) {
   fs.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   console.log(`build/${browser}/manifest.json written`);
 }
+
+// scripts/package.ts refuses to zip a build made by a Bun version other than the pinned one.
+const buildInfo: BuildInfo = { bunVersion: Bun.version };
+fs.writeFileSync(BUILD_INFO_FILE, JSON.stringify(buildInfo, null, 2) + '\n');

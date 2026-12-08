@@ -58,7 +58,7 @@ Problems in this repository and in the extension packages published from it, for
 - **Cross-site leaks:** a page that can read Labeler's configurations, read values from another site, or detect configurations it should not know about
 - **Malicious configuration files:** an imported JSON file that runs code, escapes validation, breaks the extension, or affects pages other than the ones its triggers match
 - **Denial of service on the host page:** patterns, values or configurations that hang or crash the page. User-supplied regular expressions run on a linear-time engine (`re2js`), so a pattern that bypasses it is in scope
-- **Permission misuse:** any way to use Labeler's permissions (`<all_urls>`, `tabs`, `tabGroups`, `scripting`) from a web page or another extension
+- **Permission misuse:** any way to use Labeler's permissions (`<all_urls>`, `tabGroups`, `scripting`) from a web page or another extension
 - **Build and release:** problems in the build or release pipeline, or in dependencies as Labeler uses them
 
 ### Out of scope

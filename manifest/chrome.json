@@ -8,9 +8,7 @@
   },
   "permissions": [
     "storage",
-    "activeTab",
     "sidePanel",
-    "tabs",
     "tabGroups",
     "scripting"
   ]
