@@ -23,6 +23,7 @@
 
 4. **Conflict Resolution Strategies**:
    - `overwrite` (v1, the only strategy): the import replaces all stored items, valid and invalid, with the imported configurations. Both storage keys (`configurations` and `labeler_rules`) are written in one write.
+   - To add one configuration without replacing the others, see `specs/05-configuration/share-configuration/spec.md`.
    - Future (not in v1): `merge-skip` keeps the existing configurations and adds only configurations with new IDs. `merge-replace` overwrites configurations with matching IDs and appends new ones.
 
 5. **Replace Confirmation**:
@@ -32,6 +33,7 @@
    - Buttons: `Cancel` and `Proceed` (danger style). `Cancel` gets focus when the dialog opens. Tab and Shift+Tab stay inside the dialog. Escape and a click on the backdrop also cancel. When the dialog closes, focus goes back to the element that had it.
    - Cancel closes the dialog, keeps the Import / Export View open and keeps the text unchanged. Storage stays unchanged.
    - When storage is empty, a valid import is written at once, without the dialog.
+   - When the import holds exactly one configuration, the dialog also has `Add it instead` (`btn-confirm-add-instead`), which adds that configuration instead of replacing all (`specs/05-configuration/share-configuration/spec.md` §1.4).
    - The Import button stays disabled until the view has read the stored item count, so a fast click can never skip the dialog.
    - **Storage changes during confirmation**: when the stored item count changes while the dialog is open (another window, sync), the dialog closes, nothing is imported, and the view shows: `The stored configurations changed while the confirmation was open. Nothing was imported. Check the counts and import again.`
    - The write checks the count again, in the same storage mutation as the write. If storage no longer holds the confirmed number of items (0 when there was no dialog), nothing is written and the view shows the error.

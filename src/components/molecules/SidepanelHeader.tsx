@@ -1,7 +1,7 @@
 import React from 'react';
 import { EllipsisMenu, type EllipsisMenuOption } from '../EllipsisMenu';
 
-export type SidepanelView = 'current-tab' | 'manage' | 'add' | 'import-export';
+export type SidepanelView = 'current-tab' | 'manage' | 'add' | 'import-export' | 'paste-config';
 
 export interface SidepanelHeaderProps {
   title?: string;
@@ -11,6 +11,8 @@ export interface SidepanelHeaderProps {
   onAddClick?: () => void;
   /** Opens the Import / Export View. When set, the header shows the `⋮` menu. */
   onImportExportClick?: () => void;
+  /** Opens the Paste Configuration View. Shown in the `⋮` menu below Import / Export. */
+  onPasteConfigClick?: () => void;
   badge?: string;
   activeView?: SidepanelView;
 }
@@ -21,12 +23,18 @@ export const SidepanelHeader: React.FC<SidepanelHeaderProps> = ({
   onManageClick,
   onAddClick,
   onImportExportClick,
+  onPasteConfigClick,
   badge,
   activeView,
 }) => {
-  const menuOptions: EllipsisMenuOption[] = onImportExportClick
-    ? [{ label: 'Import / Export…', icon: '⇅', onClick: onImportExportClick, testId: 'menu-item-import-export' }]
-    : [];
+  const menuOptions: EllipsisMenuOption[] = [
+    ...(onImportExportClick
+      ? [{ label: 'Import / Export…', icon: '⇅', onClick: onImportExportClick, testId: 'menu-item-import-export' }]
+      : []),
+    ...(onPasteConfigClick
+      ? [{ label: 'Paste shared configuration…', icon: '⎘', onClick: onPasteConfigClick, testId: 'menu-item-paste-config' }]
+      : []),
+  ];
   return (
     <div className="panel-header" data-testid="sidepanel-header">
       <div className="panel-header-title">
@@ -80,7 +88,7 @@ export const SidepanelHeader: React.FC<SidepanelHeaderProps> = ({
             options={menuOptions}
             ariaLabel="More actions"
             testId="btn-header-menu"
-            className={`header-more-menu${activeView === 'import-export' ? ' active' : ''}`}
+            className={`header-more-menu${activeView === 'import-export' || activeView === 'paste-config' ? ' active' : ''}`}
           />
         )}
       </div>

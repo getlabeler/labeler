@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Option B — Share tab in the editor · Labeler config sharing</title>
+  <!-- Clickable wireframe. Self-contained: no external files, opens from file://. -->
+  <style>
+    /* Tokens copied from src/index.css (light mode) */
+    :root {
+      --bg-root: #f8fafc; --bg-panel: #ffffff; --bg-card: #f8fafc; --bg-card-hover: #f1f5f9; --bg-input: #ffffff;
+      --text-main: #0f172a; --text-muted: #475569; --text-dim: #94a3b8;
+      --border-subtle: #e2e8f0; --border-card: #cbd5e1;
+      --green-primary: #059669; --green-dark: #047857; --green-light: #ecfdf5; --green-card-tint: #f0fdf4;
+      --green-border: #a7f3d0; --green-text: #065f46;
+      --orange-accent: #ff6600; --orange-hover: #ea580c; --orange-light: #fff7ed; --orange-border: #fed7aa;
+      --orange-glow: rgba(255, 102, 0, 0.25);
+      --danger-text: #dc2626; --danger-light: #fef2f2; --danger-border: #fecaca;
+      --amber-light: #fffbeb; --amber-text: #92400e; --amber-border: #fde68a;
+      --blue-light: #eff6ff; --blue-text: #1d4ed8; --blue-border: #bfdbfe;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+      --radius-sm: 6px; --radius-md: 10px;
+      --shadow-panel: 0 8px 32px rgba(15, 23, 42, 0.12);
+      --shadow-pop: 0 10px 28px rgba(15, 23, 42, 0.18);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e9eef4; color: var(--text-main); font-family: var(--font-sans); font-size: 13px; }
+    :focus-visible { outline: 2px solid var(--orange-accent); outline-offset: 2px; }
+    button, input, textarea, select { font-family: inherit; }
+    code, .mono { font-family: var(--font-mono); }
+
+    /* ---------- Page chrome (outside the panel) ---------- */
+    .page-nav { max-width: 980px; margin: 0 auto; padding: 14px 16px 0; display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; }
+    .page-nav a { color: var(--green-dark); text-decoration: none; }
+    .page-nav a:hover { text-decoration: underline; }
+    .stage { max-width: 980px; margin: 12px auto 40px; padding: 0 16px; display: flex; gap: 20px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+    .howto { width: 360px; padding: 12px 14px; background: var(--bg-panel); border: 1px solid var(--border-subtle); border-left: 4px solid var(--orange-accent); border-radius: var(--radius-sm); font-size: 12px; line-height: 1.5; }
+    .howto h1 { font-size: 15px; margin: 0 0 6px; }
+    .howto h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 10px 0 2px; }
+    .howto ul, .howto ol { margin: 0; padding-left: 18px; }
+    .howto code { background: var(--green-light); border: 1px solid var(--green-border); border-radius: 3px; padding: 0 3px; font-size: 10px; }
+    .howto .pro b { color: var(--green-dark); }
+    .howto .con b { color: #b45309; }
+    .howto button.reset-link { margin-top: 10px; background: none; border: 1px solid var(--border-card); border-radius: 4px; font-size: 11px; font-weight: 700; padding: 3px 8px; cursor: pointer; color: var(--text-muted); }
+
+    /* ---------- Side panel frame ---------- */
+    .panel-frame { width: 380px; height: 640px; background: var(--bg-panel); border: 1px solid var(--border-card); border-radius: var(--radius-md); box-shadow: var(--shadow-panel); display: flex; flex-direction: column; overflow: hidden; position: relative; }
+    .panel-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); }
+    .brand-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; background: none; border: none; cursor: pointer; padding: 0; color: inherit; }
+    .header-btns { display: flex; gap: 6px; position: relative; }
+    .btn-header { background: var(--bg-card); border: 1px solid var(--border-card); color: var(--text-main); padding: 4px 10px; border-radius: var(--radius-sm); font-size: 11px; font-weight: 700; cursor: pointer; }
+    .btn-header:hover { background: var(--bg-card-hover); }
+    .btn-header.is-primary { background: var(--orange-accent); border-color: var(--orange-accent); color: #fff; }
+    .btn-header.is-on { border-color: var(--green-primary); color: var(--green-dark); background: var(--green-light); }
+    .panel-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .view { display: none; flex-direction: column; gap: 10px; }
+    .view.is-shown { display: flex; }
+    .view-heading-row { display: flex; align-items: center; gap: 8px; }
+    .view-title { font-size: 13px; font-weight: 800; margin: 0; }
+    .view-sub { font-size: 11px; color: var(--text-muted); line-height: 1.45; margin: 0; }
+    .section-title { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+
+    /* ---------- Buttons ---------- */
+    .btn { border: 1px solid var(--border-card); background: var(--bg-card); color: var(--text-main); border-radius: var(--radius-sm); padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .btn:hover:not(:disabled) { background: var(--bg-card-hover); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-orange { background: var(--orange-accent); border-color: var(--orange-accent); color: #fff; }
+    .btn-orange:hover:not(:disabled) { background: var(--orange-hover); }
+    .btn-green { background: var(--green-light); border-color: var(--green-border); color: var(--green-text); }
+    .btn-ghost { background: none; border-color: transparent; color: var(--text-muted); }
+    .btn-danger { background: var(--danger-light); border-color: var(--danger-border); color: var(--danger-text); }
+    .btn-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .btn-row.end { justify-content: flex-end; }
+    .icon-btn { width: 24px; height: 24px; border-radius: 5px; border: 1px solid transparent; background: none; color: var(--text-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; padding: 0; }
+    .icon-btn:hover { background: var(--border-subtle); color: var(--text-main); }
+
+    /* ---------- Cards ---------- */
+    .config-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .config-card { background: var(--bg-card); border: 1px solid var(--border-card); border-radius: var(--radius-sm); padding: 7px 8px 7px 10px; display: flex; align-items: center; gap: 8px; position: relative; }
+    .config-card:hover { background: var(--bg-card-hover); }
+    .config-card.is-applied { border-color: var(--green-border); background: var(--green-card-tint); }
+    .config-card.is-selected { border-color: var(--orange-accent); background: var(--orange-light); }
+    .config-card.is-new { animation: flash 1.4s ease-out; }
+    @keyframes flash { 0% { background: #ffedd5; box-shadow: 0 0 0 3px var(--orange-glow); } 100% { box-shadow: 0 0 0 0 transparent; } }
+    .grip { color: var(--text-dim); font-size: 12px; letter-spacing: -2px; flex: none; cursor: grab; }
+    .pos-pill { font-size: 10px; font-weight: 800; min-width: 24px; height: 20px; padding: 0 4px; border-radius: 4px; background: var(--green-light); color: var(--green-text); border: 1px solid var(--green-border); display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); flex: none; }
+    .card-details { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .card-name { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-pattern { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+    .chip { font-size: 9px; font-weight: 700; padding: 1px 6px; border-radius: 3px; background: var(--bg-panel); border: 1px solid var(--border-subtle); color: var(--text-muted); }
+    .is-disabled .card-name, .is-disabled .card-pattern { color: var(--text-dim); }
+    .status-pill { font-size: 9px; font-weight: 700; padding: 1px 6px; border-radius: 3px; text-transform: uppercase; white-space: nowrap; border: 1px solid; flex: none; }
+    .status-applied { background: #ecfdf5; color: #059669; border-color: #a7f3d0; }
+    .status-nomatch { background: #f1f5f9; color: #64748b; border-color: #e2e8f0; }
+    .status-disabled { background: transparent; color: #94a3b8; border-color: #e2e8f0; border-style: dashed; }
+    .status-new { background: var(--blue-light); color: var(--blue-text); border-color: var(--blue-border); }
+    .status-conflict { background: var(--amber-light); color: var(--amber-text); border-color: var(--amber-border); }
+
+    /* ---------- Menus ---------- */
+    .menu-wrap { position: relative; flex: none; }
+    .menu { position: absolute; right: 0; top: calc(100% + 4px); min-width: 190px; background: var(--bg-panel); border: 1px solid var(--border-card); border-radius: var(--radius-sm); box-shadow: var(--shadow-pop); padding: 4px; z-index: 20; display: none; }
+    .menu.is-open { display: block; }
+    .menu button { display: flex; width: 100%; align-items: center; gap: 8px; background: none; border: none; text-align: left; padding: 6px 8px; font-size: 12px; border-radius: 4px; cursor: pointer; color: var(--text-main); }
+    .menu button:hover { background: var(--bg-card-hover); }
+    .menu button.is-danger { color: var(--danger-text); }
+    .menu button .hint { margin-left: auto; font-size: 10px; color: var(--text-dim); }
+    .menu hr { border: none; border-top: 1px solid var(--border-subtle); margin: 4px 0; }
+    .menu .menu-label { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); padding: 4px 8px 2px; }
+    .new-tag { font-size: 8px; font-weight: 800; text-transform: uppercase; background: var(--orange-accent); color: #fff; padding: 1px 4px; border-radius: 3px; }
+
+    /* ---------- Forms ---------- */
+    .form-field { display: flex; flex-direction: column; gap: 4px; }
+    .form-label { font-size: 11px; font-weight: 700; }
+    .text-input, .text-area { border: 1px solid var(--border-card); border-radius: var(--radius-sm); background: var(--bg-input); padding: 6px 8px; font-size: 12px; color: var(--text-main); width: 100%; }
+    .text-area { font-family: var(--font-mono); font-size: 10px; min-height: 120px; resize: vertical; line-height: 1.45; }
+    .text-area.is-invalid, .text-input.is-invalid { border-color: var(--danger-text); }
+    .hint { font-size: 10px; color: var(--text-muted); line-height: 1.4; }
+    .error-msg { font-size: 11px; color: var(--danger-text); background: var(--danger-light); border: 1px solid var(--danger-border); border-radius: var(--radius-sm); padding: 6px 8px; line-height: 1.4; }
+    .box { border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--bg-panel); }
+    .box.tint { background: var(--bg-card); }
+    .seg { display: inline-flex; border: 1px solid var(--border-card); border-radius: var(--radius-sm); overflow: hidden; }
+    .seg button { border: none; background: var(--bg-panel); padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer; color: var(--text-muted); border-right: 1px solid var(--border-card); }
+    .seg button:last-child { border-right: none; }
+    .seg button.is-on { background: var(--green-light); color: var(--green-text); }
+    .check-row { display: flex; gap: 6px; align-items: flex-start; font-size: 11px; line-height: 1.4; }
+    .check-row input { margin: 2px 0 0; accent-color: var(--orange-accent); }
+    .radio-group { display: flex; flex-direction: column; gap: 4px; }
+
+    /* ---------- Code, review summary ---------- */
+    .code { font-family: var(--font-mono); font-size: 10px; line-height: 1.45; background: #0f172a; color: #e2e8f0; border-radius: var(--radius-sm); padding: 8px 10px; margin: 0; max-height: 210px; overflow: auto; white-space: pre; }
+    .code .k { color: #7dd3fc; } .code .s { color: #86efac; } .code .n { color: #fdba74; }
+    .summary { display: flex; flex-direction: column; gap: 6px; font-size: 11px; }
+    .summary-row { display: grid; grid-template-columns: 70px 1fr; gap: 6px; align-items: start; }
+    .summary-row > span:first-child { font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--text-dim); padding-top: 2px; }
+    .tok { font-family: var(--font-mono); font-size: 10px; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 3px; padding: 0 4px; display: inline-block; margin: 0 3px 3px 0; }
+    .tok.warn { background: var(--amber-light); border-color: var(--amber-border); color: var(--amber-text); }
+    .notice { font-size: 11px; line-height: 1.45; border-radius: var(--radius-sm); padding: 7px 9px; border: 1px solid; }
+    .notice.amber { background: var(--amber-light); border-color: var(--amber-border); color: var(--amber-text); }
+    .notice.blue { background: var(--blue-light); border-color: var(--blue-border); color: var(--blue-text); }
+    .notice.green { background: var(--green-light); border-color: var(--green-border); color: var(--green-text); }
+
+    /* ---------- Dialog + toast ---------- */
+    .backdrop { position: absolute; inset: 0; background: rgba(15, 23, 42, .45); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 40; }
+    .backdrop.is-open { display: flex; }
+    .backdrop.sheet { align-items: flex-end; padding: 0; }
+    .dialog { background: var(--bg-panel); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); padding: 14px; width: 100%; display: flex; flex-direction: column; gap: 10px; max-height: 100%; overflow-y: auto; }
+    .sheet .dialog { border-radius: var(--radius-md) var(--radius-md) 0 0; max-height: 88%; }
+    .dialog h3 { margin: 0; font-size: 14px; }
+    .toast { position: absolute; left: 12px; right: 12px; bottom: 12px; background: #0f172a; color: #fff; border-radius: var(--radius-sm); padding: 8px 10px; font-size: 11px; font-weight: 600; display: none; z-index: 60; align-items: center; gap: 8px; }
+    .toast.is-shown { display: flex; }
+    .toast .ok { color: #6ee7b7; }
+
+    .tabs { display: flex; border-bottom: 1px solid var(--border-subtle); gap: 2px; }
+    .tabs button { background: none; border: none; border-bottom: 2px solid transparent; padding: 6px 10px; font-size: 12px; font-weight: 700; color: var(--text-muted); cursor: pointer; }
+    .tabs button.is-on { color: var(--text-main); border-bottom-color: var(--orange-accent); }
+    .stage-row { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 7px 9px; background: var(--bg-card); font-size: 11px; }
+    .stage-row b { font-size: 11px; }
+    .stage-row .count { font-size: 10px; color: var(--text-muted); }
+    .stage-row.filled { border-color: var(--green-border); background: var(--green-card-tint); }
+    .start-from { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .start-from button { border: 1px solid var(--border-card); background: var(--bg-panel); border-radius: var(--radius-sm); padding: 8px; text-align: left; cursor: pointer; font-size: 11px; color: var(--text-muted); line-height: 1.35; }
+    .start-from button b { display: block; color: var(--text-main); font-size: 12px; }
+    .start-from button.is-on { border-color: var(--orange-accent); background: var(--orange-light); }
+    .code-wrap { position: relative; }
+    .code.share-code { white-space: pre-wrap; word-break: break-all; max-height: 120px; }
+  </style>
+</head>
+<body>
+  <nav class="page-nav"><a href="option-a-card-menu.html">← Option A</a><a href="index.html">All options</a><a href="option-c-select-merge.html">Option C →</a></nav>
+  <div class="stage">
+    <aside class="howto">
+      <h1>Option B — “Share” tab in the editor, “Start from pasted” in Add</h1>
+      <p>Sharing lives where the user already works on one configuration. The editor gets a <b>Share</b> tab with a live preview of exactly what leaves the browser. Import is a <b>starting point</b> for a new configuration: the pasted JSON fills the Add form, and the user reviews and saves it.</p>
+      <h2>How to try it</h2>
+      <ol>
+        <li>Click a card to open the editor. Open the <b>Share</b> tab.</li>
+        <li>Switch between <b>JSON</b> and <b>Share code</b>. Tick the privacy options and watch the preview change.</li>
+        <li>Click <b>+ Add</b> → <b>Paste or file</b> → <b>Use Dana's example</b> → <b>Fill the form</b>. Change the name, then <b>Save</b>.</li>
+      </ol>
+      <h2>Trade-offs</h2>
+      <p class="pro"><b>Pros:</b> The user sees and edits everything before it is saved, so there is no ID conflict: a save always makes a new configuration. The preview makes the privacy options concrete.</p>
+      <p class="con"><b>Cons:</b> Three clicks to share from the list. Needs the Add form to accept every stage (extractions, transforms, multiple actions) as initial values.</p>
+      <h2>Test IDs (proposed)</h2>
+      <p><code>tab-edit</code>, <code>tab-share</code>, <code>seg-share-format</code>, <code>check-share-strip-lookups</code>, <code>check-share-new-id</code>, <code>share-preview</code>, <code>btn-share-copy</code>, <code>btn-share-download</code>, <code>btn-start-blank</code>, <code>btn-start-paste</code>, <code>btn-fill-from-paste</code></p>
+      <button class="reset-link" onclick="location.reload()">Reset</button>
+    </aside>
+
+    <div class="panel-frame">
+      <header class="panel-header">
+        <button class="brand-title" onclick="show('view-manage')">🏷️ Labeler</button>
+        <div class="header-btns">
+          <button class="btn-header" onclick="show('view-manage')">⚙ Manage</button>
+          <button class="btn-header is-primary" onclick="openAdd()" data-testid="btn-header-add">+ Add</button>
+          <button class="btn-header" title="More">⋮</button>
+        </div>
+      </header>
+      <div class="panel-body">
+        <section class="view is-shown" id="view-manage">
+          <div><h2 class="view-title">Configurations</h2><p class="view-sub">Click a card to edit or share it.</p></div>
+          <ul class="config-list" id="list"></ul>
+        </section>
+
+        <section class="view" id="view-edit">
+          <div class="view-heading-row">
+            <button class="btn" onclick="show('view-manage')">← Back</button>
+            <h2 class="view-title" id="edit-title"></h2>
+          </div>
+          <div class="tabs" role="tablist">
+            <button role="tab" id="tab-edit" class="is-on" onclick="editTab('edit')" data-testid="tab-edit">Edit</button>
+            <button role="tab" id="tab-share" onclick="editTab('share')" data-testid="tab-share">Share <span class="new-tag">new</span></button>
+          </div>
+          <div id="pane-edit" class="view is-shown">
+            <div class="form-field"><label class="form-label">Name</label><input class="text-input" id="edit-name" /></div>
+            <div id="edit-stages" style="display:flex;flex-direction:column;gap:6px"></div>
+            <div class="btn-row end"><button class="btn btn-orange" onclick="toast('(Saves the configuration)')">Save</button></div>
+          </div>
+          <div id="pane-share" class="view">
+            <p class="view-sub">Send this to someone who uses Labeler. They paste it into <b>+ Add → Paste or file</b>. Nothing is uploaded: it stays on your clipboard or in a file.</p>
+            <div class="seg" role="radiogroup" data-testid="seg-share-format">
+              <button class="is-on" data-fmt="json" onclick="setFmt('json')">JSON</button>
+              <button data-fmt="code" onclick="setFmt('code')">Share code</button>
+            </div>
+            <div class="box tint">
+              <div class="section-title">Leave out</div>
+              <label class="check-row"><input type="checkbox" id="opt-lookups" onchange="renderShare()" data-testid="check-share-strip-lookups" /> <span>Lookup table values <span class="hint">(they often hold account names)</span></span></label>
+              <label class="check-row"><input type="checkbox" id="opt-disabled" onchange="renderShare()" /> <span>Disabled actions</span></label>
+              <label class="check-row"><input type="checkbox" id="opt-id" checked onchange="renderShare()" data-testid="check-share-new-id" /> <span>My ID <span class="hint">(the other person gets a fresh one)</span></span></label>
+            </div>
+            <div class="code-wrap"><pre class="code" id="share-preview" data-testid="share-preview"></pre></div>
+            <div class="hint" id="share-size"></div>
+            <div class="btn-row end">
+              <button class="btn" onclick="shareDownload()" data-testid="btn-share-download">⬇ Download .json</button>
+              <button class="btn btn-orange" onclick="shareCopy()" data-testid="btn-share-copy">📋 Copy</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="view-add" data-testid="view-add-config">
+          <div class="view-heading-row">
+            <button class="btn" onclick="show('view-manage')">← Cancel</button>
+            <h2 class="view-title">Add configuration</h2>
+          </div>
+          <div class="section-title">Start from</div>
+          <div class="start-from">
+            <button id="start-blank" class="is-on" onclick="startFrom('blank')" data-testid="btn-start-blank"><b>Blank</b>Build it step by step.</button>
+            <button id="start-paste" onclick="startFrom('paste')" data-testid="btn-start-paste"><b>Paste or file <span class="new-tag">new</span></b>Start from a shared configuration.</button>
+          </div>
+          <div id="paste-box" class="box tint" hidden>
+            <div class="btn-row">
+              <label class="btn">📂 Choose .json file<input type="file" accept=".json" hidden onchange="readFile(this)" /></label>
+              <button class="btn btn-ghost" onclick="$('#paste-text').value = window.__clipboard || ''">Paste what I copied</button>
+              <button class="btn btn-ghost" onclick="$('#paste-text').value = pretty(envelope([SHARED], SHARED.name))">Use Dana's example</button>
+            </div>
+            <textarea class="text-area" id="paste-text" placeholder="Paste JSON or a labeler1: share code" style="min-height:80px"></textarea>
+            <div id="paste-error" class="error-msg" role="alert" hidden></div>
+            <div class="btn-row end"><button class="btn btn-green" onclick="fill()" data-testid="btn-fill-from-paste">Fill the form ↓</button></div>
+          </div>
+          <div id="filled-note" class="notice blue" hidden></div>
+          <div class="form-field"><label class="form-label" for="add-name">Name</label><input class="text-input" id="add-name" placeholder="e.g. Production Console Guard" /></div>
+          <div class="form-field"><label class="form-label" for="add-domain">Domain</label><input class="text-input mono" id="add-domain" placeholder="app.example.com" /></div>
+          <div id="add-stages" style="display:flex;flex-direction:column;gap:6px"></div>
+          <div class="btn-row end"><button class="btn btn-orange" onclick="saveAdd()" data-testid="btn-save-config">Save configuration</button></div>
+        </section>
+      </div>
+      <div class="toast" id="toast" role="status"><span class="ok">✓</span><span id="toast-msg"></span></div>
+    </div>
+  </div>
+
+  <script>
+  // ---------- Shared sample data (page in the tab: app.prod.acme.example) ----------
+  const SEED = [
+    { id: 'cfg-prod', name: 'Production Console Guard', isActive: true, status: 'applied',
+      triggers: [{ type: 'domain', pattern: '*.prod.acme.example', matchType: 'wildcard' }],
+      extractions: [{ id: 'x1', source: 'cookie', key: 'acme_role', targetVariable: '$ROLE' }],
+      transformations: [{ id: 't1', operation: 'to-upper', sourceVariable: '$ROLE' }],
+      actions: [
+        { type: 'banner', text: 'PRODUCTION · {{$ROLE}}', color: '#dc2626', position: 'top' },
+        { type: 'page_border', width: '4px', color: '#dc2626' }] },
+    { id: 'cfg-staging', name: 'Staging cluster', isActive: true, status: 'nomatch',
+      triggers: [{ type: 'domain', pattern: 'staging.acme.internal', matchType: 'exact' }],
+      extractions: [], transformations: [],
+      actions: [{ type: 'banner', text: 'STAGING', color: '#d97706', position: 'top' }, { type: 'tab_title', mode: 'prefix', text: '[STG] ' }] },
+    { id: 'cfg-cloud', name: 'Cloud console account', isActive: true, status: 'nomatch',
+      triggers: [{ type: 'regex', pattern: '^https://console\\.cloud\\.example/', target: 'href' }],
+      extractions: [{ id: 'x1', source: 'localStorage', key: 'session', jsonPath: 'account.alias', targetVariable: '$ACCOUNT' }],
+      transformations: [{ id: 't1', operation: 'lookup', sourceVariable: '$ACCOUNT', table: { 'acme-prod': 'PROD', 'acme-dev': 'DEV' } }],
+      actions: [{ type: 'corner_badge', text: '{{$ACCOUNT}}', corner: 'top-right', color: '#2563eb' }] },
+    { id: 'cfg-local', name: 'Local dev', isActive: false, status: 'disabled',
+      triggers: [{ type: 'domain', pattern: 'localhost', matchType: 'exact' }],
+      extractions: [], transformations: [],
+      actions: [{ type: 'corner_badge', text: 'LOCAL', corner: 'bottom-left', color: '#059669' }] },
+  ];
+  // Incoming configuration a teammate shared (used by the import flows).
+  const SHARED = { id: 'cfg-billing', name: 'Billing admin (shared by Dana)', isActive: true,
+    triggers: [{ type: 'domain', pattern: 'billing.acme.example', matchType: 'exact' }],
+    extractions: [{ id: 'x1', source: 'cookie', key: 'tenant', targetVariable: '$TENANT' }],
+    transformations: [],
+    actions: [{ type: 'diagonal_banner', text: 'BILLING {{$TENANT}}', color: '#7c3aed', corner: 'top-left' },
+              { type: 'tab_title', mode: 'prefix', text: '💳 ' }] };
+  // Same id as an existing one: shows the conflict path.
+  const SHARED_CONFLICT = Object.assign({}, SEED[1], { name: 'Staging cluster (Dana’s version)',
+    actions: [{ type: 'page_border', width: '6px', color: '#d97706' }] });
+
+  let configs = JSON.parse(JSON.stringify(SEED));
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const ACTION_LABEL = { banner: 'Banner', page_border: 'Border', corner_badge: 'Corner badge', diagonal_banner: 'Diagonal', tab_title: 'Tab title' };
+  const triggerText = (c) => c.triggers.map((t) => t.pattern).join(', ');
+  const strip = (c) => { const o = Object.assign({}, c); delete o.status; return o; };
+  const envelope = (list, name) => ({ $schema: 'https://getlabeler.com/schemas/v1/config.schema.json', version: '1.0.0',
+    metadata: { name: name || 'Exported Labeler Rules', updatedAt: '2026-12-08T10:00:00Z' }, configurations: list.map(strip) });
+  const pretty = (o) => JSON.stringify(o, null, 2);
+  function highlight(json) {
+    return esc(json).replace(/(&quot;[^&]*?&quot;)(\s*:)?|\b(true|false|null|-?\d+(?:\.\d+)?)\b/g, (m, str, colon, lit) => {
+      if (str) return colon ? '<span class="k">' + str + '</span>' + colon : '<span class="s">' + str + '</span>';
+      return '<span class="n">' + lit + '</span>';
+    });
+  }
+  // Share code: base64url of the minified envelope (real build would deflate first).
+  const toCode = (c) => 'labeler1:' + btoa(unescape(encodeURIComponent(JSON.stringify(envelope([c], c.name))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  function fromText(text) {
+    text = text.trim();
+    if (!text) return { ok: false, error: 'Paste a configuration first.' };
+    try {
+      if (text.startsWith('labeler1:')) {
+        const b = text.slice(9).replace(/-/g, '+').replace(/_/g, '/');
+        text = decodeURIComponent(escape(atob(b)));
+      }
+      const data = JSON.parse(text);
+      const list = Array.isArray(data) ? data : data.configurations ? data.configurations : data.triggers ? [data] : null;
+      if (!list) return { ok: false, error: 'The JSON has no configuration in it.' };
+      const bad = list.filter((c) => !c.id || !c.name || !Array.isArray(c.triggers) || !c.triggers.length);
+      if (bad.length) return { ok: false, error: bad.length + ' item(s) fail the configuration schema (need id, name and 1+ trigger).' };
+      return { ok: true, list };
+    } catch (e) { return { ok: false, error: 'This is not valid JSON or a valid share code: ' + e.message };}
+  }
+  // What a configuration will touch: shown before the user adds it.
+  function reviewHTML(c) {
+    const reads = c.extractions.map((x) => '<span class="tok warn">' + esc(x.source) + ': ' + esc(x.key) + '</span>').join('') || '<span class="hint">Nothing (only the URL)</span>';
+    return '<div class="summary">' +
+      '<div class="summary-row"><span>Runs on</span><div>' + c.triggers.map((t) => '<span class="tok">' + esc(t.pattern) + '</span>').join('') + '</div></div>' +
+      '<div class="summary-row"><span>Reads</span><div>' + reads + '</div></div>' +
+      '<div class="summary-row"><span>Shows</span><div class="chips">' + (c.actions.map((a) => '<span class="chip">' + ACTION_LABEL[a.type] + '</span>').join('') || '<span class="hint">No actions</span>') + '</div></div>' +
+      '</div>';
+  }
+  function toast(msg) {
+    const t = $('#toast'); $('#toast-msg').textContent = msg; t.classList.add('is-shown');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('is-shown'), 2600);
+  }
+  function copyText(text, msg) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {}).finally(() => toast(msg));
+    window.__clipboard = text;
+  }
+  function download(name, text) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast('Downloaded ' + name);
+  }
+  const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  function uniqueId(id) { let n = 2, out = id; while (configs.some((c) => c.id === out)) out = id + '-' + n++; return out; }
+  function statusPill(c) {
+    if (c.status === 'applied') return '<span class="status-pill status-applied">Applied</span>';
+    if (c.status === 'disabled' || !c.isActive) return '<span class="status-pill status-disabled">Disabled</span>';
+    return '<span class="status-pill status-nomatch">No match</span>';
+  }
+  function cardInner(c, i) {
+    return '<span class="grip" aria-hidden="true">⠿</span><span class="pos-pill">#' + (i + 1) + '</span>' +
+      '<div class="card-details"><div class="card-name">' + esc(c.name) + '</div>' +
+      '<div class="card-pattern">' + esc(triggerText(c)) + '</div>' +
+      '<div class="chips">' + c.actions.map((a) => '<span class="chip">' + ACTION_LABEL[a.type] + '</span>').join('') + '</div></div>' +
+      statusPill(c);
+  }
+  function closeMenus(except) { $$('.menu.is-open').forEach((m) => { if (m !== except) m.classList.remove('is-open'); }); }
+  document.addEventListener('click', (e) => { if (!e.target.closest('.menu-wrap')) closeMenus(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMenus(); $$('.backdrop.is-open').forEach((b) => b.classList.remove('is-open')); } });
+  function toggleMenu(btn) { const m = btn.parentElement.querySelector('.menu'); closeMenus(m); m.classList.toggle('is-open'); }
+  function show(viewId) { $$('.view').forEach((v) => v.classList.toggle('is-shown', v.id === viewId)); }
+
+  let current = null, fmt = 'json', draft = null;
+  function render(flashId) {
+    $('#list').innerHTML = configs.map((c, i) =>
+      '<li class="config-card' + (c.status === 'applied' ? ' is-applied' : '') + (c.isActive ? '' : ' is-disabled') + (c.id === flashId ? ' is-new' : '') + '" style="cursor:pointer" onclick="openEdit(\'' + c.id + '\')">' +
+      cardInner(c, i) + '</li>').join('');
+  }
+  function stagesHTML(c) {
+    const row = (label, n, unit) => '<div class="stage-row' + (n ? ' filled' : '') + '"><b>' + label + '</b><span class="count">' + n + ' ' + unit + (n === 1 ? '' : 's') + '</span></div>';
+    return row('1 · Trigger', c.triggers.length, 'trigger') + row('2 · Extract', c.extractions.length, 'variable') +
+      row('3 · Transform', c.transformations.length, 'step') + row('4 · Actions', c.actions.length, 'action');
+  }
+  function openEdit(id) {
+    current = configs.find((c) => c.id === id);
+    $('#edit-title').textContent = current.name; $('#edit-name').value = current.name;
+    $('#edit-stages').innerHTML = stagesHTML(current);
+    editTab('edit'); show('view-edit');
+  }
+  function editTab(t) {
+    $('#tab-edit').classList.toggle('is-on', t === 'edit'); $('#tab-share').classList.toggle('is-on', t === 'share');
+    $('#pane-edit').classList.toggle('is-shown', t === 'edit'); $('#pane-share').classList.toggle('is-shown', t === 'share');
+    if (t === 'share') renderShare();
+  }
+  function setFmt(f) { fmt = f; $$('[data-fmt]').forEach((b) => b.classList.toggle('is-on', b.dataset.fmt === f)); renderShare(); }
+  function shared() {
+    const c = JSON.parse(JSON.stringify(strip(current)));
+    if ($('#opt-lookups').checked) c.transformations.forEach((t) => { if (t.table) t.table = Object.fromEntries(Object.keys(t.table).map((k) => [k, ''])); });
+    if ($('#opt-disabled').checked) c.actions = c.actions.filter((a) => a.isActive !== false);
+    if ($('#opt-id').checked) c.id = 'shared-' + slug(c.name);
+    return c;
+  }
+  function shareText() { const c = shared(); return fmt === 'json' ? pretty(envelope([c], c.name)) : toCode(c); }
+  function renderShare() {
+    const text = shareText(); const pre = $('#share-preview');
+    pre.classList.toggle('share-code', fmt === 'code');
+    pre.innerHTML = fmt === 'json' ? highlight(text) : esc(text);
+    $('#share-size').textContent = fmt === 'json' ? text.split('\n').length + ' lines · one configuration in the standard file format, so the full Import also reads it.'
+      : text.length + ' characters · fits in a chat message. Same JSON, encoded.';
+  }
+  function shareCopy() { copyText(shareText(), fmt === 'json' ? 'Copied JSON for “' + current.name + '”' : 'Copied share code for “' + current.name + '”'); }
+  function shareDownload() { download('labeler-' + slug(current.name) + '.json', pretty(envelope([shared()], current.name))); }
+
+  function openAdd() { draft = null; $('#add-name').value = ''; $('#add-domain').value = ''; $('#filled-note').hidden = true; $('#paste-text').value = '';
+    $('#add-stages').innerHTML = stagesHTML({ triggers: [], extractions: [], transformations: [], actions: [] }); startFrom('blank'); show('view-add'); }
+  function startFrom(k) { $('#start-blank').classList.toggle('is-on', k === 'blank'); $('#start-paste').classList.toggle('is-on', k === 'paste'); $('#paste-box').hidden = k !== 'paste'; }
+  function readFile(input) { const f = input.files[0]; if (f) f.text().then((t) => { $('#paste-text').value = t; }); }
+  function fill() {
+    const r = fromText($('#paste-text').value); const err = $('#paste-error');
+    if (!r.ok) { err.textContent = r.error; err.hidden = false; return; }
+    if (r.list.length > 1) { err.textContent = 'This holds ' + r.list.length + ' configurations. Only the first one fills the form. Use ⋮ → Import / Export… for a full file.'; err.hidden = false; }
+    else err.hidden = true;
+    draft = JSON.parse(JSON.stringify(r.list[0]));
+    $('#add-name').value = draft.name; $('#add-domain').value = draft.triggers[0].pattern;
+    $('#add-stages').innerHTML = stagesHTML(draft);
+    $('#filled-note').innerHTML = '<b>Filled from the pasted configuration.</b> Check it, change what you need, then save. It is saved as a new configuration.' + '<div style="margin-top:6px">' + reviewHTML(draft) + '</div>';
+    $('#filled-note').hidden = false; startFrom('blank'); $('#start-blank').classList.remove('is-on');
+  }
+  function saveAdd() {
+    const name = $('#add-name').value.trim();
+    if (!name) { $('#add-name').classList.add('is-invalid'); return; }
+    const c = draft ? draft : { triggers: [{ type: 'domain', pattern: $('#add-domain').value || 'example.com' }], extractions: [], transformations: [], actions: [{ type: 'page_border' }] };
+    c.name = name; c.id = uniqueId('cfg-' + slug(name)); c.isActive = true; c.status = 'nomatch';
+    configs.push(c); render(c.id); show('view-manage'); toast('Saved “' + name + '” as #' + configs.length);
+  }
+  render();
+  </script>
+</body>
+</html>

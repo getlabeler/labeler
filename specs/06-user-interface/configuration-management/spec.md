@@ -20,7 +20,7 @@ The **Management View** is the workspace for maintaining configurations: list, a
    - The action summary (`config-actions-${id}`).
    - The enable toggle (`toggle-active-${id}`). Changing it saves at once.
    - A status pill (`config-status-${id}`) for the current page, with the same values and rules as the Current Tab View: `Applied`, `⚠ Shadowed`, `No match`, `Disabled`. For a shadowed card, `"Hidden by #N <applied name>"` appears on the pattern line and in the pill tooltip.
-   - A row menu (`menu-wrapper-${id}`) with Edit, Clone, Disable/Enable and Delete. Its trigger (`menu-trigger-${id}`, accessible name `Configuration <name> menu`) shows the Edit icon (a pen over an open square). It opens on hover and on click, with the same hover, click and keyboard rules as the action card menu (`multiple-actions/spec.md` §3, Action Menu).
+   - A row menu (`menu-wrapper-${id}`) with Edit, Clone, Disable/Enable, Share… (`menu-item-share-${id}`, `specs/05-configuration/share-configuration/spec.md`) and Delete. Its trigger (`menu-trigger-${id}`, accessible name `Configuration <name> menu`) shows the Edit icon (a pen over an open square). It opens on hover and on click, with the same hover, click and keyboard rules as the action card menu (`multiple-actions/spec.md` §3, Action Menu).
    - Clicking the card body opens the Edit Configuration View.
    - Status pills update at once after every enable toggle, delete, reorder step and drop, and when the current page changes.
 

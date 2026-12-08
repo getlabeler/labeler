@@ -71,6 +71,11 @@ export const CornerBadgeLongText: Story = {
   },
 };
 
+/** Empty Badge Text: the preview shows the prompt, not a sample value (corner-badges spec §1.6). */
+export const NewCornerBadge: Story = {
+  args: { draft: createActionDraft('corner_badge') },
+};
+
 export const NewDiagonalBanner: Story = {
   args: { draft: createActionDraft('diagonal_banner') },
 };

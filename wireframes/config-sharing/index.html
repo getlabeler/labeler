@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sharing one configuration · Labeler wireframes</title>
+  <style>
+    :root {
+      --text-main: #0f172a; --text-muted: #475569; --border-card: #cbd5e1;
+      --green-dark: #047857; --green-light: #ecfdf5; --green-border: #a7f3d0;
+      --orange-accent: #ff6600; --orange-light: #fff7ed;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f8fafc; color: var(--text-main); font-family: var(--font-sans); font-size: 13px; }
+    main { max-width: 780px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { font-size: 20px; margin: 0 0 6px; }
+    h2.sec { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 24px 0 8px; }
+    p.lead { color: var(--text-muted); line-height: 1.5; margin: 0 0 18px; }
+    .cards { display: grid; gap: 10px; }
+    a.opt { display: block; text-decoration: none; color: inherit; background: #fff; border: 1px solid var(--border-card); border-radius: 10px; padding: 12px 14px; }
+    a.opt:hover { border-color: var(--green-dark); }
+    a.opt:focus-visible { outline: 2px solid var(--orange-accent); outline-offset: 2px; }
+    .opt h3 { font-size: 14px; margin: 0 0 4px; }
+    .opt p { margin: 3px 0; line-height: 1.45; font-size: 12px; }
+    .pro b { color: var(--green-dark); }
+    .con b { color: #b45309; }
+    code { background: var(--green-light); border: 1px solid var(--green-border); border-radius: 3px; padding: 0 4px; font-size: 11px; }
+    ul { line-height: 1.55; padding-left: 18px; }
+    .rec { background: var(--orange-light); border: 2px solid var(--orange-accent); border-radius: 10px; padding: 12px 14px; line-height: 1.5; }
+    table { border-collapse: collapse; width: 100%; background: #fff; font-size: 12px; }
+    th, td { border: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #f1f5f9; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>🏷️ Labeler — share one configuration</h1>
+    <p class="lead">Today, Import / Export works on <b>all</b> configurations, and an import <b>replaces</b> everything (<code>specs/05-configuration/import-export/spec.md</code>). These clickable wireframes explore export and import of a <b>single configuration</b>, so a user can send the setup for one page to a teammate. Each page has a 380×640 side panel, a "How to try it" box and a Reset button. Sample tab: <code>app.prod.acme.example</code>.</p>
+
+    <div class="cards">
+      <a class="opt" href="option-a-card-menu.html">
+        <h3>Option A — Card menu + “Paste configuration”</h3>
+        <p>The card's ⋯ menu gets <i>Copy as JSON</i> and <i>Download .json</i>. <i>+ Add ▾</i> gets <i>Paste configuration…</i>, which checks the paste, shows what it does, and asks what to do with a same-ID conflict.</p>
+        <p class="pro"><b>Pros:</b> Smallest build. Uses places users already know.</p>
+        <p class="con"><b>Cons:</b> Share is hidden in a menu. No edit before save.</p>
+      </a>
+      <a class="opt" href="option-b-editor-share.html">
+        <h3>Option B — “Share” tab in the editor, paste fills the Add form</h3>
+        <p>The editor gets a Share tab with a live preview, JSON or share code, and “leave out” privacy options. Add gets “Start from: Blank | Paste or file”: the paste fills the form, and the user saves it as a new configuration.</p>
+        <p class="pro"><b>Pros:</b> The user sees exactly what leaves, and edits before saving. No ID conflicts.</p>
+        <p class="con"><b>Cons:</b> More clicks to share. The Add form must accept every stage as initial values.</p>
+      </a>
+      <a class="opt" href="option-c-select-merge.html">
+        <h3>Option C — Select to export, pick what to import</h3>
+        <p>A Select mode in Manage exports 1 or more configurations. Import gets an “Add to mine” mode with a per-item list: tick items, and choose Keep both / Replace for same-ID items.</p>
+        <p class="pro"><b>Pros:</b> One system for 1 or many (team packs). Builds the planned <code>merge-skip</code> / <code>merge-replace</code>.</p>
+        <p class="con"><b>Cons:</b> Biggest build. Slowest path for the single-item case.</p>
+      </a>
+      <a class="opt" href="option-d-share-code.html">
+        <h3>Option D — Share from this page, paste anywhere</h3>
+        <p>A <i>Share</i> button on the Applied Configuration card (Current Tab View) gives a one-line share code. Pasting a code or JSON anywhere in the panel opens a review sheet with a preview and a plain-words summary.</p>
+        <p class="pro"><b>Pros:</b> Fastest for “share what is on my screen”. Strong safety review.</p>
+        <p class="con"><b>Cons:</b> Paste-anywhere is invisible without a hint. Share codes are opaque.</p>
+      </a>
+    </div>
+
+    <h2 class="sec">Questions every option must answer</h2>
+    <table>
+      <tr><th>Question</th><th>What the wireframes propose</th></tr>
+      <tr><td>Does a single import replace everything?</td><td><b>No.</b> It always <b>adds</b>. This is the most important rule: a teammate's one-item file sent through today's Import would delete the user's whole list.</td></tr>
+      <tr><td>File format</td><td>The existing file envelope with one item in <code>configurations</code>. The full Import reads it with no change. A share code is the same JSON, encoded (<code>labeler1:</code> + base64url, deflated in a real build).</td></tr>
+      <tr><td>Same ID already stored</td><td>Default: keep both, the new one gets a fresh ID. A, C: the user can also replace. B, D: always a new ID.</td></tr>
+      <tr><td>Trust</td><td>Before adding, show where it runs, what it reads (cookie / storage keys, highlighted) and what it shows. A configuration that reads page data is added <b>disabled</b> by default (A, D).</td></tr>
+      <tr><td>Privacy on export</td><td>Only the configuration is exported, never values read from pages. B adds optional “leave out” for lookup table values (they often hold account names) and for the ID.</td></tr>
+      <tr><td>Position</td><td>Added at the end by default, because first match wins and the end is the least disruptive. A and C let the user put it at the top.</td></tr>
+    </table>
+
+    <h2 class="sec">Suggested direction</h2>
+    <div class="rec">
+      Mix the parts that are strongest: <b>export</b> from the card ⋯ menu (A) and from a <b>Share</b> button on the Applied Configuration card (D); <b>import</b> through one “Paste configuration” entry that shows D's review summary and adds with a new ID by default (A's conflict choice is optional). Add C's multi-select and per-item merge later, when the spec's merge strategies are scheduled. B's “leave out” privacy options can go in the share dialog if users ask for them.
+    </div>
+  </main>
+</body>
+</html>

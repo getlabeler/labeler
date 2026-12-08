@@ -6,6 +6,7 @@
 3. **Variable Support**: Badge text supports variable interpolation (e.g. `"$CLUSTER"`).
 4. **Testability Identifier**: The badge element must carry `data-testid="indicator-corner-badge"`.
 5. **Editor Identifiers**: In the side panel action editor (Stage 4), the corner badge fields use their own test IDs, never the banner ones: `corner-badge-options` (the field group), `select-badge-corner`, `input-badge-text`, `input-badge-color-picker`, `input-badge-color` and `preview-corner-badge`.
+6. **Editor Preview Placeholder**: While Badge Text is empty or only whitespace, the editor preview (`preview-corner-badge`) shows the prompt `(Enter badge text...)`, never a sample value such as `LIVE DB`, so it cannot be mistaken for text the user typed. The sample value stays only as the input's `placeholder` attribute (`e.g. LIVE DB`).
 
 ---
 
@@ -52,4 +53,16 @@ Feature: Corner Badges
       | corner        | text      |
       | top-right     | STAGING   |
       | top-left      | UAT       |
+
+  Scenario: The editor preview shows a prompt until the user types badge text
+    Given the side panel action editor with action type "Corner Badge"
+    And the Badge Text field is empty
+    Then the preview "preview-corner-badge" must read "(Enter badge text...)"
+    And the preview must not read "LIVE DB"
+    When the user types "UAT" in "input-badge-text"
+    Then the preview "preview-corner-badge" must read "UAT"
+    When the user clears "input-badge-text"
+    Then the preview "preview-corner-badge" must read "(Enter badge text...)"
+    When the user types only spaces in "input-badge-text"
+    Then the preview "preview-corner-badge" must read "(Enter badge text...)"
 ```

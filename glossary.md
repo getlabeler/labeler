@@ -109,6 +109,12 @@ The extension interface runs inside the Chrome Side Panel and consists of dedica
 * **Lifted Row**: A row picked up for keyboard or click moving. Arrow keys (or its up/down chevrons) move it, Home/End jump to the ends, Enter/Space/click-away drop it, Escape cancels and restores the original order. Only one row is lifted at a time.
 * **Drop**: The moment a move is committed. Each list decides what a drop does (configurations save immediately; actions update the unsaved form).
 
+### 5b. Share Dialog and Paste Configuration View (`dialog-share`, `view-paste-config`)
+* **Spec**: `specs/05-configuration/share-configuration/spec.md`.
+* **Share Dialog**: Opened from a row menu item `Share…` in the Management View or the `Share` button of the applied configuration card. Copies one configuration as a share code or JSON, or downloads it as `labeler-<slug>.json`.
+* **Share Code**: One configuration in one line of text: `labeler1:` followed by the base64url form of the deflated configuration file envelope. Not secret; it never holds values read from pages.
+* **Paste Configuration View**: Opened from the header `⋮` menu item `Paste shared configuration…`, or by a paste anywhere in the Current Tab View or Management View. Shows a review (where it runs, what it reads, what it shows, the result on this tab), then **adds** the configuration at the end with a new `id`. It never replaces stored items. Avoid "import" for this flow; "import" means the full Import / Export.
+
 ### 6. Condition Workbench (`section-action-condition`)
 * **Alternative Names**: *Unified Hybrid Workbench* (wireframe name), *Condition Editor*.
 * **Spec**: `specs/06-user-interface/condition-workbench/spec.md`.

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Configuration } from "../schema";
 import {
   addConfiguration,
+  appendSharedConfiguration,
   cloneConfiguration,
   deleteConfiguration,
   getConfigurations,
@@ -83,5 +84,15 @@ export function useConfigurations() {
     await reload();
   };
 
-  return { configs, clone, toggleActive, remove, reorder, save, replaceAll };
+  /**
+   * Adds a pasted configuration at the end with a new id (share-configuration spec rule 13).
+   * Returns the saved configuration and its position after the write.
+   */
+  const addShared = async (configuration: Configuration, isActive: boolean) => {
+    const result = await appendSharedConfiguration(configuration, isActive);
+    await reload();
+    return result;
+  };
+
+  return { configs, clone, toggleActive, remove, reorder, save, replaceAll, addShared };
 }

@@ -28,6 +28,11 @@ export interface ImportExportViewProps {
    * A rejected promise keeps the view open and shows the error.
    */
   onImport: (configurations: Configuration[], expectedStoredCount: number) => Promise<void> | void;
+  /**
+   * `Add it instead` in the replace confirmation, for a file with exactly one configuration
+   * (share-configuration spec rule 19): gets the import text. Without it, there is no such button.
+   */
+  onAddInstead?: (text: string) => void;
   /** Seeds the JSON text box. For stories and static tests only. */
   initialText?: string;
 }
@@ -41,6 +46,8 @@ interface ImportError {
 interface PendingImport {
   configurations: Configuration[];
   storedItemCount: number;
+  /** The import text, for `Add it instead`. */
+  text: string;
 }
 
 export const STORAGE_CHANGED_MESSAGE =
@@ -58,6 +65,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
   onBack,
   onExport,
   onImport,
+  onAddInstead,
   initialText = '',
 }) => {
   const [text, setText] = useState(initialText);
@@ -106,7 +114,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
       return;
     }
     setError(null);
-    if (storedItemCount > 0) setPending({ configurations: result.configurations, storedItemCount });
+    if (storedItemCount > 0) setPending({ configurations: result.configurations, storedItemCount, text });
     else void commit(result.configurations, 0);
   };
 
@@ -254,6 +262,19 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
         confirmTestId="btn-confirm-proceed"
         cancelTestId="btn-confirm-cancel"
         focusCancelOnOpen
+        extraAction={
+          onAddInstead && pending?.configurations.length === 1
+            ? {
+                label: 'Add it instead',
+                testId: 'btn-confirm-add-instead',
+                onClick: () => {
+                  const { text: pendingText } = pending;
+                  setPending(null);
+                  onAddInstead(pendingText);
+                },
+              }
+            : undefined
+        }
       />
     </section>
   );

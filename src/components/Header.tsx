@@ -6,6 +6,7 @@ export interface HeaderProps {
   onManageClick?: () => void;
   onAddClick?: () => void;
   onImportExportClick?: () => void;
+  onPasteConfigClick?: () => void;
   activeView?: SidepanelView;
 }
 
@@ -14,6 +15,7 @@ export const Header: React.FC<HeaderProps> = ({
   onManageClick,
   onAddClick,
   onImportExportClick,
+  onPasteConfigClick,
   activeView,
 }) => {
   return (
@@ -22,6 +24,7 @@ export const Header: React.FC<HeaderProps> = ({
       onManageClick={onManageClick}
       onAddClick={onAddClick}
       onImportExportClick={onImportExportClick}
+      onPasteConfigClick={onPasteConfigClick}
       activeView={activeView}
     />
   );

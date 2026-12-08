@@ -43,6 +43,7 @@ The **Current Tab View** is the view the side panel opens on. It shows how the s
      - The first trigger pattern, and `+N more` when it has more triggers.
      - The action summary (count and type badges).
    - Clicking the card opens the Edit Configuration View for that configuration.
+   - The card has a `Share` button (`btn-share-applied`) that opens the Share dialog for the applied configuration (`specs/05-configuration/share-configuration/spec.md`).
    - When no configuration is applied, the section shows the empty state `applied-empty` with the text `"No configuration applies to this page"`.
 
 7. **Shadowed Configurations warning** (`section-shadowed`):

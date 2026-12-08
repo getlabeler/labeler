@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Option C — Select to export, pick to import · Labeler config sharing</title>
+  <!-- Clickable wireframe. Self-contained: no external files, opens from file://. -->
+  <style>
+    /* Tokens copied from src/index.css (light mode) */
+    :root {
+      --bg-root: #f8fafc; --bg-panel: #ffffff; --bg-card: #f8fafc; --bg-card-hover: #f1f5f9; --bg-input: #ffffff;
+      --text-main: #0f172a; --text-muted: #475569; --text-dim: #94a3b8;
+      --border-subtle: #e2e8f0; --border-card: #cbd5e1;
+      --green-primary: #059669; --green-dark: #047857; --green-light: #ecfdf5; --green-card-tint: #f0fdf4;
+      --green-border: #a7f3d0; --green-text: #065f46;
+      --orange-accent: #ff6600; --orange-hover: #ea580c; --orange-light: #fff7ed; --orange-border: #fed7aa;
+      --orange-glow: rgba(255, 102, 0, 0.25);
+      --danger-text: #dc2626; --danger-light: #fef2f2; --danger-border: #fecaca;
+      --amber-light: #fffbeb; --amber-text: #92400e; --amber-border: #fde68a;
+      --blue-light: #eff6ff; --blue-text: #1d4ed8; --blue-border: #bfdbfe;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+      --radius-sm: 6px; --radius-md: 10px;
+      --shadow-panel: 0 8px 32px rgba(15, 23, 42, 0.12);
+      --shadow-pop: 0 10px 28px rgba(15, 23, 42, 0.18);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e9eef4; color: var(--text-main); font-family: var(--font-sans); font-size: 13px; }
+    :focus-visible { outline: 2px solid var(--orange-accent); outline-offset: 2px; }
+    button, input, textarea, select { font-family: inherit; }
+    code, .mono { font-family: var(--font-mono); }
+
+    /* ---------- Page chrome (outside the panel) ---------- */
+    .page-nav { max-width: 980px; margin: 0 auto; padding: 14px 16px 0; display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; }
+    .page-nav a { color: var(--green-dark); text-decoration: none; }
+    .page-nav a:hover { text-decoration: underline; }
+    .stage { max-width: 980px; margin: 12px auto 40px; padding: 0 16px; display: flex; gap: 20px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+    .howto { width: 360px; padding: 12px 14px; background: var(--bg-panel); border: 1px solid var(--border-subtle); border-left: 4px solid var(--orange-accent); border-radius: var(--radius-sm); font-size: 12px; line-height: 1.5; }
+    .howto h1 { font-size: 15px; margin: 0 0 6px; }
+    .howto h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); margin: 10px 0 2px; }
+    .howto ul, .howto ol { margin: 0; padding-left: 18px; }
+    .howto code { background: var(--green-light); border: 1px solid var(--green-border); border-radius: 3px; padding: 0 3px; font-size: 10px; }
+    .howto .pro b { color: var(--green-dark); }
+    .howto .con b { color: #b45309; }
+    .howto button.reset-link { margin-top: 10px; background: none; border: 1px solid var(--border-card); border-radius: 4px; font-size: 11px; font-weight: 700; padding: 3px 8px; cursor: pointer; color: var(--text-muted); }
+
+    /* ---------- Side panel frame ---------- */
+    .panel-frame { width: 380px; height: 640px; background: var(--bg-panel); border: 1px solid var(--border-card); border-radius: var(--radius-md); box-shadow: var(--shadow-panel); display: flex; flex-direction: column; overflow: hidden; position: relative; }
+    .panel-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); }
+    .brand-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; background: none; border: none; cursor: pointer; padding: 0; color: inherit; }
+    .header-btns { display: flex; gap: 6px; position: relative; }
+    .btn-header { background: var(--bg-card); border: 1px solid var(--border-card); color: var(--text-main); padding: 4px 10px; border-radius: var(--radius-sm); font-size: 11px; font-weight: 700; cursor: pointer; }
+    .btn-header:hover { background: var(--bg-card-hover); }
+    .btn-header.is-primary { background: var(--orange-accent); border-color: var(--orange-accent); color: #fff; }
+    .btn-header.is-on { border-color: var(--green-primary); color: var(--green-dark); background: var(--green-light); }
+    .panel-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .view { display: none; flex-direction: column; gap: 10px; }
+    .view.is-shown { display: flex; }
+    .view-heading-row { display: flex; align-items: center; gap: 8px; }
+    .view-title { font-size: 13px; font-weight: 800; margin: 0; }
+    .view-sub { font-size: 11px; color: var(--text-muted); line-height: 1.45; margin: 0; }
+    .section-title { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
+
+    /* ---------- Buttons ---------- */
+    .btn { border: 1px solid var(--border-card); background: var(--bg-card); color: var(--text-main); border-radius: var(--radius-sm); padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .btn:hover:not(:disabled) { background: var(--bg-card-hover); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-orange { background: var(--orange-accent); border-color: var(--orange-accent); color: #fff; }
+    .btn-orange:hover:not(:disabled) { background: var(--orange-hover); }
+    .btn-green { background: var(--green-light); border-color: var(--green-border); color: var(--green-text); }
+    .btn-ghost { background: none; border-color: transparent; color: var(--text-muted); }
+    .btn-danger { background: var(--danger-light); border-color: var(--danger-border); color: var(--danger-text); }
+    .btn-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .btn-row.end { justify-content: flex-end; }
+    .icon-btn { width: 24px; height: 24px; border-radius: 5px; border: 1px solid transparent; background: none; color: var(--text-muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; padding: 0; }
+    .icon-btn:hover { background: var(--border-subtle); color: var(--text-main); }
+
+    /* ---------- Cards ---------- */
+    .config-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .config-card { background: var(--bg-card); border: 1px solid var(--border-card); border-radius: var(--radius-sm); padding: 7px 8px 7px 10px; display: flex; align-items: center; gap: 8px; position: relative; }
+    .config-card:hover { background: var(--bg-card-hover); }
+    .config-card.is-applied { border-color: var(--green-border); background: var(--green-card-tint); }
+    .config-card.is-selected { border-color: var(--orange-accent); background: var(--orange-light); }
+    .config-card.is-new { animation: flash 1.4s ease-out; }
+    @keyframes flash { 0% { background: #ffedd5; box-shadow: 0 0 0 3px var(--orange-glow); } 100% { box-shadow: 0 0 0 0 transparent; } }
+    .grip { color: var(--text-dim); font-size: 12px; letter-spacing: -2px; flex: none; cursor: grab; }
+    .pos-pill { font-size: 10px; font-weight: 800; min-width: 24px; height: 20px; padding: 0 4px; border-radius: 4px; background: var(--green-light); color: var(--green-text); border: 1px solid var(--green-border); display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); flex: none; }
+    .card-details { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .card-name { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-pattern { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chips { display: flex; gap: 4px; flex-wrap: wrap; }
+    .chip { font-size: 9px; font-weight: 700; padding: 1px 6px; border-radius: 3px; background: var(--bg-panel); border: 1px solid var(--border-subtle); color: var(--text-muted); }
+    .is-disabled .card-name, .is-disabled .card-pattern { color: var(--text-dim); }
+    .status-pill { font-size: 9px; font-weight: 700; padding: 1px 6px; border-radius: 3px; text-transform: uppercase; white-space: nowrap; border: 1px solid; flex: none; }
+    .status-applied { background: #ecfdf5; color: #059669; border-color: #a7f3d0; }
+    .status-nomatch { background: #f1f5f9; color: #64748b; border-color: #e2e8f0; }
+    .status-disabled { background: transparent; color: #94a3b8; border-color: #e2e8f0; border-style: dashed; }
+    .status-new { background: var(--blue-light); color: var(--blue-text); border-color: var(--blue-border); }
+    .status-conflict { background: var(--amber-light); color: var(--amber-text); border-color: var(--amber-border); }
+
+    /* ---------- Menus ---------- */
+    .menu-wrap { position: relative; flex: none; }
+    .menu { position: absolute; right: 0; top: calc(100% + 4px); min-width: 190px; background: var(--bg-panel); border: 1px solid var(--border-card); border-radius: var(--radius-sm); box-shadow: var(--shadow-pop); padding: 4px; z-index: 20; display: none; }
+    .menu.is-open { display: block; }
+    .menu button { display: flex; width: 100%; align-items: center; gap: 8px; background: none; border: none; text-align: left; padding: 6px 8px; font-size: 12px; border-radius: 4px; cursor: pointer; color: var(--text-main); }
+    .menu button:hover { background: var(--bg-card-hover); }
+    .menu button.is-danger { color: var(--danger-text); }
+    .menu button .hint { margin-left: auto; font-size: 10px; color: var(--text-dim); }
+    .menu hr { border: none; border-top: 1px solid var(--border-subtle); margin: 4px 0; }
+    .menu .menu-label { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--text-dim); padding: 4px 8px 2px; }
+    .new-tag { font-size: 8px; font-weight: 800; text-transform: uppercase; background: var(--orange-accent); color: #fff; padding: 1px 4px; border-radius: 3px; }
+
+    /* ---------- Forms ---------- */
+    .form-field { display: flex; flex-direction: column; gap: 4px; }
+    .form-label { font-size: 11px; font-weight: 700; }
+    .text-input, .text-area { border: 1px solid var(--border-card); border-radius: var(--radius-sm); background: var(--bg-input); padding: 6px 8px; font-size: 12px; color: var(--text-main); width: 100%; }
+    .text-area { font-family: var(--font-mono); font-size: 10px; min-height: 120px; resize: vertical; line-height: 1.45; }
+    .text-area.is-invalid, .text-input.is-invalid { border-color: var(--danger-text); }
+    .hint { font-size: 10px; color: var(--text-muted); line-height: 1.4; }
+    .error-msg { font-size: 11px; color: var(--danger-text); background: var(--danger-light); border: 1px solid var(--danger-border); border-radius: var(--radius-sm); padding: 6px 8px; line-height: 1.4; }
+    .box { border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--bg-panel); }
+    .box.tint { background: var(--bg-card); }
+    .seg { display: inline-flex; border: 1px solid var(--border-card); border-radius: var(--radius-sm); overflow: hidden; }
+    .seg button { border: none; background: var(--bg-panel); padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer; color: var(--text-muted); border-right: 1px solid var(--border-card); }
+    .seg button:last-child { border-right: none; }
+    .seg button.is-on { background: var(--green-light); color: var(--green-text); }
+    .check-row { display: flex; gap: 6px; align-items: flex-start; font-size: 11px; line-height: 1.4; }
+    .check-row input { margin: 2px 0 0; accent-color: var(--orange-accent); }
+    .radio-group { display: flex; flex-direction: column; gap: 4px; }
+
+    /* ---------- Code, review summary ---------- */
+    .code { font-family: var(--font-mono); font-size: 10px; line-height: 1.45; background: #0f172a; color: #e2e8f0; border-radius: var(--radius-sm); padding: 8px 10px; margin: 0; max-height: 210px; overflow: auto; white-space: pre; }
+    .code .k { color: #7dd3fc; } .code .s { color: #86efac; } .code .n { color: #fdba74; }
+    .summary { display: flex; flex-direction: column; gap: 6px; font-size: 11px; }
+    .summary-row { display: grid; grid-template-columns: 70px 1fr; gap: 6px; align-items: start; }
+    .summary-row > span:first-child { font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--text-dim); padding-top: 2px; }
+    .tok { font-family: var(--font-mono); font-size: 10px; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 3px; padding: 0 4px; display: inline-block; margin: 0 3px 3px 0; }
+    .tok.warn { background: var(--amber-light); border-color: var(--amber-border); color: var(--amber-text); }
+    .notice { font-size: 11px; line-height: 1.45; border-radius: var(--radius-sm); padding: 7px 9px; border: 1px solid; }
+    .notice.amber { background: var(--amber-light); border-color: var(--amber-border); color: var(--amber-text); }
+    .notice.blue { background: var(--blue-light); border-color: var(--blue-border); color: var(--blue-text); }
+    .notice.green { background: var(--green-light); border-color: var(--green-border); color: var(--green-text); }
+
+    /* ---------- Dialog + toast ---------- */
+    .backdrop { position: absolute; inset: 0; background: rgba(15, 23, 42, .45); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 40; }
+    .backdrop.is-open { display: flex; }
+    .backdrop.sheet { align-items: flex-end; padding: 0; }
+    .dialog { background: var(--bg-panel); border-radius: var(--radius-md); box-shadow: var(--shadow-pop); padding: 14px; width: 100%; display: flex; flex-direction: column; gap: 10px; max-height: 100%; overflow-y: auto; }
+    .sheet .dialog { border-radius: var(--radius-md) var(--radius-md) 0 0; max-height: 88%; }
+    .dialog h3 { margin: 0; font-size: 14px; }
+    .toast { position: absolute; left: 12px; right: 12px; bottom: 12px; background: #0f172a; color: #fff; border-radius: var(--radius-sm); padding: 8px 10px; font-size: 11px; font-weight: 600; display: none; z-index: 60; align-items: center; gap: 8px; }
+    .toast.is-shown { display: flex; }
+    .toast .ok { color: #6ee7b7; }
+
+    .sel-box { width: 16px; height: 16px; accent-color: var(--orange-accent); flex: none; margin: 0; }
+    .select-bar { position: sticky; bottom: -12px; margin: 0 -12px -12px; padding: 8px 12px; background: var(--bg-panel); border-top: 1px solid var(--border-card); display: none; align-items: center; gap: 6px; box-shadow: 0 -6px 16px rgba(15,23,42,.06); }
+    .select-bar.is-shown { display: flex; }
+    .select-bar .count { font-size: 11px; font-weight: 800; margin-right: auto; }
+    .incoming { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .incoming li { border: 1px solid var(--border-card); border-radius: var(--radius-sm); padding: 7px 9px; background: var(--bg-card); display: flex; flex-direction: column; gap: 5px; }
+    .incoming li.is-off { opacity: .5; }
+    .incoming .top { display: flex; align-items: center; gap: 7px; }
+    .incoming .top .card-name { flex: 1; }
+    .incoming select { font-size: 11px; padding: 3px 4px; border: 1px solid var(--amber-border); border-radius: 4px; background: var(--amber-light); color: var(--amber-text); font-weight: 700; }
+    details.more summary { font-size: 10px; color: var(--text-muted); cursor: pointer; }
+  </style>
+</head>
+<body>
+  <nav class="page-nav"><a href="option-b-editor-share.html">← Option B</a><a href="index.html">All options</a><a href="option-d-share-code.html">Option D →</a></nav>
+  <div class="stage">
+    <aside class="howto">
+      <h1>Option C — Select to export, pick what to import</h1>
+      <p>One system for 1 or many. The Management View gets a <b>Select</b> mode; the selection exports as a normal configuration file. The Import / Export View gets an <b>Add to mine</b> mode (the spec's future <code>merge-skip</code> / <code>merge-replace</code>), where the user picks items from the file one by one.</p>
+      <h2>How to try it</h2>
+      <ol>
+        <li>Click <b>Select</b> in the list header. Tick 1 or more cards. Use the bar at the bottom.</li>
+        <li>Open <b>⋮ → Import / Export…</b>. Keep <b>Add to mine</b>. Click <b>Load Dana's file</b>.</li>
+        <li>Untick an item, or change what happens to the one with the same ID. Click <b>Add</b>.</li>
+      </ol>
+      <h2>Trade-offs</h2>
+      <p class="pro"><b>Pros:</b> Handles a team “starter pack” as well as a single item. One file format, one parser, one review screen. Builds the merge strategies the spec already plans.</p>
+      <p class="con"><b>Cons:</b> Biggest build (selection mode, per-item conflict UI). Sharing one configuration takes more steps than a card menu item. The Import / Export View becomes denser.</p>
+      <h2>Test IDs (proposed)</h2>
+      <p><code>btn-select-mode</code>, <code>check-select-&lt;id&gt;</code>, <code>select-bar</code>, <code>btn-export-selected</code>, <code>btn-copy-selected</code>, <code>seg-import-mode</code>, <code>import-item-&lt;id&gt;</code>, <code>select-conflict-&lt;id&gt;</code>, <code>btn-import</code></p>
+      <button class="reset-link" onclick="location.reload()">Reset</button>
+    </aside>
+
+    <div class="panel-frame">
+      <header class="panel-header">
+        <button class="brand-title" onclick="show('view-manage')">🏷️ Labeler</button>
+        <div class="header-btns">
+          <button class="btn-header" onclick="show('view-manage')">⚙ Manage</button>
+          <button class="btn-header is-primary">+ Add</button>
+          <div class="menu-wrap">
+            <button class="btn-header" onclick="toggleMenu(this)" title="More" data-testid="btn-header-menu">⋮</button>
+            <div class="menu"><button onclick="closeMenus(); openIO()" data-testid="menu-item-import-export">⇅ Import / Export…</button></div>
+          </div>
+        </div>
+      </header>
+      <div class="panel-body">
+        <section class="view is-shown" id="view-manage" data-testid="view-manage">
+          <div class="view-heading-row" style="justify-content:space-between">
+            <div><h2 class="view-title">Configurations</h2><p class="view-sub" id="manage-sub">Tab: <span class="mono">app.prod.acme.example</span></p></div>
+            <button class="btn" id="btn-select" onclick="toggleSelect()" data-testid="btn-select-mode">☐ Select</button>
+          </div>
+          <ul class="config-list" id="list"></ul>
+          <div class="select-bar" id="select-bar" data-testid="select-bar">
+            <span class="count" id="sel-count">0 selected</span>
+            <button class="btn" id="btn-copy-sel" onclick="copySel()" data-testid="btn-copy-selected">📋 Copy</button>
+            <button class="btn btn-orange" id="btn-exp-sel" onclick="exportSel()" data-testid="btn-export-selected">⬇ Export</button>
+          </div>
+        </section>
+
+        <section class="view" id="view-io" data-testid="view-import-export">
+          <div class="view-heading-row"><button class="btn" onclick="show('view-manage')" data-testid="btn-back">← Back</button><h2 class="view-title">Import / Export</h2></div>
+          <div class="box">
+            <div class="section-title">Export</div>
+            <div class="btn-row"><button class="btn" id="btn-export-all" onclick="download('labeler-config.json', pretty(envelope(configs)))">⬇ Export all</button>
+            <span class="hint">To export some, use <b>Select</b> in the list.</span></div>
+          </div>
+          <div class="box">
+            <div class="section-title">Import</div>
+            <div class="seg" data-testid="seg-import-mode">
+              <button class="is-on" data-mode="merge" onclick="setMode('merge')">Add to mine <span class="new-tag">new</span></button>
+              <button data-mode="replace" onclick="setMode('replace')">Replace all</button>
+            </div>
+            <p class="hint" id="mode-hint"></p>
+            <div class="btn-row">
+              <label class="btn">📂 Choose .json file<input type="file" accept=".json" hidden onchange="readFile(this)" /></label>
+              <button class="btn btn-ghost" onclick="loadDana()">Load Dana's file</button>
+            </div>
+            <textarea class="text-area" id="io-text" style="min-height:70px" placeholder='{ "configurations": [ … ] }' oninput="parse()"></textarea>
+            <div id="io-error" class="error-msg" hidden></div>
+            <div id="io-preview" hidden>
+              <div class="section-title" style="margin-bottom:6px" id="io-preview-title"></div>
+              <ul class="incoming" id="incoming"></ul>
+              <label class="check-row" style="margin-top:8px"><input type="checkbox" id="io-top" /> Put new ones at the top (they run first)</label>
+            </div>
+            <div class="btn-row end"><button class="btn btn-orange" id="btn-import" disabled onclick="doImport()" data-testid="btn-import">Import</button></div>
+          </div>
+        </section>
+      </div>
+      <div class="toast" id="toast" role="status"><span class="ok">✓</span><span id="toast-msg"></span></div>
+    </div>
+  </div>
+
+  <script>
+  // ---------- Shared sample data (page in the tab: app.prod.acme.example) ----------
+  const SEED = [
+    { id: 'cfg-prod', name: 'Production Console Guard', isActive: true, status: 'applied',
+      triggers: [{ type: 'domain', pattern: '*.prod.acme.example', matchType: 'wildcard' }],
+      extractions: [{ id: 'x1', source: 'cookie', key: 'acme_role', targetVariable: '$ROLE' }],
+      transformations: [{ id: 't1', operation: 'to-upper', sourceVariable: '$ROLE' }],
+      actions: [
+        { type: 'banner', text: 'PRODUCTION · {{$ROLE}}', color: '#dc2626', position: 'top' },
+        { type: 'page_border', width: '4px', color: '#dc2626' }] },
+    { id: 'cfg-staging', name: 'Staging cluster', isActive: true, status: 'nomatch',
+      triggers: [{ type: 'domain', pattern: 'staging.acme.internal', matchType: 'exact' }],
+      extractions: [], transformations: [],
+      actions: [{ type: 'banner', text: 'STAGING', color: '#d97706', position: 'top' }, { type: 'tab_title', mode: 'prefix', text: '[STG] ' }] },
+    { id: 'cfg-cloud', name: 'Cloud console account', isActive: true, status: 'nomatch',
+      triggers: [{ type: 'regex', pattern: '^https://console\\.cloud\\.example/', target: 'href' }],
+      extractions: [{ id: 'x1', source: 'localStorage', key: 'session', jsonPath: 'account.alias', targetVariable: '$ACCOUNT' }],
+      transformations: [{ id: 't1', operation: 'lookup', sourceVariable: '$ACCOUNT', table: { 'acme-prod': 'PROD', 'acme-dev': 'DEV' } }],
+      actions: [{ type: 'corner_badge', text: '{{$ACCOUNT}}', corner: 'top-right', color: '#2563eb' }] },
+    { id: 'cfg-local', name: 'Local dev', isActive: false, status: 'disabled',
+      triggers: [{ type: 'domain', pattern: 'localhost', matchType: 'exact' }],
+      extractions: [], transformations: [],
+      actions: [{ type: 'corner_badge', text: 'LOCAL', corner: 'bottom-left', color: '#059669' }] },
+  ];
+  // Incoming configuration a teammate shared (used by the import flows).
+  const SHARED = { id: 'cfg-billing', name: 'Billing admin (shared by Dana)', isActive: true,
+    triggers: [{ type: 'domain', pattern: 'billing.acme.example', matchType: 'exact' }],
+    extractions: [{ id: 'x1', source: 'cookie', key: 'tenant', targetVariable: '$TENANT' }],
+    transformations: [],
+    actions: [{ type: 'diagonal_banner', text: 'BILLING {{$TENANT}}', color: '#7c3aed', corner: 'top-left' },
+              { type: 'tab_title', mode: 'prefix', text: '💳 ' }] };
+  // Same id as an existing one: shows the conflict path.
+  const SHARED_CONFLICT = Object.assign({}, SEED[1], { name: 'Staging cluster (Dana’s version)',
+    actions: [{ type: 'page_border', width: '6px', color: '#d97706' }] });
+
+  let configs = JSON.parse(JSON.stringify(SEED));
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const ACTION_LABEL = { banner: 'Banner', page_border: 'Border', corner_badge: 'Corner badge', diagonal_banner: 'Diagonal', tab_title: 'Tab title' };
+  const triggerText = (c) => c.triggers.map((t) => t.pattern).join(', ');
+  const strip = (c) => { const o = Object.assign({}, c); delete o.status; return o; };
+  const envelope = (list, name) => ({ $schema: 'https://getlabeler.com/schemas/v1/config.schema.json', version: '1.0.0',
+    metadata: { name: name || 'Exported Labeler Rules', updatedAt: '2026-12-08T10:00:00Z' }, configurations: list.map(strip) });
+  const pretty = (o) => JSON.stringify(o, null, 2);
+  function highlight(json) {
+    return esc(json).replace(/(&quot;[^&]*?&quot;)(\s*:)?|\b(true|false|null|-?\d+(?:\.\d+)?)\b/g, (m, str, colon, lit) => {
+      if (str) return colon ? '<span class="k">' + str + '</span>' + colon : '<span class="s">' + str + '</span>';
+      return '<span class="n">' + lit + '</span>';
+    });
+  }
+  // Share code: base64url of the minified envelope (real build would deflate first).
+  const toCode = (c) => 'labeler1:' + btoa(unescape(encodeURIComponent(JSON.stringify(envelope([c], c.name))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  function fromText(text) {
+    text = text.trim();
+    if (!text) return { ok: false, error: 'Paste a configuration first.' };
+    try {
+      if (text.startsWith('labeler1:')) {
+        const b = text.slice(9).replace(/-/g, '+').replace(/_/g, '/');
+        text = decodeURIComponent(escape(atob(b)));
+      }
+      const data = JSON.parse(text);
+      const list = Array.isArray(data) ? data : data.configurations ? data.configurations : data.triggers ? [data] : null;
+      if (!list) return { ok: false, error: 'The JSON has no configuration in it.' };
+      const bad = list.filter((c) => !c.id || !c.name || !Array.isArray(c.triggers) || !c.triggers.length);
+      if (bad.length) return { ok: false, error: bad.length + ' item(s) fail the configuration schema (need id, name and 1+ trigger).' };
+      return { ok: true, list };
+    } catch (e) { return { ok: false, error: 'This is not valid JSON or a valid share code: ' + e.message };}
+  }
+  // What a configuration will touch: shown before the user adds it.
+  function reviewHTML(c) {
+    const reads = c.extractions.map((x) => '<span class="tok warn">' + esc(x.source) + ': ' + esc(x.key) + '</span>').join('') || '<span class="hint">Nothing (only the URL)</span>';
+    return '<div class="summary">' +
+      '<div class="summary-row"><span>Runs on</span><div>' + c.triggers.map((t) => '<span class="tok">' + esc(t.pattern) + '</span>').join('') + '</div></div>' +
+      '<div class="summary-row"><span>Reads</span><div>' + reads + '</div></div>' +
+      '<div class="summary-row"><span>Shows</span><div class="chips">' + (c.actions.map((a) => '<span class="chip">' + ACTION_LABEL[a.type] + '</span>').join('') || '<span class="hint">No actions</span>') + '</div></div>' +
+      '</div>';
+  }
+  function toast(msg) {
+    const t = $('#toast'); $('#toast-msg').textContent = msg; t.classList.add('is-shown');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('is-shown'), 2600);
+  }
+  function copyText(text, msg) {
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).catch(() => {}).finally(() => toast(msg));
+    window.__clipboard = text;
+  }
+  function download(name, text) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast('Downloaded ' + name);
+  }
+  const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  function uniqueId(id) { let n = 2, out = id; while (configs.some((c) => c.id === out)) out = id + '-' + n++; return out; }
+  function statusPill(c) {
+    if (c.status === 'applied') return '<span class="status-pill status-applied">Applied</span>';
+    if (c.status === 'disabled' || !c.isActive) return '<span class="status-pill status-disabled">Disabled</span>';
+    return '<span class="status-pill status-nomatch">No match</span>';
+  }
+  function cardInner(c, i) {
+    return '<span class="grip" aria-hidden="true">⠿</span><span class="pos-pill">#' + (i + 1) + '</span>' +
+      '<div class="card-details"><div class="card-name">' + esc(c.name) + '</div>' +
+      '<div class="card-pattern">' + esc(triggerText(c)) + '</div>' +
+      '<div class="chips">' + c.actions.map((a) => '<span class="chip">' + ACTION_LABEL[a.type] + '</span>').join('') + '</div></div>' +
+      statusPill(c);
+  }
+  function closeMenus(except) { $$('.menu.is-open').forEach((m) => { if (m !== except) m.classList.remove('is-open'); }); }
+  document.addEventListener('click', (e) => { if (!e.target.closest('.menu-wrap')) closeMenus(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMenus(); $$('.backdrop.is-open').forEach((b) => b.classList.remove('is-open')); } });
+  function toggleMenu(btn) { const m = btn.parentElement.querySelector('.menu'); closeMenus(m); m.classList.toggle('is-open'); }
+  function show(viewId) { $$('.view').forEach((v) => v.classList.toggle('is-shown', v.id === viewId)); }
+
+  let selecting = false, selected = new Set(), mode = 'merge', incoming = [];
+  const DANA_FILE = [SHARED, SHARED_CONFLICT, { id: 'cfg-grafana', name: 'Grafana prod dashboards', isActive: true,
+    triggers: [{ type: 'domain', pattern: 'grafana.acme.example', matchType: 'exact' }], extractions: [], transformations: [],
+    actions: [{ type: 'page_border', width: '3px', color: '#dc2626' }] }];
+  function render(flash) {
+    $('#list').innerHTML = configs.map((c, i) => {
+      const on = selected.has(c.id);
+      return '<li class="config-card' + (c.status === 'applied' ? ' is-applied' : '') + (c.isActive ? '' : ' is-disabled') + (on ? ' is-selected' : '') + (flash && flash.includes(c.id) ? ' is-new' : '') + '"' +
+        (selecting ? ' style="cursor:pointer" onclick="toggleOne(\'' + c.id + '\')"' : '') + '>' +
+        (selecting ? '<input type="checkbox" class="sel-box" ' + (on ? 'checked' : '') + ' aria-label="Select ' + esc(c.name) + '" data-testid="check-select-' + c.id + '" onclick="event.stopPropagation(); toggleOne(\'' + c.id + '\')" />' : '') +
+        cardInner(c, i) + '</li>';
+    }).join('');
+    const n = selected.size;
+    $('#sel-count').textContent = n + ' selected';
+    $('#btn-copy-sel').disabled = $('#btn-exp-sel').disabled = n === 0;
+    $('#select-bar').classList.toggle('is-shown', selecting);
+    $('#btn-select').textContent = selecting ? 'Done' : '☐ Select';
+    $('#manage-sub').innerHTML = selecting ? 'Choose the configurations to share.' : 'Tab: <span class="mono">app.prod.acme.example</span>';
+  }
+  function toggleSelect() { selecting = !selecting; selected.clear(); render(); }
+  function toggleOne(id) { selected.has(id) ? selected.delete(id) : selected.add(id); render(); }
+  const sel = () => configs.filter((c) => selected.has(c.id));
+  function copySel() { copyText(pretty(envelope(sel())), 'Copied ' + selected.size + ' configuration' + (selected.size > 1 ? 's' : '') + ' as JSON'); }
+  function exportSel() { const s = sel(); download(s.length === 1 ? 'labeler-' + slug(s[0].name) + '.json' : 'labeler-config-' + s.length + '.json', pretty(envelope(s))); }
+
+  function openIO() { $('#btn-export-all').textContent = '⬇ Export all (' + configs.length + ')'; setMode('merge'); show('view-io'); }
+  function setMode(m) {
+    mode = m; $$('[data-mode]').forEach((b) => b.classList.toggle('is-on', b.dataset.mode === m));
+    $('#mode-hint').innerHTML = m === 'merge' ? 'Adds the items you pick. Your other configurations stay.' : '<b style="color:var(--danger-text)">Deletes all ' + configs.length + ' configurations</b> and adds the ones in the file (current behavior).';
+    parse();
+  }
+  function loadDana() { $('#io-text').value = pretty(envelope(DANA_FILE, 'Dana’s team pack')); parse(); }
+  function readFile(input) { const f = input.files[0]; if (f) f.text().then((t) => { $('#io-text').value = t; parse(); }); }
+  function parse() {
+    const text = $('#io-text').value; const err = $('#io-error');
+    $('#io-preview').hidden = true; $('#btn-import').disabled = true; err.hidden = true;
+    if (!text.trim()) return;
+    const r = fromText(text);
+    if (!r.ok) { err.textContent = r.error; err.hidden = false; return; }
+    incoming = r.list.map((c) => ({ c, on: true, conflict: configs.findIndex((x) => x.id === c.id), how: 'keep' }));
+    if (mode === 'merge') renderIncoming();
+    $('#btn-import').disabled = false; updateBtn();
+  }
+  function renderIncoming() {
+    $('#io-preview').hidden = false;
+    $('#io-preview-title').textContent = incoming.length + ' in the file';
+    $('#incoming').innerHTML = incoming.map((it, i) => {
+      const c = it.c, dupe = it.conflict >= 0;
+      return '<li class="' + (it.on ? '' : 'is-off') + '" data-testid="import-item-' + c.id + '">' +
+        '<div class="top"><input type="checkbox" class="sel-box" ' + (it.on ? 'checked' : '') + ' onchange="incoming[' + i + '].on = this.checked; renderIncoming(); updateBtn()" aria-label="Import ' + esc(c.name) + '" />' +
+        '<span class="card-name">' + esc(c.name) + '</span>' +
+        (dupe ? '<span class="status-pill status-conflict">Same ID as #' + (it.conflict + 1) + '</span>' : '<span class="status-pill status-new">New</span>') + '</div>' +
+        (dupe && it.on ? '<div class="btn-row" style="padding-left:23px"><span class="hint">Your “' + esc(configs[it.conflict].name) + '”:</span>' +
+          '<select data-testid="select-conflict-' + c.id + '" onchange="incoming[' + i + '].how = this.value; updateBtn()">' +
+          '<option value="keep"' + (it.how === 'keep' ? ' selected' : '') + '>Keep both</option>' +
+          '<option value="replace"' + (it.how === 'replace' ? ' selected' : '') + '>Replace it</option></select></div>' : '') +
+        '<details class="more" style="padding-left:23px"><summary>What it does</summary>' + reviewHTML(c) + '</details></li>';
+    }).join('');
+  }
+  function updateBtn() {
+    const b = $('#btn-import');
+    if (mode === 'replace') { b.textContent = 'Replace all…'; b.className = 'btn btn-danger'; return; }
+    const n = incoming.filter((x) => x.on).length; b.className = 'btn btn-orange';
+    b.textContent = 'Add ' + n + ' configuration' + (n === 1 ? '' : 's'); b.disabled = n === 0;
+  }
+  function doImport() {
+    if (mode === 'replace') { toast('(Opens the existing “Replace all configurations?” dialog)'); return; }
+    const added = []; const top = $('#io-top').checked; const fresh = [];
+    incoming.filter((x) => x.on).forEach((it) => {
+      const c = JSON.parse(JSON.stringify(it.c)); c.status = 'nomatch';
+      if (it.conflict >= 0 && it.how === 'replace') configs[it.conflict] = c;
+      else { if (it.conflict >= 0) c.id = uniqueId(c.id); fresh.push(c); }
+      added.push(c.id);
+    });
+    configs = top ? fresh.concat(configs) : configs.concat(fresh);
+    $('#io-text').value = ''; parse(); selecting = false; render(added); show('view-manage');
+    toast('Added ' + added.length + ' configuration' + (added.length === 1 ? '' : 's'));
+  }
+  render();
+  </script>
+</body>
+</html>

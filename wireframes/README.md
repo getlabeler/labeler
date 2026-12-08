@@ -49,6 +49,10 @@ This directory contains interactive, clickable HTML wireframes demonstrating dif
   - **Manage Screen Search Bar (`viewManage`)**: Includes a dedicated search input allowing users to filter rules by name or domain pattern while reordering precedence, viewing details, or deleting rules.
   - **Import File Picker (`ioModalOverlay`)**: The import modal provides a native file selector button (`📂 Choose .json File from Computer`) that reads local JSON files directly into the configuration engine, alongside manual pasting.
 
+### Sharing One Configuration (`config-sharing/`)
+- **File**: [`wireframes/config-sharing/index.html`](config-sharing/index.html)
+- **Purpose**: Four options (A–D) to export and import one configuration. **Decision (2026-12-08):** Share from the row menu (A) and the applied card (D); paste adds with a new ID after a review (D). Spec: `specs/05-configuration/share-configuration/spec.md`.
+
 ---
 
 ## Distinct "Internal" Demo Site Experience

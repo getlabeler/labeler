@@ -95,6 +95,8 @@ specs/
 │   │   └── spec.md
 │   ├── import-export/                           # JSON export, import (overwrite) & Import / Export View
 │   │   └── spec.md
+│   ├── share-configuration/                     # Share one configuration (share code, JSON, file) & add a pasted one
+│   │   └── spec.md
 │   └── git-integration/                         # Team Git sync ("Labels as Code")
 │       ├── spec.md                              # Remote repo subscription & polling
 │       └── github-sync/                         # GitHub API, Personal Access Tokens, & PRs
