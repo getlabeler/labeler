@@ -120,10 +120,11 @@ for (const { browser, files } of packages) {
 }
 
 const sourceZip = path.join(buildDir, sourceZipName(version));
+// The store zips were just rewritten. Never leave an older source zip next to them,
+// whether the new one is skipped or git fails.
+fs.rmSync(sourceZip, { force: true });
 const skipReason = sourceZipSkipReason(gitStatus());
 if (skipReason) {
-  // Never leave an older source zip next to store zips that no longer match it.
-  fs.rmSync(sourceZip, { force: true });
   console.warn(`\nWARNING: build/${path.basename(sourceZip)} not written: ${skipReason}`);
 } else {
   const tmp = `${sourceZip}.tmp`;
@@ -132,7 +133,6 @@ if (skipReason) {
     gitOrThrow(['archive', '--format=zip', `--output=${tmp}`, 'HEAD']);
   } catch (error) {
     fs.rmSync(tmp, { force: true });
-    fs.rmSync(sourceZip, { force: true });
     throw error;
   }
   fs.renameSync(tmp, sourceZip);
