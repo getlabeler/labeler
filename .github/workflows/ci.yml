@@ -54,11 +54,15 @@ jobs:
       - name: Lint the Firefox build
         run: bun run lint:firefox
 
+      # On a pull request GITHUB_SHA is the test merge commit; name the
+      # artifact after the PR head commit instead.
       - name: Artifact name
         id: meta
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           version=$(jq -r .version package.json)
-          echo "name=labeler-${version}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "name=labeler-${version}-${HEAD_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
