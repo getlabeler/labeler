@@ -99,3 +99,31 @@ test.describe('Corner Badge Action: corner anchoring and click-through', () => {
     expect(viewport.width - (box.x + box.width)).toBeLessThanOrEqual(EDGE_TOLERANCE);
   });
 });
+
+/**
+ * specs/04-action/corner-badges/spec.md §1.6: while Badge Text is empty, the editor
+ * preview shows a prompt, never the sample value "LIVE DB" (store-submission-todo §3 bug).
+ */
+test.describe('Corner Badge Action: editor preview', () => {
+  test('shows a prompt until the user types badge text', async ({ context, extensionId }) => {
+    const $ = (id: string) => `[data-testid="${id}"]`;
+    const panel = await context.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/index.html`);
+    await panel.click($('btn-header-manage'));
+    await panel.click($('btn-header-add'));
+    await panel.click($('btn-add-action'));
+    await panel.selectOption($('select-action-type'), 'corner_badge');
+
+    const input = panel.locator($('input-badge-text'));
+    const preview = panel.locator($('preview-corner-badge'));
+    await expect(input).toHaveValue('');
+    await expect(preview).toHaveText('(Enter badge text...)');
+    await expect(preview).not.toContainText('LIVE DB');
+
+    await input.fill('UAT');
+    await expect(preview).toHaveText('UAT');
+
+    await input.fill('');
+    await expect(preview).toHaveText('(Enter badge text...)');
+  });
+});

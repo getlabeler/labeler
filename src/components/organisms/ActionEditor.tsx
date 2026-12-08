@@ -758,7 +758,8 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
             margin: "8px 0",
           }}
         >
-          <span>{previewOr(draft.badgeText, "LIVE DB")}</span>
+          {/* A prompt, not a sample value, so an empty badge never looks filled in (corner-badges spec §1.6). */}
+          <span>{previewOr(draft.badgeText, "(Enter badge text...)")}</span>
         </div>
       ) : (
         <>
