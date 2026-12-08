@@ -758,8 +758,9 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
             margin: "8px 0",
           }}
         >
-          {/* A prompt, not a sample value, so an empty badge never looks filled in (corner-badges spec §1.6). */}
-          <span>{previewOr(draft.badgeText, "(Enter badge text...)")}</span>
+          {/* A prompt, not a sample value, so an empty badge never looks filled in (corner-badges spec §1.6).
+              Whitespace-only text counts as empty: Save Action trims it to "". */}
+          <span>{previewOr(draft.badgeText.trim() ? draft.badgeText : "", "(Enter badge text...)")}</span>
         </div>
       ) : (
         <>

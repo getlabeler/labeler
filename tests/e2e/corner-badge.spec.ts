@@ -102,7 +102,7 @@ test.describe('Corner Badge Action: corner anchoring and click-through', () => {
 
 /**
  * specs/04-action/corner-badges/spec.md §1.6: while Badge Text is empty, the editor
- * preview shows a prompt, never the sample value "LIVE DB" (store-submission-todo §3 bug).
+ * preview shows a prompt, never the sample value "LIVE DB".
  */
 test.describe('Corner Badge Action: editor preview', () => {
   test('shows a prompt until the user types badge text', async ({ context, extensionId }) => {
@@ -117,6 +117,7 @@ test.describe('Corner Badge Action: editor preview', () => {
     const input = panel.locator($('input-badge-text'));
     const preview = panel.locator($('preview-corner-badge'));
     await expect(input).toHaveValue('');
+    await expect(input).toHaveAttribute('placeholder', 'e.g. LIVE DB');
     await expect(preview).toHaveText('(Enter badge text...)');
     await expect(preview).not.toContainText('LIVE DB');
 
@@ -124,6 +125,9 @@ test.describe('Corner Badge Action: editor preview', () => {
     await expect(preview).toHaveText('UAT');
 
     await input.fill('');
+    await expect(preview).toHaveText('(Enter badge text...)');
+
+    await input.fill('   ');
     await expect(preview).toHaveText('(Enter badge text...)');
   });
 });
