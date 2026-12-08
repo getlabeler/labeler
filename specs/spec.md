@@ -4,7 +4,7 @@
 1. **User-Provided Configuration Name**: Each configuration must have a user-provided, human-readable name stored directly in the configuration (`name` property). This name is mandatory and enables users to identify, search, organize, and manage configurations in both the side panel UI and version-controlled JSON files.
 2. **Pipeline Execution Order**: The system evaluates each configuration through a strict sequential flow:
    - **Step 1: Trigger (`1:m`, Required)**: Evaluates page URL or domain against one or more trigger conditions. If none evaluate to `true`, the configuration halts immediately and unmounts any existing indicators for this configuration.
-   - **Step 2: Extract (`0:m`, Optional)**: Reads dynamic data values from URL, web storage, or cookies, storing them in named variables (e.g., `$MY_SUBDOMAIN`).
+   - **Step 2: Extract (`0:m`, Optional)**: Reads dynamic data values from URL, web storage, cookies, or meta elements, storing them in named variables (e.g., `$MY_SUBDOMAIN`).
    - **Step 3: Transform (`0:m`, Optional)**: Transforms or translates extracted variable values using dictionary lookups, string formatters, or regex replacements.
    - **Step 4: Action (`0:m`, Optional)**: Executes visible indicators (banners, badges, diagonal banners, borders, tab titles) using static text or variable interpolation. Each action can optionally define a conditional `predicate` with boolean logic (`and`, `or`, `xor`, `not`, and parentheses).
 3. **Cardinality & Drafting Flexibility**:

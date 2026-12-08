@@ -11,6 +11,7 @@
    - `url`: Reads a URL component or a regex capture from the URL (`specs/02-extract/url/spec.md`).
    - `cookie`: Reads one first-party cookie by name (`specs/02-extract/cookies/spec.md`).
    - `localStorage` and `sessionStorage`: Read one web storage key, optionally through a JSON Path (`specs/02-extract/storage/spec.md`).
+   - `meta`: Reads the `content` of one `<meta>` element in the document head, found by its `name` or `property` (`specs/02-extract/meta-tag/spec.md`).
    - Legacy alias: older configurations write the type in a `source` field. When `type` is missing, the engine reads `source` instead. A save from the editor writes `type` and removes `source`.
 4. **Variable Naming Standard**:
    - Variables are user-defined.
@@ -24,10 +25,10 @@
    - If an extraction target exists but contains no value (such as a valueless query parameter `?debug`), the variable is assigned `""` (empty string).
    - This ensures downstream transforms and action predicates can differentiate between **not set** (`undefined`) and **empty** (`""`).
    - A missing value is never stored as `""`. Only display output (banner text, tab title) shows an `undefined` variable as empty text. The stored variable stays `undefined`, so a later check can tell **not set** from **empty**.
-6. **Key-Scoped Access (cookies and web storage)**:
-   - The extension reads a cookie or web storage value only for a key that a configuration with a matching trigger references. References come from extractions (`key`), legacy `accessor` banner content (`cookie.<name>`, `localStorage.<key>`, `sessionStorage.<key>`) and legacy banner template tokens (`{{cookie.<name>}}`, `{{localStorage.<key>}}`, `{{sessionStorage.<key>}}`).
+6. **Key-Scoped Access (cookies, web storage and meta elements)**:
+   - The extension reads a cookie, web storage value or meta element only for a key that a configuration with a matching trigger references. References come from extractions (`key`, and for meta extractions `key` with its `metaAttribute`), legacy `accessor` banner content (`cookie.<name>`, `localStorage.<key>`, `sessionStorage.<key>`) and legacy banner template tokens (`{{cookie.<name>}}`, `{{localStorage.<key>}}`, `{{sessionStorage.<key>}}`).
    - Exception: legacy cookie or storage `rules` are part of matching. Their keys are read for every configuration that the rules could apply to, before the extension knows whether the configuration matches.
-   - The extension never lists storage keys (no `length` or `key(i)` loops) and never builds a map of all cookies. A cookie is found by scanning `document.cookie` for the requested name only.
+   - The extension never lists storage keys (no `length` or `key(i)` loops), never builds a map of all cookies and never lists all meta elements. A cookie is found by scanning `document.cookie` for the requested name only.
    - A value that is read in one evaluation is cached for that evaluation only. The cache is discarded after the evaluation and never kept between evaluations.
    - Blocked or unavailable storage gives `null` for the read, so the extraction applies its `defaultValue`. A read never throws.
    - The keys from this rule are the **watched keys** for live values (`specs/02-extract/live-values/spec.md`).
@@ -91,11 +92,12 @@ Standard stored form of a cookie extraction (`specs/02-extract/cookies/spec.md`)
 
 ### JSON Compatibility Contract
 - `extractions` is optional and defaults to `[]`.
-- `type` is required and must be one of `"domain"`, `"path"`, `"query_parameter"`, `"url"`, `"cookie"`, `"localStorage"`, `"sessionStorage"` (case-insensitive). When `type` is missing, the legacy `source` field is read in its place.
+- `type` is required and must be one of `"domain"`, `"path"`, `"query_parameter"`, `"url"`, `"cookie"`, `"localStorage"`, `"sessionStorage"`, `"meta"` (case-insensitive). When `type` is missing, the legacy `source` field is read in its place.
 - `targetVariable` is required for all extraction types.
 - For `type: "domain"`, `sourceVariable` is required (`"TLD" | "DOMAIN" | "SUBDOMAIN_1" | "SUBDOMAIN_2" | "SUBDOMAIN_3" | "SUBDOMAIN_N"`). If `"SUBDOMAIN_N"`, `subdomainIndex` is required ($\ge 1$).
 - For `type: "query_parameter"`, `paramKey` is required.
 - For `type: "cookie"`, `"localStorage"` and `"sessionStorage"`, `key` is required and must not be empty. `jsonPath` and `pattern` are optional.
+- For `type: "meta"`, `key` is required and must not be empty. `metaAttribute` (`"name"` or `"property"`, default `"name"`) and `pattern` are optional (`specs/02-extract/meta-tag/spec.md`).
 - `defaultValue` is optional across all types.
 
 ---

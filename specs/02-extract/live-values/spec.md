@@ -1,9 +1,9 @@
-# Specification: 02.4 - Live Values (cookies and web storage)
+# Specification: 02.4 - Live Values (cookies, web storage and meta elements)
 
 ## 1. Functional Requirements
 
-1. **Purpose**: Sites often write cookies and web storage after the page loads, for example when an auth request returns. The indicators must show the new value without a reload or a navigation.
-2. **Watched Keys**: The watched keys are the cookie, `localStorage` and `sessionStorage` keys from rule 6 in `specs/02-extract/spec.md`:
+1. **Purpose**: Sites often write cookies and web storage after the page loads, for example when an auth request returns. Single-page sites can also change meta elements in the head without a reload. The indicators must show the new value without a reload or a navigation.
+2. **Watched Keys**: The watched keys are the cookie, `localStorage`, `sessionStorage` and meta keys from rule 6 in `specs/02-extract/spec.md`:
    - the keys that the applied configuration references (extractions, legacy `accessor` content and legacy template tokens), and
    - the keys of legacy cookie or storage `rules` of each enabled configuration that is matched by its rules.
    The watched keys are computed again after each evaluation (URL change, configuration change, live change).
@@ -12,7 +12,7 @@
    - With no watched keys, no timer runs.
    - When the tab becomes hidden, the timer stops. When the tab becomes visible again, one check runs at once and the timer starts again.
    - A `storage` event (a change from another tab of the same origin) for a watched key, or with `key === null` (a `clear()`), runs one check at once.
-   - A check reads each watched key with the same key-scoped reader as an evaluation. It never lists keys and never builds a map of all cookies.
+   - A check reads each watched key with the same key-scoped reader as an evaluation. It never lists keys, never builds a map of all cookies and never lists all meta elements. Meta elements are read again at each check; the extension does not observe DOM changes to find them.
 4. **Change Detection**: A check compares each watched value with the value from the last evaluation. Only a difference, including a value that appears or disappears, runs a full evaluation.
 5. **No Page Patching**: The extension never replaces or wraps page functions (for example `Storage.prototype.setItem` or the `document.cookie` setter) and adds no script to the page's main world.
 6. **No Setting**: Live values have no on/off setting. They are always on.
@@ -26,7 +26,7 @@
 
 ## 2. Configuration Schema (JSON)
 
-Live values add no configuration fields. Any cookie, `localStorage` or `sessionStorage` extraction is watched:
+Live values add no configuration fields. Any cookie, `localStorage`, `sessionStorage` or `meta` extraction is watched:
 
 ```json
 {
