@@ -158,7 +158,7 @@ A functional extension requires three key layers:
 
 1. **Extension Bundle Configuration**:
    - Update `vite.config.ts` to output both popup (`index.html`) and content scripts (`content.ts`).
-   - Update `public/manifest.json` with required permissions (`storage`, `activeTab`, `scripting`, optionally `cookies`) and content script definitions.
+   - Manifests are generated from `manifest/base.json` plus one overlay per browser. Permissions: `storage`, `scripting`, `<all_urls>` host access, and on Chrome/Edge `sidePanel` and `tabGroups`. Never add `cookies`, `tabs` or `activeTab`.
 
 2. **Storage Service Layer**:
    - Create a typed wrapper around `chrome.storage.local` with fallback to `localStorage` when running in Vite standalone dev mode.
