@@ -12,6 +12,15 @@
 5. **Schema Enforcement**: All configurations must be validated before writing to extension storage or activating in memory. Malformed data must be rejected with descriptive errors.
 6. **Cross-Session Persistence**: Configurations persist across browser restarts in extension storage.
 7. **Backwards Compatibility**: The configuration engine must parse older schema versions (`labels` key, legacy `rules`, and `uiLabels`) and normalize them forward automatically without data loss.
+8. **Validated Copy for Content Scripts**:
+   - The content script runs on every page, so it does not contain the schema library. It reads a validated copy instead.
+   - The background worker validates the stored configurations with the schemas (the same parse as the side panel: invalid items are skipped and logged, legacy items are normalized) and writes the result to the derived key `configurations_validated` in `chrome.storage.local`: `{ "version": 1, "configurations": [ ... ] }`.
+   - The background writes the copy when it starts, when the extension is installed or updated, and after every change to `configurations` or `labeler_rules`. Each write reads storage again, so the last copy always matches the last stored state. It does not write when the copy is unchanged.
+   - The derived key is never a source: the side panel, import, export and sync never read it, and a write to it never triggers a new validation.
+   - The content script reads only the derived key. It checks only the shape of each item (an object with a string `id`; `triggers`, `extractions`, `transformations` and `actions` are arrays when present). It skips and logs an item with a wrong shape. It never throws on the host page.
+   - When the derived key is missing or has another `version` (at load, or because it was removed), the content script renders nothing and asks the background to write it (runtime message `labeler:publish-configurations`). When the background cannot answer, it asks again twice (after 0.5 s and 2 s). The background answers `{ ok }`: `false` when the copy could not be written.
+   - The side panel computes its list the same way after any change to `configurations` or `labeler_rules`: it reads both keys again, so a removal (`storage.local.clear()`) or a legacy `labels` object gives the same result in the side panel and on the page.
+   - The content script re-evaluates when the derived key changes.
 
 ---
 
@@ -81,6 +90,31 @@ Feature: Configuration Storage and Lifecycle
     When a configuration is modified or deleted in the extension side panel
     Then storage change listeners must trigger in the content script
     And the page overlays must re-evaluate and re-render immediately
+
+  Scenario: The background publishes a validated copy for content scripts
+    Given storage key "configurations" holds 2 valid configurations and 1 invalid item
+    When the background worker starts
+    Then storage key "configurations_validated" must hold version 1 and the 2 valid configurations, normalized by the schema
+    And the invalid item must stay untouched in "configurations"
+
+  Scenario: The validated copy follows every configuration change
+    Given an active tab with an indicator running on "https://app.prod.com"
+    When a configuration is modified in the extension side panel
+    Then the background must write the new validated copy
+    And the content script must re-evaluate from the new copy and re-render
+
+  Scenario: A missing validated copy is rebuilt on request
+    Given storage key "configurations" holds 1 valid configuration
+    And storage key "configurations_validated" is missing
+    When a page loads
+    Then the content script must ask the background to publish the copy
+    And the indicator must appear when the copy arrives
+
+  Scenario: A malformed item in the validated copy does not break the page
+    Given storage key "configurations_validated" holds an item that is not an object
+    When a page loads
+    Then the content script must skip and log that item
+    And it must evaluate the other configurations
 
   Scenario: Reject corrupted storage payload
     Given corrupted non-JSON data in storage key "configurations"

@@ -9,6 +9,9 @@
      - `TLD` is `co.uk` (effective public suffix).
      - `DOMAIN` is `example` (the private second-level/registrable domain label immediately preceding the TLD).
      - Subdomains are indexed right-to-left relative to `DOMAIN`.
+   - The list includes its private section (for example `github.io`, `s3.amazonaws.com`): these count as public suffixes.
+   - A TLD that is not on the list (for example `internal`, `test`) is one label, and every label to its left is kept: `api.eu.corp.internal` gives `TLD` `internal`, `DOMAIN` `corp`, `SUBDOMAIN_1` `eu`, `SUBDOMAIN_2` `api`.
+   - Internationalised names use the browser's form of the hostname, which is punycode, for every variable. `пример.рф` gives `HOSTNAME` `xn--e1afmkfd.xn--p1ai`, `DOMAIN` `xn--e1afmkfd` and `TLD` `xn--p1ai`. (Before content-script/task-02, `TLD` alone came back in Unicode, `рф`.)
 3. **Port Isolation**: Any port number in the address (e.g., `:8080`, `:3000`) is stripped prior to domain evaluation.
 4. **Predefined Source Variables**:
    Users map predefined structural domain variables into their own user-defined variable names:

@@ -1,5 +1,5 @@
 import type { BadgeCorner, Banner, BannerContent, BannerPositionMode, DataSource } from "../../schema/labeler-rules";
-import { badgeCornerSchema } from "../../schema/labeler-rules";
+import { isBadgeCorner } from "../../schema/values";
 import type { Action, Configuration } from "../../schema/configuration";
 import type { PageEvaluationContext } from "../context/page-context";
 import { extractValue } from "../context/page-context";
@@ -96,8 +96,7 @@ const DEFAULT_BADGE_CORNER: BadgeCorner = "top-right";
  */
 function resolveBadgeCorner(action: Action): BadgeCorner {
   for (const candidate of [action.corner, action.position]) {
-    const parsed = badgeCornerSchema.safeParse(candidate);
-    if (parsed.success) return parsed.data;
+    if (isBadgeCorner(candidate)) return candidate;
   }
   return DEFAULT_BADGE_CORNER;
 }

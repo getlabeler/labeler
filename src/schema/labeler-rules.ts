@@ -1,4 +1,5 @@
 import { z } from "./z";
+import { BADGE_CORNERS, type BadgeCorner } from "./values";
 
 // --- Enums ---
 
@@ -36,8 +37,8 @@ export const bannerTypeSchema = z.enum([
 export type BannerType = z.infer<typeof bannerTypeSchema>;
 
 /** Viewport corner for a corner badge (specs/04-action/corner-badges/spec.md). */
-export const badgeCornerSchema = z.enum(["top-left", "top-right", "bottom-left", "bottom-right"]);
-export type BadgeCorner = z.infer<typeof badgeCornerSchema>;
+export const badgeCornerSchema = z.enum(BADGE_CORNERS);
+export type { BadgeCorner };
 
 // --- Banner Content (discriminated union) ---
 

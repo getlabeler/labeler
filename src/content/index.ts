@@ -1,4 +1,4 @@
-import { getConfigurations, onStorageChange } from "../services/storage";
+import { onValidatedCopyChange, readValidatedCopy, requestValidatedCopy } from "../services/validated-copy";
 import { isExtensionContextInvalidated } from "../services/context-invalidation";
 import {
   createPageDataReader,
@@ -40,7 +40,11 @@ async function evaluateAndRender(reason: EvaluationReason): Promise<void> {
     liveValues?.stop();
     return;
   }
-  const configs = await getConfigurations();
+  // The background's validated copy (specs/05-configuration/spec.md, requirement 8). Without a
+  // current copy, ask for one and render nothing: the copy arrives as a storage change.
+  const copy = await readValidatedCopy();
+  if (copy === null) requestValidatedCopy();
+  const configs = copy ?? [];
   if (isExtensionContextInvalidated()) {
     liveValues?.stop();
     return;
@@ -48,25 +52,30 @@ async function evaluateAndRender(reason: EvaluationReason): Promise<void> {
   // A later evaluation (navigation, configuration or live change) started while this one
   // waited for the configurations: it has newer data, so this one stops here.
   if (generation !== evaluationGeneration) return;
-  const context = getCurrentPageContext();
-  const activeBanners = getActiveBanners(configs, context);
-  const activeTabs = getActiveTabActions(configs, context);
+  // Never let an evaluation error escape onto the host page (CLAUDE.md, rule 5).
+  try {
+    const context = getCurrentPageContext();
+    const activeBanners = getActiveBanners(configs, context);
+    const activeTabs = getActiveTabActions(configs, context);
 
-  getIndicatorRenderer().render(activeBanners, { live: reason === "live" });
+    getIndicatorRenderer().render(activeBanners, { live: reason === "live" });
 
-  const tabKey = JSON.stringify(activeTabs);
-  if (tabKey !== lastTabActionsKey || reason !== "live") {
-    const tabIndicatorManager = getTabIndicatorManager();
-    if (activeTabs.length > 0) {
-      tabIndicatorManager.apply(activeTabs);
-    } else if (lastTabActionsKey !== "[]") {
-      tabIndicatorManager.clear();
+    const tabKey = JSON.stringify(activeTabs);
+    if (tabKey !== lastTabActionsKey || reason !== "live") {
+      const tabIndicatorManager = getTabIndicatorManager();
+      if (activeTabs.length > 0) {
+        tabIndicatorManager.apply(activeTabs);
+      } else if (lastTabActionsKey !== "[]") {
+        tabIndicatorManager.clear();
+      }
+      lastTabActionsKey = tabKey;
     }
-    lastTabActionsKey = tabKey;
-  }
 
-  // Watch the keys this evaluation depends on; the values it read are the baseline.
-  liveValues?.update(watchedKeys(configs, context), context.data.cached);
+    // Watch the keys this evaluation depends on; the values it read are the baseline.
+    liveValues?.update(watchedKeys(configs, context), context.data.cached);
+  } catch (err) {
+    console.warn("[Labeler] Could not evaluate the configurations on this page:", err);
+  }
 }
 
 /**
@@ -100,8 +109,9 @@ export function initContentScript(): boolean {
     evaluateAndRender("load");
   }
 
-  // Re-evaluate in real time whenever user alters rules in popup/storage
-  onStorageChange(() => {
+  // Re-evaluate when the background writes a new validated copy (after every change to the
+  // stored configurations, from the side panel, import or sync).
+  onValidatedCopyChange(() => {
     evaluateAndRender("configuration");
   });
 

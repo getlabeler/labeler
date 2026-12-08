@@ -487,3 +487,72 @@ describe("Domain Extraction: IP addresses, localhost and ports (finding 3)", () 
     expect(vars).toEqual({ T: "none", ENV: "prod" });
   });
 });
+
+// The Public Suffix List comes from `tldts` (it replaced `psl`, content-script/task-02).
+// These cases pin the PSL behaviour. The old package's results are kept, except two documented
+// changes (specs/02-extract/domain/spec.md rule 2): deep labels under an unlisted TLD, and IDN TLDs.
+describe("Domain Extraction: Public Suffix List rules", () => {
+  it("treats private-section suffixes as public suffixes (github.io, s3.amazonaws.com)", () => {
+    expect(deconstructDomain("https://team.foo.github.io/x")).toEqual({
+      hostname: "team.foo.github.io",
+      tld: "github.io",
+      domain: "foo",
+      subdomains: ["team"],
+    });
+    expect(deconstructDomain("bucket.s3.amazonaws.com")).toMatchObject({ tld: "s3.amazonaws.com", domain: "bucket" });
+  });
+
+  it("applies wildcard and exception rules (*.ck and !www.ck)", () => {
+    expect(deconstructDomain("shop.example.co.ck")).toMatchObject({ tld: "co.ck", domain: "example", subdomains: ["shop"] });
+    expect(deconstructDomain("www.ck")).toMatchObject({ tld: "ck", domain: "www", subdomains: [] });
+  });
+
+  it("resolves internationalised names in Unicode and in punycode", () => {
+    expect(deconstructDomain("shop.example.公司.cn")).toMatchObject({ tld: "公司.cn", domain: "example", subdomains: ["shop"] });
+    expect(deconstructDomain("www.xn--bcher-kva.de")).toMatchObject({ tld: "de", domain: "xn--bcher-kva", subdomains: ["www"] });
+  });
+
+  it("keeps every subdomain label under an unlisted TLD (psl dropped all but one)", () => {
+    // psl 1.15 returned subdomain "eu" for api.eu.corp.internal, so SUBDOMAIN_2 was undefined.
+    expect(deconstructDomain("api.eu.corp.internal")).toEqual({
+      hostname: "api.eu.corp.internal",
+      tld: "internal",
+      domain: "corp",
+      subdomains: ["eu", "api"],
+    });
+  });
+
+  it("uses the label split when the host is itself a public suffix", () => {
+    // github.io is a listed suffix with no registrable label in front of it.
+    expect(deconstructDomain("github.io")).toEqual({ hostname: "github.io", tld: "io", domain: "github", subdomains: [] });
+  });
+
+  it("keeps labels that are not valid in DNS names (underscore) in the split", () => {
+    expect(deconstructDomain("under_score.example.com")).toMatchObject({ tld: "com", domain: "example", subdomains: ["under_score"] });
+  });
+
+  it("uses the label split when the list gives no registrable domain (foo.localhost)", () => {
+    expect(deconstructDomain("foo.localhost")).toEqual({ hostname: "foo.localhost", tld: "localhost", domain: "foo", subdomains: [] });
+  });
+
+  it("returns every part of an internationalised name in punycode, as the browser gives the hostname", () => {
+    expect(deconstructDomain("http://пример.рф/")).toEqual({
+      hostname: "xn--e1afmkfd.xn--p1ai",
+      tld: "xn--p1ai",
+      domain: "xn--e1afmkfd",
+      subdomains: [],
+    });
+    expect(deconstructDomain("a.xn--e1afmkfd.xn--p1ai")).toMatchObject({ tld: "xn--p1ai", subdomains: ["a"] });
+  });
+});
+
+describe("Domain Extraction: deep subdomains under an unlisted TLD (psl bug, fixed by tldts)", () => {
+  it("SUBDOMAIN_2 and SUBDOMAIN_N reach every label of a .internal host", () => {
+    const url = "https://api.eu.corp.internal/health";
+    expect(extractDomainVariable(url, { sourceVariable: "SUBDOMAIN_1", targetVariable: "S1" })).toBe("eu");
+    expect(extractDomainVariable(url, { sourceVariable: "SUBDOMAIN_2", targetVariable: "S2" })).toBe("api");
+    expect(
+      extractDomainVariable("a.b.c.corp.internal", { sourceVariable: "SUBDOMAIN_N", subdomainIndex: 3, targetVariable: "S3" })
+    ).toBe("a");
+  });
+});

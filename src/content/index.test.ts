@@ -26,6 +26,9 @@ let windowListeners: Array<{ type: string; fn: () => void }> = [];
 let navigationListeners: Array<{ type: string; fn: () => void }> = [];
 let runtimeMessageListeners: Array<(message: unknown) => void> = [];
 let storageGetCalls = 0;
+/** What chrome.storage.local.get returns (the validated copy is under configurations_validated). */
+let storedData: Record<string, unknown> = {};
+let sentMessages: unknown[] = [];
 let observerCount = 0;
 let originalPushState: (...args: unknown[]) => void;
 let originalReplaceState: (...args: unknown[]) => void;
@@ -108,7 +111,7 @@ function installFakePage(): void {
       local: {
         get: async () => {
           storageGetCalls++;
-          return {};
+          return storedData;
         },
       },
       onChanged: {
@@ -124,6 +127,10 @@ function installFakePage(): void {
           runtimeMessageListeners.push(fn);
         },
         removeListener: () => {},
+      },
+      sendMessage: async (message: unknown) => {
+        sentMessages.push(message);
+        return { ok: true };
       },
     },
   };
@@ -274,6 +281,60 @@ describe("content script entry: SPA URL changes (page calls history.pushState in
     // The same change reported again by the Navigation API is deduplicated.
     fireNavigation();
     await settle();
+    expect(storageGetCalls - before).toBe(1);
+  });
+});
+
+describe("content script entry: the validated copy", () => {
+  const PUBLISH = { type: "labeler:publish-configurations" };
+  const config = {
+    id: "c1",
+    name: "C1",
+    isActive: true,
+    triggers: [{ type: "domain", pattern: "example.test", matchType: "exact" }],
+    extractions: [],
+    transformations: [],
+    actions: [],
+  };
+
+  afterAll(() => {
+    restoreGlobals();
+    storageListeners = [];
+    windowListeners = [];
+    navigationListeners = [];
+    runtimeMessageListeners = [];
+    storedData = {};
+    sentMessages = [];
+  });
+
+  it("asks the background for the copy when there is none", async () => {
+    storedData = {};
+    sentMessages = [];
+    installFakePage();
+    await import(/* cache-busted: fresh module instance */ `./index.ts?labeler-run=copy-missing` as string);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(sentMessages).toEqual([PUBLISH]);
+  });
+
+  it("does not ask when a current copy exists, and re-evaluates only on a new copy", async () => {
+    // Put the real globals back first: installFakePage() saves whatever is installed now.
+    restoreGlobals();
+    storedData = { configurations_validated: { version: 1, configurations: [config] } };
+    sentMessages = [];
+    storageListeners = [];
+    installFakePage();
+    await import(/* cache-busted: fresh module instance */ `./index.ts?labeler-run=copy-present` as string);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(sentMessages).toEqual([]);
+
+    const listener = storageListeners[0] as (changes: Record<string, unknown>, area: string) => void;
+    const before = storageGetCalls;
+    listener({ configurations: { newValue: [config] } }, "local");
+    await new Promise((r) => setTimeout(r, 10));
+    expect(storageGetCalls - before).toBe(0);
+
+    listener({ configurations_validated: { newValue: { version: 1, configurations: [config] } } }, "local");
+    await new Promise((r) => setTimeout(r, 10));
     expect(storageGetCalls - before).toBe(1);
   });
 });

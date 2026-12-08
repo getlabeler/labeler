@@ -35,6 +35,7 @@ Every **configuration** runs through a 4-stage pipeline:
 - When every trigger fails, the configuration's indicators are torn down.
 - Configurations are 100% JSON and must stay **backwards compatible**: new fields are optional and have safe defaults.
 - Storage uses two keys, `configurations` plus the legacy `labeler_rules`, and both are read and written.
+- Content scripts do not read those keys. They read `configurations_validated`, a copy the background validates with the schemas (`src/services/validated-copy.ts`). Never import `src/schema/` runtime values or `src/services/storage.ts` from `src/content/`: that pulls zod into every page.
 
 ## Code map
 

@@ -149,15 +149,24 @@ async function readStoredItems(): Promise<unknown[]> {
 }
 
 /**
+ * Like getConfigurations, but a storage read error throws instead of returning [].
+ * The background's validated-copy publisher uses it: on an error it must keep the last
+ * good copy, not publish an empty one to every tab.
+ */
+export async function readConfigurationsOrThrow(): Promise<Configuration[]> {
+  const { configs, rejected } = validateItems(await readStoredItems());
+  warnRejected("storage", rejected);
+  return configs;
+}
+
+/**
  * Reads all configurations from chrome.storage.local (or localStorage in dev/test).
  * Supports both "configurations" and legacy "labeler_rules" storage keys.
  * Invalid items are excluded and logged; storage is not modified.
  */
 export async function getConfigurations(): Promise<Configuration[]> {
   try {
-    const { configs, rejected } = validateItems(await readStoredItems());
-    warnRejected("storage", rejected);
-    return configs;
+    return await readConfigurationsOrThrow();
   } catch (err) {
     if (!isExtensionContextInvalidated(err)) {
       console.warn("[Labeler] Failed to read configurations from storage:", err);
@@ -513,6 +522,7 @@ export function onStorageChange(
   callback: (configs: Configuration[]) => void
 ): () => void {
   if (isChromeStorageAvailable()) {
+    let readSequence = 0;
     const listener = (
       changes: Record<string, chrome.storage.StorageChange>,
       areaName: string
@@ -520,14 +530,16 @@ export function onStorageChange(
       if (isExtensionContextInvalidated()) {
         return;
       }
-      if (areaName === "local" && (changes[CONFIGURATIONS_KEY] || changes[STORAGE_KEY])) {
-        const change = changes[CONFIGURATIONS_KEY] || changes[STORAGE_KEY];
-        const newValues = change?.newValue;
-        if (Array.isArray(newValues)) {
-          const { configs, rejected } = validateItems(newValues);
-          warnRejected("storage change", rejected);
-          callback(configs);
-        }
+      if (areaName === "local" && (CONFIGURATIONS_KEY in changes || STORAGE_KEY in changes)) {
+        // Read both keys again, exactly as the background's validated copy does
+        // (src/background/validated-copy-publisher.ts). The change payload alone misses a
+        // removal (storage.local.clear()), a legacy { labels } object and the rule that
+        // `configurations` wins over `labeler_rules`; the side panel and the page would disagree.
+        const read = ++readSequence;
+        void getConfigurations().then((configs) => {
+          // Only the newest read reports: an older one finishing later has older data.
+          if (read === readSequence && !isExtensionContextInvalidated()) callback(configs);
+        });
       }
     };
     try {
