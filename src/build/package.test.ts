@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { unzipSync } from 'fflate';
 import {
   assertBunVersion,
+  assertProductionEnv,
+  buildDocProblems,
   assertRequiredFiles,
   createZip,
   isPackagedFile,
@@ -141,5 +143,64 @@ describe('sourceZipSkipReason', () => {
     expect(reason).toContain('?? f4');
     expect(reason).not.toContain('?? f5');
     expect(reason).toContain('… and 3 more');
+  });
+});
+
+describe('sourceZipSkipReason with ignored files', () => {
+  test('skips when the build inputs hold ignored files and lists them', () => {
+    const reason = sourceZipSkipReason('!! public/debug.local\n') ?? '';
+    expect(reason).toContain('git-ignored files');
+    expect(reason).toContain('!! public/debug.local');
+    expect(reason).not.toContain('uncommitted');
+  });
+
+  test('gives both reasons when there are changes and ignored files', () => {
+    const reason = sourceZipSkipReason(' M src/a.ts\n!! public/debug.local\n') ?? '';
+    expect(reason).toContain('uncommitted changes');
+    expect(reason).toContain('git-ignored files');
+  });
+});
+
+describe('assertProductionEnv', () => {
+  test('passes when NODE_ENV is unset or production', () => {
+    expect(() => assertProductionEnv(undefined)).not.toThrow();
+    expect(() => assertProductionEnv('production')).not.toThrow();
+  });
+
+  test('refuses any other NODE_ENV', () => {
+    for (const value of ['development', 'test', '']) {
+      expect(() => assertProductionEnv(value)).toThrow('NODE_ENV unset or "production"');
+    }
+  });
+});
+
+describe('buildDocProblems', () => {
+  const doc = [
+    'Bun 1.4.5, exactly.',
+    'curl -fsSL https://bun.sh/install | bash -s "bun-v1.4.5"',
+    'unzip -q ../labeler-source-0.1.0.zip',
+    'sha256sum build/labeler-firefox-0.1.0.zip',
+  ].join('\n');
+
+  test('passes when every version matches package.json', () => {
+    expect(buildDocProblems(doc, '1.4.5', '0.1.0')).toEqual([]);
+  });
+
+  test('reports a stale Bun version in the text and in the install command', () => {
+    const problems = buildDocProblems(doc, '1.4.6', '0.1.0');
+    expect(problems).toContain('BUILD.md has "Bun 1.4.5", but the pinned Bun version is 1.4.6.');
+    expect(problems).toContain('BUILD.md has "bun-v1.4.5", but the pinned Bun version is 1.4.6.');
+  });
+
+  test('reports every zip name with a stale extension version', () => {
+    const problems = buildDocProblems(doc, '1.4.5', '0.2.0');
+    expect(problems).toEqual([
+      'BUILD.md has "labeler-source-0.1.0.zip", but the package.json version is 0.2.0.',
+      'BUILD.md has "labeler-firefox-0.1.0.zip", but the package.json version is 0.2.0.',
+    ]);
+  });
+
+  test('reports a BUILD.md that names no version', () => {
+    expect(buildDocProblems('Install Bun.', '1.4.5', '0.1.0')).toHaveLength(3);
   });
 });

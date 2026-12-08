@@ -30,7 +30,7 @@
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "package": "bun run build && bun run scripts/package.ts",
+    "package": "bun run scripts/release-checks.ts && bun run build && bun run scripts/package.ts",
     "secrets:scan": "./scripts/scan_secrets.sh dir",
     "secrets:install-hook": "./scripts/scan_secrets.sh install-hook"
   },

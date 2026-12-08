@@ -4,7 +4,8 @@
  *
  * On a clean git checkout it also writes build/labeler-source-<version>.zip (`git archive HEAD`),
  * the source upload AMO needs to rebuild the Firefox zip (BUILD.md). It skips that zip, with a
- * warning, when the tree has uncommitted changes or is not a git checkout.
+ * warning, when the tree has uncommitted changes, when the build inputs hold git-ignored files,
+ * or when this is not a git checkout.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -15,39 +16,67 @@ import {
   assertRequiredFiles,
   createZip,
   isPackagedFile,
-  pinnedBunVersion,
   sourceZipName,
   sourceZipSkipReason,
   toPosixPath,
   zipName,
   type PackageFile,
 } from '../src/build/package';
+import { BUILD_INFO_FILE, checkReleaseEnvironment, root, type BuildInfo } from './release-checks';
 
-const root = path.resolve(import.meta.dir, '..');
 const buildDir = path.join(root, 'build');
-const { version, packageManager } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as {
-  version: string;
-  packageManager?: unknown;
-};
+const { bunVersion, version } = checkReleaseEnvironment();
 
-// Another Bun version can bundle different bytes, and AMO compares bytes.
-assertBunVersion(pinnedBunVersion(packageManager), Bun.version);
+// The check above covers this process. The bundles may come from an earlier `bun run build`.
+if (!fs.existsSync(BUILD_INFO_FILE)) throw new Error('build/build-info.json not found. Run `bun run build` first.');
+const builtWith = (JSON.parse(fs.readFileSync(BUILD_INFO_FILE, 'utf8')) as BuildInfo).bunVersion;
+try {
+  assertBunVersion(bunVersion, builtWith);
+} catch {
+  throw new Error(`build/ was made with Bun ${builtWith}, but packaging needs Bun ${bunVersion}. Rebuild with \`bun run package\`.`);
+}
 
-/** Runs git in the project root. Returns null if git is missing or fails. */
-function git(args: string[]): string | null {
+/** Paths the build reads. Git-ignored files in them reach the store zips but not the source zip. */
+const BUILD_INPUTS = ['src', 'public', 'manifest', 'scripts', 'index.html', 'package.json', 'bunfig.toml', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md'];
+
+/** Runs git in the project root. Returns null if git is not installed. */
+function git(args: string[]): { ok: boolean; stdout: string; stderr: string } | null {
   try {
     const result = Bun.spawnSync(['git', ...args], { cwd: root, stdout: 'pipe', stderr: 'pipe' });
-    return result.exitCode === 0 ? result.stdout.toString() : null;
+    return { ok: result.exitCode === 0, stdout: result.stdout.toString(), stderr: result.stderr.toString().trim() };
   } catch {
-    return null; // git is not installed
+    return null;
   }
 }
 
-/** `git status --porcelain`, or null unless the project root is itself the top of a git checkout. */
+/** Runs git and returns its output. Throws with git's own message if it fails. */
+function gitOrThrow(args: string[]): string {
+  const result = git(args);
+  if (!result) throw new Error(`git is not installed (git ${args.join(' ')})`);
+  if (!result.ok) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+  return result.stdout;
+}
+
+/**
+ * The changed and untracked files, plus the git-ignored files in the build inputs (`!! ` lines).
+ * Null when git is not installed or the project root is not the top of a git checkout.
+ */
 function gitStatus(): string | null {
-  const top = git(['rev-parse', '--show-toplevel'])?.trim();
-  if (!top || path.resolve(top) !== root) return null;
-  return git(['status', '--porcelain']);
+  const topLevel = git(['rev-parse', '--show-toplevel']);
+  if (!topLevel) return null;
+  if (!topLevel.ok) {
+    if (/not a git repository/i.test(topLevel.stderr)) return null;
+    // For example "detected dubious ownership": a checkout that git refuses to read.
+    throw new Error(`git rev-parse --show-toplevel failed: ${topLevel.stderr}`);
+  }
+  if (path.resolve(topLevel.stdout.trim()) !== root) return null;
+  // --untracked-files=all overrides a status.showUntrackedFiles=no setting.
+  const changed = gitOrThrow(['status', '--porcelain', '--untracked-files=all']);
+  const ignored = gitOrThrow(['status', '--porcelain', '--untracked-files=all', '--ignored=matching', '--', ...BUILD_INPUTS])
+    .split('\n')
+    .filter((line) => line.startsWith('!! '))
+    .join('\n');
+  return `${changed}\n${ignored}`;
 }
 
 function readBuild(dir: string): PackageFile[] {
@@ -90,20 +119,25 @@ for (const { browser, files } of packages) {
   console.log(`build/${path.basename(out)}${note}: ${files.length} files, ${zip.byteLength} bytes, sha256 ${sha256}`);
 }
 
+const sourceZip = path.join(buildDir, sourceZipName(version));
 const skipReason = sourceZipSkipReason(gitStatus());
 if (skipReason) {
-  console.warn(`\nWARNING: build/${sourceZipName(version)} not written: ${skipReason}`);
+  // Never leave an older source zip next to store zips that no longer match it.
+  fs.rmSync(sourceZip, { force: true });
+  console.warn(`\nWARNING: build/${path.basename(sourceZip)} not written: ${skipReason}`);
 } else {
-  const out = path.join(buildDir, sourceZipName(version));
-  const tmp = `${out}.tmp`;
+  const tmp = `${sourceZip}.tmp`;
   // .gitattributes `export-ignore` keeps tests, specs and other files the build does not need out of it.
-  if (git(['archive', '--format=zip', `--output=${tmp}`, 'HEAD']) === null) {
+  try {
+    gitOrThrow(['archive', '--format=zip', `--output=${tmp}`, 'HEAD']);
+  } catch (error) {
     fs.rmSync(tmp, { force: true });
-    throw new Error('git archive failed');
+    fs.rmSync(sourceZip, { force: true });
+    throw error;
   }
-  fs.renameSync(tmp, out);
-  const zip = fs.readFileSync(out);
+  fs.renameSync(tmp, sourceZip);
+  const zip = fs.readFileSync(sourceZip);
   const sha256 = createHash('sha256').update(zip).digest('hex');
-  const commit = git(['rev-parse', '--short', 'HEAD'])?.trim();
-  console.log(`build/${path.basename(out)} (AMO source upload, commit ${commit}): ${zip.byteLength} bytes, sha256 ${sha256}`);
+  const commit = gitOrThrow(['rev-parse', '--short', 'HEAD']).trim();
+  console.log(`build/${path.basename(sourceZip)} (AMO source upload, commit ${commit}): ${zip.byteLength} bytes, sha256 ${sha256}`);
 }

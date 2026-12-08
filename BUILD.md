@@ -75,9 +75,10 @@ bun test
 
 ## What the build does
 
-`bun run package` runs `bun run build` and then `scripts/package.ts`:
+`bun run package` runs these steps:
 
-1. `tsc -b` type-checks the code. It writes no files.
-2. Three Vite builds bundle and minify the side panel (`index.html`), the content script (`vite.content.config.ts`) and the background script (`vite.background.config.ts`).
-3. `scripts/build-targets.ts` writes a manifest for each browser from `manifest/base.json` and `manifest/<browser>.json`, and copies `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` into each build.
-4. `scripts/package.ts` zips each build.
+1. `scripts/release-checks.ts` stops the build if the Bun version, `NODE_ENV` or this file does not match `package.json`. `NODE_ENV` must be unset or `production`.
+2. `tsc -b` type-checks the code. It writes no build output, only its cache in `node_modules/.tmp/`.
+3. Three Vite builds bundle and minify the side panel (`index.html`), the content script (`vite.content.config.ts`) and the background script (`vite.background.config.ts`).
+4. `scripts/build-targets.ts` writes a manifest for each browser from `manifest/base.json` and `manifest/<browser>.json`, and copies `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES.md` into each build. It records the Bun version in `build/build-info.json`.
+5. `scripts/package.ts` zips each build.

@@ -16,3 +16,6 @@
 /.dockerignore export-ignore
 /.gitleaks.toml export-ignore
 /.gitattributes export-ignore
+# Developer tools that cannot run from the source zip.
+/scripts/scan_secrets.sh export-ignore
+/scripts/test-ui.ts export-ignore
