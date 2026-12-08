@@ -44,10 +44,11 @@ function extractionMissingReason(ext: Extraction): string {
     type?: string;
     metaAttribute?: string;
   };
-  switch (ext.type) {
-    case "localStorage":
+  // The engine reads `type` before `source`, case-insensitive; the reason must use the same kind.
+  switch (String(ext.type || ext.source || "").toLowerCase()) {
+    case "localstorage":
       return `No localStorage key "${anyExt.key}".`;
-    case "sessionStorage":
+    case "sessionstorage":
       return `No sessionStorage key "${anyExt.key}".`;
     case "cookie":
       return `No cookie "${anyExt.key}".`;

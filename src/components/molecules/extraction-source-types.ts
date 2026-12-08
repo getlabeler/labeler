@@ -68,8 +68,14 @@ export function editorSourceOf(e: Extraction): ExtractionSource | undefined {
       return 'sessionStorage';
     case 'cookie':
       return 'cookie';
-    case 'meta':
-      return 'meta';
+    case 'meta': {
+      // A metaAttribute that this version does not know (from a newer version) stays a
+      // read-only row, so a save can never change which attribute the extraction reads.
+      const { metaAttribute } = e as { metaAttribute?: unknown };
+      return metaAttribute === undefined || metaAttribute === 'name' || metaAttribute === 'property'
+        ? 'meta'
+        : undefined;
+    }
     case 'url': {
       const { key, pattern } = e as { key?: string; pattern?: string };
       // Exact match, as in the engine: any other spelling stays a read-only row.

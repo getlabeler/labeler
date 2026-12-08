@@ -143,6 +143,7 @@ test.describe('Meta tag extraction', () => {
     await page.getByTestId('btn-set-meta-user-hubot').click();
     await expect(banner).toHaveText('user: [hubot]', LIVE);
     await page.getByTestId('btn-replace-head-signed-out').click();
+    expect(await page.evaluate(() => (window as unknown as { __headReplaced?: boolean }).__headReplaced)).toBe(true);
     await expect(banner).toHaveText('user: []', LIVE);
     await page.getByTestId('btn-remove-meta-user').click();
     await expect(banner).toHaveText('user: [signed out]', LIVE);
@@ -172,6 +173,8 @@ test.describe('Meta tag extraction', () => {
     ]);
     await page.goto(stateUrl([['meta.csrf-token', 'S3CR3T-CSRF-VALUE'], ['meta.user-login', 'octocat']]));
     await expect(page.getByTestId('indicator-banner-top')).toHaveText('user: octocat');
+    // The listener must see the content script's own warning, or the next check proves nothing.
+    expect(messages.join('\n')).toContain('rejected pattern for "T"');
     expect(messages.join('\n')).not.toContain('S3CR3T-CSRF-VALUE');
   });
 });

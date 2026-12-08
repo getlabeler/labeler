@@ -80,7 +80,7 @@
 </head>
 <body>
   <h1>State & Storage Mutator Lab</h1>
-  <p>Test dynamic extraction of cookies, local storage, and session storage variables.</p>
+  <p>Test dynamic extraction of cookies, local storage, session storage and meta element variables.</p>
   <p>Seed status: <span id="seed-status" data-testid="seed-status">pending</span></p>
   <div class="grid">
     <div class="panel">
@@ -160,13 +160,21 @@
       headMetasNamed(name).forEach(function (el) { el.remove(); });
       updateDumps();
     }
-    // Client-side navigation (for example Turbo) swaps head elements for new ones.
+    // Client-side navigation (for example Turbo) can replace the whole head element: the new head
+    // keeps the other elements (cloned; cloned scripts do not run again) and has user-login="".
     function replaceHeadSignedOut() {
-      headMetasNamed('user-login').forEach(function (el) { el.remove(); });
+      var oldHead = document.head;
+      var newHead = document.createElement('head');
+      Array.prototype.forEach.call(oldHead.childNodes, function (node) {
+        var isUserMeta = node.nodeType === 1 && node.tagName === 'META' && node.getAttribute('name') === 'user-login';
+        if (!isUserMeta) newHead.appendChild(node.cloneNode(true));
+      });
       var el = document.createElement('meta');
       el.setAttribute('name', 'user-login');
       el.setAttribute('content', '');
-      document.head.appendChild(el);
+      newHead.appendChild(el);
+      document.documentElement.replaceChild(newHead, oldHead);
+      window.__headReplaced = oldHead !== document.head;
       updateDumps();
     }
     window.updateDumps = updateDumps;

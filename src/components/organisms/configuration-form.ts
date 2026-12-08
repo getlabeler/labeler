@@ -99,11 +99,14 @@ export function buildFormExtraction(e: ExtractionData): Extraction {
     return cookie;
   }
   if (e.source === "meta") {
-    // Standard stored form (specs/02-extract/meta-tag/spec.md §2). "name" is the default, so it is left out.
+    // Standard stored form (specs/02-extract/meta-tag/spec.md §2). "name" is the default, so the
+    // editor leaves it out, unless the stored extraction already said "name" (an unchanged save keeps it).
+    const storedAttribute = (e.stored as { metaAttribute?: unknown } | undefined)?.metaAttribute;
     const meta: MetaExtraction = {
       type: "meta",
       key: (e.metaName ?? "").trim(),
-      metaAttribute: e.metaAttribute === "property" ? "property" : undefined,
+      metaAttribute:
+        e.metaAttribute === "property" ? "property" : e.metaAttribute === "name" && storedAttribute === "name" ? "name" : undefined,
       pattern: storedPattern(e.pattern),
       targetVariable,
       defaultValue,
@@ -148,7 +151,8 @@ export function rowsFromExtractions(extractions: Extraction[], now: number = Dat
       ...(source === "meta"
         ? {
             metaName: e.key ?? "",
-            metaAttribute: (e as { metaAttribute?: string }).metaAttribute === "property" ? ("property" as const) : ("name" as const),
+            // editorSourceOf only lets "name", "property" or no value through.
+            metaAttribute: (e as { metaAttribute?: "name" | "property" }).metaAttribute,
           }
         : {}),
       ...(ownsJsonPath(source) ? { jsonPath: (e as { jsonPath?: string }).jsonPath } : {}),

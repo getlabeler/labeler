@@ -53,7 +53,7 @@ Standard stored form of a meta tag extraction, as the side panel saves it:
 ### JSON Compatibility Contract
 - `"meta"` is a new value of `type`. It matches case-insensitively, the same as the other types. Configurations without it behave exactly as before.
 - When `type` is `"meta"`, `key` is required and must not be empty after trimming. The editor saves it trimmed.
-- `metaAttribute` is optional and defaults to `"name"`. Only `"name"` and `"property"` are valid. The editor omits it when it is `"name"`.
+- `metaAttribute` is optional and defaults to `"name"`. Only `"name"` and `"property"` are valid. The editor omits it for `"name"`, except that an unchanged save keeps a stored `"name"`. The engine reads any other value as `"name"`, and the editor shows such an extraction read-only and saves it unchanged.
 - `pattern` and `defaultValue` are optional. `jsonPath` is not used by this type. When it is present, the engine ignores it.
 - An older version of the extension that does not know `"meta"` keeps the extraction unchanged in storage and does not run it. It never breaks the other extractions of the configuration.
 

@@ -20,11 +20,12 @@ const FORM_OWNED_FIELDS = [
 ] as const;
 
 /**
- * Cookie, storage and meta rows also own the JSON Path and Pattern fields (specs/06-user-interface/spec.md,
- * Stage 2). For other kinds a stored `pattern` is kept, because the form has no field for it.
- * A meta row has no JSON Path field: a stored `jsonPath` does nothing for meta, so a save drops it.
+ * Cookie, storage and meta rows also own the Pattern field, and cookie and storage rows the JSON Path
+ * field (specs/06-user-interface/spec.md, Stage 2). For other kinds a stored `pattern` is kept, because
+ * the form has no field for it. A meta row has no JSON Path field, so a stored `jsonPath` is kept.
  */
-const STORAGE_KINDS = new Set(['localstorage', 'sessionstorage', 'cookie', 'meta']);
+const PATTERN_KINDS = new Set(['localstorage', 'sessionstorage', 'cookie', 'meta']);
+const JSON_PATH_KINDS = new Set(['localstorage', 'sessionstorage', 'cookie']);
 
 /** The extraction kind as the engine reads it (`type` before `source`), with aliases folded. */
 function kindOf(e: Extraction): string {
@@ -52,10 +53,8 @@ export function mergeStoredExtraction(stored: Extraction | undefined, built: Ext
   if (kindOf(stored) === kindOf(built)) {
     base = { ...stored };
     for (const field of FORM_OWNED_FIELDS) delete base[field];
-    if (STORAGE_KINDS.has(kindOf(stored))) {
-      delete base.jsonPath;
-      delete base.pattern;
-    }
+    if (JSON_PATH_KINDS.has(kindOf(stored))) delete base.jsonPath;
+    if (PATTERN_KINDS.has(kindOf(stored))) delete base.pattern;
   } else {
     base = stored.id !== undefined ? { id: stored.id } : {};
   }
