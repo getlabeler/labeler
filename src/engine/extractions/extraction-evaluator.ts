@@ -1,5 +1,5 @@
 import type { Extraction } from "../../schema/configuration";
-import { extractValue, type PageEvaluationContext } from "../context/page-context";
+import { extractValue, type MetaAttribute, type PageEvaluationContext } from "../context/page-context";
 import { compilePattern } from "../regex";
 import { extractDomainVariable, type DomainExtractionConfig } from "./domain-extractor";
 
@@ -8,6 +8,7 @@ type GenericExtraction = Extraction & {
   paramKey?: string;
   pattern?: string;
   jsonPath?: string;
+  metaAttribute?: string;
 };
 
 const LOG_PREFIX = "[Labeler] extraction:";
@@ -59,6 +60,14 @@ function resolveJsonPath(raw: string, jsonPath: string, targetVar: string): stri
   if (typeof cur === "string") return cur;
   if (typeof cur === "number" || typeof cur === "boolean") return String(cur);
   return undefined;
+}
+
+/**
+ * The attribute a meta extraction matches on. Anything other than "property" means the
+ * default "name", so a stored value from a newer version never throws here.
+ */
+export function metaAttributeOf(ext: { metaAttribute?: unknown }): MetaAttribute {
+  return ext.metaAttribute === "property" ? "property" : "name";
 }
 
 /** Reads a URL component per specs/02-extract/url (path and hash are decoded). */
@@ -150,6 +159,16 @@ function extractOne(
       if (ext.jsonPath) value = resolveJsonPath(value, ext.jsonPath, targetVar);
       if (value !== undefined && ext.pattern) value = applyPattern(value, ext.pattern, targetVar);
       return value;
+    }
+    case "meta": {
+      // specs/02-extract/meta-tag: the raw `content`, no decoding, no JSON path.
+      if (!ext.key) {
+        console.warn(`${LOG_PREFIX} "${targetVar}" (meta) is missing required "key"`);
+        return undefined;
+      }
+      const raw = metaAttributeOf(ext) === "property" ? ctx.data?.metaProperty(ext.key) : ctx.data?.metaName(ext.key);
+      if (raw === null || raw === undefined) return undefined;
+      return ext.pattern ? applyPattern(raw, ext.pattern, targetVar) : raw;
     }
     case "url": {
       // Regex capture targets href by default; plain component reads default to hostname.

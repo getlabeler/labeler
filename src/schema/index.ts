@@ -40,6 +40,7 @@ export {
   domainExtractionSchema,
   storageExtractionSchema,
   cookieExtractionSchema,
+  metaExtractionSchema,
   transformationSchema,
   transformationsSchema,
   variableNameSchema,
@@ -54,6 +55,7 @@ export type {
   DomainExtraction,
   StorageExtraction,
   CookieExtraction,
+  MetaExtraction,
   Transformation,
   TransformationOperation,
 } from "./configuration";

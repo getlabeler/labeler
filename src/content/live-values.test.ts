@@ -167,6 +167,8 @@ describe("live value watcher", () => {
       console.warn = warn;
     }
     h.createReader.mockImplementation(() => ({
+      metaName: () => null,
+      metaProperty: () => null,
       cookie: () => null,
       sessionStorage: () => null,
       localStorage: () => {
@@ -188,5 +190,101 @@ describe("live value watcher", () => {
     h.watcher.update(keys({ cookie: ["acc"] }));
     h.watcher.stop();
     expect(h.watcher.isTimerRunning()).toBe(false);
+  });
+});
+
+describe("live value watcher with meta keys (specs/02-extract/meta-tag)", () => {
+  /** A harness whose reader serves meta elements from a mutable record. */
+  function metaHarness(initial: Record<string, string>) {
+    const meta: Record<string, string> = { ...initial };
+    const h = harness();
+    h.createReader.mockImplementation(() => recordPageData({ metaName: meta }));
+    return { ...h, meta };
+  }
+
+  it("runs a check timer and reports a changed meta value", async () => {
+    const h = metaHarness({ "user-login": "octocat" });
+    h.watcher.update(keys({ metaName: ["user-login"] }));
+    expect(h.watcher.isTimerRunning()).toBe(true);
+    h.tick();
+    await h.flush();
+    expect(h.onChange).not.toHaveBeenCalled();
+    h.meta["user-login"] = "hubot";
+    h.tick();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a meta element that disappears", async () => {
+    const h = metaHarness({ "user-login": "octocat" });
+    h.watcher.update(keys({ metaName: ["user-login"] }));
+    delete h.meta["user-login"];
+    h.tick();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("a storage event with the same key name does not check meta keys", async () => {
+    const h = metaHarness({ "user-login": "octocat" });
+    h.watcher.update(keys({ metaName: ["user-login"] }));
+    const reads = h.createReader.mock.calls.length;
+    h.storageEvent("user-login");
+    await h.flush();
+    expect(h.createReader.mock.calls.length).toBe(reads);
+  });
+});
+
+describe("storage events and meta-only watchers", () => {
+  it("a clear() event from another tab does not check when only meta keys are watched", async () => {
+    const h = harness();
+    h.createReader.mockImplementation(() => recordPageData({ metaName: { "user-login": "octocat" } }));
+    h.watcher.update(keys({ metaName: ["user-login"] }));
+    const reads = h.createReader.mock.calls.length;
+    h.storageEvent(null);
+    await h.flush();
+    expect(h.createReader.mock.calls.length).toBe(reads);
+  });
+
+  it("a clear() event still checks when a storage key is watched", async () => {
+    const h = harness({ local: { ws: "a" } });
+    h.watcher.update(keys({ localStorage: ["ws"], metaName: ["user-login"] }));
+    const reads = h.createReader.mock.calls.length;
+    h.storageEvent(null);
+    await h.flush();
+    expect(h.createReader.mock.calls.length).toBe(reads + 1);
+  });
+});
+
+describe("live values: meta property keys and empty values", () => {
+  function metaHarness2(state: { name: Record<string, string>; property: Record<string, string> }) {
+    const h = harness();
+    h.createReader.mockImplementation(() => recordPageData({ metaName: state.name, metaProperty: state.property }));
+    return h;
+  }
+
+  it("watches metaProperty keys", async () => {
+    const state = { name: {}, property: { "og:site_name": "Acme" } as Record<string, string> };
+    const h = metaHarness2(state);
+    h.watcher.update(keys({ metaProperty: ["og:site_name"] }));
+    expect(h.watcher.isTimerRunning()).toBe(true);
+    state.property["og:site_name"] = "Globex";
+    h.tick();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("an empty value and a missing element are different values", async () => {
+    const state = { name: { "user-login": "" } as Record<string, string>, property: {} };
+    const h = metaHarness2(state);
+    h.watcher.update(keys({ metaName: ["user-login"] }));
+    delete state.name["user-login"];
+    h.tick();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+    h.watcher.update(keys({ metaName: ["user-login"] }));
+    state.name["user-login"] = "";
+    h.tick();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(2);
   });
 });

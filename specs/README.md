@@ -53,7 +53,9 @@ specs/
 │   │       └── spec.md
 │   ├── cookies/                                 # Cookie value extraction
 │   │   └── spec.md
-│   └── live-values/                             # Watched cookie/storage keys update indicators live
+│   ├── live-values/                             # Watched cookie/storage/meta keys update indicators live
+│   │   └── spec.md
+│   └── meta-tag/                                # <meta> element content (name or property)
 │       └── spec.md
 ├── 03-transform/                                # Transform Stage (0:m)
 │   ├── spec.md                                  # Linear transformation engine & debug preview

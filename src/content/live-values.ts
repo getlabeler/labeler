@@ -3,15 +3,18 @@ import type { ReferencedKeys } from "../engine/pipeline/watched-keys";
 import { isExtensionContextInvalidated } from "../services/context-invalidation";
 
 /**
- * Live values (specs/02-extract/live-values/spec.md): checks the watched cookie and web
- * storage keys while the tab is visible, and asks for a new evaluation when one changes.
+ * Live values (specs/02-extract/live-values/spec.md): checks the watched cookie, web
+ * storage and meta keys while the tab is visible, and asks for a new evaluation when one changes.
  * It never patches page functions: it only polls with the key-scoped reader and listens
  * to `visibilitychange` and `storage` events.
  */
 
 export const LIVE_CHECK_INTERVAL_MS = 1000;
 
-const KINDS: readonly PageDataKind[] = ["cookie", "localStorage", "sessionStorage"];
+const KINDS: readonly PageDataKind[] = ["cookie", "localStorage", "sessionStorage", "metaName", "metaProperty"];
+
+/** The kinds that a `storage` event can report. */
+const isStorageKind = (kind: PageDataKind) => kind === "localStorage" || kind === "sessionStorage";
 
 export interface LiveValueWatcherDeps {
   /** A fresh reader for one check (no cache between checks). */
@@ -107,7 +110,8 @@ export function createLiveValueWatcher(deps: LiveValueWatcherDeps): LiveValueWat
 
   const onStorage = (event: Event) => {
     const key = (event as StorageEvent).key;
-    if (key === null || watched.some((w) => w.kind !== "cookie" && w.key === key)) check();
+    // Only web storage can change through a storage event; `key === null` is a clear().
+    if (watched.some((w) => isStorageKind(w.kind) && (key === null || w.key === key))) check();
   };
 
   doc.addEventListener("visibilitychange", onVisibility);

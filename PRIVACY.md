@@ -20,17 +20,19 @@ To evaluate your rules, Labeler's content script runs on the web pages you visit
 | **The page URL** (host name, port, path, query string and fragment) | On every page, and again when a single-page app changes the URL | To check which of your configurations apply to the page (triggers) and to extract values such as an environment name from the URL |
 | **Cookies** visible to the page | Only for a cookie **name that one of your configurations references**, and only when that configuration applies to the page | To extract a value you asked for, e.g. a tenant or account ID |
 | **localStorage and sessionStorage** of the page | Only for a **key that one of your configurations references**, and only when that configuration applies to the page | Same as above |
+| **`<meta>` elements in the page head** (their `content` attribute) | Only for a meta **name or property that one of your configurations references**, and only when that configuration applies to the page | Same as above, e.g. the signed-in user name that a site puts in `<meta name="user-login">` |
 
-Some details about cookies and storage:
+Some details about cookies, storage and meta elements:
 
+- For a meta element, Labeler asks the page only for elements in the head whose `name` or `property` is exactly the one you configured, and never lists the other meta elements.
 - Labeler never lists all storage keys and never makes a copy of all cookies. A browser gives a page's cookies to the extension as one combined string. Labeler scans that string for the name you configured, keeps only that value, and discards the rest.
 - One exception to "only when the configuration applies": the older "rules" configuration format can use a cookie or storage value to *decide* whether a configuration applies. If you use that format, the key it names is read on pages where the configuration could apply.
-- While a page that uses such a value is visible, Labeler checks the referenced keys about once per second and listens for the page's storage events, so the indicator updates when the value changes. It stops checking when the tab is hidden.
+- While a page that uses such a value is visible, Labeler checks the referenced keys and meta elements about once per second and listens for the page's storage events, so the indicator updates when the value changes. It stops checking when the tab is hidden.
 - Labeler cannot read `HttpOnly` cookies. It does not request the browser's `cookies` permission.
 - Values that are read are kept in memory for one evaluation and then discarded. They are not written to extension storage, logs or files.
 - While a configuration form is open in the side panel, the editor displays the live values that variables have on the active tab (Tab Context), only when the draft triggers match the active tab's URL. These values are kept in memory only while the form is open and are discarded when the form closes. They are never written to extension storage, never logged and never sent anywhere else.
 
-Labeler does not read page text, form contents, passwords, keystrokes, browsing history or bookmarks.
+Apart from the `<meta>` elements that you configure, Labeler does not read page content such as page text or form contents. It does not read passwords, keystrokes, browsing history or bookmarks.
 
 ## What Labeler stores
 

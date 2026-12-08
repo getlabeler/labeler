@@ -9,6 +9,10 @@
      *   local.<key>=<value>    localStorage.setItem
      *   session.<key>=<value>  sessionStorage.setItem
      *   cookie.<key>=<value>   document.cookie with path=/
+     *   meta.<name>=<value>    <meta name="<name>" content="<value>"> in the head
+     *   metaprop.<prop>=<value> <meta property="<prop>" content="<value>"> in the head
+     *   metanocontent.<name>=1 <meta name="<name>"> without a content attribute, in the head
+     *   bodymeta.<name>=<value> <meta name="<name>" content="<value>"> in the body (not the head)
      *   clear=1                clear localStorage and sessionStorage first
      *   delay=<ms>             apply the values after <ms> instead of at load
      * #seed-status shows "pending" before the values are applied and "applied" after.
@@ -20,6 +24,13 @@
         sessionStorage.clear();
       }
       var writes = [];
+      var bodyWrites = [];
+      function headMeta(attr, key, value) {
+        var el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        if (value !== null) el.setAttribute('content', value);
+        document.head.appendChild(el);
+      }
       params.forEach(function (value, name) {
         var dot = name.indexOf('.');
         if (dot < 1) return;
@@ -31,13 +42,28 @@
         else if (store === 'cookie') writes.push(function () {
           document.cookie = key + '=' + encodeURIComponent(value) + '; path=/; SameSite=Lax';
         });
+        else if (store === 'meta') writes.push(function () { headMeta('name', key, value); });
+        else if (store === 'metaprop') writes.push(function () { headMeta('property', key, value); });
+        else if (store === 'metanocontent') writes.push(function () { headMeta('name', key, null); });
+        else if (store === 'bodymeta') bodyWrites.push(function () {
+          var el = document.createElement('meta');
+          el.setAttribute('name', key);
+          el.setAttribute('content', value);
+          document.body.appendChild(el);
+        });
       });
       var delay = Number(params.get('delay') || 0);
       window.__seedStatus = 'pending';
-      function apply() {
-        writes.forEach(function (w) { w(); });
+      function finish() {
+        bodyWrites.forEach(function (w) { w(); });
         window.__seedStatus = 'applied';
         if (window.updateDumps) window.updateDumps();
+      }
+      function apply() {
+        writes.forEach(function (w) { w(); });
+        // The body does not exist yet while this head script runs at load.
+        if (document.body) finish();
+        else document.addEventListener('DOMContentLoaded', finish);
       }
       if (delay > 0) setTimeout(apply, delay);
       else apply();
@@ -54,7 +80,7 @@
 </head>
 <body>
   <h1>State & Storage Mutator Lab</h1>
-  <p>Test dynamic extraction of cookies, local storage, and session storage variables.</p>
+  <p>Test dynamic extraction of cookies, local storage, session storage and meta element variables.</p>
   <p>Seed status: <span id="seed-status" data-testid="seed-status">pending</span></p>
   <div class="grid">
     <div class="panel">
@@ -81,6 +107,13 @@
       <button data-testid="btn-clear-session" onclick="clearSessionStorage()">Clear Session Storage</button>
       <pre id="session-dump" data-testid="session-dump"></pre>
     </div>
+    <div class="panel">
+      <h3>Meta Elements</h3>
+      <button data-testid="btn-set-meta-user-hubot" onclick="setHeadMeta('user-login', 'hubot')">Set meta user-login: hubot</button><br/>
+      <button data-testid="btn-remove-meta-user" onclick="removeHeadMeta('user-login')">Remove meta user-login</button><br/>
+      <button data-testid="btn-replace-head-signed-out" onclick="replaceHeadSignedOut()">Replace head meta: signed out (content="")</button>
+      <pre id="meta-dump" data-testid="meta-dump"></pre>
+    </div>
   </div>
   <script>
     function dumpStore(store) {
@@ -95,7 +128,54 @@
       document.getElementById('cookie-dump').textContent = document.cookie || '(empty)';
       document.getElementById('storage-dump').textContent = dumpStore(localStorage);
       document.getElementById('session-dump').textContent = dumpStore(sessionStorage);
+      document.getElementById('meta-dump').textContent = dumpMeta();
       document.getElementById('seed-status').textContent = window.__seedStatus;
+    }
+    function dumpMeta() {
+      var lines = [];
+      document.querySelectorAll('meta[name], meta[property]').forEach(function (el) {
+        var where = el.parentNode === document.head ? 'head' : 'body';
+        var attr = el.hasAttribute('name') ? 'name' : 'property';
+        var content = el.hasAttribute('content') ? JSON.stringify(el.getAttribute('content')) : '(no content)';
+        lines.push(where + ' ' + attr + '=' + el.getAttribute(attr) + ' ' + content);
+      });
+      return lines.join('\n') || '(none)';
+    }
+    function headMetasNamed(name) {
+      return Array.prototype.filter.call(document.head.getElementsByTagName('meta'), function (el) {
+        return el.getAttribute('name') === name;
+      });
+    }
+    function setHeadMeta(name, value) {
+      var el = headMetasNamed(name)[0];
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute('name', name);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', value);
+      updateDumps();
+    }
+    function removeHeadMeta(name) {
+      headMetasNamed(name).forEach(function (el) { el.remove(); });
+      updateDumps();
+    }
+    // Client-side navigation (for example Turbo) can replace the whole head element: the new head
+    // keeps the other elements (cloned; cloned scripts do not run again) and has user-login="".
+    function replaceHeadSignedOut() {
+      var oldHead = document.head;
+      var newHead = document.createElement('head');
+      Array.prototype.forEach.call(oldHead.childNodes, function (node) {
+        var isUserMeta = node.nodeType === 1 && node.tagName === 'META' && node.getAttribute('name') === 'user-login';
+        if (!isUserMeta) newHead.appendChild(node.cloneNode(true));
+      });
+      var el = document.createElement('meta');
+      el.setAttribute('name', 'user-login');
+      el.setAttribute('content', '');
+      newHead.appendChild(el);
+      document.documentElement.replaceChild(newHead, oldHead);
+      window.__headReplaced = oldHead !== document.head;
+      updateDumps();
     }
     window.updateDumps = updateDumps;
     function setCookie(k, v) {
