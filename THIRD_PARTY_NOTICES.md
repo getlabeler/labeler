@@ -4,9 +4,10 @@ This project incorporates components from the following third-party software and
 
 ## Dependencies
 
-### psl
-- **License**: MIT
-- **Repository**: https://github.com/lupomontero/psl
+### tldts
+- **License**: MIT (`tldts` and `tldts-core`)
+- **Repository**: https://github.com/remusao/tldts
+- **Copyright**: Thomas Parisot, Rémi Berson
 - **Bundled Data**: Bundles data from the [Public Suffix List](https://publicsuffix.org/), licensed under the [Mozilla Public License, Version 2.0 (MPL-2.0)](https://mozilla.org/MPL/2.0/).
 
 ### Other Dependencies
