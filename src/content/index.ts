@@ -1,4 +1,4 @@
-import { getConfigurations, onStorageChange } from "../services/storage";
+import { onValidatedCopyChange, readValidatedCopy, requestValidatedCopy } from "../services/validated-copy";
 import { isExtensionContextInvalidated } from "../services/context-invalidation";
 import {
   createPageDataReader,
@@ -40,7 +40,11 @@ async function evaluateAndRender(reason: EvaluationReason): Promise<void> {
     liveValues?.stop();
     return;
   }
-  const configs = await getConfigurations();
+  // The background's validated copy (specs/05-configuration/spec.md, requirement 8). Without a
+  // current copy, ask for one and render nothing: the copy arrives as a storage change.
+  const copy = await readValidatedCopy();
+  if (copy === null) requestValidatedCopy();
+  const configs = copy ?? [];
   if (isExtensionContextInvalidated()) {
     liveValues?.stop();
     return;
@@ -100,8 +104,9 @@ export function initContentScript(): boolean {
     evaluateAndRender("load");
   }
 
-  // Re-evaluate in real time whenever user alters rules in popup/storage
-  onStorageChange(() => {
+  // Re-evaluate when the background writes a new validated copy (after every change to the
+  // stored configurations, from the side panel, import or sync).
+  onValidatedCopyChange(() => {
     evaluateAndRender("configuration");
   });
 

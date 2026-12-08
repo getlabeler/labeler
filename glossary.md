@@ -144,8 +144,9 @@ The extension interface runs inside the Chrome Side Panel and consists of dedica
 
 * **Extension Storage (`chrome.storage.local`)**: Non-volatile Chromium storage persisting configurations across browser restarts.
 * **Dual-Key Storage Contract**: Writes and reads across both `"configurations"` (modern pipeline) and `"labeler_rules"` (legacy backwards-compatibility) storage keys simultaneously.
+* **Validated Copy (`"configurations_validated"`)**: Derived key the background worker writes with the schema-validated, normalized configurations (`{ version, configurations }`). Content scripts read only this key, so they do not contain the schema library. It is never a source of configurations (specs/05-configuration/spec.md, requirement 8).
 * **Development Storage Fallback (`localStorage`)**: Browser `window.localStorage` shim used when executing outside the Chromium extension runtime (e.g. Storybook or standalone Vite dev server).
-* **Storage Change Event (`chrome.storage.onChanged`)**: Live reactive event triggering instant re-evaluation across content scripts when rules are created, edited, or deleted in the side panel.
+* **Storage Change Event (`chrome.storage.onChanged`)**: Live reactive event triggering instant re-evaluation across content scripts when rules are created, edited, or deleted in the side panel. The background writes a new Validated Copy, and content scripts re-evaluate on its change.
 
 ---
 

@@ -77,6 +77,9 @@ const SITES: SiteConfig[] = [
       'dev.labeler.test',
       'www.labeler.test',
       'admin.labeler.test',
+      // Deep subdomains under an unlisted TLD (tests/e2e/content-bundle.spec.ts): psl dropped all
+      // but one label here, so SUBDOMAIN_2 was empty.
+      'api.eu.app.labeler.test',
     ],
   },
   {

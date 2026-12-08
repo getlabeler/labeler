@@ -47,7 +47,7 @@ describe("background on Firefox", () => {
         },
       },
       storage: {
-        local: { get: async () => ({ configurations: CONFIGS }) },
+        local: { get: async () => ({ configurations: CONFIGS }), set: async () => {} },
         onChanged: { addListener: () => {} },
       },
       tabs: {

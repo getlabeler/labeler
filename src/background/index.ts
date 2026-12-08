@@ -5,6 +5,7 @@ import {
   urlContextFromUrl,
 } from "../engine/pipeline/pipeline-evaluator";
 import { URL_CHANGED_MESSAGE } from "../content/url-change";
+import { startValidatedCopyPublisher } from "./validated-copy-publisher";
 
 /**
  * Background Service Worker for Labeler
@@ -315,6 +316,10 @@ async function syncAllTabs(): Promise<void> {
 }
 
 if (typeof chrome !== "undefined") {
+  // Content scripts read the validated copy, not the stored configurations
+  // (specs/05-configuration/spec.md, requirement 8).
+  startValidatedCopyPublisher();
+
   // Listen for tab navigation and URL updates
   chrome.tabs?.onUpdated?.addListener((tabId, changeInfo, tab) => {
     // SPA routing (main-world history.pushState) is invisible to the isolated content script.

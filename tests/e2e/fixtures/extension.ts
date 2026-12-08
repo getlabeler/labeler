@@ -221,19 +221,30 @@ export const test = base.extend<ExtensionTestFixtures & ExtensionTestOptions>({
 
   seedConfigurations: async ({ context, extensionOrigin, browserTarget }, use) => {
     const seeder = async (configs: unknown[]) => {
+      // Content scripts read the background's validated copy (specs/05-configuration/spec.md,
+      // requirement 8), so the seeder returns only after that copy is written. Otherwise a
+      // "no indicator" check could pass before the configurations reach the page.
       if (browserTarget === 'firefox') {
+        // This runs inside the background page, which cannot message itself: wait for the
+        // copy's change event (none comes when the copy is unchanged, hence the time limit).
         await firefoxDebuggers.get(context)!.background(
-          `chrome.storage.local.set({ configurations: ${JSON.stringify(configs)} }).then(() => true)`
+          `new Promise((resolve) => {
+            const done = () => { chrome.storage.onChanged.removeListener(listener); resolve(true); };
+            const listener = (changes, area) => { if (area === 'local' && changes.configurations_validated) done(); };
+            chrome.storage.onChanged.addListener(listener);
+            setTimeout(done, 1500);
+            chrome.storage.local.set({ configurations: ${JSON.stringify(configs)} });
+          })`
         );
         return;
       }
-      // Seed configurations into chrome.storage.local via background page or extension page
+      // Seed configurations into chrome.storage.local via an extension page
       const page = await context.newPage();
       await page.goto(`${extensionOrigin}/index.html`);
-      await page.evaluate((data) => {
-        return new Promise<void>((resolve) => {
-          chrome.storage.local.set({ configurations: data }, () => resolve());
-        });
+      await page.evaluate(async (data) => {
+        await chrome.storage.local.set({ configurations: data });
+        // Answers after the publish that covers this write has finished.
+        await chrome.runtime.sendMessage({ type: 'labeler:publish-configurations' });
       }, configs);
       await page.close();
     };

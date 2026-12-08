@@ -1,4 +1,5 @@
 import { z } from "./z";
+import { DOMAIN_SOURCE_VARIABLES, normaliseDomainSourceVariable, type DomainSourceVariable } from "./values";
 import { bannerPositionModeSchema, ruleSchema, uiLabelsSchema } from "./labeler-rules";
 
 // --- Trigger ---
@@ -68,35 +69,9 @@ export const actionSchema = z.object({
 export type Action = z.infer<typeof actionSchema>;
 
 // --- Extraction ---
-export const domainSourceVariableEnum = z.enum([
-  "HOSTNAME",
-  "TLD",
-  "DOMAIN",
-  "SUBDOMAIN_1",
-  "SUBDOMAIN_2",
-  "SUBDOMAIN_3",
-  "SUBDOMAIN_N",
-]);
-export type DomainSourceVariable = z.infer<typeof domainSourceVariableEnum>;
-
-/**
- * Maps every accepted spelling of a domain source variable to its canonical name.
- * Accepts the spec values in any case (TLD, DOMAIN, HOSTNAME, SUBDOMAIN_1..3,
- * SUBDOMAIN_N) and the legacy UI values (subdomain1, subdomain2, subdomain3,
- * subdomain_n). The legacy lowercase "domain" was the UI's "Full Domain" option,
- * so it maps to HOSTNAME, not to the registrable DOMAIN.
- * Returns undefined for an empty value or a value that is not recognised.
- */
-export function normaliseDomainSourceVariable(raw: string | undefined): DomainSourceVariable | undefined {
-  const value = raw?.trim();
-  if (!value) return undefined;
-  if (value === "domain") return "HOSTNAME";
-  const upper = value.toUpperCase();
-  const legacy = /^SUBDOMAIN_?([123N])$/.exec(upper);
-  const canonical = legacy ? `SUBDOMAIN_${legacy[1]}` : upper;
-  const parsed = domainSourceVariableEnum.safeParse(canonical);
-  return parsed.success ? parsed.data : undefined;
-}
+export const domainSourceVariableEnum = z.enum(DOMAIN_SOURCE_VARIABLES);
+export type { DomainSourceVariable };
+export { normaliseDomainSourceVariable };
 
 export const domainExtractionSchema = z
   .object({

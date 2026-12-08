@@ -1,5 +1,5 @@
 import type { BadgeCorner } from "../../schema/labeler-rules";
-import { badgeCornerSchema } from "../../schema/labeler-rules";
+import { isBadgeCorner } from "../../schema/values";
 import type { Action } from "../../schema/configuration";
 
 /** Defaults of a diagonal banner (specs/04-action/diagonal-banner/spec.md §2). */
@@ -60,8 +60,7 @@ function positiveLength(value: unknown, fallback: number, field: string, log: bo
  * `log` writes a console warning for each value that is not used as stored.
  */
 export function resolveDiagonalSettings(action: Action, log = true): DiagonalSettings {
-  const cornerParse = badgeCornerSchema.safeParse(action.corner);
-  const corner = cornerParse.success ? cornerParse.data : DIAGONAL_DEFAULTS.corner;
+  const corner = isBadgeCorner(action.corner) ? action.corner : DIAGONAL_DEFAULTS.corner;
 
   let angle: number = DIAGONAL_DEFAULTS.angle;
   if (typeof action.angle === "number" && Number.isFinite(action.angle)) {

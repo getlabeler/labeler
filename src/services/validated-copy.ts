@@ -1,0 +1,108 @@
+/**
+ * The Validated Copy: the configurations as the schemas output them, written by the
+ * background worker to `configurations_validated` (specs/05-configuration/spec.md, requirement 8).
+ *
+ * The content script runs on every page, so it reads this copy and never imports zod
+ * (src/schema/*.ts) or src/services/storage.ts. Keep this file free of runtime imports
+ * from those modules: type imports only.
+ */
+import type { Configuration } from "../schema/configuration";
+import { isExtensionContextInvalidated } from "./context-invalidation";
+
+export const VALIDATED_COPY_KEY = "configurations_validated";
+/** Change it when the copy's format or the schema output changes in a way old copies do not match. */
+export const VALIDATED_COPY_VERSION = 1;
+/** Runtime message: asks the background to write the copy now. */
+export const PUBLISH_CONFIGURATIONS_MESSAGE = "labeler:publish-configurations";
+
+export interface ValidatedCopy {
+  version: number;
+  configurations: Configuration[];
+}
+
+const ARRAY_FIELDS = ["triggers", "extractions", "transformations", "actions"] as const;
+
+/**
+ * Shape check for one item of the copy. The background already validated it with the
+ * schemas; this only protects the host page from a damaged or foreign value (CLAUDE.md, rule 5).
+ */
+export function hasConfigurationShape(item: unknown): item is Configuration {
+  if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+  const record = item as Record<string, unknown>;
+  if (typeof record.id !== "string") return false;
+  return ARRAY_FIELDS.every((field) => record[field] === undefined || Array.isArray(record[field]));
+}
+
+/**
+ * The configurations in a stored copy, or null when the value is not a copy of the current
+ * version (missing, older format, damaged). Items with a wrong shape are skipped and logged.
+ */
+export function readCopyValue(value: unknown): Configuration[] | null {
+  if (!value || typeof value !== "object") return null;
+  const copy = value as Partial<ValidatedCopy>;
+  if (copy.version !== VALIDATED_COPY_VERSION || !Array.isArray(copy.configurations)) return null;
+  const configurations: Configuration[] = [];
+  copy.configurations.forEach((item, index) => {
+    if (hasConfigurationShape(item)) {
+      configurations.push(item);
+    } else {
+      console.warn(`[Labeler] Skipped a malformed item in ${VALIDATED_COPY_KEY} (index ${index}).`);
+    }
+  });
+  return configurations;
+}
+
+/** Asks the background to write the copy. Never throws: the copy then arrives as a storage change. */
+export function requestValidatedCopy(): void {
+  try {
+    const sent = chrome.runtime?.sendMessage?.({ type: PUBLISH_CONFIGURATIONS_MESSAGE });
+    // The promise rejects when the background cannot answer (for example during an update).
+    void (sent as Promise<unknown> | undefined)?.catch?.(() => {});
+  } catch {
+    // Invalidated extension context: there is no background to ask.
+  }
+}
+
+/**
+ * Reads the copy. Returns null when there is no current copy; the caller then calls
+ * requestValidatedCopy() and waits for onValidatedCopyChange. Returns [] when storage cannot be read.
+ */
+export async function readValidatedCopy(): Promise<Configuration[] | null> {
+  if (typeof chrome === "undefined" || !chrome.storage?.local) return [];
+  try {
+    const data = (await chrome.storage.local.get(VALIDATED_COPY_KEY)) as Record<string, unknown>;
+    return readCopyValue(data[VALIDATED_COPY_KEY]);
+  } catch (err) {
+    if (isExtensionContextInvalidated(err)) return [];
+    console.warn("[Labeler] Could not read the configurations:", err);
+    return [];
+  }
+}
+
+/** Calls back with the new configurations each time the background writes a current copy. */
+export function onValidatedCopyChange(callback: (configs: Configuration[]) => void): () => void {
+  if (typeof chrome === "undefined" || !chrome.storage?.onChanged) return () => {};
+  const listener = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
+    if (areaName !== "local" || !changes[VALIDATED_COPY_KEY]) return;
+    if (isExtensionContextInvalidated()) return;
+    const configs = readCopyValue(changes[VALIDATED_COPY_KEY].newValue);
+    if (configs) {
+      callback(configs);
+    } else {
+      // Removed (for example storage.local.clear()) or an old format: ask for a new copy.
+      requestValidatedCopy();
+    }
+  };
+  try {
+    chrome.storage.onChanged.addListener(listener);
+    return () => {
+      try {
+        chrome.storage.onChanged.removeListener(listener);
+      } catch {
+        // ignore context invalidation
+      }
+    };
+  } catch {
+    return () => {};
+  }
+}

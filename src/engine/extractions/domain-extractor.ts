@@ -1,6 +1,5 @@
-import psl from "psl";
-import { normaliseDomainSourceVariable } from "../../schema/configuration";
-import type { DomainSourceVariable } from "../../schema/configuration";
+import { parse as parseHostname } from "tldts";
+import { normaliseDomainSourceVariable, type DomainSourceVariable } from "../../schema/values";
 
 export type { DomainSourceVariable };
 
@@ -94,27 +93,19 @@ export function deconstructDomain(hostnameOrUrl: string): DomainComponents {
     };
   }
 
-  const parsed = psl.parse(hostname);
+  // `tldts` ships the full Public Suffix List, ICANN and private sections, as a compact trie:
+  // no start-up work on the page. Private domains (github.io, s3.amazonaws.com…) count as
+  // public suffixes, as they did with the earlier `psl` package. Hosts that `tldts` cannot
+  // split (localhost, single labels, invalid names) use the fallback below.
+  const parsed = parseHostname(hostname, { allowPrivateDomains: true, extractHostname: false, detectIp: false });
 
-  // If psl parsed successfully
-  if (!("error" in parsed) && parsed.tld && parsed.sld) {
-    const tld = parsed.tld.toLowerCase();
-    const domain = parsed.sld.toLowerCase();
-    const subdomains: string[] = [];
-
-    if (parsed.subdomain) {
-      // psl returns subdomain left-to-right (e.g. "beta.eu-west.corp.internal")
-      // Split into labels and reverse so index 0 is SUBDOMAIN_1 (closest to domain)
-      const labels = parsed.subdomain.toLowerCase().split(".");
-      for (let i = labels.length - 1; i >= 0; i--) {
-        subdomains.push(labels[i]);
-      }
-    }
-
+  if (parsed.publicSuffix && parsed.domainWithoutSuffix) {
+    // `subdomain` is left-to-right ("beta.eu-west"); index 0 must be SUBDOMAIN_1, closest to the domain.
+    const subdomains = parsed.subdomain ? parsed.subdomain.split(".").reverse() : [];
     return {
       hostname,
-      tld,
-      domain,
+      tld: parsed.publicSuffix,
+      domain: parsed.domainWithoutSuffix,
       subdomains,
     };
   }
