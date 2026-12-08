@@ -1,7 +1,7 @@
 import type { Extraction } from '../../schema/configuration';
 
 /**
- * Fields that the Stage 2 form owns for the kinds it can edit (domain, path, query, hash, storage, cookie),
+ * Fields that the Stage 2 form owns for the kinds it can edit (domain, path, query, hash, storage, cookie, meta),
  * including the legacy spellings it reads (`source`, `variable`, `subdomainLevel`, `key`).
  * Save always writes these from the form; every other stored field is kept.
  */
@@ -14,15 +14,17 @@ const FORM_OWNED_FIELDS = [
   'subdomainLevel',
   'paramKey',
   'key',
+  'metaAttribute',
   'targetVariable',
   'defaultValue',
 ] as const;
 
 /**
- * Cookie and storage rows also own the JSON Path and Pattern fields (specs/06-user-interface/spec.md,
+ * Cookie, storage and meta rows also own the JSON Path and Pattern fields (specs/06-user-interface/spec.md,
  * Stage 2). For other kinds a stored `pattern` is kept, because the form has no field for it.
+ * A meta row has no JSON Path field: a stored `jsonPath` does nothing for meta, so a save drops it.
  */
-const STORAGE_KINDS = new Set(['localstorage', 'sessionstorage', 'cookie']);
+const STORAGE_KINDS = new Set(['localstorage', 'sessionstorage', 'cookie', 'meta']);
 
 /** The extraction kind as the engine reads it (`type` before `source`), with aliases folded. */
 function kindOf(e: Extraction): string {

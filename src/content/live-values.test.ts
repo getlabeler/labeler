@@ -167,6 +167,8 @@ describe("live value watcher", () => {
       console.warn = warn;
     }
     h.createReader.mockImplementation(() => ({
+      metaName: () => null,
+      metaProperty: () => null,
       cookie: () => null,
       sessionStorage: () => null,
       localStorage: () => {
@@ -188,5 +190,46 @@ describe("live value watcher", () => {
     h.watcher.update(keys({ cookie: ["acc"] }));
     h.watcher.stop();
     expect(h.watcher.isTimerRunning()).toBe(false);
+  });
+});
+
+describe("live value watcher with meta keys (specs/02-extract/meta-tag)", () => {
+  /** A harness whose reader serves meta elements from a mutable record. */
+  function metaHarness(initial: Record<string, string>) {
+    const meta: Record<string, string> = { ...initial };
+    const h = harness();
+    h.createReader.mockImplementation(() => recordPageData({ metaName: meta }));
+    return { ...h, meta };
+  }
+
+  it("runs a check timer and reports a changed meta value", async () => {
+    const h = metaHarness({ "user-login": "octocat" });
+    h.watcher.update(keys({ metaName: ["user-login"] }));
+    expect(h.watcher.isTimerRunning()).toBe(true);
+    h.tick();
+    await h.flush();
+    expect(h.onChange).not.toHaveBeenCalled();
+    h.meta["user-login"] = "hubot";
+    h.tick();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a meta element that disappears", async () => {
+    const h = metaHarness({ "user-login": "octocat" });
+    h.watcher.update(keys({ metaName: ["user-login"] }));
+    delete h.meta["user-login"];
+    h.tick();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("a storage event with the same key name does not check meta keys", async () => {
+    const h = metaHarness({ "user-login": "octocat" });
+    h.watcher.update(keys({ metaName: ["user-login"] }));
+    const reads = h.createReader.mock.calls.length;
+    h.storageEvent("user-login");
+    await h.flush();
+    expect(h.createReader.mock.calls.length).toBe(reads);
   });
 });

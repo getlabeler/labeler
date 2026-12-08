@@ -277,3 +277,53 @@ export const CookieInvalidPattern: Story = {
     error: 'Pattern is not a valid regular expression.',
   },
 };
+
+/** Meta Tag source: the content of a <meta> element in the page head (specs/02-extract/meta-tag). */
+export const MetaTagSource: Story = {
+  args: {
+    data: {
+      id: 'ext-meta',
+      source: 'meta',
+      type: 'meta',
+      metaName: 'user-login',
+      targetVariable: 'user_name',
+      defaultValue: 'signed out',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('extraction-row-source-0')).toHaveValue('meta');
+    await expect(canvas.getByTestId('extraction-row-metaName-0')).toHaveValue('user-login');
+    await expect(canvas.getByTestId('extraction-row-metaAttribute-0')).toHaveValue('name');
+    await expect(canvas.getByTestId('extraction-row-meta-help-0')).toHaveTextContent('page head');
+    await expect(canvas.queryByTestId('extraction-row-jsonPath-0')).toBeNull();
+    await expect(canvas.getByTestId('extraction-row-pattern-0')).toBeInTheDocument();
+  },
+};
+
+/** A property meta element, such as an Open Graph tag. */
+export const MetaTagProperty: Story = {
+  args: {
+    data: {
+      id: 'ext-meta-property',
+      source: 'meta',
+      type: 'meta',
+      metaName: 'og:site_name',
+      metaAttribute: 'property',
+      targetVariable: 'SITE',
+    },
+  },
+};
+
+export const MetaNameRequired: Story = {
+  args: {
+    data: {
+      id: 'ext-meta-empty',
+      source: 'meta',
+      type: 'meta',
+      metaName: '',
+      targetVariable: 'user_name',
+    },
+    error: 'Meta name is required.',
+  },
+};

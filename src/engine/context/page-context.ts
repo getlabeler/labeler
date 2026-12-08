@@ -1,15 +1,23 @@
 import type { DataSource } from "../../schema/labeler-rules";
 
 /**
- * Reads one cookie or web storage value on demand (specs/02-extract/spec.md rule 6,
- * key-scoped access). Implementations never list storage keys and never build a map
- * of all cookies. A read never throws: blocked or missing values are `null`.
+ * Reads one cookie, web storage value or meta element on demand (specs/02-extract/spec.md
+ * rule 6, key-scoped access). Implementations never list storage keys, never build a map
+ * of all cookies and never list all meta elements. A read never throws: blocked or missing
+ * values are `null`.
  */
 export interface PageDataReader {
   cookie(name: string): string | null;
   localStorage(key: string): string | null;
   sessionStorage(key: string): string | null;
+  /** The `content` of the first `<meta name="<key>">` in the document head (specs/02-extract/meta-tag). */
+  metaName(key: string): string | null;
+  /** The `content` of the first `<meta property="<key>">` in the document head. */
+  metaProperty(key: string): string | null;
 }
+
+/** The attribute that a meta extraction matches its key against. */
+export type MetaAttribute = "name" | "property";
 
 /** The page data kinds that a reader serves (the watched-key kinds of live values). */
 export type PageDataKind = keyof PageDataReader;
@@ -31,6 +39,10 @@ export interface PageDataRecords {
   cookies?: Record<string, string>;
   localStorage?: Record<string, string>;
   sessionStorage?: Record<string, string>;
+  /** `content` values by `name` attribute. */
+  metaName?: Record<string, string>;
+  /** `content` values by `property` attribute. */
+  metaProperty?: Record<string, string>;
 }
 
 const own = (rec: Record<string, string> | undefined, key: string): string | null =>
@@ -42,6 +54,8 @@ export function recordPageData(records: PageDataRecords = {}): PageDataReader {
     cookie: (name) => own(records.cookies, name),
     localStorage: (key) => own(records.localStorage, key),
     sessionStorage: (key) => own(records.sessionStorage, key),
+    metaName: (key) => own(records.metaName, key),
+    metaProperty: (key) => own(records.metaProperty, key),
   };
 }
 
@@ -61,17 +75,57 @@ export function findCookie(cookieString: string, name: string): string | null {
   return found;
 }
 
+/** The part of the document head that a meta read uses. */
+export type MetaHead = Pick<ParentNode, "querySelectorAll">;
+
+/**
+ * Finds the `content` of the first `<meta>` in `head` whose `attribute` is exactly `key`
+ * (specs/02-extract/meta-tag/spec.md). The key is a literal value: it is escaped before it
+ * goes into the selector, and each candidate is compared again with `===`, so the result
+ * is exact and case-sensitive whatever the selector engine does with case. Only elements
+ * that match the key are visited; the other meta elements are never listed.
+ * Returns null when no element matches or the first match has no `content` attribute.
+ */
+export function findMetaContent(
+  head: MetaHead | null | undefined,
+  attribute: MetaAttribute,
+  key: string,
+  escape: (value: string) => string = cssEscape
+): string | null {
+  if (!head || !key) return null;
+  const candidates = head.querySelectorAll(`meta[${attribute}="${escape(key)}"]`);
+  for (const el of Array.from(candidates)) {
+    if (el.getAttribute(attribute) === key) return el.getAttribute("content");
+  }
+  return null;
+}
+
+/** `CSS.escape`, with a fallback for runtimes that do not have it (unit tests). */
+function cssEscape(value: string): string {
+  if (typeof CSS !== "undefined" && typeof CSS.escape === "function") return CSS.escape(value);
+  let out = "";
+  for (const ch of value) {
+    const code = ch.codePointAt(0) ?? 0;
+    // Control characters, quote and backslash become hex escapes; the space ends the escape.
+    out += code < 0x20 || code === 0x7f || ch === '"' || ch === "\\" ? `\\${code.toString(16)} ` : ch;
+  }
+  return out;
+}
+
 /** The browser objects that the live reader uses. Injected so tests can spy on them. */
 export interface PageDataSources {
   cookieString(): string;
   localStorage(): Pick<Storage, "getItem"> | null | undefined;
   sessionStorage(): Pick<Storage, "getItem"> | null | undefined;
+  /** The document head for meta reads. Missing means "no meta elements". */
+  head?(): MetaHead | null | undefined;
 }
 
 const browserSources: PageDataSources = {
   cookieString: () => (typeof document !== "undefined" ? document.cookie : ""),
   localStorage: () => (typeof window !== "undefined" ? window.localStorage : null),
   sessionStorage: () => (typeof window !== "undefined" ? window.sessionStorage : null),
+  head: () => (typeof document !== "undefined" ? document.head : null),
 };
 
 /** A reader whose cache can be inspected (used to set the baseline of live values). */
@@ -90,6 +144,8 @@ export function createPageDataReader(sources: PageDataSources = browserSources):
     cookie: new Map(),
     localStorage: new Map(),
     sessionStorage: new Map(),
+    metaName: new Map(),
+    metaProperty: new Map(),
   };
   const read = (kind: PageDataKind, key: string, fetch: () => string | null): string | null => {
     const c = cache[kind];
@@ -108,6 +164,8 @@ export function createPageDataReader(sources: PageDataSources = browserSources):
     cookie: (name) => read("cookie", name, () => findCookie(sources.cookieString() || "", name)),
     localStorage: (key) => read("localStorage", key, () => sources.localStorage()?.getItem(key) ?? null),
     sessionStorage: (key) => read("sessionStorage", key, () => sources.sessionStorage()?.getItem(key) ?? null),
+    metaName: (key) => read("metaName", key, () => findMetaContent(sources.head?.(), "name", key)),
+    metaProperty: (key) => read("metaProperty", key, () => findMetaContent(sources.head?.(), "property", key)),
     cached: (kind, key) => (cache[kind].has(key) ? cache[kind].get(key) ?? null : undefined),
   };
 }

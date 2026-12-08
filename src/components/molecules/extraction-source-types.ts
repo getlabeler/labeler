@@ -14,11 +14,13 @@ export const SOURCE_TYPES: Record<ExtractionSource, string> = {
   localStorage: 'localStorage',
   sessionStorage: 'sessionStorage',
   cookie: 'cookie',
+  meta: 'meta',
 };
 
 /** Save-blocking messages of an editable extraction row (specs/06-user-interface/spec.md, Stage 2). */
 export const STORAGE_KEY_REQUIRED = 'Storage key is required.';
 export const COOKIE_NAME_REQUIRED = 'Cookie name is required.';
+export const META_NAME_REQUIRED = 'Meta name is required.';
 export const PATTERN_INVALID = 'Pattern is not a valid regular expression.';
 
 /** True for the web storage sources (Local Storage, Session Storage). */
@@ -26,10 +28,18 @@ export function isStorageSource(source: ExtractionSource): source is 'localStora
   return source === 'localStorage' || source === 'sessionStorage';
 }
 
-/** True for the sources that read a keyed value and own JSON Path and Pattern (cookie and storage). */
+/**
+ * True for the sources that read one value by a required key and own the Pattern field
+ * (cookie, storage and meta tag).
+ */
 export function isKeyedValueSource(
   source: ExtractionSource
-): source is 'localStorage' | 'sessionStorage' | 'cookie' {
+): source is 'localStorage' | 'sessionStorage' | 'cookie' | 'meta' {
+  return isStorageSource(source) || source === 'cookie' || source === 'meta';
+}
+
+/** True for the sources that also own the JSON Path field (cookie and storage, not meta tag). */
+export function ownsJsonPath(source: ExtractionSource): source is 'localStorage' | 'sessionStorage' | 'cookie' {
   return isStorageSource(source) || source === 'cookie';
 }
 
@@ -58,6 +68,8 @@ export function editorSourceOf(e: Extraction): ExtractionSource | undefined {
       return 'sessionStorage';
     case 'cookie':
       return 'cookie';
+    case 'meta':
+      return 'meta';
     case 'url': {
       const { key, pattern } = e as { key?: string; pattern?: string };
       // Exact match, as in the engine: any other spelling stays a read-only row.

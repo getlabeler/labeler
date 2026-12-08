@@ -26,6 +26,26 @@ test.describe('State Mutator mock site', () => {
     await expect(page.getByTestId('local-dump')).toContainText('"tenant": "acme"');
   });
 
+  test('seeds meta elements in the head and the body, and the buttons change them', async ({ page }) => {
+    await page.goto(
+      `${DIRECT}/?clear=1&meta.user-login=octocat&metaprop.og:site_name=Acme&metanocontent.empty=1&bodymeta.user-login=intruder`,
+    );
+    await expect(page.getByTestId('seed-status')).toHaveText('applied');
+    const dump = page.getByTestId('meta-dump');
+    await expect(dump).toContainText('head name=user-login "octocat"');
+    await expect(dump).toContainText('head property=og:site_name "Acme"');
+    await expect(dump).toContainText('head name=empty (no content)');
+    await expect(dump).toContainText('body name=user-login "intruder"');
+
+    await page.getByTestId('btn-set-meta-user-hubot').click();
+    await expect(dump).toContainText('head name=user-login "hubot"');
+    await page.getByTestId('btn-replace-head-signed-out').click();
+    await expect(dump).toContainText('head name=user-login ""');
+    await page.getByTestId('btn-remove-meta-user').click();
+    await expect(dump).not.toContainText('head name=user-login');
+    await expect(dump).toContainText('body name=user-login "intruder"');
+  });
+
   test('step 4: each new button changes the matching dump', async ({ page }) => {
     await page.goto(`${DIRECT}/?clear=1`);
     const local = page.getByTestId('local-dump');

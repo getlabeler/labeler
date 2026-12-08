@@ -5,10 +5,12 @@
 import type { ExtractionData } from "../molecules/ExtractionRow";
 import {
   COOKIE_NAME_REQUIRED,
+  META_NAME_REQUIRED,
   PATTERN_INVALID,
   STORAGE_KEY_REQUIRED,
   editorSourceOf,
   isKeyedValueSource,
+  ownsJsonPath,
 } from "../molecules/extraction-source-types";
 import { mergeStoredExtraction } from "../molecules/extraction-merge";
 import { bareName } from "../molecules/transformation-editing";
@@ -21,6 +23,7 @@ import type {
   CookieExtraction,
   DomainSourceVariable,
   Extraction,
+  MetaExtraction,
   StorageExtraction,
   Transformation,
   Trigger,
@@ -95,6 +98,18 @@ export function buildFormExtraction(e: ExtractionData): Extraction {
     };
     return cookie;
   }
+  if (e.source === "meta") {
+    // Standard stored form (specs/02-extract/meta-tag/spec.md §2). "name" is the default, so it is left out.
+    const meta: MetaExtraction = {
+      type: "meta",
+      key: (e.metaName ?? "").trim(),
+      metaAttribute: e.metaAttribute === "property" ? "property" : undefined,
+      pattern: storedPattern(e.pattern),
+      targetVariable,
+      defaultValue,
+    };
+    return meta;
+  }
   // Hash: the URL fragment, read as a URL component (specs/02-extract/url/spec.md).
   return { type: "url", key: "hash", targetVariable, defaultValue };
 }
@@ -130,9 +145,14 @@ export function rowsFromExtractions(extractions: Extraction[], now: number = Dat
       queryKey: source === "query" ? e.paramKey || e.key : undefined,
       ...(source === "localStorage" || source === "sessionStorage" ? { storageKey: e.key ?? "" } : {}),
       ...(source === "cookie" ? { cookieName: e.key ?? "" } : {}),
-      ...(isKeyedValueSource(source)
-        ? { jsonPath: (e as { jsonPath?: string }).jsonPath, pattern: (e as { pattern?: string }).pattern }
+      ...(source === "meta"
+        ? {
+            metaName: e.key ?? "",
+            metaAttribute: (e as { metaAttribute?: string }).metaAttribute === "property" ? ("property" as const) : ("name" as const),
+          }
         : {}),
+      ...(ownsJsonPath(source) ? { jsonPath: (e as { jsonPath?: string }).jsonPath } : {}),
+      ...(isKeyedValueSource(source) ? { pattern: (e as { pattern?: string }).pattern } : {}),
       targetVariable: e.targetVariable || e.variable || "",
       defaultValue: e.defaultValue,
       stored: e,
@@ -140,21 +160,35 @@ export function rowsFromExtractions(extractions: Extraction[], now: number = Dat
   });
 }
 
-export { COOKIE_NAME_REQUIRED, PATTERN_INVALID, STORAGE_KEY_REQUIRED };
+export { COOKIE_NAME_REQUIRED, META_NAME_REQUIRED, PATTERN_INVALID, STORAGE_KEY_REQUIRED };
+
+/** The required key of a keyed row, and the message when it is empty. */
+function requiredKey(row: ExtractionData): { value: string | undefined; message: string } {
+  switch (row.source) {
+    case "cookie":
+      return { value: row.cookieName, message: COOKIE_NAME_REQUIRED };
+    case "meta":
+      return { value: row.metaName, message: META_NAME_REQUIRED };
+    default:
+      return { value: row.storageKey, message: STORAGE_KEY_REQUIRED };
+  }
+}
 
 /**
  * Save-blocking problems of the editable extraction rows, by row index
  * (specs/06-user-interface/spec.md, Stage 2):
- * - a storage row needs a Storage Key, and a cookie row a Cookie Name, that is not empty after trimming;
- * - the Pattern of a cookie or storage row must pass the shared regex compiler.
+ * - a storage row needs a Storage Key, a cookie row a Cookie Name and a meta row a Meta Name,
+ *   that is not empty after trimming;
+ * - the Pattern of a cookie, storage or meta row must pass the shared regex compiler.
  * When both apply, the key error shows.
  */
 export function extractionRowErrors(rows: readonly ExtractionData[]): Record<number, string> {
   const errors: Record<number, string> = {};
   rows.forEach((row, i) => {
     if (row.preserved || !isKeyedValueSource(row.source)) return;
-    if (row.source === "cookie" ? !(row.cookieName ?? "").trim() : !(row.storageKey ?? "").trim()) {
-      errors[i] = row.source === "cookie" ? COOKIE_NAME_REQUIRED : STORAGE_KEY_REQUIRED;
+    const key = requiredKey(row);
+    if (!(key.value ?? "").trim()) {
+      errors[i] = key.message;
       return;
     }
     const pattern = storedPattern(row.pattern);

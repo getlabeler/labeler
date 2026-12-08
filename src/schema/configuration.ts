@@ -144,6 +144,11 @@ export const genericExtractionSchema = z.object({
    */
   captureIndex: z.number().int().min(0).optional(),
   jsonPath: z.string().optional(),
+  /**
+   * Meta extraction attribute (specs/02-extract/meta-tag). Kept as any string so that a stored
+   * configuration never fails to load; the engine treats anything but "property" as "name".
+   */
+  metaAttribute: z.string().optional(),
   defaultValue: z.string().optional(),
   id: z.string().optional(),
   subdomainLevel: z.string().optional(),
@@ -187,6 +192,21 @@ export const cookieExtractionSchema = z.object({
   id: z.string().optional(),
 });
 export type CookieExtraction = z.infer<typeof cookieExtractionSchema>;
+
+/**
+ * The standard stored form of a meta tag extraction (specs/02-extract/meta-tag/spec.md), as the
+ * side panel saves it. `metaAttribute` is omitted for the default "name".
+ */
+export const metaExtractionSchema = z.object({
+  type: z.literal("meta"),
+  key: z.string().trim().min(1, "Meta name is required."),
+  metaAttribute: z.enum(["name", "property"]).optional(),
+  pattern: storedPatternSchema.optional(),
+  defaultValue: z.string().optional(),
+  targetVariable: z.string(),
+  id: z.string().optional(),
+});
+export type MetaExtraction = z.infer<typeof metaExtractionSchema>;
 
 export const extractionSchema = z.union([domainExtractionSchema, genericExtractionSchema]);
 export type Extraction = z.infer<typeof extractionSchema>;

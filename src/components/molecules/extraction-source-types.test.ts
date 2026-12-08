@@ -12,6 +12,7 @@ describe('SOURCE_TYPES', () => {
       localStorage: 'localStorage',
       sessionStorage: 'sessionStorage',
       cookie: 'cookie',
+      meta: 'meta',
     });
   });
 });

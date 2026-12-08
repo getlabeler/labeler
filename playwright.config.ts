@@ -22,7 +22,7 @@ export default defineConfig<ExtensionTestOptions>({
   projects: [
     { name: 'chromium', use: { browserTarget: 'chromium' } },
     { name: 'msedge', use: { browserTarget: 'msedge' } },
-    { name: 'firefox', testMatch: /(cross-browser-smoke|host-access|cookie-extraction|mock-cloud-console)\.spec\.ts/, use: { browserTarget: 'firefox' } },
+    { name: 'firefox', testMatch: /(cross-browser-smoke|host-access|cookie-extraction|mock-cloud-console|meta-extraction)\.spec\.ts/, use: { browserTarget: 'firefox' } },
   ],
   webServer: {
     command: 'bun run tests/server/mock-server.ts',

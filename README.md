@@ -54,6 +54,7 @@ Zero or more extractor definitions that extract dynamic values from the browser 
 * **URL Components**: Hostname, pathname segments, query parameters, or regex capture groups.
 * **Web Storage**: Keys or JSON-path queries inside `localStorage` or `sessionStorage`.
 * **Cookies**: One named cookie that the page can read, optionally through a JSON Path and a regex Pattern (for example, an account ID from a URL-encoded JSON identity cookie). `HttpOnly` cookies cannot be read, so the fallback value is used.
+* **Meta Elements**: The `content` of one `<meta>` element in the page head, found by its `name` or `property` (for example, GitHub's `<meta name="user-login">` holds the signed-in user even though its user cookie is `HttpOnly`).
 
 #### 3. Transform (`0:m`, Optional)
 Zero or more transformation rules applied to extracted variables before actions are executed:

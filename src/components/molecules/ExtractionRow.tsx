@@ -1,10 +1,18 @@
 import React from 'react';
 import { normaliseDomainSourceVariable, type Extraction } from '../../schema/configuration';
-import { PATTERN_INVALID, SOURCE_TYPES, isKeyedValueSource, isStorageSource } from './extraction-source-types';
+import { PATTERN_INVALID, SOURCE_TYPES, isKeyedValueSource, isStorageSource, ownsJsonPath } from './extraction-source-types';
 import { IconButton } from '../atoms/IconButton';
 import { TrashIcon } from '../atoms/Icons';
 
-export type ExtractionSource = 'domain' | 'path' | 'query' | 'hash' | 'localStorage' | 'sessionStorage' | 'cookie';
+export type ExtractionSource =
+  | 'domain'
+  | 'path'
+  | 'query'
+  | 'hash'
+  | 'localStorage'
+  | 'sessionStorage'
+  | 'cookie'
+  | 'meta';
 
 export interface ExtractionData {
   id?: string;
@@ -20,6 +28,10 @@ export interface ExtractionData {
   storageKey?: string;
   /** Cookie Name of a Cookie row (required). */
   cookieName?: string;
+  /** Meta Name of a Meta Tag row (required; specs/02-extract/meta-tag/spec.md). */
+  metaName?: string;
+  /** The attribute a Meta Tag row matches its name on. Missing means "name". */
+  metaAttribute?: 'name' | 'property';
   /** Optional JSON Path of a cookie or storage row (specs/02-extract/storage/json-path/spec.md). */
   jsonPath?: string;
   /**
@@ -105,6 +117,7 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
   // on cookie and storage rows, and the Assign Variable on the other rows.
   const storageRow = isStorageSource(data.source);
   const cookieRow = data.source === 'cookie';
+  const metaRow = data.source === 'meta';
   const keyedRow = isKeyedValueSource(data.source);
   const patternError = keyedRow && error === PATTERN_INVALID;
   const keyError = keyedRow && Boolean(error) && !patternError;
@@ -167,6 +180,7 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
             <option value="localStorage">Local Storage</option>
             <option value="sessionStorage">Session Storage</option>
             <option value="cookie">Cookie</option>
+            <option value="meta">Meta Tag</option>
           </select>
         </div>
 
@@ -331,23 +345,67 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
           </div>
         )}
 
-        {keyedRow && (
+        {metaRow && (
           <>
             <div className="form-group-block">
-              <label className="form-label-title" htmlFor={`ext-json-path-${index}`}>
-                JSON Path
+              <label className="form-label-title" htmlFor={`ext-meta-name-${index}`}>
+                Meta Name <span className="required-star">*</span>
               </label>
               <input
-                id={`ext-json-path-${index}`}
+                id={`ext-meta-name-${index}`}
                 type="text"
-                className="form-text-input form-text-input-mono"
-                placeholder="e.g. user.organization.tier"
-                value={data.jsonPath || ''}
-                onChange={(e) => handleFieldChange('jsonPath', e.target.value)}
+                className={`form-text-input form-text-input-mono ${keyError ? 'is-invalid' : ''}`.trim()}
+                placeholder="e.g. user-login"
+                value={data.metaName || ''}
+                onChange={(e) => handleFieldChange('metaName', e.target.value)}
                 disabled={disabled}
-                data-testid={`${testId}-jsonPath-${index}`}
+                aria-required="true"
+                aria-describedby={`ext-meta-help-${index}`}
+                data-testid={`${testId}-metaName-${index}`}
               />
+              <span id={`ext-meta-help-${index}`} className="form-help-text" data-testid={`${testId}-meta-help-${index}`}>
+                Reads the content of a &lt;meta&gt; element in the page head. Example: user-login on GitHub.
+              </span>
+              {keyError && errorMessage}
             </div>
+            <div className="form-group-block">
+              <label className="form-label-title" htmlFor={`ext-meta-attribute-${index}`}>
+                Match On
+              </label>
+              <select
+                id={`ext-meta-attribute-${index}`}
+                className="form-text-input"
+                value={data.metaAttribute ?? 'name'}
+                onChange={(e) => handleFieldChange('metaAttribute', e.target.value as 'name' | 'property')}
+                disabled={disabled}
+                data-testid={`${testId}-metaAttribute-${index}`}
+              >
+                <option value="name">name</option>
+                <option value="property">property</option>
+              </select>
+            </div>
+          </>
+        )}
+
+        {keyedRow && (
+          <>
+            {ownsJsonPath(data.source) && (
+              <div className="form-group-block">
+                <label className="form-label-title" htmlFor={`ext-json-path-${index}`}>
+                  JSON Path
+                </label>
+                <input
+                  id={`ext-json-path-${index}`}
+                  type="text"
+                  className="form-text-input form-text-input-mono"
+                  placeholder="e.g. user.organization.tier"
+                  value={data.jsonPath || ''}
+                  onChange={(e) => handleFieldChange('jsonPath', e.target.value)}
+                  disabled={disabled}
+                  data-testid={`${testId}-jsonPath-${index}`}
+                />
+              </div>
+            )}
             <div className="form-group-block">
               <label className="form-label-title" htmlFor={`ext-pattern-${index}`}>
                 Pattern

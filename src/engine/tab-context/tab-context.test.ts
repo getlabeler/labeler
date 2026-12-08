@@ -4,6 +4,8 @@ import { evaluateTabContext, type TabContextDraft } from "./tab-context";
 
 describe("specs/06-user-interface/tab-context/spec.md", () => {
   const dummyReader = {
+    metaName: () => null,
+    metaProperty: () => null,
     cookie: (k: string) => (k === "session" ? "s123" : null),
     localStorage: (k: string) => (k === "tenant" ? "acme" : null),
     sessionStorage: (k: string) => (k === "role" ? "admin" : null),
@@ -53,6 +55,8 @@ describe("specs/06-user-interface/tab-context/spec.md", () => {
       search: "",
       port: "",
       data: {
+        metaName: () => null,
+        metaProperty: () => null,
         cookie: () => {
           storageRead = true;
           return null;

@@ -37,7 +37,13 @@ export interface TabContextResponseMessage {
 const bare = (name: string) => (name.startsWith("$") ? name.slice(1) : name);
 
 function extractionMissingReason(ext: Extraction): string {
-  const anyExt = ext as unknown as { key?: string; paramKey?: string; sourceVariable?: string; type?: string };
+  const anyExt = ext as unknown as {
+    key?: string;
+    paramKey?: string;
+    sourceVariable?: string;
+    type?: string;
+    metaAttribute?: string;
+  };
   switch (ext.type) {
     case "localStorage":
       return `No localStorage key "${anyExt.key}".`;
@@ -45,6 +51,8 @@ function extractionMissingReason(ext: Extraction): string {
       return `No sessionStorage key "${anyExt.key}".`;
     case "cookie":
       return `No cookie "${anyExt.key}".`;
+    case "meta":
+      return `No <meta ${anyExt.metaAttribute === "property" ? "property" : "name"}="${anyExt.key}"> with content in the page head.`;
     case "query":
     case "query_parameter":
       return `The URL has no query parameter "${anyExt.paramKey || anyExt.key}".`;

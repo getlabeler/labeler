@@ -1,20 +1,23 @@
 import type { BannerContent, Label } from "../../schema/labeler-rules";
 import type { Configuration } from "../../schema/configuration";
 import type { PageDataKind, PageEvaluationContext } from "../context/page-context";
+import { metaAttributeOf } from "../extractions/extraction-evaluator";
 import { findWinningConfiguration, isConfigurationDisabled, isLegacyLabel } from "./pipeline-evaluator";
 
-/** Cookie, localStorage and sessionStorage keys (specs/02-extract/spec.md rule 6). */
+/** Cookie, localStorage, sessionStorage and meta keys (specs/02-extract/spec.md rule 6). */
 export type ReferencedKeys = Record<PageDataKind, Set<string>>;
 
 export const emptyReferencedKeys = (): ReferencedKeys => ({
   cookie: new Set(),
   localStorage: new Set(),
   sessionStorage: new Set(),
+  metaName: new Set(),
+  metaProperty: new Set(),
 });
 
 /** True when no key of any kind is referenced. */
 export function hasNoKeys(keys: ReferencedKeys): boolean {
-  return keys.cookie.size === 0 && keys.localStorage.size === 0 && keys.sessionStorage.size === 0;
+  return Object.values(keys).every((set) => set.size === 0);
 }
 
 /** Maps an extraction type or a legacy data source to a page data kind (case-insensitive). */
@@ -29,6 +32,15 @@ function pageDataKind(raw: unknown): PageDataKind | null {
     default:
       return null;
   }
+}
+
+/** The page data kind that an extraction reads, including meta extractions. */
+function extractionDataKind(e: { type?: string; source?: string; metaAttribute?: string }): PageDataKind | null {
+  const raw = e.type || e.source;
+  if (String(raw ?? "").toLowerCase() === "meta") {
+    return metaAttributeOf(e) === "property" ? "metaProperty" : "metaName";
+  }
+  return pageDataKind(raw);
 }
 
 /** Banner reads use the exact source spelling (extractValue is case-sensitive). */
@@ -75,8 +87,8 @@ function addRuleKeys(keys: ReferencedKeys, config: Configuration | Label): void 
  */
 export function referencedKeys(config: Configuration | Label, into: ReferencedKeys = emptyReferencedKeys()): ReferencedKeys {
   for (const ext of (config as Configuration).extractions ?? []) {
-    const e = ext as { type?: string; source?: string; key?: string };
-    const kind = pageDataKind(e.type || e.source);
+    const e = ext as { type?: string; source?: string; key?: string; metaAttribute?: string };
+    const kind = extractionDataKind(e);
     const key = typeof e.key === "string" ? e.key : "";
     if (kind && key) into[kind].add(key);
   }
