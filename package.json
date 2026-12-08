@@ -27,7 +27,7 @@
     "test:check-hosts": "bash tests/scripts/setup-hosts.sh --check",
     "test:remove-hosts": "bash tests/scripts/setup-hosts.sh --remove",
     "lint": "eslint .",
-    "lint:firefox": "web-ext lint --source-dir build/firefox",
+    "lint:firefox": "bun run scripts/lint-firefox.ts",
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
