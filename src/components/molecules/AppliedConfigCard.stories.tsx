@@ -14,6 +14,7 @@ const meta = {
     moreTriggers: 0,
     actions: [{ type: 'border' }],
     onClick: fn(),
+    onShare: fn(),
   },
   parameters: { layout: 'padded' },
 } satisfies Meta<typeof AppliedConfigCard>;

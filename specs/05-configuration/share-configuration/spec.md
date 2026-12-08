@@ -96,7 +96,7 @@ The configuration schema does not change. Share writes the existing envelope (`c
       "name": "Production Console Guard",
       "isActive": true,
       "triggers": [
-        { "type": "domain", "pattern": "*.prod.acme.example", "matchType": "wildcard" }
+        { "type": "domain", "pattern": "*.prod.acme.example", "matchType": "exact" }
       ],
       "extractions": [
         { "id": "x1", "source": "cookie", "key": "acme_role", "targetVariable": "$ROLE" }
@@ -275,7 +275,7 @@ Feature: Share one configuration
       | "{ \"configurations\": [unclosed"       | "The JSON is not valid"                       |
       | "{ \"foo\": 1 }"                        | "No configuration found"                      |
       | a file with 2 configurations            | "This holds 2 configurations"                 |
-      | a configuration without "triggers"      | "The configuration is not valid"              |
+      | a configuration with an empty name      | "The configuration is not valid"              |
 
   Scenario: Round trip
     Given the user copied the share code of "cfg-prod"

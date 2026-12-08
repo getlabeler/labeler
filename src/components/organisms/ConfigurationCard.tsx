@@ -30,6 +30,8 @@ export interface ConfigurationCardProps {
   onClone?: (id: string) => void;
   onDelete?: (id: string) => void;
   onToggleActive?: (id: string) => void;
+  /** Opens the Share dialog (share-configuration spec rule 1). */
+  onShare?: (id: string) => void;
 }
 
 export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
@@ -47,6 +49,7 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
   onClone,
   onDelete,
   onToggleActive,
+  onShare,
 }) => {
   const cardClassName = [
     'config-rule-card',
@@ -58,7 +61,7 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
     .filter(Boolean)
     .join(' ');
 
-  const hasMenu = Boolean(onEdit || onClone || onDelete || onToggleActive);
+  const hasMenu = Boolean(onEdit || onClone || onDelete || onToggleActive || onShare);
 
   return (
     <div
@@ -114,6 +117,9 @@ export const ConfigurationCard: React.FC<ConfigurationCardProps> = ({
                           onClick: () => onToggleActive(id),
                         },
                       ]
+                    : []),
+                  ...(onShare
+                    ? [{ label: 'Share…', onClick: () => onShare(id), testId: `menu-item-share-${id}` }]
                     : []),
                   ...(onDelete
                     ? [

@@ -18,6 +18,8 @@ export interface CurrentTabViewProps {
   onManageOrder?: (id: string) => void;
   /** "+ Add Configuration" in the empty state. */
   onAddConfiguration?: () => void;
+  /** `Share` on the applied card: opens the Share dialog. */
+  onShare?: (id: string) => void;
 }
 
 /**
@@ -31,6 +33,7 @@ export const CurrentTabView: React.FC<CurrentTabViewProps> = ({
   onOpenConfiguration,
   onManageOrder,
   onAddConfiguration,
+  onShare,
 }) => {
   const statuses = getConfigurationStatuses(configurations, url);
   const appliedIndex = statuses.findIndex((s) => s.status === 'applied');
@@ -52,6 +55,7 @@ export const CurrentTabView: React.FC<CurrentTabViewProps> = ({
             moreTriggers={Math.max(0, (applied.triggers?.length ?? 0) - 1)}
             actions={toActionSummaries(applied.actions)}
             onClick={onOpenConfiguration}
+            onShare={onShare}
           />
         ) : (
           <div className="empty-state-box" data-testid="applied-empty">

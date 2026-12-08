@@ -18,6 +18,8 @@ export interface ConfirmDialogProps {
   /** Moves focus to the cancel button when the dialog opens, so Enter does not confirm by accident. */
   focusCancelOnOpen?: boolean;
   danger?: boolean;
+  /** An optional third button, placed between cancel and confirm. */
+  extraAction?: { label: string; onClick: () => void; testId: string };
 }
 
 /**
@@ -37,6 +39,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   cancelTestId = 'btn-cancel-delete',
   focusCancelOnOpen = false,
   danger = true,
+  extraAction,
 }) => {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -139,6 +142,9 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           }}
         >
           <Button variant="tool" ref={cancelRef} onClick={onCancel} testId={cancelTestId} text={cancelLabel} />
+          {extraAction && (
+            <Button variant="tool" onClick={extraAction.onClick} testId={extraAction.testId} text={extraAction.label} />
+          )}
           <Button
             variant="orange"
             className={danger ? 'btn-confirm-delete' : undefined}

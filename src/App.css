@@ -1359,3 +1359,83 @@
   flex-direction: column;
   gap: 6px;
 }
+
+/* Share dialog (specs/05-configuration/share-configuration/spec.md rule 4) */
+.share-dialog-card {
+  max-width: 360px;
+  width: 92%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.share-dialog-card .modal-title {
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.share-code-box {
+  resize: none;
+  font-size: 10.5px;
+  line-height: 1.4;
+  word-break: break-all;
+  box-sizing: border-box;
+}
+
+.share-notice {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.share-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.share-dialog-close-row {
+  margin-top: 4px;
+}
+
+/* Paste Configuration View: review */
+.paste-review-list {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 6px 8px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.paste-review-list dt {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.paste-review-list dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.paste-review-warning {
+  color: var(--amber-text);
+}
+
+.paste-review-read {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--amber-light);
+  border: 1px solid var(--amber-color);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.paste-enable-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}

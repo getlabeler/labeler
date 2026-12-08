@@ -861,10 +861,26 @@ describe('Current Tab View rows are valid buttons (phrasing content only)', () =
         pattern="prod.example.com"
         moreTriggers={1}
         actions={[{ type: 'banner' }]}
+        onShare={() => {}}
       />,
     );
-    expect(html).toStartWith('<button');
-    expect(insideButton(html)).toContain('Prod');
-    expect(insideButton(html)).not.toContain('<div');
+    // The card holds two sibling buttons (open and Share); neither holds a <div> or a button.
+    const buttons = html.match(/<button[^>]*>(.*?)<\/button>/g) ?? [];
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toContain('Prod');
+    expect(buttons[0]).toContain('data-testid="btn-open-applied"');
+    expect(buttons[1]).toContain('data-testid="btn-share-applied"');
+    for (const button of buttons) {
+      expect(button).not.toContain('<div');
+      expect(button.slice(7)).not.toContain('<button');
+    }
+  });
+
+  it('AppliedConfigCard shows Share only with onShare', () => {
+    const props = { id: 'c1', position: 1, name: 'Prod', pattern: 'p.test' };
+    expect(renderToStaticMarkup(<AppliedConfigCard {...props} />)).not.toContain('btn-share-applied');
+    expect(renderToStaticMarkup(<AppliedConfigCard {...props} onShare={() => {}} />)).toContain(
+      'aria-label="Share configuration Prod"',
+    );
   });
 });

@@ -15,6 +15,7 @@ import {
   getStoredItemCount,
   replaceConfigurations,
   StoredItemsChangedError,
+  appendSharedConfiguration,
 } from "./storage";
 import type { Label } from "../schema/labeler-rules";
 
@@ -463,6 +464,38 @@ describe("Storage validation (legacy and existing shapes still load)", () => {
     const ids = (await getConfigurations()).map((c) => c.id);
     expect(ids[0]).toBe("dup");
     expect(ids[1]).toMatch(/^config-\d+-[a-z0-9]+$/);
+  });
+
+  describe("appendSharedConfiguration (paste one configuration)", () => {
+    const stored = [{ id: "a", name: "A" }, { name: "invalid, no id" }, { id: "b", name: "B" }];
+
+    it("adds at the end with a new id under both keys and keeps every other item", async () => {
+      localStorage.setItem("configurations", JSON.stringify(stored));
+      const { configuration, position } = await appendSharedConfiguration(
+        { id: "a", name: "Shared", isActive: true, triggers: [] } as never,
+        false
+      );
+      expect(position).toBe(4);
+      expect(configuration.id).toMatch(/^config-\d+-[a-z0-9]+$/);
+      expect(configuration.name).toBe("Shared");
+      expect(configuration.isActive).toBe(false);
+      for (const key of ["configurations", "labeler_rules"]) {
+        const items = JSON.parse(localStorage.getItem(key)!);
+        expect(items).toHaveLength(4);
+        expect(items[1]).toEqual({ name: "invalid, no id" });
+        expect(items[0].name).toBe("A");
+        expect(items[3]).toEqual(configuration);
+      }
+    });
+
+    it("never replaces the stored configuration with the same id", async () => {
+      localStorage.setItem("configurations", JSON.stringify([{ id: "a", name: "A" }]));
+      await appendSharedConfiguration({ id: "a", name: "A again" } as never, true);
+      const all = await getConfigurations();
+      expect(all.map((c) => c.name)).toEqual(["A", "A again"]);
+      expect(all[0].id).toBe("a");
+      expect(all[1].id).not.toBe("a");
+    });
   });
 
   describe("replaceConfigurations (import overwrite)", () => {

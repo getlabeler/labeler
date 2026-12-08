@@ -329,6 +329,25 @@ export async function addConfiguration(config: Configuration): Promise<void> {
 }
 
 /**
+ * Adds a pasted configuration at the end of the evaluation order with a new id, made the
+ * same way as Clone (specs/05-configuration/share-configuration/spec.md rule 13). One write
+ * to both keys; every other stored item, invalid items included, stays unchanged.
+ * Returns the saved configuration and its 1-based position after the write.
+ */
+export async function appendSharedConfiguration(
+  config: Configuration,
+  isActive: boolean
+): Promise<{ configuration: Configuration; position: number }> {
+  return enqueueMutation(async () => {
+    const entries = await readEntriesForWrite();
+    const configuration: Configuration = { ...config, id: newConfigurationId(), isActive };
+    const items = [...entriesToItems(entries), configuration];
+    await writeItems(items);
+    return { configuration, position: items.length };
+  });
+}
+
+/**
  * Deletes a configuration by ID.
  */
 export async function deleteConfiguration(id: string): Promise<void> {

@@ -23,6 +23,8 @@ export interface ManagementViewProps {
   onClone?: (id: string) => void;
   onDelete?: (id: string) => void;
   onToggleActive?: (id: string) => void;
+  /** `Share…` in a row menu: opens the Share dialog. */
+  onShare?: (id: string) => void;
   /**
    * Called once per drop that changes the order, with every configuration id in the
    * new evaluation order. The consumer saves it in one storage write.
@@ -49,6 +51,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
   onClone,
   onDelete,
   onToggleActive,
+  onShare,
   onReorder,
   initialReorderState,
 }) => {
@@ -152,6 +155,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                   onClone={onClone}
                   onDelete={onDelete}
                   onToggleActive={onToggleActive}
+                  onShare={onShare}
                 />
               );
             }}

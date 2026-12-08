@@ -12,6 +12,7 @@ const meta = {
     onManageClick: fn(),
     onAddClick: fn(),
     onImportExportClick: fn(),
+    onPasteConfigClick: fn(),
   },
   parameters: {
     layout: 'padded',

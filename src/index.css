@@ -831,11 +831,40 @@ body {
 }
 
 .applied-config-card {
+  position: relative;
   display: block;
   width: 100%;
+}
+
+.applied-config-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
   text-align: left;
   font: inherit;
   color: inherit;
+  cursor: pointer;
+}
+
+.applied-config-open:focus-visible {
+  outline: 2px solid var(--green-dark);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Share sits in the top-right corner of the card, outside the open button. */
+.applied-config-share {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+.applied-config-card .card-top-row {
+  padding-right: 56px;
 }
 
 .applied-config-position {
