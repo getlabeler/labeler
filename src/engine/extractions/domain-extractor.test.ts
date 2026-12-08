@@ -489,7 +489,8 @@ describe("Domain Extraction: IP addresses, localhost and ports (finding 3)", () 
 });
 
 // The Public Suffix List comes from `tldts` (it replaced `psl`, content-script/task-02).
-// These cases pin the PSL behaviour the old package had, so a library change cannot shift it.
+// These cases pin the PSL behaviour. The old package's results are kept, except two documented
+// changes (specs/02-extract/domain/spec.md rule 2): deep labels under an unlisted TLD, and IDN TLDs.
 describe("Domain Extraction: Public Suffix List rules", () => {
   it("treats private-section suffixes as public suffixes (github.io, s3.amazonaws.com)", () => {
     expect(deconstructDomain("https://team.foo.github.io/x")).toEqual({
@@ -526,9 +527,22 @@ describe("Domain Extraction: Public Suffix List rules", () => {
     expect(deconstructDomain("github.io")).toEqual({ hostname: "github.io", tld: "io", domain: "github", subdomains: [] });
   });
 
-  it("uses the label split for names that are not valid hostnames", () => {
+  it("keeps labels that are not valid in DNS names (underscore) in the split", () => {
     expect(deconstructDomain("under_score.example.com")).toMatchObject({ tld: "com", domain: "example", subdomains: ["under_score"] });
+  });
+
+  it("uses the label split when the list gives no registrable domain (foo.localhost)", () => {
     expect(deconstructDomain("foo.localhost")).toEqual({ hostname: "foo.localhost", tld: "localhost", domain: "foo", subdomains: [] });
+  });
+
+  it("returns every part of an internationalised name in punycode, as the browser gives the hostname", () => {
+    expect(deconstructDomain("http://пример.рф/")).toEqual({
+      hostname: "xn--e1afmkfd.xn--p1ai",
+      tld: "xn--p1ai",
+      domain: "xn--e1afmkfd",
+      subdomains: [],
+    });
+    expect(deconstructDomain("a.xn--e1afmkfd.xn--p1ai")).toMatchObject({ tld: "xn--p1ai", subdomains: ["a"] });
   });
 });
 

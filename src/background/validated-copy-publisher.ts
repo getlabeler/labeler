@@ -3,7 +3,7 @@
  * The background bundles zod anyway, so it validates here once, and every page reads the
  * result as plain data (src/services/validated-copy.ts).
  */
-import { getConfigurations } from "../services/storage";
+import { readConfigurationsOrThrow } from "../services/storage";
 import type { Configuration } from "../schema/configuration";
 import {
   PUBLISH_CONFIGURATIONS_MESSAGE,
@@ -11,6 +11,15 @@ import {
   VALIDATED_COPY_VERSION,
   type ValidatedCopy,
 } from "../services/validated-copy";
+
+/** JSON with object keys in sorted order, so equal values give equal text. */
+export function stableStringify(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, (v as Record<string, unknown>)[k]]))
+      : v
+  );
+}
 
 /** The storage keys the copy is derived from. A change to the copy itself never counts. */
 const SOURCE_KEYS = ["configurations", "labeler_rules"];
@@ -22,7 +31,8 @@ export interface PublisherDeps {
 }
 
 const chromeDeps: PublisherDeps = {
-  readConfigurations: getConfigurations,
+  // Throws on a read error, so publish() logs it and keeps the last good copy.
+  readConfigurations: readConfigurationsOrThrow,
   readStored: async () => (await chrome.storage.local.get(VALIDATED_COPY_KEY))[VALIDATED_COPY_KEY],
   write: (copy) => chrome.storage.local.set({ [VALIDATED_COPY_KEY]: copy }),
 };
@@ -38,8 +48,9 @@ export function createValidatedCopyPublisher(deps: PublisherDeps = chromeDeps) {
 
   async function runOnce(): Promise<void> {
     const copy: ValidatedCopy = { version: VALIDATED_COPY_VERSION, configurations: await deps.readConfigurations() };
-    // Skip an unchanged copy: each write wakes every content script.
-    if (JSON.stringify(await deps.readStored()) === JSON.stringify(copy)) return;
+    // Skip an unchanged copy (spec 05 requirement 8). Compare with sorted keys: Chrome gives
+    // back stored objects with their keys in sorted order, not in the order they were written.
+    if (stableStringify(await deps.readStored()) === stableStringify(copy)) return;
     await deps.write(copy);
   }
 

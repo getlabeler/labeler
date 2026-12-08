@@ -52,25 +52,30 @@ async function evaluateAndRender(reason: EvaluationReason): Promise<void> {
   // A later evaluation (navigation, configuration or live change) started while this one
   // waited for the configurations: it has newer data, so this one stops here.
   if (generation !== evaluationGeneration) return;
-  const context = getCurrentPageContext();
-  const activeBanners = getActiveBanners(configs, context);
-  const activeTabs = getActiveTabActions(configs, context);
+  // Never let an evaluation error escape onto the host page (CLAUDE.md, rule 5).
+  try {
+    const context = getCurrentPageContext();
+    const activeBanners = getActiveBanners(configs, context);
+    const activeTabs = getActiveTabActions(configs, context);
 
-  getIndicatorRenderer().render(activeBanners, { live: reason === "live" });
+    getIndicatorRenderer().render(activeBanners, { live: reason === "live" });
 
-  const tabKey = JSON.stringify(activeTabs);
-  if (tabKey !== lastTabActionsKey || reason !== "live") {
-    const tabIndicatorManager = getTabIndicatorManager();
-    if (activeTabs.length > 0) {
-      tabIndicatorManager.apply(activeTabs);
-    } else if (lastTabActionsKey !== "[]") {
-      tabIndicatorManager.clear();
+    const tabKey = JSON.stringify(activeTabs);
+    if (tabKey !== lastTabActionsKey || reason !== "live") {
+      const tabIndicatorManager = getTabIndicatorManager();
+      if (activeTabs.length > 0) {
+        tabIndicatorManager.apply(activeTabs);
+      } else if (lastTabActionsKey !== "[]") {
+        tabIndicatorManager.clear();
+      }
+      lastTabActionsKey = tabKey;
     }
-    lastTabActionsKey = tabKey;
-  }
 
-  // Watch the keys this evaluation depends on; the values it read are the baseline.
-  liveValues?.update(watchedKeys(configs, context), context.data.cached);
+    // Watch the keys this evaluation depends on; the values it read are the baseline.
+    liveValues?.update(watchedKeys(configs, context), context.data.cached);
+  } catch (err) {
+    console.warn("[Labeler] Could not evaluate the configurations on this page:", err);
+  }
 }
 
 /**

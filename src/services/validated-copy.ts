@@ -30,7 +30,12 @@ export function hasConfigurationShape(item: unknown): item is Configuration {
   if (!item || typeof item !== "object" || Array.isArray(item)) return false;
   const record = item as Record<string, unknown>;
   if (typeof record.id !== "string") return false;
-  return ARRAY_FIELDS.every((field) => record[field] === undefined || Array.isArray(record[field]));
+  return ARRAY_FIELDS.every((field) => {
+    const list = record[field];
+    if (list === undefined) return true;
+    // The engine reads properties of every entry, so a null or text entry would throw.
+    return Array.isArray(list) && list.every((entry) => !!entry && typeof entry === "object" && !Array.isArray(entry));
+  });
 }
 
 /**

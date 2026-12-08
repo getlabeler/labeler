@@ -215,3 +215,44 @@ describe("startValidatedCopyPublisher", () => {
     expect(messageListeners[0](null, {}, () => {})).toBeUndefined();
   });
 });
+
+describe("review findings (regression tests)", () => {
+  it("finding 1: an unchanged copy is not written again when storage returns the keys sorted (as Chrome does)", async () => {
+    const cfg = { id: "a", name: "A" } as Configuration;
+    let stored: unknown;
+    const writes: ValidatedCopy[] = [];
+    const sortKeys = (v: unknown): unknown =>
+      Array.isArray(v)
+        ? v.map(sortKeys)
+        : v && typeof v === "object"
+          ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys((v as Record<string, unknown>)[k])]))
+          : v;
+    const publisher = createValidatedCopyPublisher({
+      readConfigurations: async () => [{ ...cfg }],
+      readStored: async () => sortKeys(stored), // Chrome gives back object keys in sorted order
+      write: async (copy) => {
+        writes.push(copy);
+        stored = structuredClone(copy);
+      },
+    });
+    await publisher.publish();
+    await publisher.publish();
+    expect(writes).toHaveLength(1);
+  });
+
+  it("finding 2: a failed storage read keeps the last good copy (does not publish an empty one)", async () => {
+    store.configurations = [{ id: "a", name: "A" }];
+    const publisher = createValidatedCopyPublisher();
+    await publisher.publish();
+    expect((store[VALIDATED_COPY_KEY] as ValidatedCopy).configurations.map((c) => c.id)).toEqual(["a"]);
+
+    const local = (g.chrome as { storage: { local: { get: unknown } } }).storage.local;
+    const realGet = local.get;
+    local.get = async (keys: string | string[]) => {
+      if ((Array.isArray(keys) ? keys : [keys]).includes("configurations")) throw new Error("IO error");
+      return (realGet as (k: string | string[]) => Promise<unknown>)(keys);
+    };
+    await publisher.publish();
+    expect((store[VALIDATED_COPY_KEY] as ValidatedCopy).configurations.map((c) => c.id)).toEqual(["a"]);
+  });
+});

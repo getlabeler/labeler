@@ -149,15 +149,24 @@ async function readStoredItems(): Promise<unknown[]> {
 }
 
 /**
+ * Like getConfigurations, but a storage read error throws instead of returning [].
+ * The background's validated-copy publisher uses it: on an error it must keep the last
+ * good copy, not publish an empty one to every tab.
+ */
+export async function readConfigurationsOrThrow(): Promise<Configuration[]> {
+  const { configs, rejected } = validateItems(await readStoredItems());
+  warnRejected("storage", rejected);
+  return configs;
+}
+
+/**
  * Reads all configurations from chrome.storage.local (or localStorage in dev/test).
  * Supports both "configurations" and legacy "labeler_rules" storage keys.
  * Invalid items are excluded and logged; storage is not modified.
  */
 export async function getConfigurations(): Promise<Configuration[]> {
   try {
-    const { configs, rejected } = validateItems(await readStoredItems());
-    warnRejected("storage", rejected);
-    return configs;
+    return await readConfigurationsOrThrow();
   } catch (err) {
     if (!isExtensionContextInvalidated(err)) {
       console.warn("[Labeler] Failed to read configurations from storage:", err);

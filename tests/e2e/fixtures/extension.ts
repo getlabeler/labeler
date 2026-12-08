@@ -225,14 +225,18 @@ export const test = base.extend<ExtensionTestFixtures & ExtensionTestOptions>({
       // requirement 8), so the seeder returns only after that copy is written. Otherwise a
       // "no indicator" check could pass before the configurations reach the page.
       if (browserTarget === 'firefox') {
-        // This runs inside the background page, which cannot message itself: wait for the
-        // copy's change event (none comes when the copy is unchanged, hence the time limit).
+        // This runs inside the background page, which cannot message itself: wait for a copy
+        // change that holds the seeded ids. An unchanged copy fires no change, and a seed with
+        // invalid items never matches: the time limit covers both.
+        const ids = JSON.stringify(configs.map((c) => (c as { id?: unknown }).id));
         await firefoxDebuggers.get(context)!.background(
           `new Promise((resolve) => {
-            const done = () => { chrome.storage.onChanged.removeListener(listener); resolve(true); };
-            const listener = (changes, area) => { if (area === 'local' && changes.configurations_validated) done(); };
+            const matches = (copy) => !!copy && JSON.stringify((copy.configurations || []).map((c) => c.id)) === ${JSON.stringify(ids)};
+            const done = () => { chrome.storage.onChanged.removeListener(listener); clearTimeout(timer); resolve(true); };
+            const listener = (changes, area) => { if (area === 'local' && changes.configurations_validated && matches(changes.configurations_validated.newValue)) done(); };
             chrome.storage.onChanged.addListener(listener);
-            setTimeout(done, 1500);
+            const timer = setTimeout(done, 3000);
+            // Only a change after this write counts: the old copy can hold the same ids.
             chrome.storage.local.set({ configurations: ${JSON.stringify(configs)} });
           })`
         );

@@ -176,3 +176,13 @@ describe("onValidatedCopyChange", () => {
     expect(listeners).toHaveLength(0);
   });
 });
+
+describe("review finding 7: array entries", () => {
+  it("rejects an item whose trigger, extraction, transformation or action entries are not objects", () => {
+    for (const field of ["triggers", "extractions", "transformations", "actions"]) {
+      expect(hasConfigurationShape({ id: "x", [field]: [null] })).toBe(false);
+      expect(hasConfigurationShape({ id: "x", [field]: ["text"] })).toBe(false);
+      expect(hasConfigurationShape({ id: "x", [field]: [{}] })).toBe(true);
+    }
+  });
+});
