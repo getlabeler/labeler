@@ -4,11 +4,19 @@ import { ActionEditor } from './ActionEditor';
 import { createActionDraft, type ActionDraft } from './action-draft';
 import type { TabContextHookResult } from '../../hooks/useTabContext';
 
-function renderBadgeEditor(draft: Partial<ActionDraft>, tabContext?: TabContextHookResult): string {
+function renderEditor(
+  type: ActionDraft['actionType'],
+  draft: Partial<ActionDraft>,
+  tabContext?: TabContextHookResult,
+  errorMessage?: string,
+  formErrorMessage?: string,
+): string {
   return renderToStaticMarkup(
     <ActionEditor
-      draft={{ ...createActionDraft('corner_badge'), ...draft }}
+      draft={{ ...createActionDraft(type), ...draft }}
       editingIndex={null}
+      errorMessage={errorMessage}
+      formErrorMessage={formErrorMessage}
       declaredVariables={[]}
       tabContext={tabContext}
       onDraftChange={mock()}
@@ -18,6 +26,10 @@ function renderBadgeEditor(draft: Partial<ActionDraft>, tabContext?: TabContextH
       onCancel={mock()}
     />
   );
+}
+
+function renderBadgeEditor(draft: Partial<ActionDraft>, tabContext?: TabContextHookResult, errorMessage?: string): string {
+  return renderEditor('corner_badge', draft, tabContext, errorMessage);
 }
 
 /** The text inside the corner badge preview (specs/04-action/corner-badges/spec.md §1.6). */
@@ -41,7 +53,7 @@ describe('ActionEditor: corner badge preview', () => {
     expect(renderBadgeEditor({})).toMatch(/placeholder="e\.g\. LIVE DB"[^>]*data-testid="input-badge-text"/);
   });
 
-  it('shows the prompt for whitespace-only text, which saves as empty', () => {
+  it('shows the prompt for whitespace-only text, which cannot be saved', () => {
     expect(badgePreviewText({ badgeText: '   ' })).toBe(PROMPT);
   });
 
@@ -57,5 +69,79 @@ describe('ActionEditor: corner badge preview', () => {
       refresh: mock(),
     };
     expect(badgePreviewText({ badgeText: '{{$ENV}}' }, tabContext)).toBe('');
+  });
+});
+
+/** specs/04-action/corner-badges/spec.md §1.7: the Badge Text error under the field. */
+describe('ActionEditor: corner badge text error', () => {
+  it('shows "Badge text is required" when Save Action fails on empty text', () => {
+    const html = renderBadgeEditor({}, undefined, 'Badge text is required');
+    expect(html).toMatch(/data-testid="error-badge-text"[^>]*>Badge text is required</);
+  });
+
+  // Same rule as Banner Text and the diagonal Banner Text: a blocked Save Configuration marks empty required text.
+  it('shows the badge text error with a form error while Badge Text is empty', () => {
+    const html = renderEditor('corner_badge', {}, undefined, undefined, 'Configuration name is required');
+    expect(html).toMatch(/data-testid="error-badge-text"[^>]*>Badge text is required</);
+  });
+
+  it('shows the badge text error with a form error while Badge Text is only whitespace', () => {
+    const html = renderEditor('corner_badge', { badgeText: '   ' }, undefined, undefined, 'Configuration name is required');
+    expect(html).toContain('data-testid="error-badge-text"');
+  });
+
+  it('shows no badge text error with a form error when Badge Text is filled in', () => {
+    const html = renderEditor('corner_badge', { badgeText: 'UAT' }, undefined, undefined, 'Configuration name is required');
+    expect(html).not.toContain('error-badge-text');
+  });
+
+  it('shows no badge text error without an error', () => {
+    expect(renderBadgeEditor({})).not.toContain('error-badge-text');
+  });
+});
+
+/** The text inside the diagonal banner preview (specs/04-action/diagonal-banner/spec.md §1.10). */
+function diagonalPreviewText(draft: Partial<ActionDraft>, tabContext?: TabContextHookResult): string {
+  const html = renderEditor('diagonal_banner', draft, tabContext);
+  const match = html.match(/data-testid="preview-diagonal-banner".*?<text[^>]*>(.*?)<\/text>/s);
+  if (!match) throw new Error('preview-diagonal-banner text not rendered');
+  return match[1];
+}
+
+const DIAGONAL_PROMPT = '(Enter banner text...)';
+
+describe('ActionEditor: diagonal banner preview', () => {
+  it('shows a prompt, not a sample value, for a new diagonal banner', () => {
+    const text = diagonalPreviewText({});
+    expect(text).toBe(DIAGONAL_PROMPT);
+    expect(text).not.toContain('PROD');
+  });
+
+  it('keeps the example only as the input placeholder', () => {
+    expect(renderEditor('diagonal_banner', {})).toMatch(/placeholder="e\.g\. PROD \{\{\$ENV\}\}"[^>]*data-testid="input-diagonal-text"/);
+  });
+
+  it('shows the prompt for whitespace-only text, which cannot be saved', () => {
+    expect(diagonalPreviewText({ diagonalText: '   ' })).toBe(DIAGONAL_PROMPT);
+  });
+
+  it('shows the typed Banner Text', () => {
+    expect(diagonalPreviewText({ diagonalText: 'UAT' })).toBe('UAT');
+  });
+
+  // Mirrors the corner badge: the preview shows Tab Context values; an empty value shows as empty, not as the prompt.
+  const withEnv = (value: string): TabContextHookResult => ({
+    state: 'ready',
+    variables: [],
+    variablesMap: { ENV: value },
+    refresh: mock(),
+  });
+
+  it('shows the Tab Context value of a variable', () => {
+    expect(diagonalPreviewText({ diagonalText: '{{$ENV}}' }, withEnv('PROD'))).toBe('PROD');
+  });
+
+  it('shows a variable with an empty value as empty, not as the prompt', () => {
+    expect(diagonalPreviewText({ diagonalText: '{{$ENV}}' }, withEnv(''))).toBe('');
   });
 });
