@@ -57,7 +57,8 @@
       | Distance from Corner | `input-diagonal-distance` | px, ≥ 0 | `48px` |
 
     - A live preview (`preview-diagonal-banner`) draws the strip in the chosen corner with the current settings.
-    - An empty Banner Text blocks Save Action with the error `Banner text is required`.
+    - While Banner Text is empty or only whitespace, the preview text is the prompt `(Enter banner text...)`, never a sample value such as `PROD`, so it cannot be mistaken for text the user typed. The example stays only as the input's `placeholder` attribute (`e.g. PROD {{$ENV}}`).
+    - An empty or whitespace-only Banner Text blocks Save Action with the error `Banner text is required` (`error-diagonal-text`).
     - The editor accepts angle values only from 0 to 90 and distance values only from 0 up.
 11. **Action Card (multiple-actions spec)**:
     - Type label: `Diagonal Banner`.
@@ -241,6 +242,15 @@ Feature: Diagonal Banner
     And "input-diagonal-distance" must show 48
     And "input-diagonal-height" must show 32
     And "preview-diagonal-banner" must show a strip across the top-right corner
+
+  Scenario: The editor preview shows a prompt until the user types banner text
+    Given the diagonal banner editor is open with an empty "input-diagonal-text"
+    Then the text of "preview-diagonal-banner" must read "(Enter banner text...)"
+    And the preview must not read "PROD"
+    When the user types "UAT" in "input-diagonal-text"
+    Then the text of "preview-diagonal-banner" must read "UAT"
+    When the user types only spaces in "input-diagonal-text"
+    Then the text of "preview-diagonal-banner" must read "(Enter banner text...)"
 
   Scenario: Empty text blocks save
     Given the diagonal banner editor is open with an empty "input-diagonal-text"

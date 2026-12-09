@@ -750,7 +750,8 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           opacity={draft.diagonalOpacity.trim() === "" ? 1 : parseFloat(draft.diagonalOpacity)}
           font={draft.diagonalFont}
           textSize={parseFloat(draft.diagonalTextSize)}
-          text={previewOr(draft.diagonalText, "PROD")}
+          // A prompt, not a sample value, so an empty banner never looks filled in (diagonal-banner spec §1.10).
+          text={previewOrPrompt(draft.diagonalText, "(Enter banner text...)")}
         />
       ) : draft.actionType === "corner_badge" ? (
         <div

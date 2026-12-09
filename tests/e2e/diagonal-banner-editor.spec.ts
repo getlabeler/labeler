@@ -163,4 +163,30 @@ test.describe('Diagonal banner: editor (ticket 02)', () => {
     expect(config.actions[0].angle).toBe(120);
     expect(config.actions[0].height).toBe(32);
   });
+
+  test('the preview shows a prompt, not "PROD", while the banner text is empty', async ({ context, extensionId }) => {
+    const panel = await context.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/index.html`);
+    await panel.click($('btn-header-manage'));
+    await panel.click($('btn-header-add'));
+    await panel.click($('btn-add-action'));
+    await panel.selectOption($('select-action-type'), 'diagonal_banner');
+
+    const input = panel.locator($('input-diagonal-text'));
+    const preview = panel.locator($('preview-diagonal-banner'));
+    await expect(input).toHaveValue('');
+    await expect(input).toHaveAttribute('placeholder', 'e.g. PROD {{$ENV}}');
+    await expect(preview).toHaveText('(Enter banner text...)');
+    await expect(preview).not.toContainText('PROD');
+
+    await input.fill('UAT');
+    await expect(preview).toHaveText('UAT');
+
+    await input.fill('');
+    await expect(preview).toHaveText('(Enter banner text...)');
+
+    await input.fill('   ');
+    await expect(preview).toHaveText('(Enter banner text...)');
+    await expect(preview).not.toContainText('PROD');
+  });
 });

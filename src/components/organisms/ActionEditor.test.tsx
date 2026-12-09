@@ -81,3 +81,33 @@ describe('ActionEditor: corner badge text error', () => {
     expect(renderBadgeEditor({})).not.toContain('error-badge-text');
   });
 });
+
+/** The text inside the diagonal banner preview (specs/04-action/diagonal-banner/spec.md §1.10). */
+function diagonalPreviewText(draft: Partial<ActionDraft>, tabContext?: TabContextHookResult): string {
+  const html = renderEditor('diagonal_banner', draft, tabContext);
+  const match = html.match(/data-testid="preview-diagonal-banner".*?<text[^>]*>(.*?)<\/text>/s);
+  if (!match) throw new Error('preview-diagonal-banner text not rendered');
+  return match[1];
+}
+
+const DIAGONAL_PROMPT = '(Enter banner text...)';
+
+describe('ActionEditor: diagonal banner preview', () => {
+  it('shows a prompt, not a sample value, for a new diagonal banner', () => {
+    const text = diagonalPreviewText({});
+    expect(text).toBe(DIAGONAL_PROMPT);
+    expect(text).not.toContain('PROD');
+  });
+
+  it('keeps the example only as the input placeholder', () => {
+    expect(renderEditor('diagonal_banner', {})).toMatch(/placeholder="e\.g\. PROD \{\{\$ENV\}\}"[^>]*data-testid="input-diagonal-text"/);
+  });
+
+  it('shows the prompt for whitespace-only text, which cannot be saved', () => {
+    expect(diagonalPreviewText({ diagonalText: '   ' })).toBe(DIAGONAL_PROMPT);
+  });
+
+  it('shows the typed Banner Text', () => {
+    expect(diagonalPreviewText({ diagonalText: 'UAT' })).toBe('UAT');
+  });
+});

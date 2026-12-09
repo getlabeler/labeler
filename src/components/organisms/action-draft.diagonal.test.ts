@@ -25,6 +25,11 @@ describe('action-draft: diagonal banner', () => {
     expect(r).toEqual({ ok: false, error: 'Banner text is required' });
   });
 
+  it('whitespace-only text blocks the save', () => {
+    const r = buildActionFromDraft({ ...createActionDraft('diagonal_banner'), diagonalText: '   ' });
+    expect(r).toEqual({ ok: false, error: 'Banner text is required' });
+  });
+
   it('a save writes the canonical JSON', () => {
     const r = buildActionFromDraft({
       ...createActionDraft('diagonal_banner'),
