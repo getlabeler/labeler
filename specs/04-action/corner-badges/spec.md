@@ -5,8 +5,9 @@
 2. **Visual Presentation**: Badges are rendered as rounded pill tags. An angled ribbon across a corner is a separate action type, `diagonal_banner` (`specs/04-action/diagonal-banner/spec.md`).
 3. **Variable Support**: Badge text supports variable interpolation (e.g. `"$CLUSTER"`).
 4. **Testability Identifier**: The badge element must carry `data-testid="indicator-corner-badge"`.
-5. **Editor Identifiers**: In the side panel action editor (Stage 4), the corner badge fields use their own test IDs, never the banner ones: `corner-badge-options` (the field group), `select-badge-corner`, `input-badge-text`, `input-badge-color-picker`, `input-badge-color` and `preview-corner-badge`.
+5. **Editor Identifiers**: In the side panel action editor (Stage 4), the corner badge fields use their own test IDs, never the banner ones: `corner-badge-options` (the field group), `select-badge-corner`, `input-badge-text`, `input-badge-color-picker`, `input-badge-color`, `preview-corner-badge` and `error-badge-text`.
 6. **Editor Preview Placeholder**: While Badge Text is empty or only whitespace, the editor preview (`preview-corner-badge`) shows the prompt `(Enter badge text...)`, never a sample value such as `LIVE DB`, so it cannot be mistaken for text the user typed. The sample value stays only as the input's `placeholder` attribute (`e.g. LIVE DB`).
+7. **Required Badge Text**: Badge Text is required. While it is empty or only whitespace, Save Action does not save the action, the editor stays open, and the error `Badge text is required` shows under the field (`error-badge-text`). Save Configuration with the editor open is blocked by the same check.
 
 ---
 
@@ -65,4 +66,21 @@ Feature: Corner Badges
     Then the preview "preview-corner-badge" must read "(Enter badge text...)"
     When the user types only spaces in "input-badge-text"
     Then the preview "preview-corner-badge" must read "(Enter badge text...)"
+
+  Scenario Outline: Empty badge text blocks Save Action
+    Given the side panel action editor with action type "Corner Badge"
+    And "input-badge-text" contains <text>
+    When the user clicks "btn-save-action"
+    Then the action must not be saved
+    And the editor must stay open
+    And the error "error-badge-text" must read "Badge text is required"
+    When the user types "UAT" in "input-badge-text"
+    And the user clicks "btn-save-action"
+    Then the editor must close
+    And the action list must contain the corner badge action with text "UAT"
+
+    Examples:
+      | text  |
+      | ""    |
+      | "   " |
 ```

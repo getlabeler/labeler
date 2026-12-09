@@ -76,6 +76,10 @@ export const NewCornerBadge: Story = {
   args: { draft: createActionDraft('corner_badge') },
 };
 
+export const CornerBadgeTextRequired: Story = {
+  args: { draft: createActionDraft('corner_badge'), errorMessage: 'Badge text is required' },
+};
+
 export const NewDiagonalBanner: Story = {
   args: { draft: createActionDraft('diagonal_banner') },
 };

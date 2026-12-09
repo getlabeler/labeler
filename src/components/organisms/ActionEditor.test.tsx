@@ -4,11 +4,17 @@ import { ActionEditor } from './ActionEditor';
 import { createActionDraft, type ActionDraft } from './action-draft';
 import type { TabContextHookResult } from '../../hooks/useTabContext';
 
-function renderBadgeEditor(draft: Partial<ActionDraft>, tabContext?: TabContextHookResult): string {
+function renderEditor(
+  type: ActionDraft['actionType'],
+  draft: Partial<ActionDraft>,
+  tabContext?: TabContextHookResult,
+  errorMessage?: string,
+): string {
   return renderToStaticMarkup(
     <ActionEditor
-      draft={{ ...createActionDraft('corner_badge'), ...draft }}
+      draft={{ ...createActionDraft(type), ...draft }}
       editingIndex={null}
+      errorMessage={errorMessage}
       declaredVariables={[]}
       tabContext={tabContext}
       onDraftChange={mock()}
@@ -18,6 +24,10 @@ function renderBadgeEditor(draft: Partial<ActionDraft>, tabContext?: TabContextH
       onCancel={mock()}
     />
   );
+}
+
+function renderBadgeEditor(draft: Partial<ActionDraft>, tabContext?: TabContextHookResult, errorMessage?: string): string {
+  return renderEditor('corner_badge', draft, tabContext, errorMessage);
 }
 
 /** The text inside the corner badge preview (specs/04-action/corner-badges/spec.md §1.6). */
@@ -57,5 +67,17 @@ describe('ActionEditor: corner badge preview', () => {
       refresh: mock(),
     };
     expect(badgePreviewText({ badgeText: '{{$ENV}}' }, tabContext)).toBe('');
+  });
+});
+
+/** specs/04-action/corner-badges/spec.md §1.7: the Badge Text error under the field. */
+describe('ActionEditor: corner badge text error', () => {
+  it('shows "Badge text is required" when Save Action fails on empty text', () => {
+    const html = renderBadgeEditor({}, undefined, 'Badge text is required');
+    expect(html).toMatch(/data-testid="error-badge-text"[^>]*>Badge text is required</);
+  });
+
+  it('shows no badge text error without an error', () => {
+    expect(renderBadgeEditor({})).not.toContain('error-badge-text');
   });
 });

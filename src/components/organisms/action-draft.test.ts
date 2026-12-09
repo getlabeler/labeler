@@ -67,6 +67,17 @@ describe('action-draft', () => {
     expect(buildActionFromDraft(createActionDraft('tab_title'))).toEqual({ ok: false, error: 'Tab text is required' });
   });
 
+  // specs/04-action/corner-badges/spec.md §1.7: empty or whitespace-only Badge Text blocks Save Action.
+  it('requires corner badge text', () => {
+    const required = { ok: false, error: 'Badge text is required' } as const;
+    expect(buildActionFromDraft(createActionDraft('corner_badge'))).toEqual(required);
+    expect(buildActionFromDraft({ ...createActionDraft('corner_badge'), badgeText: '   ' })).toEqual(required);
+    expect(buildActionFromDraft({ ...createActionDraft('corner_badge'), badgeText: ' UAT ' })).toMatchObject({
+      ok: true,
+      action: { type: 'corner_badge', text: 'UAT', content: 'UAT' },
+    });
+  });
+
   it('keeps the color picker in step with the color field', () => {
     expect(colorPickerPatch('bannerColor', '#00ff00')).toEqual({ bannerColorPicker: '#00ff00', bannerColor: 'rgb(0, 255, 0)' });
     expect(colorTextPatch('tabColor', 'rgb(0, 0, 255)')).toEqual({ tabColor: 'rgb(0, 0, 255)', tabColorPicker: '#0000ff' });

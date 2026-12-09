@@ -217,6 +217,9 @@ export function draftFromAction(act: Action): ActionDraft {
 
 export type BuildActionResult = { ok: true; action: Action } | { ok: false; error: string };
 
+/** The Save Action error for empty Badge Text (corner-badges spec §1.7). */
+export const BADGE_TEXT_REQUIRED = 'Badge text is required';
+
 const toOpacity = (value: string) => Math.min(1, Math.max(0, (parseFloat(value) || 100) / 100));
 const toPx = (value: string, fallback: string) =>
   value.trim() ? `${value.trim().replace(/px$/, '')}px` : fallback;
@@ -327,6 +330,7 @@ export function buildActionFromDraft(d: ActionDraft): BuildActionResult {
     };
   } else if (d.actionType === 'corner_badge') {
     const text = d.badgeText.trim();
+    if (!text) return { ok: false, error: BADGE_TEXT_REQUIRED };
     body = {
       type: 'corner_badge',
       corner: d.badgeCorner,

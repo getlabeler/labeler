@@ -130,4 +130,57 @@ test.describe('Corner Badge Action: editor preview', () => {
     await input.fill('   ');
     await expect(preview).toHaveText('(Enter badge text...)');
   });
+
+  /** specs/04-action/corner-badges/spec.md §1.7: empty or whitespace-only Badge Text blocks Save Action. */
+  test('empty or whitespace-only badge text blocks Save Action', async ({ context, extensionId }) => {
+    const $ = (id: string) => `[data-testid="${id}"]`;
+    const panel = await context.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/index.html`);
+    await panel.click($('btn-header-manage'));
+    await panel.click($('btn-header-add'));
+    await panel.fill($('input-config-name'), 'Badge required');
+    await panel.fill($('input-config-domain'), 'app.labeler.test');
+    await panel.click($('btn-add-action'));
+    await panel.selectOption($('select-action-type'), 'corner_badge');
+
+    const input = panel.locator($('input-badge-text'));
+    const error = panel.locator($('error-badge-text'));
+    const options = panel.locator($('corner-badge-options'));
+
+    for (const text of ['', '   ']) {
+      await input.fill(text);
+      await expect(error).toHaveCount(0);
+      await panel.click($('btn-save-action'));
+      await expect(error).toHaveText('Badge text is required');
+      // The editor stays open: the action is not saved.
+      await expect(options).toBeVisible();
+      await expect(panel.locator($('btn-save-action'))).toBeVisible();
+    }
+
+    // Save Configuration with the open, invalid action is blocked too: nothing is stored.
+    await panel.click($('btn-save-config'));
+    await expect(error).toHaveText('Badge text is required');
+    await expect(panel.locator($('view-manage'))).toHaveCount(0);
+    const before = await panel.evaluate(
+      () => new Promise<unknown[]>((resolve) => chrome.storage.local.get('configurations', (r) => resolve(r.configurations || [])))
+    );
+    expect(before).toHaveLength(0);
+
+    // Typed text clears the error and saves.
+    await input.fill('UAT');
+    await expect(error).toHaveCount(0);
+    await panel.click($('btn-save-action'));
+    await expect(options).toHaveCount(0);
+    await panel.click($('btn-save-config'));
+    await expect(panel.locator($('view-manage'))).toBeVisible();
+    const stored = await panel.evaluate(
+      () =>
+        new Promise<Array<{ actions: Array<Record<string, unknown>> }>>((resolve) =>
+          chrome.storage.local.get('configurations', (r) => resolve(r.configurations || []))
+        )
+    );
+    expect(stored).toHaveLength(1);
+    expect(stored[0].actions).toHaveLength(1);
+    expect(stored[0].actions[0]).toMatchObject({ type: 'corner_badge', text: 'UAT', content: 'UAT' });
+  });
 });

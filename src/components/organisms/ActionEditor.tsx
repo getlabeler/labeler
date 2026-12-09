@@ -6,6 +6,7 @@ import { fillPreviewText } from '../../engine/tab-context/preview-text';
 import { DiagonalBannerOptions } from './DiagonalBannerOptions';
 import {
   actionTypeMeta,
+  BADGE_TEXT_REQUIRED,
   colorPickerPatch,
   colorTextPatch,
   type ActionDraft,
@@ -58,6 +59,9 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
   // The placeholder shows only when nothing is typed: a variable with an empty value shows as empty.
   const previewOr = (text: string, placeholder: string) =>
     text ? fillPreviewText(text, tabContext?.state, tabContext?.variablesMap) : placeholder;
+  // For required text: whitespace-only text saves as nothing (Save Action trims it), so it shows the prompt too.
+  const previewOrPrompt = (text: string, prompt: string) => previewOr(text.trim() ? text : "", prompt);
+  const badgeTextInvalid = errorMessage === BADGE_TEXT_REQUIRED;
 
   const pickColor = (field: Parameters<typeof colorPickerPatch>[0]) => (e: React.ChangeEvent<HTMLInputElement>) =>
     onDraftChange(colorPickerPatch(field, e.target.value));
@@ -608,7 +612,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
             <input
               id="input-badge-text"
               type="text"
-              className="form-text-input"
+              className={`form-text-input ${badgeTextInvalid ? "input-invalid" : ""}`}
               placeholder="e.g. LIVE DB"
               value={draft.badgeText}
               onChange={(e) => {
@@ -617,6 +621,11 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
               }}
               data-testid="input-badge-text"
             />
+            {badgeTextInvalid && (
+              <span className="form-field-error" data-testid="error-badge-text">
+                {BADGE_TEXT_REQUIRED}
+              </span>
+            )}
           </div>
 
           {/* Badge Color */}
@@ -758,9 +767,8 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
             margin: "8px 0",
           }}
         >
-          {/* A prompt, not a sample value, so an empty badge never looks filled in (corner-badges spec §1.6).
-              Whitespace-only text counts as empty: Save Action trims it to "". */}
-          <span>{previewOr(draft.badgeText.trim() ? draft.badgeText : "", "(Enter badge text...)")}</span>
+          {/* A prompt, not a sample value, so an empty badge never looks filled in (corner-badges spec §1.6). */}
+          <span>{previewOrPrompt(draft.badgeText, "(Enter badge text...)")}</span>
         </div>
       ) : (
         <>
