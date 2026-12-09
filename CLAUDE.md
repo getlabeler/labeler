@@ -85,7 +85,6 @@ Read a document only when the task needs it.
 
 - In `AGENT.md`, the "Repository Structure", "Core Architecture" and "Immediate Development Milestones" sections are out of date. The content script, background worker, engine and storage already exist, the UI is a **side panel**, and the Shadow DOM is `open`, not `closed`.
 - `design_docs/` still describes an earlier popup-based plan.
-- Variable interpolation: `specs/02-extract/spec.md` specifies `{{$VAR}}`, while README examples show a bare `$VAR`. Follow the spec.
 
 ## Parallel work in worktrees and the test harness
 
