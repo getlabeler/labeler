@@ -7,7 +7,7 @@
 4. **Testability Identifier**: The badge element must carry `data-testid="indicator-corner-badge"`.
 5. **Editor Identifiers**: In the side panel action editor (Stage 4), the corner badge fields use their own test IDs, never the banner ones: `corner-badge-options` (the field group), `select-badge-corner`, `input-badge-text`, `input-badge-color-picker`, `input-badge-color`, `preview-corner-badge` and `error-badge-text`.
 6. **Editor Preview Placeholder**: While Badge Text is empty or only whitespace, the editor preview (`preview-corner-badge`) shows the prompt `(Enter badge text...)`, never a sample value such as `LIVE DB`, so it cannot be mistaken for text the user typed. The sample value stays only as the input's `placeholder` attribute (`e.g. LIVE DB`).
-7. **Required Badge Text**: Badge Text is required. While it is empty or only whitespace, Save Action does not save the action, the editor stays open, and the error `Badge text is required` shows under the field (`error-badge-text`). Save Configuration with the editor open is blocked by the same check.
+7. **Required Badge Text**: Badge Text is required. While it is empty or only whitespace, Save Action does not save the action, the editor stays open, and the error `Badge text is required` shows under the field (`error-badge-text`). Save Configuration with the editor open is blocked by the same check. When Save Configuration is blocked for any other reason (for example an empty configuration name) while Badge Text is empty, the same error shows at the same time, the same as for Banner Text. Typing in Badge Text clears the error.
 
 ---
 
@@ -83,4 +83,13 @@ Feature: Corner Badges
       | text  |
       | ""    |
       | "   " |
+
+  Scenario: A blocked Save Configuration also marks empty badge text
+    Given a new configuration with an empty name
+    And the side panel action editor with action type "Corner Badge" and an empty "input-badge-text"
+    When the user clicks "btn-save-config"
+    Then the error "error-config-name" must be shown
+    And the error "error-badge-text" must read "Badge text is required"
+    When the user types "UAT" in "input-badge-text"
+    Then the error "error-badge-text" must not be shown
 ```

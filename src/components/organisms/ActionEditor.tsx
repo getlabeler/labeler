@@ -59,9 +59,11 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
   // The placeholder shows only when nothing is typed: a variable with an empty value shows as empty.
   const previewOr = (text: string, placeholder: string) =>
     text ? fillPreviewText(text, tabContext?.state, tabContext?.variablesMap) : placeholder;
-  // For required text: whitespace-only text saves as nothing (Save Action trims it), so it shows the prompt too.
+  // For required text: whitespace-only text cannot be saved (Save Action trims it and blocks), so it shows the prompt too.
   const previewOrPrompt = (text: string, prompt: string) => previewOr(text.trim() ? text : "", prompt);
-  const badgeTextInvalid = errorMessage === BADGE_TEXT_REQUIRED;
+  // Same rule as Banner Text: a blocked Save Configuration also marks empty Badge Text.
+  const badgeTextInvalid =
+    errorMessage === BADGE_TEXT_REQUIRED || Boolean(formErrorMessage && !draft.badgeText.trim());
 
   const pickColor = (field: Parameters<typeof colorPickerPatch>[0]) => (e: React.ChangeEvent<HTMLInputElement>) =>
     onDraftChange(colorPickerPatch(field, e.target.value));
@@ -618,6 +620,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
               onChange={(e) => {
                 onDraftChange({ badgeText: e.target.value });
                 onClearActionError();
+                onClearFormError();
               }}
               data-testid="input-badge-text"
             />

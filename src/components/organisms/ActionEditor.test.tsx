@@ -9,12 +9,14 @@ function renderEditor(
   draft: Partial<ActionDraft>,
   tabContext?: TabContextHookResult,
   errorMessage?: string,
+  formErrorMessage?: string,
 ): string {
   return renderToStaticMarkup(
     <ActionEditor
       draft={{ ...createActionDraft(type), ...draft }}
       editingIndex={null}
       errorMessage={errorMessage}
+      formErrorMessage={formErrorMessage}
       declaredVariables={[]}
       tabContext={tabContext}
       onDraftChange={mock()}
@@ -51,7 +53,7 @@ describe('ActionEditor: corner badge preview', () => {
     expect(renderBadgeEditor({})).toMatch(/placeholder="e\.g\. LIVE DB"[^>]*data-testid="input-badge-text"/);
   });
 
-  it('shows the prompt for whitespace-only text, which saves as empty', () => {
+  it('shows the prompt for whitespace-only text, which cannot be saved', () => {
     expect(badgePreviewText({ badgeText: '   ' })).toBe(PROMPT);
   });
 
@@ -75,6 +77,22 @@ describe('ActionEditor: corner badge text error', () => {
   it('shows "Badge text is required" when Save Action fails on empty text', () => {
     const html = renderBadgeEditor({}, undefined, 'Badge text is required');
     expect(html).toMatch(/data-testid="error-badge-text"[^>]*>Badge text is required</);
+  });
+
+  // Same rule as Banner Text and the diagonal Banner Text: a blocked Save Configuration marks empty required text.
+  it('shows the badge text error with a form error while Badge Text is empty', () => {
+    const html = renderEditor('corner_badge', {}, undefined, undefined, 'Configuration name is required');
+    expect(html).toMatch(/data-testid="error-badge-text"[^>]*>Badge text is required</);
+  });
+
+  it('shows the badge text error with a form error while Badge Text is only whitespace', () => {
+    const html = renderEditor('corner_badge', { badgeText: '   ' }, undefined, undefined, 'Configuration name is required');
+    expect(html).toContain('data-testid="error-badge-text"');
+  });
+
+  it('shows no badge text error with a form error when Badge Text is filled in', () => {
+    const html = renderEditor('corner_badge', { badgeText: 'UAT' }, undefined, undefined, 'Configuration name is required');
+    expect(html).not.toContain('error-badge-text');
   });
 
   it('shows no badge text error without an error', () => {
@@ -109,5 +127,21 @@ describe('ActionEditor: diagonal banner preview', () => {
 
   it('shows the typed Banner Text', () => {
     expect(diagonalPreviewText({ diagonalText: 'UAT' })).toBe('UAT');
+  });
+
+  // Mirrors the corner badge: the preview shows Tab Context values; an empty value shows as empty, not as the prompt.
+  const withEnv = (value: string): TabContextHookResult => ({
+    state: 'ready',
+    variables: [],
+    variablesMap: { ENV: value },
+    refresh: mock(),
+  });
+
+  it('shows the Tab Context value of a variable', () => {
+    expect(diagonalPreviewText({ diagonalText: '{{$ENV}}' }, withEnv('PROD'))).toBe('PROD');
+  });
+
+  it('shows a variable with an empty value as empty, not as the prompt', () => {
+    expect(diagonalPreviewText({ diagonalText: '{{$ENV}}' }, withEnv(''))).toBe('');
   });
 });

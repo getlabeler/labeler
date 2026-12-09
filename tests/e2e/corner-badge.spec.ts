@@ -158,8 +158,16 @@ test.describe('Corner Badge Action: editor preview', () => {
     }
 
     // Save Configuration with the open, invalid action is blocked too: nothing is stored.
+    // Type and clear first, so the error that follows comes from Save Configuration itself.
+    await input.fill('UAT');
+    await input.fill('');
+    await expect(error).toHaveCount(0);
     await panel.click($('btn-save-config'));
     await expect(error).toHaveText('Badge text is required');
+    await expect(panel.locator($('error-config-general'))).toHaveText(
+      'Fix the open action before you save: Badge text is required'
+    );
+    await expect(options).toBeVisible();
     await expect(panel.locator($('view-manage'))).toHaveCount(0);
     const before = await panel.evaluate(
       () => new Promise<unknown[]>((resolve) => chrome.storage.local.get('configurations', (r) => resolve(r.configurations || [])))
@@ -182,5 +190,28 @@ test.describe('Corner Badge Action: editor preview', () => {
     expect(stored).toHaveLength(1);
     expect(stored[0].actions).toHaveLength(1);
     expect(stored[0].actions[0]).toMatchObject({ type: 'corner_badge', text: 'UAT', content: 'UAT' });
+  });
+
+  /** specs/04-action/corner-badges/spec.md §1.7: the first blocked Save Configuration also marks empty Badge Text. */
+  test('Save Configuration with an empty name shows the badge text error at the same time', async ({
+    context,
+    extensionId,
+  }) => {
+    const $ = (id: string) => `[data-testid="${id}"]`;
+    const panel = await context.newPage();
+    await panel.goto(`chrome-extension://${extensionId}/index.html`);
+    await panel.click($('btn-header-manage'));
+    await panel.click($('btn-header-add'));
+    await panel.click($('btn-add-action'));
+    await panel.selectOption($('select-action-type'), 'corner_badge');
+
+    await panel.click($('btn-save-config'));
+    await expect(panel.locator($('error-config-name'))).toBeVisible();
+    await expect(panel.locator($('error-badge-text'))).toHaveText('Badge text is required');
+    await expect(panel.locator($('view-manage'))).toHaveCount(0);
+
+    // Typing badge text clears its error.
+    await panel.fill($('input-badge-text'), 'UAT');
+    await expect(panel.locator($('error-badge-text'))).toHaveCount(0);
   });
 });
