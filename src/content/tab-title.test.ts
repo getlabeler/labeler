@@ -105,6 +105,28 @@ describe("TabIndicatorManager with SPA title changes", () => {
     m.clear();
     expect(doc.title).toBe("Cloud Portal - /dashboard");
   });
+
+  it("clear and destroy restore an empty original title instead of leaving the prefix behind", () => {
+    doc.title = "";
+    const m = new TabIndicatorManager();
+    m.apply(prefix);
+    expect(doc.title).toBe("[PROD] ");
+    m.destroy();
+    expect(doc.title).toBe("");
+  });
+
+  it("re-applying within 100 ms after clear cancels the stale clear timer and does not stack", async () => {
+    const m = new TabIndicatorManager();
+    m.apply(prefix);
+    m.clear();
+    expect(doc.title).toBe("Cloud Portal - /dashboard");
+    m.apply(prefix);
+    expect(doc.title).toBe("[PROD] Cloud Portal - /dashboard");
+    // Wait past the 100 ms settle window; the canceled clear timer must not wipe currentAppliedTitle.
+    await new Promise((r) => setTimeout(r, 130));
+    m.apply(prefix);
+    expect(doc.title).toBe("[PROD] Cloud Portal - /dashboard");
+  });
 });
 
 /**

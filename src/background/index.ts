@@ -5,6 +5,7 @@ import {
   urlContextFromUrl,
 } from "../engine/pipeline/pipeline-evaluator";
 import { URL_CHANGED_MESSAGE } from "../content/url-change";
+import { ensureContentScript } from "../services/content-injection";
 import { startValidatedCopyPublisher } from "./validated-copy-publisher";
 import { mapToChromeTabGroupColor, type ChromeTabGroupColor } from "./tab-group-color";
 
@@ -54,6 +55,7 @@ if (sidebarAction && typeof chrome !== "undefined") {
  * the browser session, which matches the lifetime of session storage.
  */
 const OWNED_GROUPS_KEY = "labeler_owned_tab_groups";
+const SESSION_SYNCED_KEY = "labeler_tabs_synced_session";
 const memoryOwnedGroups = new Set<number>();
 let ownedGroupsWrite: Promise<void> = Promise.resolve();
 
@@ -199,7 +201,10 @@ async function ungroupIfOwned(tab: chrome.tabs.Tab): Promise<void> {
 /**
  * Evaluates tab URL and synchronizes native Chrome Tab Groups and content scripts.
  */
-async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
+async function syncTab(
+  tab: chrome.tabs.Tab,
+  preloadedConfigs?: Awaited<ReturnType<typeof getConfigurations>>
+): Promise<void> {
   if (!tab || !tab.id || !tab.url) return;
   const url = tab.url;
 
@@ -214,7 +219,7 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
     return;
   }
 
-  const configs = await getConfigurations();
+  const configs = preloadedConfigs ?? (await getConfigurations());
   const winner = findWinningConfiguration(configs, ctx);
   // The tab action comes only from the winning configuration. When the winner has no
   // tab action, a lower configuration must not group or label the tab.
@@ -241,41 +246,45 @@ async function syncTab(tab: chrome.tabs.Tab): Promise<void> {
       // If groupTab is disabled, take the tab out of Labeler's own group
       await ungroupIfOwned(tab);
     }
-
-    // 2. Ensure content script is running in tabs that were opened before extension load
-    if (typeof chrome !== "undefined" && chrome.scripting && tab.id) {
-      try {
-        // Skip when the manifest (or an earlier sync) already loaded content.js in this tab.
-        const [probe] = await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
-          func: () => (globalThis as { __labelerContentLoaded?: boolean }).__labelerContentLoaded === true,
-        });
-        if (probe?.result !== true) {
-          await chrome.scripting.executeScript({
-            target: { tabId: tab.id },
-            files: ["content.js"],
-          });
-        }
-      } catch {
-        // Tab may already have content script or restricted
-      }
-    }
   } else {
     // If no tab action is active, take the tab out of Labeler's own group
     await ungroupIfOwned(tab);
   }
+
+  // 2. Ensure content script is running in already-open tabs for any matching configuration
+  // (banner, border, corner badge, diagonal banner, or tab title), skipping discarded tabs.
+  if (winner && !tab.discarded && typeof chrome !== "undefined" && chrome.scripting && tab.id) {
+    await ensureContentScript(tab.id, chrome.scripting);
+  }
 }
 
-// Synchronize all open tabs
+// Synchronize all open tabs (reads configurations once and runs per-tab syncs concurrently;
+// shared state is serialized by `withGroupLock` and `ensureContentScript`'s per-tab map).
 async function syncAllTabs(): Promise<void> {
   if (typeof chrome === "undefined" || !chrome.tabs) return;
   try {
-    const tabs = await chrome.tabs.query({});
-    for (const t of tabs) {
-      await syncTab(t);
-    }
+    const [tabs, configs] = await Promise.all([chrome.tabs.query({}), getConfigurations()]);
+    await Promise.allSettled(tabs.map((t) => syncTab(t, configs)));
   } catch (err) {
     console.warn("[Labeler] Sync all tabs:", err);
+  }
+}
+
+/**
+ * Runs `syncAllTabs()` once per extension session. `chrome.storage.session` survives MV3
+ * service-worker idle suspensions, but resets on install, update, reload, disable/re-enable
+ * (which does NOT fire `runtime.onInstalled`), and browser restart.
+ */
+async function syncOpenTabsOncePerSession(): Promise<void> {
+  const store = sessionStore();
+  if (!store) return;
+  try {
+    const data = (await store.get(SESSION_SYNCED_KEY)) as Record<string, unknown>;
+    if (data[SESSION_SYNCED_KEY] === true) return;
+    await store.set({ [SESSION_SYNCED_KEY]: true });
+    await syncAllTabs();
+  } catch (err) {
+    console.warn("[Labeler] Session startup tab sync:", err);
   }
 }
 
@@ -321,4 +330,22 @@ if (typeof chrome !== "undefined") {
       void syncAllTabs();
     }
   });
+
+  // Inject into already-open matching tabs immediately on install, update, or reload
+  chrome.runtime?.onInstalled?.addListener(() => {
+    void syncAllTabs();
+  });
+
+  // Inject into already-open matching tabs on browser startup (e.g. restored sessions)
+  chrome.runtime?.onStartup?.addListener(() => {
+    void syncAllTabs();
+  });
+
+  // Inject into already-open matching tabs when host access is granted (e.g. Firefox Grant access)
+  chrome.permissions?.onAdded?.addListener(() => {
+    void syncAllTabs();
+  });
+
+  // Also cover disable -> re-enable, where Chrome/Edge does not fire runtime.onInstalled.
+  void syncOpenTabsOncePerSession();
 }

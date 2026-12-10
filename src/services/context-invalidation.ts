@@ -21,12 +21,17 @@ export function isExtensionContextInvalidated(err?: unknown): boolean {
       return true;
     }
   }
-  if (
-    typeof chrome !== "undefined" &&
-    chrome.runtime &&
-    "id" in chrome.runtime &&
-    !chrome.runtime.id
-  ) {
+  try {
+    if (
+      typeof chrome !== "undefined" &&
+      chrome.runtime &&
+      "id" in chrome.runtime &&
+      !chrome.runtime.id
+    ) {
+      return true;
+    }
+  } catch {
+    // Accessing chrome.runtime on a torn-down or dead extension context throws.
     return true;
   }
   return false;

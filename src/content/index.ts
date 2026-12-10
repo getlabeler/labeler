@@ -19,6 +19,14 @@ import { evaluateTabContext } from "../engine/tab-context";
  */
 export const CONTENT_LOADED_FLAG = "__labelerContentLoaded";
 
+/**
+ * Custom event dispatched on `document` when a fresh content script initializes.
+ * Any orphaned content script from a previous extension instance (whose context is
+ * invalidated) hears it synchronously and restores the page title, favicons, and page
+ * shifts before the new instance captures baseline page state.
+ */
+export const TEARDOWN_EVENT = "__labeler_teardown__";
+
 type ContentGlobal = typeof globalThis & { [CONTENT_LOADED_FLAG]?: boolean };
 
 /** Why the page is evaluated. Only "live" (a watched value changed) skips pulse and flash. */
@@ -89,6 +97,14 @@ export function initContentScript(): boolean {
   }
   g[CONTENT_LOADED_FLAG] = true;
 
+  // Synchronously tear down any orphaned content script from an earlier extension instance
+  // (update/reload) before capturing the page's original title and layout styles.
+  if (typeof document !== "undefined" && typeof document.dispatchEvent === "function") {
+    const teardownEvent =
+      typeof Event === "function" ? new Event(TEARDOWN_EVENT) : ({ type: TEARDOWN_EVENT } as Event);
+    document.dispatchEvent(teardownEvent);
+  }
+
   // Create the singletons now so the tab manager captures the untouched page title.
   getIndicatorRenderer();
   getTabIndicatorManager();
@@ -101,17 +117,20 @@ export function initContentScript(): boolean {
   });
 
   // Initial evaluation on script injection
+  let onDomContentLoaded: (() => void) | null = null;
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => {
+    onDomContentLoaded = () => {
+      onDomContentLoaded = null;
       evaluateAndRender("load");
-    });
+    };
+    document.addEventListener("DOMContentLoaded", onDomContentLoaded);
   } else {
     evaluateAndRender("load");
   }
 
   // Re-evaluate when the background writes a new validated copy (after every change to the
   // stored configurations, from the side panel, import or sync).
-  onValidatedCopyChange(() => {
+  const stopCopyChange = onValidatedCopyChange(() => {
     evaluateAndRender("configuration");
   });
 
@@ -121,10 +140,18 @@ export function initContentScript(): boolean {
   // url-changed message, and runs once per real URL change.
   // We provide a unified onMessage adapter so that only one runtime message listener is registered
   // for both SPA URL changes and Tab Context requests (specs/06-user-interface/tab-context/spec.md).
+  let runtimeListener:
+    | ((
+        message: unknown,
+        sender: chrome.runtime.MessageSender,
+        sendResponse: (response?: unknown) => void
+      ) => boolean | undefined)
+    | null = null;
+
   const onMessageAdapter = {
     addListener: (urlListener: (msg: unknown) => void) => {
       if (typeof chrome !== "undefined" && chrome.runtime?.onMessage?.addListener) {
-        chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+        runtimeListener = (message, _sender, sendResponse) => {
           if (isExtensionContextInvalidated()) {
             return false;
           }
@@ -145,16 +172,26 @@ export function initContentScript(): boolean {
             }
           }
           return false;
-        });
+        };
+        chrome.runtime.onMessage.addListener(runtimeListener);
       }
     },
-    removeListener: () => {},
+    removeListener: () => {
+      if (!runtimeListener) return;
+      const listener = runtimeListener;
+      runtimeListener = null;
+      try {
+        chrome.runtime?.onMessage?.removeListener?.(listener);
+      } catch {
+        // Ignore invalidated extension context.
+      }
+    },
   };
 
   const nav = typeof window !== "undefined" && "navigation" in window
     ? (window as { navigation?: EventTarget }).navigation
     : undefined;
-  watchUrlChanges(() => {
+  const stopUrlChanges = watchUrlChanges(() => {
     evaluateAndRender("navigation");
   }, {
     window,
@@ -162,6 +199,44 @@ export function initContentScript(): boolean {
     onMessage: onMessageAdapter,
     getHref: () => window.location.href,
   });
+
+  // Listen for teardown requests from a newer extension instance after an update or reload.
+  // Ignored while this extension context is still valid, so a host page cannot spoof it.
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    const handleTeardown = () => {
+      try {
+        if (!isExtensionContextInvalidated()) return;
+        document.removeEventListener?.(TEARDOWN_EVENT, handleTeardown);
+      } catch {
+        return;
+      }
+      evaluationGeneration++;
+      const steps = [
+        () => {
+          if (onDomContentLoaded) {
+            document.removeEventListener?.("DOMContentLoaded", onDomContentLoaded);
+            onDomContentLoaded = null;
+          }
+        },
+        () => {
+          liveValues?.stop();
+          liveValues = null;
+        },
+        () => stopCopyChange(),
+        () => stopUrlChanges(),
+        () => getIndicatorRenderer().destroy(),
+        () => getTabIndicatorManager().destroy(),
+      ];
+      for (const step of steps) {
+        try {
+          step();
+        } catch {
+          // Never let orphaned-script teardown throw into the host page.
+        }
+      }
+    };
+    document.addEventListener(TEARDOWN_EVENT, handleTeardown);
+  }
 
   return true;
 }

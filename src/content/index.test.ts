@@ -89,6 +89,7 @@ function installFakePage(): void {
     addEventListener: (type: string, fn: () => void) => {
       windowListeners.push({ type, fn });
     },
+    removeEventListener: () => {},
     // Navigation API (Chromium 102+): fires for main-world pushState / replaceState too.
     navigation: {
       addEventListener: (type: string, fn: () => void) => {
@@ -336,5 +337,76 @@ describe("content script entry: the validated copy", () => {
     listener({ configurations_validated: { newValue: { version: 1, configurations: [config] } } }, "local");
     await new Promise((r) => setTimeout(r, 10));
     expect(storageGetCalls - before).toBe(1);
+  });
+});
+
+describe("content script entry: teardown on extension update / reload", () => {
+  const settle = () => new Promise((r) => setTimeout(r, 20));
+
+  const titleAndBannerConfig = {
+    id: "c-reload",
+    name: "Reload Test",
+    isActive: true,
+    triggers: [{ type: "domain", pattern: "app.labeler.test", matchType: "exact" }],
+    extractions: [],
+    transformations: [],
+    actions: [
+      { type: "tab_title", mode: "prefix", text: "[PROD]" },
+    ],
+  };
+
+  afterAll(() => {
+    restoreGlobals();
+    storageListeners = [];
+    windowListeners = [];
+    navigationListeners = [];
+    runtimeMessageListeners = [];
+    storedData = {};
+  });
+
+  it("ignores teardown events while extension context is valid, and tears down when invalidated", async () => {
+    restoreGlobals();
+    storedData = { configurations_validated: { version: 1, configurations: [titleAndBannerConfig] } };
+    storageListeners = [];
+    windowListeners = [];
+    navigationListeners = [];
+    runtimeMessageListeners = [];
+    installFakePage();
+
+    // Give the fake document an event bus so __labeler_teardown__ can be dispatched and received.
+    const docListeners = new Map<string, Set<() => void>>();
+    const doc = g.document as AnyRecord;
+    doc.addEventListener = (type: string, fn: () => void) => {
+      if (!docListeners.has(type)) docListeners.set(type, new Set());
+      docListeners.get(type)!.add(fn);
+    };
+    doc.removeEventListener = (type: string, fn: () => void) => {
+      docListeners.get(type)?.delete(fn);
+    };
+    doc.dispatchEvent = (evt: { type: string }) => {
+      for (const fn of [...(docListeners.get(evt.type) ?? [])]) fn();
+      return true;
+    };
+    // Valid runtime ID for the first instance.
+    ((g.chrome as AnyRecord).runtime as AnyRecord).id = "ext-instance-1";
+
+    await import(/* cache-busted: fresh module instance */ `./index.ts?labeler-run=teardown-1` as string);
+    await settle();
+    expect(doc.title).toBe("[PROD] Dashboard");
+
+    // Host page tries to spoof teardown while extension context is still valid: must be ignored.
+    (doc.dispatchEvent as (e: { type: string }) => boolean)({ type: "__labeler_teardown__" });
+    expect(doc.title).toBe("[PROD] Dashboard");
+
+    // Simulate extension reload: old context becomes invalidated (runtime.id becomes undefined),
+    // and a fresh isolated world (without __labelerContentLoaded) starts up.
+    ((g.chrome as AnyRecord).runtime as AnyRecord).id = undefined;
+    delete g.__labelerContentLoaded;
+
+    // Dispatching teardown (as a newly injected content.js does before creating managers)
+    // must synchronously restore the original title so the new instance never stacks prefixes.
+    (doc.dispatchEvent as (e: { type: string }) => boolean)({ type: "__labeler_teardown__" });
+    expect(doc.title).toBe("Dashboard");
+    expect(docListeners.get("__labeler_teardown__")?.size ?? 0).toBe(0);
   });
 });

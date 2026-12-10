@@ -1,3 +1,5 @@
+import { isExtensionContextInvalidated } from "../services/context-invalidation";
+
 export interface TabActionOptions {
   text: string;
   color?: string;
@@ -72,6 +74,11 @@ export class TabIndicatorManager {
     // hides a page title set right after Labeler's write. Labeler's `document.title` and
     // `<title>` writes happen in one task, so the observer sees both in one callback.
     this.titleObserver = new MutationObserver(() => {
+      if (isExtensionContextInvalidated()) {
+        this.titleObserver?.disconnect();
+        this.titleObserver = null;
+        return;
+      }
       if (this.activeConfigs.length === 0 || this.reapplySuspended) return;
 
       const current = document.title;
@@ -293,7 +300,7 @@ export class TabIndicatorManager {
     if (this.currentAppliedTitle !== null && document.title && !this.isAppliedTitle(document.title)) {
       this.originalTitle = document.title;
     }
-    if (this.currentAppliedTitle !== null && this.originalTitle) {
+    if (this.currentAppliedTitle !== null) {
       this.writeTitle(this.originalTitle);
     }
     this.currentAppliedTitle = null;
@@ -331,6 +338,16 @@ export class TabIndicatorManager {
     }
 
     this.currentAppliedColor = null;
+  }
+
+  /**
+   * Disconnects the title observer and restores the untouched page title, favicons, and
+   * theme-color tag. Used when an orphaned content script tears down on extension reload.
+   */
+  public destroy(): void {
+    this.titleObserver?.disconnect();
+    this.titleObserver = null;
+    this.clear();
   }
 
   public getCurrentAppliedTitle(): string | null {

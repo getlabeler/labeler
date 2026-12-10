@@ -1,4 +1,6 @@
 import type { TabContextDraft, TabContextRequestMessage, TabContextResponseMessage } from "../engine/tab-context";
+import { urlContextFromUrl } from "../engine/pipeline/pipeline-evaluator";
+import { ensureContentScript, type ScriptingApi } from "./content-injection";
 import { currentTabWindowFromSearch } from "./current-tab";
 
 export interface TabQueryApi {
@@ -11,6 +13,7 @@ export interface TabQueryApi {
       callback?: (response: unknown) => void
     ): void;
   };
+  scripting?: ScriptingApi;
   runtime?: {
     lastError?: { message?: string };
   };
@@ -49,13 +52,8 @@ export async function requestTabContext(
   tabUrl: string,
   api: TabQueryApi = (typeof chrome !== "undefined" ? chrome : {}) as TabQueryApi
 ): Promise<TabContextResponseMessage> {
-  // Check if browser internal URL
-  if (
-    tabUrl.startsWith("chrome://") ||
-    tabUrl.startsWith("edge://") ||
-    tabUrl.startsWith("about:") ||
-    tabUrl.startsWith("chrome-extension://")
-  ) {
+  // Skip non-evaluable URLs (chrome://, edge://, about:, view-source:, devtools://, extension pages, empty).
+  if (!urlContextFromUrl(tabUrl)) {
     return {
       type: "labeler/tab-context-response",
       requestId,
@@ -79,48 +77,67 @@ export async function requestTabContext(
     draft,
   };
 
-  return new Promise((resolve) => {
-    let resolved = false;
-    const timeout = setTimeout(() => {
-      if (!resolved) {
-        resolved = true;
-        resolve({
-          type: "labeler/tab-context-response",
-          requestId,
-          state: "unavailable",
-          reason: "No response from tab in 1000 ms.",
-        });
-      }
-    }, 1000);
-
-    try {
-      api.tabs!.sendMessage!(tabId, request, (response) => {
-        if (resolved) return;
-        resolved = true;
-        clearTimeout(timeout);
-        const lastErr = api.runtime?.lastError;
-        if (lastErr || !response) {
-          resolve({
-            type: "labeler/tab-context-response",
-            requestId,
-            state: "unavailable",
-            reason: lastErr?.message || "Labeler cannot read this tab.",
-          });
-        } else {
-          resolve(response as TabContextResponseMessage);
+  const sendOnce = (): Promise<{ response?: TabContextResponseMessage; errorMessage?: string }> =>
+    new Promise((resolve) => {
+      let settled = false;
+      const timeout = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          resolve({ errorMessage: "No response from tab in 1000 ms." });
         }
-      });
-    } catch (err) {
-      if (!resolved) {
-        resolved = true;
-        clearTimeout(timeout);
-        resolve({
-          type: "labeler/tab-context-response",
-          requestId,
-          state: "unavailable",
-          reason: String(err),
+      }, 1000);
+
+      try {
+        api.tabs!.sendMessage!(tabId, request, (response) => {
+          // Always read runtime.lastError before returning so Chrome never logs an unchecked error
+          // if the callback arrives after the 1000 ms timeout.
+          const lastErr = api.runtime?.lastError;
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeout);
+          if (lastErr || !response) {
+            resolve({ errorMessage: lastErr?.message || "Labeler cannot read this tab." });
+          } else {
+            resolve({ response: response as TabContextResponseMessage });
+          }
         });
+      } catch (err) {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timeout);
+          resolve({ errorMessage: String(err) });
+        }
       }
+    });
+
+  const first = await sendOnce();
+  if (first.response) return first.response;
+
+  // On an already-open tab with no matching saved config yet, content.js may not be injected.
+  // Inject on demand and retry once so the editor's Tab Context works without reloading the tab.
+  const missingReceiver =
+    typeof first.errorMessage === "string" &&
+    (first.errorMessage.includes("Receiving end does not exist") ||
+      first.errorMessage.includes("Could not establish connection"));
+
+  if (missingReceiver && api.scripting) {
+    const injected = await ensureContentScript(tabId, api.scripting);
+    if (injected) {
+      const retry = await sendOnce();
+      if (retry.response) return retry.response;
+      return {
+        type: "labeler/tab-context-response",
+        requestId,
+        state: "unavailable",
+        reason: retry.errorMessage || "Labeler cannot read this tab.",
+      };
     }
-  });
+  }
+
+  return {
+    type: "labeler/tab-context-response",
+    requestId,
+    state: "unavailable",
+    reason: first.errorMessage || "Labeler cannot read this tab.",
+  };
 }

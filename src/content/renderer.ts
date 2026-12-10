@@ -76,17 +76,38 @@ export class IndicatorRenderer {
    */
   public clear(): void {
     for (const cleanup of this.cleanups) {
-      cleanup();
+      try {
+        cleanup();
+      } catch {
+        // Keep running remaining cleanups (e.g. PageShift.restore) if one throws.
+      }
     }
     this.cleanups = [];
     this.lastKey = null;
     this.lastLayoutKey = null;
+    this.pulseRunning = false;
 
     if (!this.shadow) return;
     const container = this.shadow.querySelector(".labeler-container");
     if (container) {
       container.remove();
     }
+  }
+
+  /**
+   * Restores page shifts, cleans up observers/listeners, and removes the Shadow DOM host.
+   * Used when an orphaned content script tears down after an extension update or reload.
+   */
+  public destroy(): void {
+    this.clear();
+    try {
+      this.pageShift.restore();
+    } catch {
+      // Never leak teardown errors onto the host page.
+    }
+    this.host?.remove();
+    this.host = null;
+    this.shadow = null;
   }
 
   /**

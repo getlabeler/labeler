@@ -24,6 +24,10 @@
    - Bottom Banner: `data-testid="indicator-banner-bottom"`
    - Corner Badge: `data-testid="indicator-corner-badge"`
    - Diagonal Banner: `data-testid="indicator-diagonal-banner"`
+7. **Already-Open Tabs**:
+   - Indicators of the winning configuration must appear in tabs that were already open before the extension was installed, updated, re-enabled, or granted host access, without requiring a page reload, regardless of action type (banner, border, corner badge, diagonal banner, or tab title).
+   - Non-matching tabs and discarded tabs must not receive background script injection.
+   - Re-injecting after an extension update or reload must tear down any orphaned indicator state first so tab title prefixes do not stack and top-banner page shifts do not double.
 
 ---
 
@@ -115,4 +119,12 @@ Feature: Action Execution and Lifecycle
     And a matched rule with an action having predicate "($ROLE == 'admin' and not ($DEBUG == 'true'))"
     When the action stage executes
     Then the action must execute because the predicate evaluates to true
+
+  Scenario: Already-open tab receives indicators without a page reload
+    Given a web page was already open before the extension was installed, updated, or granted host access
+    And a matching active configuration has only a top banner action (no tab_title action)
+    When the extension initializes or configurations are updated
+    Then the content script is injected into the matching open tab
+    And the top banner renders without reloading the page
+    And any orphaned indicators from a prior extension instance are cleanly replaced without duplicating title prefixes or page shifts
 ```
