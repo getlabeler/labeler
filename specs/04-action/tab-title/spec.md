@@ -13,6 +13,17 @@
    - When several active tab actions have a color, the last one wins.
 5. **Color Reversion on Teardown**: The colored favicon is removed and the page's own favicons are put back. The page's own theme color is restored. A theme-color tag that Labeler added is removed.
 6. **Native Tab Groups (optional, `groupTab: true`)**: In browsers with the `tabGroups` API (Chrome, Edge), the background worker puts a matching tab into a native tab group titled with the tab action `text` and colored with the nearest tab group color.
+   - **Group color mapping:** exact native color names (`grey`/`gray`, `blue`, `red`, `yellow`, `green`, `pink`, `purple`, `cyan`, `orange`) match directly. Any other valid CSS color (3/4/6/8-digit hex, `rgb()`/`rgba()`, `hsl()`/`hsla()`, or standard CSS named color) is parsed and matched to the nearest of the nine reference light-theme Chrome tab group colors using perceptual distance in OKLab (with lightness weighted at `0.25` relative to chromaticity so dark or bright shades keep their hue and achromatic greys stay `grey`):
+     - `grey`: `#5F6368`
+     - `blue`: `#1A73E8`
+     - `red`: `#D93025`
+     - `yellow`: `#F9AB00`
+     - `green`: `#188038`
+     - `pink`: `#D01884`
+     - `purple`: `#9334E6`
+     - `cyan`: `#007B83`
+     - `orange`: `#E8710A`
+   - **Fallback color:** when `color` is absent, empty, or cannot be parsed as a CSS color, the group color defaults to `cyan`.
    - **One group per label:** tabs in the same window whose winning tab action has the same group title and the same group color share one Labeler group. A second matching tab joins the existing group. It does not get a group of its own.
    - Tabs in different windows never share a group.
    - When a tab in a Labeler group gets a different label (for example, it navigates from production to staging), it moves to the group for its new label, or to a new group when there is none. The group it leaves keeps its title and color, so the other tabs in it are not relabelled.
@@ -81,6 +92,11 @@ Feature: Tab Title Renaming
     When both tabs are synced
     Then both tabs must be in the same tab group
     And that group must have the title "PROD" and the color "red"
+
+  Scenario: Map an arbitrary hex color to the nearest native tab group color
+    Given a configuration for "app.acme.corp" with a tab action text "PROD", color "#D32F2F" and groupTab true
+    When a tab opens "app.acme.corp" and is synced
+    Then the tab must be in a tab group titled "PROD" with color "red"
 
   Scenario: A relabelled tab moves to the group for its new label
     Given two tabs share the Labeler group "PROD"

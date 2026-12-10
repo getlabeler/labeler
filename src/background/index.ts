@@ -6,6 +6,9 @@ import {
 } from "../engine/pipeline/pipeline-evaluator";
 import { URL_CHANGED_MESSAGE } from "../content/url-change";
 import { startValidatedCopyPublisher } from "./validated-copy-publisher";
+import { mapToChromeTabGroupColor, type ChromeTabGroupColor } from "./tab-group-color";
+
+export { mapToChromeTabGroupColor, type ChromeTabGroupColor };
 
 /**
  * Background Service Worker for Labeler
@@ -41,45 +44,6 @@ if (sidebarAction && typeof chrome !== "undefined") {
       console.error("[Labeler] Failed to toggle the sidebar:", error);
     });
   });
-}
-
-export type ChromeTabGroupColor =
-  | "grey"
-  | "blue"
-  | "red"
-  | "yellow"
-  | "green"
-  | "pink"
-  | "purple"
-  | "cyan"
-  | "orange";
-
-/**
- * Maps any CSS/Hex/RGB color string to one of the 9 native Chrome Tab Group colors.
- */
-export function mapToChromeTabGroupColor(colorStr: string): ChromeTabGroupColor {
-  const c = (colorStr || "").toLowerCase().trim();
-  if (c === "grey" || c === "gray") return "grey";
-  if (c === "blue") return "blue";
-  if (c === "red") return "red";
-  if (c === "yellow") return "yellow";
-  if (c === "green") return "green";
-  if (c === "pink") return "pink";
-  if (c === "purple") return "purple";
-  if (c === "cyan") return "cyan";
-  if (c === "orange") return "orange";
-
-  if (c.includes("239, 68, 68") || c.startsWith("#ef4") || c.startsWith("#dc2") || c.includes("red")) return "red";
-  if (c.includes("16, 185, 129") || c.startsWith("#10b") || c.includes("green") || c.startsWith("#059")) return "green";
-  if (c.includes("6, 182, 212") || c.startsWith("#06b") || c.startsWith("#089") || c.includes("cyan")) return "cyan";
-  if (c.includes("59, 130, 246") || c.startsWith("#3b8") || c.startsWith("#256") || c.includes("blue")) return "blue";
-  if (c.includes("234, 179, 8") || c.startsWith("#eab") || c.includes("yellow")) return "yellow";
-  if (c.includes("249, 115, 22") || c.startsWith("#f97") || c.includes("orange")) return "orange";
-  if (c.includes("168, 85, 247") || c.startsWith("#a85") || c.includes("purple")) return "purple";
-  if (c.includes("236, 72, 153") || c.startsWith("#ec4") || c.includes("pink")) return "pink";
-  if (c.includes("107, 114, 128") || c.startsWith("#6b7") || c.includes("grey") || c.includes("gray")) return "grey";
-
-  return "cyan";
 }
 
 /**

@@ -41,6 +41,16 @@ async function getGroupTitle(worker: Worker, groupId: number): Promise<string | 
   return worker.evaluate(async (id) => (await chrome.tabGroups.get(id)).title, groupId);
 }
 
+async function getGroup(
+  worker: Worker,
+  groupId: number
+): Promise<{ title?: string; color: chrome.tabGroups.ColorEnum }> {
+  return worker.evaluate(async (id) => {
+    const g = await chrome.tabGroups.get(id);
+    return { title: g.title, color: g.color };
+  }, groupId);
+}
+
 test.describe('Tab groups: Labeler leaves user-created groups alone', () => {
   test('keeps a tab in its user-created group when no configuration matches (reload and activation)', async ({
     page,
@@ -127,5 +137,45 @@ test.describe('Tab groups: Labeler leaves user-created groups alone', () => {
     await page.reload();
 
     await expect.poll(() => getSiteTabGroupId(worker)).toBe(-1);
+  });
+
+  test('maps arbitrary hex and rgb colors to the nearest Chrome tab group color', async ({
+    page,
+    context,
+    extensionId,
+    seedConfigurations,
+  }) => {
+    const makeConfig = (text: string, color: string) => ({
+      id: 'tab-color-mapping',
+      name: 'Tab group color mapping',
+      enabled: true,
+      triggers: [{ type: 'domain', match: 'app.labeler.test' }],
+      actions: [{ type: 'tab_title', text, mode: 'prefix', color, groupTab: true }],
+    });
+
+    await seedConfigurations([makeConfig('PROD', '#D32F2F')]);
+    await page.goto(SITE_URL);
+    const worker = getServiceWorker(context, extensionId);
+
+    await expect.poll(async () => {
+      const id = await getSiteTabGroupId(worker);
+      return id > -1 ? getGroup(worker, id) : null;
+    }).toEqual({ title: 'PROD', color: 'red' });
+
+    // Color wheel writes rgb(...) — verify it maps to orange rather than falling back to cyan.
+    await seedConfigurations([makeConfig('STAGE', 'rgb(245, 124, 0)')]);
+    await page.reload();
+    await expect.poll(async () => {
+      const id = await getSiteTabGroupId(worker);
+      return id > -1 ? getGroup(worker, id) : null;
+    }).toEqual({ title: 'STAGE', color: 'orange' });
+
+    // Verify a Material green hex maps to green.
+    await seedConfigurations([makeConfig('DEV', '#2e7d32')]);
+    await page.reload();
+    await expect.poll(async () => {
+      const id = await getSiteTabGroupId(worker);
+      return id > -1 ? getGroup(worker, id) : null;
+    }).toEqual({ title: 'DEV', color: 'green' });
   });
 });
