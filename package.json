@@ -28,6 +28,7 @@
     "test:remove-hosts": "bash tests/scripts/setup-hosts.sh --remove",
     "lint": "eslint .",
     "lint:firefox": "bun run scripts/lint-firefox.ts",
+    "schema": "bun run scripts/generate-config-schema.ts",
     "preview": "vite preview",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
