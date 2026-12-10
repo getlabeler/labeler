@@ -1,17 +1,17 @@
 import type { Extraction } from "../../schema/configuration";
 import { extractValue, type MetaAttribute, type PageEvaluationContext } from "../context/page-context";
-import { compilePattern } from "../regex";
 import { extractDomainVariable, type DomainExtractionConfig } from "./domain-extractor";
+import { applyPatternCapture, EXTRACTION_LOG_PREFIX, type PatternCaptureConfig } from "./pattern-capture";
 
-type GenericExtraction = Extraction & {
-  key?: string;
-  paramKey?: string;
-  pattern?: string;
-  jsonPath?: string;
-  metaAttribute?: string;
-};
+type GenericExtraction = Extraction &
+  PatternCaptureConfig & {
+    key?: string;
+    paramKey?: string;
+    jsonPath?: string;
+    metaAttribute?: string;
+  };
 
-const LOG_PREFIX = "[Labeler] extraction:";
+const LOG_PREFIX = EXTRACTION_LOG_PREFIX;
 
 /** Percent-decodes a value; falls back to the raw value when the encoding is malformed. */
 function safeDecode(value: string): string {
@@ -20,22 +20,6 @@ function safeDecode(value: string): string {
   } catch {
     return value;
   }
-}
-
-/**
- * Applies an optional regex `pattern` to a value. Returns capture group 1 when
- * the pattern has groups (undefined if that group did not participate),
- * otherwise the whole match. Invalid patterns are logged and yield undefined.
- */
-function applyPattern(value: string, pattern: string, targetVar: string): string | undefined {
-  const result = compilePattern(pattern);
-  if (!result.ok) {
-    console.warn(`${LOG_PREFIX} rejected pattern for "${targetVar}":`, pattern, result.reason);
-    return undefined;
-  }
-  const m = result.matcher.exec(value);
-  if (!m) return undefined;
-  return m.groups.length > 0 ? m.groups[0] : m.match;
 }
 
 /**
@@ -155,10 +139,9 @@ function extractOne(
       const source = extType === "cookie" ? "cookie" : extType === "localstorage" ? "localStorage" : "sessionStorage";
       const raw = extractValue(source, ext.key, ctx);
       if (raw === null || raw === undefined) return undefined;
-      let value: string | undefined = source === "cookie" ? safeDecode(raw) : raw;
-      if (ext.jsonPath) value = resolveJsonPath(value, ext.jsonPath, targetVar);
-      if (value !== undefined && ext.pattern) value = applyPattern(value, ext.pattern, targetVar);
-      return value;
+      const decoded = source === "cookie" ? safeDecode(raw) : raw;
+      const resolved = ext.jsonPath ? resolveJsonPath(decoded, ext.jsonPath, targetVar) : decoded;
+      return applyPatternCapture(resolved, ext, targetVar);
     }
     case "meta": {
       // specs/02-extract/meta-tag: the raw `content`, no decoding, no JSON path.
@@ -168,14 +151,12 @@ function extractOne(
       }
       const raw = metaAttributeOf(ext) === "property" ? ctx.data?.metaProperty(ext.key) : ctx.data?.metaName(ext.key);
       if (raw === null || raw === undefined) return undefined;
-      return ext.pattern ? applyPattern(raw, ext.pattern, targetVar) : raw;
+      return applyPatternCapture(raw, ext, targetVar);
     }
     case "url": {
       // Regex capture targets href by default; plain component reads default to hostname.
       const key = ext.key || (ext.pattern ? "href" : "hostname");
-      const value = readUrlComponent(key, ctx);
-      if (value === undefined) return undefined;
-      return ext.pattern ? applyPattern(value, ext.pattern, targetVar) : value;
+      return applyPatternCapture(readUrlComponent(key, ctx), ext, targetVar);
     }
     default:
       console.warn(`${LOG_PREFIX} unknown extraction type "${extType}" for "${targetVar}"`);

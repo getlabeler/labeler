@@ -103,6 +103,24 @@ export const domainExtractionSchema = z
   );
 export type DomainExtraction = z.infer<typeof domainExtractionSchema>;
 
+/**
+ * Named capture group selector matching RE2 named-group syntax (`(?<name>...)` / `(?P<name>...)`).
+ */
+const captureNameSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_]+$/, "Capture group name must contain only letters, digits, and underscores.");
+
+/**
+ * Shared regex capture selection fields for all pattern-bearing extractions
+ * (specs/02-extract/spec.md rule 7, specs/02-extract/url/regex-capture/spec.md).
+ */
+const patternCaptureFields = {
+  /** Positional capture group: 0 = whole match, 1+ = numbered group. */
+  captureIndex: z.number().int().min(0).optional(),
+  /** Named capture group (`(?<name>...)` or `(?P<name>...)`). Takes precedence over `captureIndex`. */
+  captureName: captureNameSchema.optional(),
+};
+
 export const genericExtractionSchema = z.object({
   type: z.string().optional(),
   sourceVariable: z.string().optional(),
@@ -113,11 +131,7 @@ export const genericExtractionSchema = z.object({
   paramKey: z.string().optional(),
   key: z.string().optional(),
   pattern: z.string().optional(),
-  /**
-   * Regex capture group (specs/02-extract/url/regex-capture). Declared so that parsing a stored
-   * configuration does not strip it (Zod drops undeclared keys), and a later save keeps it.
-   */
-  captureIndex: z.number().int().min(0).optional(),
+  ...patternCaptureFields,
   jsonPath: z.string().optional(),
   /**
    * Meta extraction attribute (specs/02-extract/meta-tag). Kept as any string so that a stored
@@ -145,6 +159,7 @@ export const storageExtractionSchema = z.object({
   key: z.string().trim().min(1, "Storage key is required."),
   jsonPath: z.string().min(1).optional(),
   pattern: storedPatternSchema.optional(),
+  ...patternCaptureFields,
   defaultValue: z.string().optional(),
   targetVariable: z.string(),
   id: z.string().optional(),
@@ -162,6 +177,7 @@ export const cookieExtractionSchema = z.object({
   key: z.string().trim().min(1, "Cookie name is required."),
   jsonPath: z.string().min(1).optional(),
   pattern: storedPatternSchema.optional(),
+  ...patternCaptureFields,
   defaultValue: z.string().optional(),
   targetVariable: z.string(),
   id: z.string().optional(),
@@ -177,6 +193,7 @@ export const metaExtractionSchema = z.object({
   key: z.string().trim().min(1, "Meta name is required."),
   metaAttribute: z.enum(["name", "property"]).optional(),
   pattern: storedPatternSchema.optional(),
+  ...patternCaptureFields,
   defaultValue: z.string().optional(),
   targetVariable: z.string(),
   id: z.string().optional(),

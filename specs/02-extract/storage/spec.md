@@ -39,7 +39,7 @@ Extractions are declared as items within the configuration's `extractions` array
 - `type` must be either `"localStorage"` or `"sessionStorage"`. It matches case-insensitively.
 - `source` is a legacy alias for `type`. The engine reads it when `type` is missing (for example `{ "source": "sessionStorage", "key": "active_role", "targetVariable": "ROLE" }`). A save from the editor writes `type` and removes `source`.
 - `key` is required and must not be empty. It indicates the storage key string.
-- `jsonPath` is optional (`specs/02-extract/storage/json-path/spec.md`). `pattern` is optional and applies a regex to the value after the JSON Path.
+- `jsonPath` is optional (`specs/02-extract/storage/json-path/spec.md`). `pattern`, `captureIndex` and `captureName` are optional and apply the shared pattern capture rules (`specs/02-extract/spec.md` rule 7) to the value after the JSON Path.
 - `defaultValue` is optional. If it is omitted and the value is missing, the variable stays `undefined` (not set). A missing value is never changed to `""`. A value that exists but is empty is `""`. See rule 5 in `specs/02-extract/spec.md`.
 
 ---

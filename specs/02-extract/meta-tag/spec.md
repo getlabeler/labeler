@@ -10,7 +10,7 @@
 3. **Value**: The value is the `content` attribute of the element, as the page has it. It is not URL-decoded and not trimmed.
    - When no element matches, or the element has no `content` attribute, the value is missing and `defaultValue` applies (rule 5 in `specs/02-extract/spec.md`).
    - When the element has `content=""`, the value is `""` (defined and empty). `defaultValue` does not apply. A predicate can test for it with `$VAR == ''`.
-4. **Pattern**: The optional `pattern` is applied to the value with the same rules as a cookie pattern (`specs/02-extract/cookies/spec.md` rule 6). Capture group 1 is the result, or the whole match when the pattern has no groups. No match or an invalid pattern makes the value missing, so `defaultValue` applies. The host page never breaks.
+4. **Pattern**: The optional `pattern` (with optional `captureIndex` or `captureName`) is applied to the value with the shared pattern capture rules (`specs/02-extract/spec.md` rule 7). No match, a missing/unmatched group, or an invalid pattern makes the value missing, so `defaultValue` applies. The host page never breaks.
 5. **Key-Scoped Reads**: The extension reads a meta element only when a configuration with a matching trigger references its `key` (rule 6 in `specs/02-extract/spec.md`). It never lists all meta elements of the page and never builds a map of them.
 6. **Live Values**: Single-page sites can change the head without a reload, for example when the user switches accounts or the site swaps the page with client-side navigation. The referenced meta keys are watched keys, and a changed value updates the indicators without a reload (`specs/02-extract/live-values/spec.md`).
 7. **Permission Boundaries**:
@@ -44,17 +44,17 @@ Meta tag extractions are items in the configuration's `extractions` array:
 }
 ```
 
-Standard stored form of a meta tag extraction, as the side panel saves it:
+Standard stored form of a meta tag extraction (the side panel edits `key`, `metaAttribute`, `pattern`, `defaultValue` and `targetVariable`, and preserves stored `captureIndex`/`captureName` while `pattern` is unchanged):
 
 ```json
-{ "type": "meta", "key": "<name>", "metaAttribute"?: "name" | "property", "pattern"?: "<regex>", "defaultValue"?: "<value>", "targetVariable": "<NAME>" }
+{ "type": "meta", "key": "<name>", "metaAttribute"?: "name" | "property", "pattern"?: "<regex>", "captureIndex"?: 1, "captureName"?: "<name>", "defaultValue"?: "<value>", "targetVariable": "<NAME>" }
 ```
 
 ### JSON Compatibility Contract
 - `"meta"` is a new value of `type`. It matches case-insensitively, the same as the other types. Configurations without it behave exactly as before.
 - When `type` is `"meta"`, `key` is required and must not be empty after trimming. The editor saves it trimmed.
 - `metaAttribute` is optional and defaults to `"name"`. Only `"name"` and `"property"` are valid. The editor omits it for `"name"`, except that an unchanged save keeps a stored `"name"`. The engine reads any other value as `"name"`, and the editor shows such an extraction read-only and saves it unchanged.
-- `pattern` and `defaultValue` are optional. `jsonPath` is not used by this type. When it is present, the engine ignores it.
+- `pattern`, `captureIndex`, `captureName` and `defaultValue` are optional. `jsonPath` is not used by this type. When it is present, the engine ignores it.
 - An older version of the extension that does not know `"meta"` keeps the extraction unchanged in storage and does not run it. It never breaks the other extractions of the configuration.
 
 ---

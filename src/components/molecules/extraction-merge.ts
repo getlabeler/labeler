@@ -53,7 +53,15 @@ export function mergeStoredExtraction(stored: Extraction | undefined, built: Ext
     base = { ...stored };
     for (const field of FORM_OWNED_FIELDS) delete base[field];
     if (JSON_PATH_KINDS.has(kindOf(stored))) delete base.jsonPath;
-    if (PATTERN_KINDS.has(kindOf(stored))) delete base.pattern;
+    if (PATTERN_KINDS.has(kindOf(stored))) {
+      delete base.pattern;
+      // Drop stale capture selectors when the user edits or clears the pattern in the form,
+      // while keeping them untouched on an unchanged save (specs/06-user-interface/spec.md, Stage 2).
+      if ((stored as { pattern?: unknown }).pattern !== builtFields.pattern) {
+        delete base.captureIndex;
+        delete base.captureName;
+      }
+    }
     // Match On belongs to meta rows only; on other kinds a stored `metaAttribute` is kept.
     if (kindOf(stored) === 'meta') delete base.metaAttribute;
   } else {

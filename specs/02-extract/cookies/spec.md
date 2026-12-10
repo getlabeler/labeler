@@ -7,8 +7,8 @@
 4. **Live Values**: A cookie that the page writes after it loads updates the indicators without a reload (`specs/02-extract/live-values/spec.md`).
 5. **Missing Cookie Handling**: If the cookie is not present, expired, or blocked by privacy controls, the `defaultValue` must be returned.
 6. **JSON Path and Pattern**: The steps are always applied in this order: decode the value, then apply the optional `jsonPath` (`specs/02-extract/storage/json-path/spec.md`, same rules as storage), then apply the optional `pattern`.
-   - `pattern` is a regular expression, checked with the shared regex compiler (`src/engine/regex`). When the pattern has capture groups, the result is capture group 1. When it has no groups, the result is the whole match.
-   - When the pattern does not match, or group 1 does not take part in the match, the value is missing and `defaultValue` applies.
+   - `pattern` is a regular expression, evaluated with the shared pattern capture rules (`specs/02-extract/spec.md` rule 7). `captureName` or `captureIndex` may select a specific named or numbered capture group (or `0` for the whole match). When neither is set, capture group 1 is used if the pattern has groups, otherwise the whole match.
+   - When the pattern does not match, the requested group does not exist, or the selected group does not take part in the match, the value is missing and `defaultValue` applies.
    - An invalid pattern is logged, the value is missing, and `defaultValue` applies. The host page never breaks.
    - Example (a cloud console that stores the signed-in identity as URL-encoded JSON): cookie `console-userInfo` = `%7B%22arn%22%3A%22arn%3Aaws%3Aiam%3A%3A123456789012%3Auser%2Fdev-admin%22%7D`, `jsonPath: "arn"`, `pattern: "^arn:aws[\\w-]*:[^:]*::(\\d{12}):"` gives `123456789012`.
 7. **Browser Store Policy & Permission Boundaries**:
@@ -45,15 +45,15 @@ Cookie extractions are declared as items within the configuration's `extractions
 }
 ```
 
-Standard stored form of a cookie extraction, as the side panel saves it:
+Standard stored form of a cookie extraction (the side panel edits `key`, `jsonPath`, `pattern`, `defaultValue` and `targetVariable`, and preserves stored `captureIndex`/`captureName` while `pattern` is unchanged):
 
 ```json
-{ "type": "cookie", "key": "<name>", "jsonPath"?: "<path>", "pattern"?: "<regex>", "defaultValue"?: "<value>", "targetVariable": "<NAME>" }
+{ "type": "cookie", "key": "<name>", "jsonPath"?: "<path>", "pattern"?: "<regex>", "captureIndex"?: 1, "captureName"?: "<name>", "defaultValue"?: "<value>", "targetVariable": "<NAME>" }
 ```
 
 ### JSON Compatibility Contract
 - When `type` is `"cookie"`, `key` is required and specifies the cookie name. `type` matches case-insensitively. The legacy `source: "cookie"` form is read when `type` is missing. A save from the editor writes `type` and removes `source`.
-- `jsonPath` and `pattern` are optional. Configurations without them behave exactly as before.
+- `jsonPath`, `pattern`, `captureIndex` and `captureName` are optional. Configurations without them behave exactly as before.
 - The side panel editor opens a cookie extraction as an editable Cookie row (`specs/06-user-interface/spec.md`, Stage 2: Cookie source). Opening and saving with no changes keeps the extraction unchanged, except that a legacy `source` becomes `type`.
 - `defaultValue` is optional. If it is omitted and the value is missing, the variable stays `undefined` (not set). A missing value is never changed to `""`. A value that exists but is empty is `""`. See rule 5 in `specs/02-extract/spec.md`.
 

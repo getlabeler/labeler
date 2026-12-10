@@ -338,6 +338,235 @@ describe("url extraction", () => {
   });
 });
 
+// --- Shared pattern capture (specs/02-extract/spec.md rule 7, specs/02-extract/url/regex-capture/spec.md) ---
+describe("shared pattern capture (captureIndex and captureName across all pattern-bearing extractions)", () => {
+  const tenantUrl = "https://cloud.io/tenants/acme-corp/deployments/dep-9821";
+  const tenantPattern = "^https:\\/\\/cloud\\.io\\/tenants\\/([^\\/]+)\\/deployments\\/([^\\/]+)";
+
+  test("URL regex capture: spec scenario extracts group 1 and group 2 via captureIndex", () => {
+    const vars = executeExtractions(
+      [
+        { type: "url", pattern: tenantPattern, captureIndex: 1, targetVariable: "TENANT" },
+        { type: "url", pattern: tenantPattern, captureIndex: 2, defaultValue: "none", targetVariable: "DEP_ID" },
+      ],
+      ctxFromUrl(tenantUrl)
+    );
+    expect(vars.TENANT).toBe("acme-corp");
+    expect(vars.DEP_ID).toBe("dep-9821");
+  });
+
+  test("URL regex capture: captureIndex 0 returns the whole match", () => {
+    const vars = run(
+      {
+        type: "url",
+        pattern: "/tenants/([^/]+)/deployments/([^/?#]+)",
+        captureIndex: 0,
+        targetVariable: "SEGMENT",
+      },
+      ctxFromUrl(tenantUrl)
+    );
+    expect(vars.SEGMENT).toBe("/tenants/acme-corp/deployments/dep-9821");
+  });
+
+  test("URL regex capture: out-of-range and non-participating groups apply defaultValue", () => {
+    const vars = executeExtractions(
+      [
+        {
+          type: "url",
+          pattern: "/tenants/([^/]+)/deployments/([^/?#]+)",
+          captureIndex: 5,
+          defaultValue: "oob-fallback",
+          targetVariable: "OOB",
+        },
+        {
+          type: "url",
+          pattern: "/tenants/([^/]+)(?:/deployments/([^/?#]+))?",
+          captureIndex: 2,
+          defaultValue: "no-dep",
+          targetVariable: "OPTIONAL_DEP",
+        },
+      ],
+      ctxFromUrl("https://cloud.io/tenants/acme-corp")
+    );
+    expect(vars.OOB).toBe("oob-fallback");
+    expect(vars.OPTIONAL_DEP).toBe("no-dep");
+  });
+
+  test("URL regex capture: captureName extracts named capture groups and takes precedence over captureIndex", () => {
+    const vars = executeExtractions(
+      [
+        {
+          type: "url",
+          pattern: "/tenants/(?<tenant>[^/]+)/deployments/(?<dep>[^/?#]+)",
+          captureName: "dep",
+          targetVariable: "DEP_ID",
+        },
+        {
+          type: "url",
+          pattern: "/tenants/(?<tenant>[^/]+)/deployments/(?<dep>[^/?#]+)",
+          captureIndex: 1,
+          captureName: "dep",
+          targetVariable: "PRECEDENCE",
+        },
+        {
+          type: "url",
+          pattern: "/tenants/(?<tenant>[^/]+)/deployments/(?<dep>[^/?#]+)",
+          captureName: "nonexistent",
+          defaultValue: "missing",
+          targetVariable: "UNKNOWN",
+        },
+      ],
+      ctxFromUrl(tenantUrl)
+    );
+    expect(vars.DEP_ID).toBe("dep-9821");
+    expect(vars.PRECEDENCE).toBe("dep-9821");
+    expect(vars.UNKNOWN).toBe("missing");
+  });
+
+  test("URL component extractions (pathname, hostname, hash) support captureIndex and captureName", () => {
+    const ctx = ctxFromUrl("https://billing-uat.service.com/orgs/eng/teams/core#tab=alerts/high");
+    const vars = executeExtractions(
+      [
+        {
+          type: "url",
+          key: "hostname",
+          pattern: "^([a-z]+)-([a-z]+)\\.",
+          captureIndex: 2,
+          targetVariable: "ENV",
+        },
+        {
+          type: "url",
+          key: "pathname",
+          pattern: "/orgs/(?<org>[^/]+)/teams/(?<team>[^/]+)",
+          captureName: "team",
+          targetVariable: "TEAM",
+        },
+        {
+          type: "url",
+          key: "hash",
+          pattern: "#tab=([^/]+)/([^/]+)",
+          captureIndex: 2,
+          targetVariable: "SEVERITY",
+        },
+      ],
+      ctx
+    );
+    expect(vars.ENV).toBe("uat");
+    expect(vars.TEAM).toBe("core");
+    expect(vars.SEVERITY).toBe("high");
+  });
+
+  test("cookie extraction supports captureIndex and captureName (with and without jsonPath)", () => {
+    const ctx = ctxFromUrl("https://console.example.test/", {
+      cookies: {
+        ctx: "prod:us-east-1",
+        "console-userInfo": encodeURIComponent(
+          JSON.stringify({ arn: "arn:aws:iam::123456789012:user/dev-admin" })
+        ),
+      },
+    });
+    const vars = executeExtractions(
+      [
+        {
+          type: "cookie",
+          key: "ctx",
+          pattern: "^([^:]+):([^:]+)$",
+          captureIndex: 2,
+          targetVariable: "REGION",
+        },
+        {
+          type: "cookie",
+          key: "console-userInfo",
+          jsonPath: "arn",
+          pattern: "^arn:aws:[^:]*::(?<account>\\d{12}):(?<principal>.+)$",
+          captureName: "principal",
+          targetVariable: "PRINCIPAL",
+        },
+      ],
+      ctx
+    );
+    expect(vars.REGION).toBe("us-east-1");
+    expect(vars.PRINCIPAL).toBe("user/dev-admin");
+  });
+
+  test("localStorage and sessionStorage extractions support captureIndex and captureName", () => {
+    const ctx = ctxFromUrl("https://app.io/", {
+      localStorage: {
+        workspace: JSON.stringify({ slug: "acme/eu-west/prod" }),
+      },
+      sessionStorage: {
+        role_tag: "tier:enterprise:admin",
+      },
+    });
+    const vars = executeExtractions(
+      [
+        {
+          type: "localStorage",
+          key: "workspace",
+          jsonPath: "slug",
+          pattern: "^([^/]+)/([^/]+)/([^/]+)$",
+          captureIndex: 3,
+          targetVariable: "LS_ENV",
+        },
+        {
+          type: "localStorage",
+          key: "workspace",
+          jsonPath: "slug",
+          pattern: "^(?<org>[^/]+)/(?<region>[^/]+)/(?<env>[^/]+)$",
+          captureName: "region",
+          targetVariable: "LS_REGION",
+        },
+        {
+          type: "sessionStorage",
+          key: "role_tag",
+          pattern: "^tier:([^:]+):([^:]+)$",
+          captureIndex: 2,
+          targetVariable: "SS_ROLE",
+        },
+        {
+          type: "sessionStorage",
+          key: "role_tag",
+          pattern: "^tier:(?<plan>[^:]+):(?<role>[^:]+)$",
+          captureName: "plan",
+          targetVariable: "SS_PLAN",
+        },
+      ],
+      ctx
+    );
+    expect(vars.LS_ENV).toBe("prod");
+    expect(vars.LS_REGION).toBe("eu-west");
+    expect(vars.SS_ROLE).toBe("admin");
+    expect(vars.SS_PLAN).toBe("enterprise");
+  });
+
+  test("meta extraction supports captureIndex and captureName", () => {
+    const ctx = ctxFromUrl("https://app.io/", {
+      metaName: { workspace: "acme/prod-eu/v2" },
+    });
+    const vars = executeExtractions(
+      [
+        {
+          type: "meta",
+          key: "workspace",
+          pattern: "^([^/]+)/([^/]+)/([^/]+)$",
+          captureIndex: 2,
+          targetVariable: "META_ENV",
+        },
+        {
+          type: "meta",
+          key: "workspace",
+          pattern: "^(?<org>[^/]+)/(?<env>[^/]+)/(?<ver>[^/]+)$",
+          captureName: "ver",
+          targetVariable: "META_VER",
+        },
+      ],
+      ctx
+    );
+    expect(vars.META_ENV).toBe("prod-eu");
+    expect(vars.META_VER).toBe("v2");
+  });
+});
+
 describe("unknown extraction types", () => {
   test("log a warning and apply defaultValue", () => {
     const vars = run({ type: "bogus", targetVariable: "X", defaultValue: "d" }, ctxFromUrl("https://x.io/"));

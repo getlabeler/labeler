@@ -98,15 +98,59 @@ describe('mergeStoredExtraction', () => {
     }
   });
 
-  test('a cookie row writes the pattern from the form', () => {
-    const stored: Extraction = { id: 'c', source: 'cookie', key: 'k', pattern: 'old', targetVariable: 'C' };
-    expect(mergeStoredExtraction(stored, { type: 'cookie', key: 'k', pattern: 'new', targetVariable: 'C' })).toEqual({
+  test('a cookie row preserves captureIndex and captureName when pattern is unchanged', () => {
+    const stored: Extraction = {
+      id: 'c',
+      source: 'cookie',
+      key: 'k',
+      pattern: '^(?<env>\\w+):(\\w+)$',
+      captureIndex: 2,
+      captureName: 'env',
+      targetVariable: 'C',
+    };
+    expect(
+      mergeStoredExtraction(stored, {
+        type: 'cookie',
+        key: 'k',
+        pattern: '^(?<env>\\w+):(\\w+)$',
+        targetVariable: 'C2',
+      })
+    ).toEqual({
       id: 'c',
       type: 'cookie',
       key: 'k',
-      pattern: 'new',
-      targetVariable: 'C',
+      pattern: '^(?<env>\\w+):(\\w+)$',
+      captureIndex: 2,
+      captureName: 'env',
+      targetVariable: 'C2',
     });
+  });
+
+  test('changing or clearing pattern on cookie/storage/meta rows drops stale captureIndex and captureName', () => {
+    for (const type of ['cookie', 'localStorage', 'sessionStorage', 'meta']) {
+      const stored: Extraction = {
+        id: 'c',
+        type,
+        key: 'k',
+        pattern: '^(?<env>\\w+):(\\w+)$',
+        captureIndex: 2,
+        captureName: 'env',
+        targetVariable: 'C',
+      };
+      expect(mergeStoredExtraction(stored, { type, key: 'k', pattern: '^(\\w+)$', targetVariable: 'C' })).toEqual({
+        id: 'c',
+        type,
+        key: 'k',
+        pattern: '^(\\w+)$',
+        targetVariable: 'C',
+      });
+      expect(mergeStoredExtraction(stored, { type, key: 'k', targetVariable: 'C' })).toEqual({
+        id: 'c',
+        type,
+        key: 'k',
+        targetVariable: 'C',
+      });
+    }
   });
 
   test('does not change its inputs', () => {

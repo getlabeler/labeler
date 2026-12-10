@@ -38,5 +38,7 @@ describe("published configuration JSON Schema", () => {
 
     const genericExtraction = schema.properties?.configurations?.items?.properties?.extractions?.items?.anyOf?.[1];
     expect(genericExtraction?.properties?.metaAttribute).toEqual({ type: "string" });
+    expect(genericExtraction?.properties?.captureIndex).toMatchObject({ type: "integer", minimum: 0 });
+    expect(genericExtraction?.properties?.captureName).toEqual({ type: "string", pattern: "^[A-Za-z0-9_]+$" });
   });
 });

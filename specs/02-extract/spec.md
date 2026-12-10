@@ -32,6 +32,13 @@
    - A value that is read in one evaluation is cached for that evaluation only. The cache is discarded after the evaluation and never kept between evaluations.
    - Blocked or unavailable storage gives `null` for the read, so the extraction applies its `defaultValue`. A read never throws.
    - The keys from this rule are the **watched keys** for live values (`specs/02-extract/live-values/spec.md`).
+7. **Shared Pattern Capture (pattern-bearing extractions)**:
+   - Every pattern-bearing extraction (`url`, `cookie`, `localStorage`, `sessionStorage`, `meta`) uses the same regex capture rules when `pattern` is set.
+   - `pattern` runs on the shared linear-time RE2 engine (`specs/spec.md` requirement 6). An invalid pattern is logged (without logging the extracted value) and yields `undefined`, so `defaultValue` applies.
+   - `captureName` (optional, `^[A-Za-z0-9_]+$`) selects a named capture group (`(?<name>...)` or `(?P<name>...)`). When both `captureName` and `captureIndex` are present, `captureName` takes precedence.
+   - `captureIndex` (optional integer ≥ 0) selects a positional capture group: `0` selects the whole match, and `N` (`N >= 1`) selects numbered capture group `N`.
+   - When neither `captureName` nor `captureIndex` is set, the result is capture group 1 if the pattern has capture groups, or the whole match otherwise.
+   - If the pattern does not match, the requested group does not exist, or the selected group did not take part in the match, the result is `undefined` and `defaultValue` applies. If the selected group participated and matched an empty string, the result is `""`.
 
 ---
 
@@ -81,13 +88,13 @@
 Standard stored form of a web storage extraction:
 
 ```json
-{ "type": "localStorage" | "sessionStorage", "key": "<key>", "jsonPath"?: "<path>", "pattern"?: "<regex>", "defaultValue"?: "<value>", "targetVariable": "<NAME>" }
+{ "type": "localStorage" | "sessionStorage", "key": "<key>", "jsonPath"?: "<path>", "pattern"?: "<regex>", "captureIndex"?: 1, "captureName"?: "<name>", "defaultValue"?: "<value>", "targetVariable": "<NAME>" }
 ```
 
 Standard stored form of a cookie extraction (`specs/02-extract/cookies/spec.md`):
 
 ```json
-{ "type": "cookie", "key": "<name>", "jsonPath"?: "<path>", "pattern"?: "<regex>", "defaultValue"?: "<value>", "targetVariable": "<NAME>" }
+{ "type": "cookie", "key": "<name>", "jsonPath"?: "<path>", "pattern"?: "<regex>", "captureIndex"?: 1, "captureName"?: "<name>", "defaultValue"?: "<value>", "targetVariable": "<NAME>" }
 ```
 
 ### JSON Compatibility Contract
@@ -96,8 +103,8 @@ Standard stored form of a cookie extraction (`specs/02-extract/cookies/spec.md`)
 - `targetVariable` is required for all extraction types.
 - For `type: "domain"`, `sourceVariable` is required (`"TLD" | "DOMAIN" | "SUBDOMAIN_1" | "SUBDOMAIN_2" | "SUBDOMAIN_3" | "SUBDOMAIN_N"`). If `"SUBDOMAIN_N"`, `subdomainIndex` is required ($\ge 1$).
 - For `type: "query_parameter"`, `paramKey` is required.
-- For `type: "cookie"`, `"localStorage"` and `"sessionStorage"`, `key` is required and must not be empty. `jsonPath` and `pattern` are optional.
-- For `type: "meta"`, `key` is required and must not be empty. `metaAttribute` (`"name"` or `"property"`, default `"name"`) and `pattern` are optional (`specs/02-extract/meta-tag/spec.md`).
+- For `type: "cookie"`, `"localStorage"` and `"sessionStorage"`, `key` is required and must not be empty. `jsonPath`, `pattern`, `captureIndex` and `captureName` are optional.
+- For `type: "meta"`, `key` is required and must not be empty. `metaAttribute` (`"name"` or `"property"`, default `"name"`), `pattern`, `captureIndex` and `captureName` are optional (`specs/02-extract/meta-tag/spec.md`).
 - `defaultValue` is optional across all types.
 
 ---
