@@ -6,6 +6,9 @@
    - `suffix`: Appends a string to the existing page title (e.g., `Dashboard - [DEV]`).
    - `replace`: Completely replaces the title with a custom string.
 2. **SPA Mutation Protection**: Listens for client-side DOM title mutations (`<title>` or `document.title`) and re-applies the configured prefix or suffix so client-side SPA routing cannot overwrite the label.
+   - Labeler recognizes its own title by its text, not by a time window. Every page title change is labeled, also when the page sets the title twice in a row (for example `Loading...` and then the real title).
+   - Titles are compared in the form `document.title` returns: ASCII whitespace (tab, line feed, form feed, carriage return, space) removed at the ends and collapsed inside. Other spaces, such as `&nbsp;` (U+00A0) and U+3000, are part of the title. Labeler never takes its own title for the page's title, so the label never stacks (`[PROD] [PROD] …`), also when the action text has repeated whitespace.
+   - **Loop guard:** Labeler re-applies the label at most 10 times in any 1 second (a sliding window). When the page changes the title again after that, Labeler stops re-applying the label and logs one warning. The next evaluation that applies the tab actions applies the label again and starts a new count: a navigation, a configuration change, or a live value change that changes the tab actions. A live value change that keeps the same tab actions does not write the title (`specs/02-extract/live-values/spec.md`). Labeler never competes with the page for the title in an endless loop.
 3. **Reversion on Teardown**: When a rule deactivates or the tab navigates to a non-matching site, the original title must be restored cleanly.
 4. **Tab Color (optional)**: When a tab action has a `color`, the tab is also colored:
    - The page's favicons (`link[rel*="icon"]`) are removed and one colored circle favicon is inserted. It carries `data-labeler-colored-favicon="true"`, `data-testid="tab-favicon"` and `data-tab-color="<color>"`.
@@ -72,6 +75,23 @@ Feature: Tab Title Renaming
     Given the tab title was prefixed as "[PROD] Dashboard"
     When the client-side router changes the title to "Analytics Overview"
     Then the system must update the document title to "[PROD] Analytics Overview"
+
+  Scenario: Label the last title when the page sets the title twice in a row
+    Given the tab title was prefixed as "[ADM] Cloud Portal"
+    When the page sets the title to "Loading..."
+    And the page sets the title to "Final" right after Labeler applies "[ADM] Loading..."
+    Then the document title must become "[ADM] Final"
+
+  Scenario: Stop re-applying when the page keeps resetting its title
+    Given the tab title was prefixed as "[ADM] Mine"
+    When the page resets the title to "Mine" every time it changes
+    Then Labeler must re-apply the label at most 10 times in any 1 second
+    And the page must stay responsive
+
+  Scenario: Apply the label again after a loop guard pause
+    Given Labeler stopped re-applying the label because the page kept resetting its title
+    When the client-side router navigates to a new route with the title "Order #42"
+    Then the document title must become "[ADM] Order #42"
 
   Scenario: Revert tab title on teardown
     Given an active tab title action with prefix "[STAGING] " on document "Accounts"

@@ -106,3 +106,240 @@ describe("TabIndicatorManager with SPA title changes", () => {
     expect(doc.title).toBe("Cloud Portal - /dashboard");
   });
 });
+
+/**
+ * The title observer, with a fake DOM that behaves like the browser where it matters:
+ * `document.title` reads back trimmed and collapsed, and the MutationObserver delivers one
+ * callback per microtask, after all synchronous writes (so Labeler's `document.title` and
+ * `<title>` writes arrive as one batch).
+ */
+describe("TabIndicatorManager title observer", () => {
+  let raw = "";
+  let writes = 0;
+  const callbacks: Array<() => void> = [];
+  const pending = new Set<() => void>();
+
+  function notify(): void {
+    for (const cb of callbacks) {
+      if (pending.has(cb)) continue;
+      pending.add(cb);
+      queueMicrotask(() => {
+        pending.delete(cb);
+        cb();
+      });
+    }
+  }
+
+  const doc = () => g.document as { title: string };
+  const flush = async () => {
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+  };
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const prefix = [{ text: "[ADM]", mode: "prefix" as const }];
+
+  beforeEach(() => {
+    saved.document = g.document;
+    saved.MutationObserver = g.MutationObserver;
+    raw = "Iso";
+    writes = 0;
+    callbacks.length = 0;
+    const titleEl = {
+      get textContent() {
+        return raw;
+      },
+      set textContent(v: string) {
+        raw = v;
+        notify();
+      },
+    };
+    g.document = {
+      get title() {
+        // HTML "strip and collapse ASCII whitespace": &nbsp; and U+3000 stay as they are.
+        return raw.replace(/[\t\n\f\r ]+/g, " ").replace(/^ | $/g, "");
+      },
+      set title(v: string) {
+        writes++;
+        raw = v;
+        notify();
+      },
+      head: { appendChild: (c: unknown) => c },
+      documentElement: {},
+      querySelector: (s: string) => (s === "title" ? titleEl : null),
+      querySelectorAll: () => [],
+      createElement: () => ({}),
+    };
+    g.MutationObserver = class {
+      constructor(cb: () => void) {
+        callbacks.push(cb);
+      }
+      observe() {}
+      disconnect() {}
+    };
+  });
+
+  afterEach(() => {
+    g.document = saved.document;
+    if (saved.MutationObserver === undefined) delete g.MutationObserver;
+    else g.MutationObserver = saved.MutationObserver;
+  });
+
+  it("labels the page's second title when the page sets the title twice in a row", async () => {
+    const m = new TabIndicatorManager();
+    m.apply(prefix);
+    await sleep(150);
+    doc().title = "Loading...";
+    await flush(); // the observer re-applies the label
+    expect(doc().title).toBe("[ADM] Loading...");
+    doc().title = "Final"; // right after Labeler's own write
+    await sleep(300);
+    expect(doc().title).toBe("[ADM] Final");
+  });
+
+  it("labels a page title set in the same task as apply()", async () => {
+    const m = new TabIndicatorManager();
+    m.apply(prefix);
+    doc().title = "Fast"; // before the observer has run for Labeler's own write
+    await sleep(300);
+    expect(doc().title).toBe("[ADM] Fast");
+  });
+
+  it("does not stack the label from its own write", async () => {
+    const m = new TabIndicatorManager();
+    m.apply(prefix);
+    await sleep(300);
+    expect(doc().title).toBe("[ADM] Iso");
+  });
+
+  it("does not stack a label whose text has repeated whitespace", async () => {
+    const m = new TabIndicatorManager();
+    m.apply([{ text: "[ADM]  x", mode: "prefix" }]);
+    await sleep(150);
+    m.apply([{ text: "[ADM]  x", mode: "prefix", labelName: "changed" }]); // new tab actions
+    await sleep(150);
+    expect(doc().title).toBe("[ADM] x Iso");
+  });
+
+  it("treats &nbsp; and U+3000 in the page title as part of the title", async () => {
+    raw = "Acme\u00A0Corp\u3000Home";
+    const m = new TabIndicatorManager();
+    m.apply(prefix);
+    await sleep(150);
+    expect(doc().title).toBe("[ADM] Acme\u00A0Corp\u3000Home");
+    expect(m.getOriginalTitle()).toBe("Acme\u00A0Corp\u3000Home");
+    m.apply([{ ...prefix[0], labelName: "changed" }]); // new tab actions: no stacking
+    await sleep(150);
+    expect(doc().title).toBe("[ADM] Acme\u00A0Corp\u3000Home");
+    m.clear();
+    expect(doc().title).toBe("Acme\u00A0Corp\u3000Home");
+  });
+
+  /** The page puts its title back on every change. Capped, so a looping fix fails instead of hanging. */
+  function fightBack(title: string): void {
+    let resets = 0;
+    callbacks.push(() => {
+      if (doc().title !== title && resets++ < 500) doc().title = title;
+    });
+  }
+
+  it("stops re-applying after 10 re-applies in 1 second and logs one warning", async () => {
+    const warnings: unknown[] = [];
+    const originalWarn = console.warn;
+    console.warn = (...args: unknown[]) => warnings.push(args);
+    try {
+      const m = new TabIndicatorManager();
+      m.apply(prefix);
+      await sleep(150);
+      fightBack("Mine");
+      writes = 0;
+      doc().title = "Mine";
+      await sleep(300);
+      // 1 page write + 10 Labeler re-applies + 10 page resets. The 11th change is not re-applied.
+      expect(writes).toBe(21);
+      expect(doc().title).toBe("Mine");
+      expect(warnings.length).toBe(1);
+    } finally {
+      console.warn = originalWarn;
+    }
+  });
+
+  it("re-applies again after an evaluation calls apply() following a pause", async () => {
+    const originalWarn = console.warn;
+    console.warn = () => {};
+    try {
+      const m = new TabIndicatorManager();
+      m.apply(prefix);
+      await sleep(150);
+      let fighting = true;
+      let resets = 0;
+      callbacks.push(() => {
+        if (fighting && doc().title !== "Mine" && resets++ < 500) doc().title = "Mine";
+      });
+      doc().title = "Mine";
+      await sleep(50); // paused now, well inside the 1 s window
+      fighting = false;
+      m.apply(prefix); // an evaluation (for example SPA navigation)
+      await flush();
+      expect(doc().title).toBe("[ADM] Mine");
+      doc().title = "Order #42"; // one normal title change, still inside the same 1 s
+      await flush();
+      expect(doc().title).toBe("[ADM] Order #42");
+    } finally {
+      console.warn = originalWarn;
+    }
+  });
+
+  it("does not pause for title changes spread over more than 1 second", async () => {
+    const m = new TabIndicatorManager();
+    m.apply(prefix);
+    for (let i = 0; i < 12; i++) {
+      await sleep(120);
+      doc().title = `Route ${i}`;
+      await flush();
+    }
+    expect(doc().title).toBe("[ADM] Route 11");
+  });
+
+  it("allows at most 10 re-applies in any 1 second, also across a window edge", async () => {
+    const originalWarn = console.warn;
+    const originalNow = Date.now;
+    console.warn = () => {};
+    let clock = 0;
+    Date.now = () => clock;
+    try {
+      const m = new TabIndicatorManager();
+      m.apply(prefix);
+      await flush();
+      doc().title = "Start"; // one re-apply at t = 0
+      await flush();
+      clock = 950;
+      // The page puts its title back 10 ms after each change: re-applies at 950, 960, ...
+      let resets = 0;
+      callbacks.push(() => {
+        if (doc().title !== "Mine" && resets++ < 500) {
+          clock += 10;
+          doc().title = "Mine";
+        }
+      });
+      writes = 0;
+      doc().title = "Mine";
+      await flush();
+      await sleep(50);
+      // Any 1 second holds at most 10 re-applies: 1 page write + 10 re-applies + 10 resets.
+      // A fixed window that restarts at t = 1000 lets 15 re-applies through.
+      expect(writes).toBe(21);
+    } finally {
+      console.warn = originalWarn;
+      Date.now = originalNow;
+    }
+  });
+
+  it("does not re-apply the label after clear()", async () => {
+    const m = new TabIndicatorManager();
+    m.apply(prefix);
+    await sleep(150);
+    m.clear();
+    doc().title = "After";
+    await sleep(300);
+    expect(doc().title).toBe("After");
+  });
+});

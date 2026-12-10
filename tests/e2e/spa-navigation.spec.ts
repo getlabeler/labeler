@@ -123,4 +123,35 @@ test.describe('Pipeline SPA Navigation & Client-Side Routing', () => {
     await expect(page.locator('#current-path')).toHaveText('/dashboard');
     await expect(page).toHaveTitle('Cloud Portal - /dashboard');
   });
+
+  test('re-applies the tab_title prefix when the page sets the title twice in a row', async ({
+    page,
+    seedConfigurations,
+  }) => {
+    await seedConfigurations([
+      {
+        id: 'test-title-race',
+        name: 'Title race',
+        enabled: true,
+        triggers: [{ type: 'domain', pattern: 'spa.labeler.test' }],
+        actions: [{ type: 'tab_title', mode: 'prefix', text: '[ADM]' }],
+      },
+    ]);
+
+    await page.goto(`${SPA_ORIGIN}/`);
+    await expect(page).toHaveTitle('[ADM] Cloud Portal - /');
+
+    // SPA routers often set a temporary title and then the real one. The timer runs after the
+    // observer's microtask, so the second write lands right after Labeler's own write.
+    await page.evaluate(async () => {
+      document.title = 'Loading...';
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      document.title = 'Final';
+    });
+
+    await expect(page).toHaveTitle('[ADM] Final', { timeout: 1000 });
+    // The label stays, and Labeler's own write does not stack it.
+    await page.waitForTimeout(500);
+    await expect(page).toHaveTitle('[ADM] Final');
+  });
 });

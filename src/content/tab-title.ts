@@ -12,9 +12,12 @@ interface SavedFavicon {
   sizes?: string;
 }
 
-/** The title as `document.title` returns it: outer whitespace removed, inner runs collapsed. */
+/**
+ * The title as `document.title` returns it: HTML "strip and collapse ASCII whitespace".
+ * Only tab, LF, FF, CR and space count: `&nbsp;` (U+00A0) and U+3000 stay part of the title.
+ */
 function normalizeTitle(title: string): string {
-  return title.replace(/\s+/g, " ").trim();
+  return title.replace(/[\t\n\f\r ]+/g, " ").replace(/^ | $/g, "");
 }
 
 export function computeSequentialTitle(originalTitle: string, configs: TabActionOptions[]): string {
@@ -35,6 +38,10 @@ export function computeSequentialTitle(originalTitle: string, configs: TabAction
   return targetTitle;
 }
 
+/** Loop guard (spec §1 rule 2): at most this many observer re-applies in any REAPPLY_WINDOW_MS. */
+const MAX_REAPPLIES_PER_WINDOW = 10;
+const REAPPLY_WINDOW_MS = 1000;
+
 /**
  * Manages browser tab title and tab favicon/theme color labeling.
  */
@@ -45,8 +52,10 @@ export class TabIndicatorManager {
   private currentAppliedTitle: string | null = null;
   private currentAppliedColor: string | null = null;
   private titleObserver: MutationObserver | null = null;
-  private isUpdating: boolean = false;
   private activeConfigs: TabActionOptions[] = [];
+  /** Times of the observer re-applies in the last REAPPLY_WINDOW_MS (a sliding window). */
+  private reapplyTimes: number[] = [];
+  private reapplySuspended = false;
 
   constructor() {
     if (typeof document !== "undefined") {
@@ -58,18 +67,21 @@ export class TabIndicatorManager {
   private initObserver(): void {
     if (typeof MutationObserver === "undefined") return;
 
-    // Observe title mutations to preserve custom titles across client-side SPA routing
+    // Observe title mutations to preserve custom titles across client-side SPA routing.
+    // Labeler's own write is recognized by its text, not by a time window: a time window also
+    // hides a page title set right after Labeler's write. Labeler's `document.title` and
+    // `<title>` writes happen in one task, so the observer sees both in one callback.
     this.titleObserver = new MutationObserver(() => {
-      if (this.isUpdating || this.activeConfigs.length === 0) return;
+      if (this.activeConfigs.length === 0 || this.reapplySuspended) return;
 
       const current = document.title;
       if (!current) return;
 
-      // Check if current title matches what we already applied or sequential title from our original
-      let isOurTitle = this.currentAppliedTitle !== null && current === this.currentAppliedTitle;
-      if (!isOurTitle && this.activeConfigs.length > 0 && this.originalTitle) {
+      // Our title: the one we applied, or the one our configs give for the page's title.
+      let isOurTitle = this.isAppliedTitle(current);
+      if (!isOurTitle && this.originalTitle) {
         const expected = computeSequentialTitle(this.originalTitle, this.activeConfigs);
-        if (current === expected) {
+        if (normalizeTitle(current) === normalizeTitle(expected)) {
           isOurTitle = true;
           this.currentAppliedTitle = expected;
         }
@@ -77,7 +89,8 @@ export class TabIndicatorManager {
 
       if (isOurTitle) return;
 
-      // Only update originalTitle when page genuinely navigates/mutates to a new title
+      // The page changed its title: use it as the base and apply the label to it again.
+      if (!this.allowReapply()) return;
       this.originalTitle = current;
       this.reapply();
     });
@@ -92,8 +105,42 @@ export class TabIndicatorManager {
     }
   }
 
+  /** True when `title` (as `document.title` returns it) is the title Labeler applied. */
+  private isAppliedTitle(title: string): boolean {
+    return this.currentAppliedTitle !== null && normalizeTitle(title) === normalizeTitle(this.currentAppliedTitle);
+  }
+
+  /**
+   * Loop guard: counts observer re-applies in a sliding window. When the page puts its title
+   * back more than MAX_REAPPLIES_PER_WINDOW times in any REAPPLY_WINDOW_MS, re-applies stop
+   * until the next apply() from an evaluation, so Labeler and the page never rewrite each
+   * other forever.
+   */
+  private allowReapply(): boolean {
+    const now = Date.now();
+    this.reapplyTimes = this.reapplyTimes.filter((t) => now - t < REAPPLY_WINDOW_MS);
+    if (this.reapplyTimes.length < MAX_REAPPLIES_PER_WINDOW) {
+      this.reapplyTimes.push(now);
+      return true;
+    }
+    this.reapplySuspended = true;
+    console.warn(
+      "[Labeler] The page keeps changing its title. The tab title label is paused until the next evaluation."
+    );
+    return false;
+  }
+
   public apply(configOrConfigs: TabActionOptions | TabActionOptions[]): void {
+    this.applyConfigs(configOrConfigs, { fromObserver: false });
+  }
+
+  private applyConfigs(
+    configOrConfigs: TabActionOptions | TabActionOptions[],
+    opts: { fromObserver: boolean }
+  ): void {
     const configs = Array.isArray(configOrConfigs) ? configOrConfigs : [configOrConfigs];
+    // An evaluation (not the observer) ends a loop-guard pause and starts a new count.
+    if (!opts.fromObserver) this.resetLoopGuard();
     // Same tab actions and our title still shows: write nothing (live-values spec §1.7).
     if (
       configs.length > 0 &&
@@ -112,7 +159,7 @@ export class TabIndicatorManager {
 
     // A title other than the one Labeler applied is the page's own title (for example set by
     // SPA routing, possibly while the observer ignored mutations). Use it as the base.
-    if (document.title && document.title !== this.currentAppliedTitle) {
+    if (document.title && !this.isAppliedTitle(document.title)) {
       this.originalTitle = document.title;
     }
 
@@ -136,31 +183,22 @@ export class TabIndicatorManager {
   }
 
   /**
-   * Writes `document.title` and the `<title>` tag. The title observer ignores mutations
-   * until 100 ms after the write, so it does not take Labeler's own title for the page's.
+   * Writes `document.title` and the `<title>` tag in one task. The title observer recognizes
+   * the result as Labeler's own title by its text (see initObserver).
    */
-  private writeTitle(title: string, opts: { createTag?: boolean; onSettled?: () => void } = {}): void {
-    this.isUpdating = true;
-    try {
-      document.title = title;
-      let titleTag = document.querySelector("title");
-      if (!titleTag && opts.createTag) {
-        titleTag = document.createElement("title");
-        document.head?.appendChild(titleTag);
-      }
-      if (titleTag) titleTag.textContent = title;
-    } finally {
-      // Keep isUpdating true across the microtask boundary so the MutationObserver ignores the write.
-      setTimeout(() => {
-        this.isUpdating = false;
-        opts.onSettled?.();
-      }, 100);
+  private writeTitle(title: string, opts: { createTag?: boolean } = {}): void {
+    document.title = title;
+    let titleTag = document.querySelector("title");
+    if (!titleTag && opts.createTag) {
+      titleTag = document.createElement("title");
+      document.head?.appendChild(titleTag);
     }
+    if (titleTag) titleTag.textContent = title;
   }
 
   private reapply(): void {
     if (this.activeConfigs.length > 0) {
-      this.apply(this.activeConfigs);
+      this.applyConfigs(this.activeConfigs, { fromObserver: true });
     }
   }
 
@@ -240,22 +278,25 @@ export class TabIndicatorManager {
     }
   }
 
+  private resetLoopGuard(): void {
+    this.reapplySuspended = false;
+    this.reapplyTimes = [];
+  }
+
   public clear(): void {
     this.activeConfigs = [];
+    this.resetLoopGuard();
     if (typeof document === "undefined") return;
 
     // Restore title. When the page changed the title after Labeler applied it (SPA routing),
     // keep the page's title instead of restoring an older one.
-    if (this.currentAppliedTitle !== null && document.title && document.title !== this.currentAppliedTitle) {
+    if (this.currentAppliedTitle !== null && document.title && !this.isAppliedTitle(document.title)) {
       this.originalTitle = document.title;
     }
     if (this.currentAppliedTitle !== null && this.originalTitle) {
-      this.writeTitle(this.originalTitle, {
-        onSettled: () => {
-          this.currentAppliedTitle = null;
-        },
-      });
+      this.writeTitle(this.originalTitle);
     }
+    this.currentAppliedTitle = null;
 
     // Restore original favicons
     const customFavicon = document.querySelector<HTMLLinkElement>(
