@@ -115,6 +115,8 @@ specs/
     │   └── spec.md
     ├── condition-workbench/                     # Conditional action editor: Always / Only when, Visual ⇄ Formula, live result
     │   └── spec.md
+    ├── variable-syntax-help/                    # Action {{$var}} syntax tooltip & quick-insert chips
+    │   └── spec.md
     └── design-system/                           # Shared UI patterns (project style guide)
         ├── reorderable-list/                    # Lift-to-move & drag reorder pattern for ordered lists
         │   └── spec.md

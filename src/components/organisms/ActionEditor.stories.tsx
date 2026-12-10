@@ -118,3 +118,36 @@ export const ChangeTypeAndSave: Story = {
     await expect(args.onSave).toHaveBeenCalledTimes(1);
   },
 };
+
+/** Banner action with declared variables: shows quick-insert chips and variable syntax tooltip. */
+export const BannerWithVariableHelp: Story = {
+  args: {
+    draft: createActionDraft('banner'),
+    declaredVariables: ['ENV', 'ROLE'],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('action-variable-chips')).toBeVisible();
+    await expect(canvas.getByTestId('btn-insert-action-variable-ENV')).toHaveTextContent('{{$ENV}}');
+    await userEvent.click(canvas.getByTestId('btn-variable-syntax-help'));
+    await expect(canvas.getByTestId('tooltip-variable-syntax')).toBeVisible();
+    await expect(canvas.getByTestId('tooltip-variable-syntax')).toHaveTextContent('Missing variables show as blank.');
+  },
+};
+
+/** Banner action with no declared variables: hides chips and shows empty-state tooltip guidance. */
+export const BannerWithoutVariables: Story = {
+  args: {
+    draft: createActionDraft('banner'),
+    declaredVariables: [],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByTestId('action-variable-chips')).toBeNull();
+    await userEvent.click(canvas.getByTestId('btn-variable-syntax-help'));
+    await expect(canvas.getByTestId('tooltip-variable-syntax')).toBeVisible();
+    await expect(canvas.getByTestId('tooltip-variable-syntax')).toHaveTextContent(
+      'Add an extraction in Stage 2 to declare variables first.'
+    );
+  },
+};

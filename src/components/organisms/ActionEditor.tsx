@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ConditionWorkbench } from './ConditionWorkbench';
 import type { TabContextHookResult } from '../../hooks/useTabContext';
 import { DiagonalBannerPreview } from '../atoms/DiagonalBannerPreview';
+import { ActionVariableTextField } from '../molecules/ActionVariableTextField';
 import { fillPreviewText } from '../../engine/tab-context/preview-text';
 import { DiagonalBannerOptions } from './DiagonalBannerOptions';
 import {
@@ -272,35 +273,26 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           </div>
 
           {/* Banner Text (Required) */}
-          <div className="form-field">
-            <label htmlFor="input-banner-text" className="form-label">
-              Banner Text <span className="required-star">*</span>
-            </label>
-            <input
-              id="input-banner-text"
-              type="text"
-              className={`form-text-input ${
-                (errorMessage === "Banner text is required" ||
-                  (formErrorMessage && !draft.bannerText.trim()))
-                  ? "input-invalid"
-                  : ""
-              }`}
-              placeholder="e.g. STAGING ENVIRONMENT"
-              value={draft.bannerText}
-              onChange={(e) => {
-                onDraftChange({ bannerText: e.target.value });
-                onClearActionError();
-                onClearFormError();
-              }}
-              data-testid="input-banner-text"
-            />
-            {(errorMessage === "Banner text is required" ||
-              (formErrorMessage && !draft.bannerText.trim())) && (
-              <span className="form-field-error" data-testid="error-banner-text">
-                Banner text is required
-              </span>
-            )}
-          </div>
+          <ActionVariableTextField
+            id="input-banner-text"
+            label="Banner Text"
+            required
+            value={draft.bannerText}
+            placeholder="e.g. STAGING ENVIRONMENT"
+            inputTestId="input-banner-text"
+            error={
+              errorMessage === "Banner text is required" ||
+              (formErrorMessage && !draft.bannerText.trim())
+                ? { message: "Banner text is required", testId: "error-banner-text" }
+                : null
+            }
+            declaredVariables={declaredVariables}
+            onChange={(nextValue) => {
+              onDraftChange({ bannerText: nextValue });
+              onClearActionError();
+              onClearFormError();
+            }}
+          />
 
           {/* Banner Height */}
           <div className="form-field">
@@ -423,35 +415,31 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
       {(draft.actionType === "tab" || draft.actionType === "tab_title") && (
         <div className="action-config-options" data-testid="tab-options">
           {/* Tab Text (Required) */}
-          <div className="form-field">
-            <label htmlFor="input-tab-text" className="form-label">
-              Tab Text / Name <span className="required-star">*</span>
-            </label>
-            <input
-              id="input-tab-text"
-              type="text"
-              className={`form-text-input ${
-                (errorMessage === "Tab text is required" ||
-                  formErrorMessage === "Tab text is required")
-                  ? "input-invalid"
-                  : ""
-              }`}
-              placeholder="e.g. [PROD] Acme Console"
-              value={draft.tabText}
-              onChange={(e) => {
-                onDraftChange({ tabText: e.target.value });
-                onClearActionError();
-                onClearFormError("Tab text is required");
-              }}
-              data-testid="input-tab-text"
-            />
-            {(errorMessage === "Tab text is required" ||
-              formErrorMessage === "Tab text is required") && (
-              <span className="error-hint" data-testid="error-tab-text">
-                Tab text is required
-              </span>
-            )}
-          </div>
+          <ActionVariableTextField
+            key={draft.actionType}
+            id="input-tab-text"
+            label="Tab Text / Name"
+            required
+            value={draft.tabText}
+            placeholder="e.g. [PROD] Acme Console"
+            inputTestId="input-tab-text"
+            error={
+              errorMessage === "Tab text is required" ||
+              formErrorMessage === "Tab text is required"
+                ? {
+                    message: "Tab text is required",
+                    testId: "error-tab-text",
+                    className: "error-hint",
+                  }
+                : null
+            }
+            declaredVariables={declaredVariables}
+            onChange={(nextValue) => {
+              onDraftChange({ tabText: nextValue });
+              onClearActionError();
+              onClearFormError("Tab text is required");
+            }}
+          />
 
           {/* Tab Title Mode */}
           <div className="form-field">
@@ -607,29 +595,25 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           </div>
 
           {/* Badge Text */}
-          <div className="form-field">
-            <label htmlFor="input-badge-text" className="form-label">
-              Badge Text <span className="required-star">*</span>
-            </label>
-            <input
-              id="input-badge-text"
-              type="text"
-              className={`form-text-input ${badgeTextInvalid ? "input-invalid" : ""}`}
-              placeholder="e.g. LIVE DB"
-              value={draft.badgeText}
-              onChange={(e) => {
-                onDraftChange({ badgeText: e.target.value });
-                onClearActionError();
-                onClearFormError();
-              }}
-              data-testid="input-badge-text"
-            />
-            {badgeTextInvalid && (
-              <span className="form-field-error" data-testid="error-badge-text">
-                {BADGE_TEXT_REQUIRED}
-              </span>
-            )}
-          </div>
+          <ActionVariableTextField
+            id="input-badge-text"
+            label="Badge Text"
+            required
+            value={draft.badgeText}
+            placeholder="e.g. LIVE DB"
+            inputTestId="input-badge-text"
+            error={
+              badgeTextInvalid
+                ? { message: BADGE_TEXT_REQUIRED, testId: "error-badge-text" }
+                : null
+            }
+            declaredVariables={declaredVariables}
+            onChange={(nextValue) => {
+              onDraftChange({ badgeText: nextValue });
+              onClearActionError();
+              onClearFormError();
+            }}
+          />
 
           {/* Badge Color */}
           <div className="form-field">
@@ -671,6 +655,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           onClearFormError={() => onClearFormError()}
           errorMessage={errorMessage}
           formErrorMessage={formErrorMessage}
+          declaredVariables={declaredVariables}
         />
       )}
 

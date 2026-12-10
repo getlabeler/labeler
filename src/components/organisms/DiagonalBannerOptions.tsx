@@ -1,4 +1,5 @@
 import React from 'react';
+import { ActionVariableTextField } from '../molecules/ActionVariableTextField';
 import { colorTextPatch, type ActionDraft, type BadgeCorner } from './action-draft';
 
 type DiagonalFields = Pick<
@@ -29,6 +30,8 @@ export interface DiagonalBannerOptionsProps {
   errorMessage?: string | null;
   /** The form-level message from the last failed Save Configuration. */
   formErrorMessage?: string | null;
+  /** Variables declared in Stages 2 and 3, without `$`. */
+  declaredVariables?: readonly string[];
 }
 
 const TEXT_REQUIRED = 'Banner text is required';
@@ -77,6 +80,7 @@ export const DiagonalBannerOptions: React.FC<DiagonalBannerOptionsProps> = ({
   onClearFormError,
   errorMessage,
   formErrorMessage,
+  declaredVariables = [],
 }) => {
   const textInvalid = errorMessage === TEXT_REQUIRED || Boolean(formErrorMessage && !draft.diagonalText.trim());
   // Angle, height, distance and text size problems are shown under the field group.
@@ -101,29 +105,21 @@ export const DiagonalBannerOptions: React.FC<DiagonalBannerOptionsProps> = ({
         </select>
       </div>
 
-      <div className="form-field">
-        <label htmlFor="input-diagonal-text" className="form-label">
-          Banner Text <span className="required-star">*</span>
-        </label>
-        <input
-          id="input-diagonal-text"
-          type="text"
-          className={`form-text-input ${textInvalid ? 'input-invalid' : ''}`}
-          placeholder="e.g. PROD {{$ENV}}"
-          value={draft.diagonalText}
-          onChange={(e) => {
-            onDraftChange({ diagonalText: e.target.value });
-            onClearActionError?.();
-            onClearFormError?.();
-          }}
-          data-testid="input-diagonal-text"
-        />
-        {textInvalid && (
-          <span className="form-field-error" data-testid="error-diagonal-text">
-            {TEXT_REQUIRED}
-          </span>
-        )}
-      </div>
+      <ActionVariableTextField
+        id="input-diagonal-text"
+        label="Banner Text"
+        required
+        value={draft.diagonalText}
+        placeholder="e.g. PROD {{$ENV}}"
+        inputTestId="input-diagonal-text"
+        error={textInvalid ? { message: TEXT_REQUIRED, testId: 'error-diagonal-text' } : null}
+        declaredVariables={declaredVariables}
+        onChange={(nextValue) => {
+          onDraftChange({ diagonalText: nextValue });
+          onClearActionError?.();
+          onClearFormError?.();
+        }}
+      />
 
       {(
         [

@@ -10,6 +10,7 @@ function renderEditor(
   tabContext?: TabContextHookResult,
   errorMessage?: string,
   formErrorMessage?: string,
+  declaredVariables: readonly string[] = [],
 ): string {
   return renderToStaticMarkup(
     <ActionEditor
@@ -17,7 +18,7 @@ function renderEditor(
       editingIndex={null}
       errorMessage={errorMessage}
       formErrorMessage={formErrorMessage}
-      declaredVariables={[]}
+      declaredVariables={declaredVariables}
       tabContext={tabContext}
       onDraftChange={mock()}
       onClearActionError={mock()}
@@ -143,5 +144,45 @@ describe('ActionEditor: diagonal banner preview', () => {
 
   it('shows a variable with an empty value as empty, not as the prompt', () => {
     expect(diagonalPreviewText({ diagonalText: '{{$ENV}}' }, withEnv(''))).toBe('');
+  });
+});
+
+/** specs/06-user-interface/variable-syntax-help/spec.md: tooltip and quick-insert chips coverage. */
+describe('ActionEditor: variable syntax help and quick-insert chips', () => {
+  const coveredTypes: Array<{
+    type: ActionDraft['actionType'];
+    inputTestId: string;
+    placeholder: string;
+  }> = [
+    { type: 'banner', inputTestId: 'input-banner-text', placeholder: 'e.g. STAGING ENVIRONMENT' },
+    { type: 'tab_title', inputTestId: 'input-tab-text', placeholder: 'e.g. [PROD] Acme Console' },
+    { type: 'tab', inputTestId: 'input-tab-text', placeholder: 'e.g. [PROD] Acme Console' },
+    { type: 'corner_badge', inputTestId: 'input-badge-text', placeholder: 'e.g. LIVE DB' },
+    { type: 'diagonal_banner', inputTestId: 'input-diagonal-text', placeholder: 'e.g. PROD {{$ENV}}' },
+  ];
+
+  for (const { type, inputTestId, placeholder } of coveredTypes) {
+    it(`renders syntax help trigger and quick-insert chips for ${type}`, () => {
+      const html = renderEditor(type, {}, undefined, undefined, undefined, ['ENV', 'ROLE']);
+      expect(html).toContain('data-testid="btn-variable-syntax-help"');
+      expect(html).not.toContain('data-testid="tooltip-variable-syntax"');
+      expect(html).toContain('data-testid="action-variable-chips"');
+      expect(html).toContain('data-testid="btn-insert-action-variable-ENV"');
+      expect(html).toContain('data-testid="btn-insert-action-variable-ROLE"');
+      expect(html).toContain(`data-testid="${inputTestId}"`);
+      expect(html).toContain(`placeholder="${placeholder}"`);
+    });
+
+    it(`omits quick-insert chips for ${type} when no variables are declared`, () => {
+      const html = renderEditor(type, {}, undefined, undefined, undefined, []);
+      expect(html).toContain('data-testid="btn-variable-syntax-help"');
+      expect(html).not.toContain('data-testid="action-variable-chips"');
+    });
+  }
+
+  it('does not render syntax help or chips for page_border', () => {
+    const html = renderEditor('page_border', {}, undefined, undefined, undefined, ['ENV', 'ROLE']);
+    expect(html).not.toContain('data-testid="btn-variable-syntax-help"');
+    expect(html).not.toContain('data-testid="action-variable-chips"');
   });
 });
