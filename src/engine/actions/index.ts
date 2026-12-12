@@ -11,5 +11,4 @@ export type {
   BannerPositionMode,
   BannerType,
   BorderStyle,
-  RenderedIndicator,
 } from "./resolved-indicator";

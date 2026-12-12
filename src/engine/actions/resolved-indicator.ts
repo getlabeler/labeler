@@ -50,5 +50,3 @@ export interface ResolvedBanner {
   text: string;
   labelName: string;
 }
-
-export type RenderedIndicator = ResolvedBanner;

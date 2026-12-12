@@ -138,6 +138,15 @@ describe("Trigger Evaluator - Regex Trigger (target: url | host | path)", () => 
   it("gracefully returns false for invalid regex syntax", () => {
     expect(matchRegexTrigger("[invalid(regex", baseContext, "url")).toBe(false);
   });
+
+  it("Bug 10: evaluateTrigger does not trim trailing escaped whitespace from regex trigger patterns", () => {
+    expect(
+      evaluateTrigger(
+        { type: "regex", target: "url", pattern: "example\\.com/a\\ " },
+        { href: "https://example.com/a b", hostname: "example.com", pathname: "/a b", search: "" }
+      )
+    ).toBe(true);
+  });
 });
 
 describe("host trigger: IPv4", () => {

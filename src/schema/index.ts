@@ -1,11 +1,9 @@
 export {
   SCHEMA_VERSION,
   LIBRARY_KEY,
-  LIBRARY_STORAGE_KEY,
   VALIDATED_COPY_KEY,
   VALIDATED_COPY_VERSION,
   BADGE_CORNERS,
-  CORNERS,
   isBadgeCorner,
   BANNER_POSITIONS,
   BANNER_POSITION_MODES,
@@ -16,6 +14,9 @@ export {
   URL_PARTS,
   META_ATTRIBUTES,
   SPLIT_SIDES,
+  VARIABLE_NAME_RE,
+  TEMPLATE_TOKEN_RE,
+  findDuplicateRegexFlag,
   isEnabled,
   TRIGGER_DEFAULTS,
   EXTRACTION_DEFAULTS,
@@ -25,7 +26,6 @@ export {
 
 export type {
   BadgeCorner,
-  Corner,
   BannerPosition,
   BannerPositionMode,
   BorderStyle,
@@ -77,7 +77,6 @@ export type {
 } from "./configuration-file";
 
 export {
-  collectDeclaredVariables,
   validateConfiguration,
   validateBundle,
   validateConfigurationFile,
@@ -91,6 +90,7 @@ export type {
 
 export {
   NEWER_SCHEMA_VERSION_ERROR,
+  rawItemId,
   checkSchemaVersion,
   parseConfigurationItem,
   validateItems,
@@ -103,6 +103,7 @@ export {
 export type {
   RejectedConfiguration,
   ParseItemResult,
+  StoredLibraryEntry,
   StoredLibraryParseResult,
   ParseConfigurationFileResult,
   ParseSingleConfigurationResult,

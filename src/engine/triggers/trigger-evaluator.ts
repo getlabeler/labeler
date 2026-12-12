@@ -1,6 +1,7 @@
 import type { Trigger } from "../../schema/configuration";
 import { TRIGGER_DEFAULTS, type RegexTarget } from "../../schema/values";
 import type { PageEvaluationContext } from "../context/page-context";
+import { isIpAddress } from "../extractions/domain-extractor";
 import { compilePattern, type CompiledPattern } from "../regex";
 
 const warned = new Set<string>();
@@ -25,12 +26,8 @@ interface HostPort {
   port: string;
 }
 
-const IPV4_RE = /^\d{1,3}(\.\d{1,3}){3}$/;
-
 /** True for IPv4/IPv6 literals. IP hosts have no subdomains and no www variants. */
-export function isIpLiteral(host: string): boolean {
-  return IPV4_RE.test(host) || host.includes(":");
-}
+export const isIpLiteral = isIpAddress;
 
 /**
  * Splits a pattern or page host into host and port. Accepts an optional
@@ -160,19 +157,18 @@ export function evaluateTrigger(
   trigger: Trigger,
   ctx: PageEvaluationContext
 ): boolean {
-  const rawPattern = (trigger.pattern || "").trim();
-  if (!rawPattern) return false;
+  if (!trigger.pattern || !trigger.pattern.trim()) return false;
 
   switch (trigger.type) {
     case "host":
       return matchHostTrigger(
-        rawPattern,
+        trigger.pattern.trim(),
         ctx,
         trigger.includeSubdomains ?? TRIGGER_DEFAULTS.includeSubdomains
       );
     case "regex":
       return matchRegexTrigger(
-        rawPattern,
+        trigger.pattern,
         ctx,
         trigger.target ?? TRIGGER_DEFAULTS.regexTarget,
         trigger.caseSensitive ?? TRIGGER_DEFAULTS.caseSensitive

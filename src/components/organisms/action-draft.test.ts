@@ -4,7 +4,6 @@ import {
   actionTypeMeta,
   type ActionDraftType,
   buildActionFromDraft,
-  withActiveState,
   withEnabledState,
   colorPickerPatch,
   colorTextPatch,
@@ -175,7 +174,7 @@ describe('actionTypeMeta', () => {
   });
 });
 
-describe('withEnabledState / withActiveState', () => {
+describe('withEnabledState', () => {
   it('writes enabled: false to switch an action off', () => {
     expect(withEnabledState({ type: 'banner', text: 'X' }, false)).toEqual({
       type: 'banner',
@@ -185,7 +184,7 @@ describe('withEnabledState / withActiveState', () => {
   });
 
   it('removes the key to switch an action on, because missing means on', () => {
-    const on = withActiveState({ type: 'banner', text: 'X', enabled: false }, true);
+    const on = withEnabledState({ type: 'banner', text: 'X', enabled: false }, true);
     expect(on).toEqual({ type: 'banner', text: 'X' });
     expect('enabled' in on).toBe(false);
   });
@@ -194,5 +193,21 @@ describe('withEnabledState / withActiveState', () => {
     const original: Action = { type: 'banner', text: 'X', enabled: false };
     withEnabledState(original, true);
     expect(original.enabled).toBe(false);
+  });
+});
+
+describe('regression tests (code review bugs 4a, 13)', () => {
+  it('Bug 4a: preserves omitted banner height (auto-height) on unchanged round-trip', () => {
+    const built = build({ type: 'banner', text: 'X' });
+    expect(built.type).toBe('banner');
+    if (built.type === 'banner') {
+      expect(built.height).toBeUndefined();
+      expect('height' in built).toBe(false);
+    }
+  });
+
+  it('Bug 13: preserves enabled: false on round-trip through draftFromAction/buildActionFromDraft', () => {
+    const built = build({ type: 'page-border', enabled: false });
+    expect(built.enabled).toBe(false);
   });
 });

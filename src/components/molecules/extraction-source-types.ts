@@ -44,6 +44,8 @@ export const STORAGE_KEY_REQUIRED = 'Storage key is required.';
 export const COOKIE_NAME_REQUIRED = 'Cookie name is required.';
 export const META_NAME_REQUIRED = 'Meta name is required.';
 export const PATTERN_INVALID = 'Pattern is not a valid regular expression.';
+export const VARIABLE_NAME_INVALID =
+  'Variable name must start with a letter and use only letters, digits, and _.';
 
 /** True for the web storage sources (Local Storage, Session Storage). */
 export function isStorageSource(source: ExtractionSource): source is 'local-storage' | 'session-storage' {

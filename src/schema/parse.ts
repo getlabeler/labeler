@@ -36,13 +36,21 @@ export interface RejectedConfiguration {
 
 export type ParseItemResult =
   | { ok: true; config: Configuration }
-  | { ok: false; error: string };
+  | { ok: false; error: string; issues: ValidationIssue[] };
+
+/** A stored item paired with its Layer 1 parsed configuration (or null when invalid). */
+export interface StoredLibraryEntry {
+  raw: unknown;
+  config: Configuration | null;
+}
 
 export interface StoredLibraryParseResult {
   configs: Configuration[];
   rejected: RejectedConfiguration[];
   /** Raw items from `configurations` (valid and invalid) for preserving corrupt items on writes. */
   items: unknown[];
+  /** Paired raw/parsed entries from a single Layer 1 pass (avoids double parsing on writes). */
+  entries: StoredLibraryEntry[];
   versionError?: string;
 }
 
@@ -89,7 +97,7 @@ function formatIssues(issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; 
   return issues.map(formatIssue).join("; ");
 }
 
-function rawItemId(item: unknown): string | undefined {
+export function rawItemId(item: unknown): string | undefined {
   if (isPlainObject(item) && typeof item.id === "string") {
     return item.id;
   }
@@ -105,7 +113,7 @@ export function checkSchemaVersion(raw: unknown): string | null {
     return 'Expected a v1 JSON object with "schemaVersion": 1 and a "configurations" array.';
   }
   const version = raw.schemaVersion;
-  if (typeof version === "number" && version > SCHEMA_VERSION) {
+  if (typeof version === "number" && Number.isInteger(version) && version > SCHEMA_VERSION) {
     return NEWER_SCHEMA_VERSION_ERROR;
   }
   if (version !== SCHEMA_VERSION) {
@@ -131,25 +139,37 @@ export function parseConfigurationItem(item: unknown): ParseItemResult {
   if (result.success) {
     return { ok: true, config: result.data };
   }
-  return { ok: false, error: formatIssues(result.error.issues) };
+  return {
+    ok: false,
+    error: formatIssues(result.error.issues),
+    issues: result.error.issues.map((issue) => ({
+      path: issue.path,
+      message: issue.message,
+      severity: "error" as const,
+    })),
+  };
 }
 
-/** Validates an array of raw items with Layer 1 only, collecting valid configs and rejections. */
+/** Validates an array of raw items with Layer 1 only, collecting valid configs, rejections, and paired entries. */
 export function validateItems(items: unknown[]): {
   configs: Configuration[];
   rejected: RejectedConfiguration[];
+  entries: StoredLibraryEntry[];
 } {
   const configs: Configuration[] = [];
   const rejected: RejectedConfiguration[] = [];
+  const entries: StoredLibraryEntry[] = [];
   items.forEach((item, index) => {
     const result = parseConfigurationItem(item);
     if (result.ok) {
       configs.push(result.config);
+      entries.push({ raw: item, config: result.config });
     } else {
       rejected.push({ index, id: rawItemId(item), error: result.error });
+      entries.push({ raw: item, config: null });
     }
   });
-  return { configs, rejected };
+  return { configs, rejected, entries };
 }
 
 /**
@@ -158,12 +178,12 @@ export function validateItems(items: unknown[]): {
  */
 export function parseStoredLibrary(raw: unknown): StoredLibraryParseResult {
   if (raw === undefined || raw === null) {
-    return { configs: [], rejected: [], items: [] };
+    return { configs: [], rejected: [], items: [], entries: [] };
   }
 
   const versionError = checkSchemaVersion(raw);
   if (versionError) {
-    return { configs: [], rejected: [], items: [], versionError };
+    return { configs: [], rejected: [], items: [], entries: [], versionError };
   }
 
   const migrated = migrateEnvelope(raw as Record<string, unknown>);
@@ -173,13 +193,14 @@ export function parseStoredLibrary(raw: unknown): StoredLibraryParseResult {
       configs: [],
       rejected: [],
       items: [],
+      entries: [],
       versionError: formatIssues(docResult.error.issues),
     };
   }
 
   const items = docResult.data.configurations;
-  const { configs, rejected } = validateItems(items);
-  return { configs, rejected, items };
+  const { configs, rejected, entries } = validateItems(items);
+  return { configs, rejected, items, entries };
 }
 
 /**
@@ -267,9 +288,9 @@ export function parseConfigurationFile(raw: unknown): ParseConfigurationFileResu
   };
 }
 
-/** True when `raw` looks like a standalone bare `Configuration` object (`id`, `name`, `triggers`). */
+/** True when `raw` looks like a standalone bare `Configuration` object (`id`, `name`). */
 export function isSingleConfigurationObject(raw: unknown): raw is Record<string, unknown> {
-  return isPlainObject(raw) && "id" in raw && "name" in raw && "triggers" in raw;
+  return isPlainObject(raw) && "id" in raw && "name" in raw;
 }
 
 const NO_SINGLE_CONFIGURATION_ERROR =

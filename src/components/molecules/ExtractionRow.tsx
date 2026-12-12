@@ -4,6 +4,7 @@ import { EXTRACTION_DEFAULTS, type MetaAttribute } from '../../schema/values';
 import {
   PATTERN_INVALID,
   SOURCE_TYPES,
+  VARIABLE_NAME_INVALID,
   isDomainLevel,
   isKeyedValueSource,
   isStorageSource,
@@ -130,8 +131,9 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
   const cookieRow = data.source === 'cookie';
   const metaRow = data.source === 'meta';
   const keyedRow = isKeyedValueSource(data.source);
+  const variableError = error === VARIABLE_NAME_INVALID;
   const patternError = keyedRow && error === PATTERN_INVALID;
-  const keyError = keyedRow && Boolean(error) && !patternError;
+  const keyError = keyedRow && Boolean(error) && !patternError && !variableError;
   const errorMessage = error ? (
     <span className="form-error-msg" data-testid={`${testId}-error-${index}`}>
       {error}
@@ -442,14 +444,14 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
           <input
             id={`ext-target-${index}`}
             type="text"
-            className={`form-text-input form-text-input-mono ${error && !keyedRow ? 'is-invalid' : ''}`.trim()}
+            className={`form-text-input form-text-input-mono ${variableError || (error && !keyedRow) ? 'is-invalid' : ''}`.trim()}
             placeholder="$VAR"
             value={data.targetVariable}
             onChange={(e) => handleFieldChange('targetVariable', e.target.value)}
             disabled={disabled}
             data-testid={`${testId}-targetVariable-${index}`}
           />
-          {!keyedRow && errorMessage}
+          {(variableError || !keyedRow) && errorMessage}
         </div>
 
         <div className="form-group-block">

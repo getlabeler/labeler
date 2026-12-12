@@ -11,6 +11,7 @@ import path from "node:path";
 const SRC = path.resolve(import.meta.dir, "..");
 const ENTRY = path.join(SRC, "content", "index.ts");
 const FORBIDDEN_FILES = [
+  path.join(SRC, "schema", "index.ts"),
   path.join(SRC, "schema", "z.ts"),
   path.join(SRC, "schema", "configuration.ts"),
   path.join(SRC, "schema", "configuration-file.ts"),

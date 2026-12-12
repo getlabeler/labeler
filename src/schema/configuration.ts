@@ -10,6 +10,7 @@ import {
   SPLIT_SIDES,
   TAB_MODES,
   URL_PARTS,
+  VARIABLE_NAME_RE,
 } from "./values";
 
 /** Non-blank string validated without mutating whitespace (`pattern: "\\S"` in JSON Schema). */
@@ -18,7 +19,7 @@ const nonBlankString = (message: string) => z.string().regex(/\S/, message);
 /** A bare variable name, stored without the `$` prefix. */
 export const variableNameSchema = z
   .string()
-  .regex(/^[a-zA-Z][a-zA-Z0-9_]*$/, "Variable names must match ^[a-zA-Z][a-zA-Z0-9_]*$ (no $ prefix)");
+  .regex(VARIABLE_NAME_RE, "Variable names must match ^[a-zA-Z][a-zA-Z0-9_]*$ (no $ prefix)");
 
 /** Named capture group selector matching RE2 named-group syntax (`(?<name>...)` / `(?P<name>...)`). */
 const captureNameSchema = z

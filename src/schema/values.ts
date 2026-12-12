@@ -7,7 +7,6 @@
 
 export const SCHEMA_VERSION = 1 as const;
 export const LIBRARY_KEY = "library" as const;
-export const LIBRARY_STORAGE_KEY = LIBRARY_KEY;
 export const VALIDATED_COPY_KEY = "configurations_validated" as const;
 /** Bump whenever the validated copy format or v1 schema output changes incompatibly. */
 export const VALIDATED_COPY_VERSION = 2 as const;
@@ -37,9 +36,7 @@ export type SplitSide = (typeof SPLIT_SIDES)[number];
 
 /** Viewport corner for a corner badge or diagonal banner. */
 export const BADGE_CORNERS = ["top-left", "top-right", "bottom-left", "bottom-right"] as const;
-export const CORNERS = BADGE_CORNERS;
 export type BadgeCorner = (typeof BADGE_CORNERS)[number];
-export type Corner = BadgeCorner;
 
 export function isBadgeCorner(value: unknown): value is BadgeCorner {
   return typeof value === "string" && (BADGE_CORNERS as readonly string[]).includes(value);
@@ -58,6 +55,22 @@ export const TAB_MODES = ["prefix", "suffix", "replace"] as const;
 export type TabMode = (typeof TAB_MODES)[number];
 
 // --- Helpers ---
+
+/** Bare variable name pattern (stored without the `$` prefix). */
+export const VARIABLE_NAME_RE = /^[a-zA-Z][a-zA-Z0-9_]*$/;
+
+/** Strict v1 template interpolation token (`{{$NAME}}`). */
+export const TEMPLATE_TOKEN_RE = /\{\{\s*\$([a-zA-Z][a-zA-Z0-9_]*)\s*\}\}/g;
+
+/** Returns the first duplicate flag character in a regex flags string, or undefined if all flags are unique. */
+export function findDuplicateRegexFlag(flags: string): string | undefined {
+  const seen = new Set<string>();
+  for (const ch of flags) {
+    if (seen.has(ch)) return ch;
+    seen.add(ch);
+  }
+  return undefined;
+}
 
 /** Returns true unless `enabled` is explicitly `false`. */
 export function isEnabled(item: { enabled?: boolean }): boolean {

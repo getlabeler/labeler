@@ -164,7 +164,7 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
     e.preventDefault();
     setFormError(null);
 
-    const checked = checkNameAndTarget(name, domain, matchType);
+    const checked = checkNameAndTarget(name, domain, matchType, configuration?.triggers[0]);
     if (!checked.ok) {
       setFieldError(checked.error);
       return;
@@ -265,6 +265,7 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
           domain={domain}
           matchType={matchType}
           showRequiredError={fieldError !== null}
+          targetError={fieldError?.field === "target" ? fieldError.message : undefined}
           regexError={fieldError?.field === "regex" ? fieldError.message : undefined}
           onDomainChange={(value) => {
             setDomain(value);

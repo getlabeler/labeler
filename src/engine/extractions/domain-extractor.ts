@@ -49,7 +49,8 @@ export function extractHostname(urlOrHost: string): string {
   return cleaned;
 }
 
-function stripIpv6Brackets(host: string): string {
+/** Strips surrounding `[...]` brackets from an IPv6 literal hostname. */
+export function stripIpv6Brackets(host: string): string {
   return host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
 }
 
@@ -58,7 +59,7 @@ export function isIpAddress(host: string): boolean {
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
     return host.split(".").every((o) => Number(o) <= 255);
   }
-  return host.includes(":") && /^[0-9a-f:.]+$/.test(host);
+  return host.includes(":") && /^[0-9a-f:.]+$/i.test(host);
 }
 
 /**

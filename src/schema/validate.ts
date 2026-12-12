@@ -7,9 +7,9 @@
  */
 import type { Action, Configuration } from "./configuration";
 import type { ConfigurationFile } from "./configuration-file";
-import { TRANSFORMATION_DEFAULTS } from "./values";
+import { findDuplicateRegexFlag, TRANSFORMATION_DEFAULTS, VARIABLE_NAME_RE } from "./values";
 import { compilePattern } from "../engine/regex";
-import { validatePredicate } from "../engine/predicates";
+import { declaredVariables, validatePredicate } from "../engine/predicates";
 
 export type ValidationSeverity = "error" | "warning";
 
@@ -27,29 +27,11 @@ export interface ValidationResult<T = void> {
   warnings: ValidationIssue[];
 }
 
-const VALID_TEMPLATE_TOKEN_RE = /^\$([a-zA-Z][a-zA-Z0-9_]*)$/;
 const MUSTACHE_TOKEN_RE = /\{\{([\s\S]*?)\}\}/g;
 const BARE_VARIABLE_RE = /(?<![a-zA-Z0-9_$])\$([a-zA-Z][a-zA-Z0-9_]*)\b/g;
 
 function actionText(action: Action): string | undefined {
   return action.type === "page-border" ? undefined : action.text;
-}
-
-/**
- * Returns the set of all variables declared by a configuration:
- * every extraction `targetVariable` plus every transformation output (`targetVariable ?? sourceVariable`).
- */
-export function collectDeclaredVariables(
-  config: Pick<Configuration, "extractions" | "transformations">
-): Set<string> {
-  const declared = new Set<string>();
-  for (const ext of config.extractions ?? []) {
-    declared.add(ext.targetVariable);
-  }
-  for (const step of config.transformations ?? []) {
-    declared.add(step.targetVariable ?? step.sourceVariable);
-  }
-  return declared;
 }
 
 /**
@@ -76,7 +58,7 @@ export function validateConfiguration(config: Configuration): ValidationResult<C
   // Stage 1: Triggers
   config.triggers.forEach((trigger, index) => {
     if (trigger.type === "host") {
-      if (trigger.pattern.startsWith("*.") && trigger.includeSubdomains === true) {
+      if (trigger.pattern.trim().startsWith("*.") && trigger.includeSubdomains === true) {
         warnings.push({
           path: ["triggers", index, "includeSubdomains"],
           message: `Pattern "${trigger.pattern}" already matches subdomains with "*.". Omit includeSubdomains for subdomains only, or remove "*." to include the apex domain.`,
@@ -157,15 +139,7 @@ export function validateConfiguration(config: Configuration): ValidationResult<C
 
     if (step.operation === "regex-replace") {
       const flags = step.flags ?? TRANSFORMATION_DEFAULTS.regexReplace.flags;
-      const seenFlags = new Set<string>();
-      let duplicateFlag: string | undefined;
-      for (const ch of flags) {
-        if (seenFlags.has(ch)) {
-          duplicateFlag = ch;
-          break;
-        }
-        seenFlags.add(ch);
-      }
+      const duplicateFlag = findDuplicateRegexFlag(flags);
       if (duplicateFlag !== undefined) {
         errors.push({
           path: ["transformations", index, "flags"],
@@ -173,7 +147,7 @@ export function validateConfiguration(config: Configuration): ValidationResult<C
           severity: "error",
         });
       }
-      const compileFlags = duplicateFlag !== undefined ? [...seenFlags].join("") : flags;
+      const compileFlags = duplicateFlag !== undefined ? [...new Set(flags)].join("") : flags;
       const compiled = compilePattern(step.pattern, compileFlags);
       if (!compiled.ok) {
         errors.push({
@@ -188,7 +162,7 @@ export function validateConfiguration(config: Configuration): ValidationResult<C
   });
 
   // Stage 4: Actions
-  const declared = available;
+  const declared = declaredVariables(config);
   (config.actions ?? []).forEach((action, index) => {
     if (action.type === "banner" && action.position === "bottom" && action.positionMode !== undefined) {
       errors.push({
@@ -214,8 +188,8 @@ export function validateConfiguration(config: Configuration): ValidationResult<C
       for (const match of text.matchAll(MUSTACHE_TOKEN_RE)) {
         const token = match[0];
         const inner = match[1].trim();
-        const varMatch = VALID_TEMPLATE_TOKEN_RE.exec(inner);
-        if (!varMatch) {
+        const varName = inner.startsWith("$") ? inner.slice(1) : "";
+        if (!varName || !VARIABLE_NAME_RE.test(varName)) {
           errors.push({
             path: ["actions", index, "text"],
             message: `Invalid template token "${token}". Use "{{$VARIABLE}}" with a declared variable.`,
@@ -223,7 +197,6 @@ export function validateConfiguration(config: Configuration): ValidationResult<C
           });
           continue;
         }
-        const varName = varMatch[1];
         if (!declared.has(varName)) {
           errors.push({
             path: ["actions", index, "text"],

@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Configuration } from '../../schema/configuration';
 import { CONFIGURATION_FILE_NAME } from '../../schema/configuration-file';
+import type { ValidationIssue } from '../../schema/validate';
 import {
   countLabel,
   parseConfigurationImport,
@@ -45,6 +46,7 @@ interface ImportError {
 /** A validated import waiting for confirmation, with the stored count the dialog showed. */
 interface PendingImport {
   configurations: Configuration[];
+  warnings: ValidationIssue[];
   storedItemCount: number;
   /** The import text, for `Add it instead`. */
   text: string;
@@ -84,6 +86,13 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
 
   const skippedCount = storedItemCount === null ? 0 : Math.max(0, storedItemCount - exportableCount);
 
+  // Surface non-blocking Layer 2 warnings for valid v1 import JSON without blocking import.
+  const warnings = useMemo<ValidationIssue[]>(() => {
+    if (text.trim() === '') return [];
+    const parsed = parseConfigurationImport(text);
+    return parsed.ok ? parsed.warnings : [];
+  }, [text]);
+
   // Storage changed while the confirmation was open: the counts it showed are wrong.
   useEffect(() => {
     if (pending && storedItemCount !== pending.storedItemCount) {
@@ -114,8 +123,11 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
       return;
     }
     setError(null);
-    if (storedItemCount > 0) setPending({ configurations: result.configurations, storedItemCount, text });
-    else void commit(result.configurations, 0);
+    if (storedItemCount > 0) {
+      setPending({ configurations: result.configurations, warnings: result.warnings, storedItemCount, text });
+    } else {
+      void commit(result.configurations, 0);
+    }
   };
 
   const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -233,6 +245,13 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             )}
           </div>
         )}
+        {!error && !pending && warnings.length > 0 && (
+          <div className="io-note" role="status" data-testid="import-warnings">
+            {warnings.map((w, index) => (
+              <div key={index}>{w.message}</div>
+            ))}
+          </div>
+        )}
         <div className="form-actions-row io-import-actions">
           <Button
             variant="orange"
@@ -252,6 +271,13 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             You have <strong>{countLabel(pending?.storedItemCount ?? 0, 'configuration')}</strong>. This import
             deletes all of them and adds <strong>{countLabel(pending?.configurations.length ?? 0, 'configuration')}</strong>{' '}
             from the file. You cannot undo this. To keep a backup, export your configurations first.
+            {pending && pending.warnings.length > 0 && (
+              <div className="io-note" role="status" data-testid="import-warnings">
+                {pending.warnings.map((w, index) => (
+                  <div key={index}>{w.message}</div>
+                ))}
+              </div>
+            )}
           </>
         }
         confirmLabel="Proceed"

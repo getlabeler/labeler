@@ -1,14 +1,26 @@
 import { newConfigurationId, type Configuration } from "../schema/configuration";
 import {
-  parseConfigurationItem,
   parseStoredLibrary,
+  rawItemId,
   type RejectedConfiguration,
+  type StoredLibraryEntry,
 } from "../schema/parse";
 import { LIBRARY_KEY, SCHEMA_VERSION } from "../schema/values";
 import { isExtensionContextInvalidated } from "./context-invalidation";
 
 export { LIBRARY_KEY };
 export type { RejectedConfiguration };
+
+/**
+ * Thrown when a read-modify-write encounters a newer or damaged `library` envelope in storage,
+ * preventing the write from silently erasing unrecognized or future-version data.
+ */
+export class LibraryVersionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "LibraryVersionError";
+  }
+}
 
 function isChromeStorageAvailable(): boolean {
   if (
@@ -32,14 +44,6 @@ function getFallbackStorage(): Storage | null {
     return localStorage;
   }
   return null;
-}
-
-function rawItemId(item: unknown): string | undefined {
-  if (item && typeof item === "object" && "id" in item) {
-    const id = (item as { id: unknown }).id;
-    if (typeof id === "string") return id;
-  }
-  return undefined;
 }
 
 function warnRejected(source: string, rejected: RejectedConfiguration[]): void {
@@ -75,16 +79,21 @@ async function readRawLibrary(): Promise<unknown> {
 }
 
 /**
- * Reads the raw stored items without filtering out invalid entries.
- * Invalid items are kept so that writes preserve them untouched in storage.
+ * Counts the raw stored items for a raw library value. When the stored library has a
+ * version/envelope error (e.g. a newer schemaVersion or damaged payload), returns the
+ * length of `raw.configurations` if it is an array, or 1 if unrecognized, so import
+ * overwrite still prompts confirmation rather than silently skipping the dialog.
  */
-async function readStoredItems(): Promise<unknown[]> {
-  const parsed = parseStoredLibrary(await readRawLibrary());
-  if (parsed.versionError) {
-    console.warn(`[Labeler] Ignoring invalid "${LIBRARY_KEY}" storage payload: ${parsed.versionError}`);
-    return [];
+function rawStoredItemCount(raw: unknown): number {
+  if (raw === undefined || raw === null) return 0;
+  const parsed = parseStoredLibrary(raw);
+  if (!parsed.versionError) return parsed.items.length;
+  console.warn(`[Labeler] Stored "${LIBRARY_KEY}" payload has an incompatible envelope: ${parsed.versionError}`);
+  if (raw && typeof raw === "object" && !Array.isArray(raw) && "configurations" in raw) {
+    const configs = (raw as { configurations: unknown }).configurations;
+    if (Array.isArray(configs)) return configs.length;
   }
-  return parsed.items;
+  return 1;
 }
 
 /**
@@ -123,11 +132,13 @@ export async function getConfigurations(): Promise<Configuration[]> {
 
 /**
  * Counts the raw stored items, valid and invalid. The import confirmation uses it,
- * because an import replaces invalid items too. An unreadable payload counts as 0.
+ * because an import replaces invalid items too. An unreadable payload counts as 0;
+ * a newer or damaged library envelope reports its configurations length (or 1) so
+ * import confirmation is never silently skipped.
  */
 export async function getStoredItemCount(): Promise<number> {
   try {
-    return (await readStoredItems()).length;
+    return rawStoredItemCount(await readRawLibrary());
   } catch (err) {
     if (!isExtensionContextInvalidated(err)) {
       console.warn("[Labeler] Failed to read configurations from storage:", err);
@@ -136,32 +147,29 @@ export async function getStoredItemCount(): Promise<number> {
   }
 }
 
-/** A stored item: the Layer 1 validated configuration, or null when the raw item is invalid. */
-interface StoredEntry {
-  raw: unknown;
-  config: Configuration | null;
-}
-
 /**
- * Reads stored items for a read-modify-write. Mirrors `getConfigurations`: an unreadable
- * payload counts as empty. Invalid items stay in the list so the write keeps them.
+ * Reads stored items for a read-modify-write in a single Layer 1 pass.
+ * Refuses to overwrite a newer or damaged library envelope by throwing `LibraryVersionError`.
+ * Invalid items stay in the list so the write keeps them untouched.
  */
-async function readEntriesForWrite(): Promise<StoredEntry[]> {
-  let items: unknown[] = [];
+async function readEntriesForWrite(): Promise<StoredLibraryEntry[]> {
+  let raw: unknown;
   try {
-    items = await readStoredItems();
+    raw = await readRawLibrary();
   } catch (err) {
     if (!isExtensionContextInvalidated(err)) {
       console.warn("[Labeler] Failed to read configurations from storage:", err);
     }
+    return [];
   }
-  return items.map((raw) => {
-    const result = parseConfigurationItem(raw);
-    return { raw, config: result.ok ? result.config : null };
-  });
+  const parsed = parseStoredLibrary(raw);
+  if (parsed.versionError) {
+    throw new LibraryVersionError(parsed.versionError);
+  }
+  return parsed.entries;
 }
 
-function entriesToItems(entries: StoredEntry[]): unknown[] {
+function entriesToItems(entries: StoredLibraryEntry[]): unknown[] {
   return entries.map((e) => e.config ?? e.raw);
 }
 
@@ -230,7 +238,7 @@ export class StoredItemsChangedError extends Error {
 export async function replaceConfigurations(configs: Configuration[], expectedItemCount?: number): Promise<void> {
   await enqueueMutation(async () => {
     if (expectedItemCount !== undefined) {
-      const actual = (await readStoredItems()).length;
+      const actual = rawStoredItemCount(await readRawLibrary());
       if (actual !== expectedItemCount) throw new StoredItemsChangedError(actual, expectedItemCount);
     }
     await writeItems(configs);

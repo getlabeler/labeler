@@ -1,7 +1,7 @@
 import type { Extraction } from "../../schema/configuration";
 import { EXTRACTION_DEFAULTS, type MetaAttribute, type UrlPart } from "../../schema/values";
 import { extractValue, type PageEvaluationContext } from "../context/page-context";
-import { extractDomainPart, extractSubdomain } from "./domain-extractor";
+import { extractDomainPart, extractSubdomain, stripIpv6Brackets } from "./domain-extractor";
 import { applyPatternCapture, EXTRACTION_LOG_PREFIX } from "./pattern-capture";
 
 const LOG_PREFIX = EXTRACTION_LOG_PREFIX;
@@ -56,8 +56,10 @@ function readUrlComponent(part: UrlPart, ctx: PageEvaluationContext): string | u
     url = undefined;
   }
   switch (part) {
-    case "hostname":
-      return url?.hostname || ctx.hostname || undefined;
+    case "hostname": {
+      const host = url?.hostname || ctx.hostname;
+      return host ? stripIpv6Brackets(host) : undefined;
+    }
     case "pathname": {
       const p = url?.pathname || ctx.pathname;
       return p ? safeDecode(p) : undefined;

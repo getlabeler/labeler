@@ -169,7 +169,7 @@ export function draftFromAction(act: Action): ActionDraft {
         bannerPosition: act.position === 'bottom' ? 'bottom' : 'top',
         bannerPositionMode: act.positionMode,
         bannerText: act.text,
-        bannerHeight: act.height !== undefined ? String(act.height) : String(BANNER_DEFAULT_HEIGHT),
+        bannerHeight: act.height !== undefined ? String(act.height) : '',
         bannerColor: color,
         bannerColorPicker: colorToHex(color),
         bannerOpacity: percent(act.opacity),
@@ -355,6 +355,8 @@ export function buildActionFromDraft(d: ActionDraft): BuildActionResult {
       const defaults = ACTION_DEFAULTS.banner;
       const text = d.bannerText.trim();
       if (!text) return { ok: false, error: 'Banner text is required' };
+      const heightText = d.bannerHeight.trim();
+      const height = heightText !== '' ? toPositiveNumber(heightText, BANNER_DEFAULT_HEIGHT) : undefined;
       body = {
         id,
         type: 'banner',
@@ -363,7 +365,7 @@ export function buildActionFromDraft(d: ActionDraft): BuildActionResult {
           ? { positionMode: d.bannerPositionMode }
           : {}),
         text,
-        height: toPositiveNumber(d.bannerHeight, BANNER_DEFAULT_HEIGHT),
+        ...(height !== undefined ? { height } : {}),
         color: d.bannerColor.trim() || defaults.color,
         opacity: toOpacity(d.bannerOpacity),
         textColor: d.bannerTextColor.trim() || defaults.textColor,
@@ -423,7 +425,8 @@ export function buildActionFromDraft(d: ActionDraft): BuildActionResult {
 
   const predicate = d.actionPredicate.trim();
   const withPredicate = predicate ? { ...body, predicate } : body;
-  return { ok: true, action: withPredicate };
+  const action = d.enabled === false ? { ...withPredicate, enabled: false } : withPredicate;
+  return { ok: true, action };
 }
 
 export interface ActionTypeMeta {
@@ -505,6 +508,3 @@ export function withEnabledState(action: Action, enabled: boolean): Action {
   const { enabled: _ignored, ...rest } = action;
   return enabled ? (rest as Action) : ({ ...rest, enabled: false } as Action);
 }
-
-/** Alias kept for callers migrating from `withActiveState`. */
-export const withActiveState = withEnabledState;

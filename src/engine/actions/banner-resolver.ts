@@ -1,12 +1,10 @@
 import type { Action, Configuration } from "../../schema/configuration";
-import { ACTION_DEFAULTS, isBadgeCorner } from "../../schema/values";
+import { ACTION_DEFAULTS, isBadgeCorner, TEMPLATE_TOKEN_RE } from "../../schema/values";
 import type { PageEvaluationContext } from "../context/page-context";
 import { DIAGONAL_DEFAULTS, resolveDiagonalSettings } from "./diagonal-banner";
 import type { BadgeCorner, BannerPositionMode, ResolvedBanner } from "./resolved-indicator";
 
 export type { ResolvedBanner };
-
-const TEMPLATE_TOKEN_RE = /\{\{\s*\$([a-zA-Z][a-zA-Z0-9_]*)\s*\}\}/g;
 
 /**
  * Interpolates strict v1 `{{$NAME}}` template tokens strictly from declared variables

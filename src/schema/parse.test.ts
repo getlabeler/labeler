@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Configuration } from "./configuration";
 import {
+  checkSchemaVersion,
   NEWER_SCHEMA_VERSION_ERROR,
   parseConfigurationFile,
   parseConfigurationItem,
@@ -169,5 +170,21 @@ describe("parseSingleConfiguration (Share / Paste)", () => {
     expect(parseSingleConfiguration({ labels: [validConfig()] }).ok).toBe(false);
     expect(parseSingleConfiguration({ schemaVersion: 1, configurations: [] }).ok).toBe(false);
     expect(parseSingleConfiguration({ foo: 1 }).ok).toBe(false);
+  });
+
+  test("Bug 9: checkSchemaVersion treats non-integer schemaVersion > 1 as invalid format, not newer Labeler", () => {
+    const err = checkSchemaVersion({ schemaVersion: 1.5, configurations: [] });
+    expect(err).not.toBeNull();
+    expect(err).not.toBe(NEWER_SCHEMA_VERSION_ERROR);
+    expect(err).toContain("Expected integer");
+  });
+
+  test("gives a clear Layer 1 error when a pasted bare configuration omits triggers", () => {
+    const res = parseSingleConfiguration({ id: "c1", name: "Missing Triggers" });
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.kind).toBe("invalid");
+      expect(res.details.join(" ")).toContain("triggers");
+    }
   });
 });

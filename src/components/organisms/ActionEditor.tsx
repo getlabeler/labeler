@@ -140,7 +140,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 value={draft.outlineThickness}
                 onChange={(e) => onDraftChange({ outlineThickness: e.target.value })}
                 data-testid="input-outline-thickness"
-                placeholder="4"
+                placeholder={String(ACTION_DEFAULTS['page-border'].width)}
               />
               <span className="unit-label">px</span>
             </div>
@@ -188,7 +188,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 value={draft.outlineOpacity}
                 onChange={(e) => onDraftChange({ outlineOpacity: e.target.value })}
                 data-testid="input-outline-opacity"
-                placeholder="100"
+                placeholder={String(Math.round(ACTION_DEFAULTS['page-border'].opacity * 100))}
               />
               <span className="unit-label">%</span>
             </div>
@@ -224,7 +224,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                   value={draft.outlinePulseDuration}
                   onChange={(e) => onDraftChange({ outlinePulseDuration: e.target.value })}
                   data-testid="input-outline-pulse-duration"
-                  placeholder="3"
+                  placeholder={String(ACTION_DEFAULTS['page-border'].pulseDuration)}
                 />
                 <span className="unit-label">s</span>
               </div>
@@ -337,7 +337,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 value={draft.bannerColor}
                 onChange={typeColor('bannerColor')}
                 data-testid="input-banner-color"
-                placeholder="#dc2626"
+                placeholder={ACTION_DEFAULTS.banner.color}
               />
             </div>
           </div>
@@ -357,7 +357,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 value={draft.bannerOpacity}
                 onChange={(e) => onDraftChange({ bannerOpacity: e.target.value })}
                 data-testid="input-banner-opacity"
-                placeholder="100"
+                placeholder={String(Math.round(ACTION_DEFAULTS.banner.opacity * 100))}
               />
               <span className="unit-label">%</span>
             </div>
@@ -385,7 +385,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 value={draft.bannerTextColor}
                 onChange={typeColor('bannerTextColor')}
                 data-testid="input-banner-text-color"
-                placeholder="#ffffff"
+                placeholder={ACTION_DEFAULTS.banner.textColor}
               />
             </div>
           </div>
@@ -704,9 +704,9 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           className="banner-preview-frame"
           data-testid="preview-banner"
           style={{
-            backgroundColor: draft.bannerColor || "#dc2626",
-            color: draft.bannerTextColor || "#ffffff",
-            fontFamily: draft.bannerFont || "sans-serif",
+            backgroundColor: draft.bannerColor || ACTION_DEFAULTS.banner.color,
+            color: draft.bannerTextColor || ACTION_DEFAULTS.banner.textColor,
+            fontFamily: draft.bannerFont || ACTION_DEFAULTS.banner.textFont,
             opacity: (parseFloat(draft.bannerOpacity) || 100) / 100,
             minHeight: `${draft.bannerHeight || 36}px`,
             height: `${draft.bannerHeight || 36}px`,
@@ -735,7 +735,11 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           height={parseFloat(draft.diagonalHeight)}
           color={draft.diagonalColor}
           textColor={draft.diagonalTextColor}
-          opacity={draft.diagonalOpacity.trim() === "" ? 1 : parseFloat(draft.diagonalOpacity)}
+          opacity={
+            draft.diagonalOpacity.trim() === ""
+              ? ACTION_DEFAULTS['diagonal-banner'].opacity
+              : parseFloat(draft.diagonalOpacity)
+          }
           font={draft.diagonalFont}
           textSize={parseFloat(draft.diagonalTextSize)}
           // A prompt, not a sample value, so an empty banner never looks filled in (diagonal-banner spec §1.10).

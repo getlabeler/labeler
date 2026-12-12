@@ -164,7 +164,7 @@ export class IndicatorRenderer {
       el.textContent = text || labelName;
       el.style.backgroundColor = banner.color;
       el.style.opacity = String(banner.opacity);
-      el.style.color = banner.textColor || "#ffffff";
+      el.style.color = banner.textColor || ACTION_DEFAULTS.banner.textColor;
       if (banner.textSize) el.style.fontSize = banner.textSize;
       if (banner.textFont) el.style.fontFamily = banner.textFont;
       if (banner.height && banner.type !== "diagonal_banner") {
@@ -177,7 +177,7 @@ export class IndicatorRenderer {
           el.className = "labeler-banner-top";
           el.setAttribute("data-testid", "indicator-banner-top");
           el.setAttribute("data-labeler-banner", "top");
-          el.setAttribute("data-position-mode", banner.positionMode ?? "push-content");
+          el.setAttribute("data-position-mode", banner.positionMode ?? ACTION_DEFAULTS.banner.positionMode);
           break;
         case "bottom_banner":
           el.className = "labeler-banner-bottom";
@@ -187,16 +187,20 @@ export class IndicatorRenderer {
         case "corner_banner":
           el.className = "labeler-corner-badge";
           el.setAttribute("data-testid", "indicator-corner-badge");
-          el.setAttribute("data-corner", banner.corner || "top-right");
+          el.setAttribute("data-corner", banner.corner || ACTION_DEFAULTS["corner-badge"].corner);
           break;
         case "diagonal_banner": {
           // Overlay only (diagonal-banner spec §1.5): the shape is set by layoutDiagonalBanners.
+          const diagonalDefaults = ACTION_DEFAULTS["diagonal-banner"];
           el.className = "labeler-diagonal-banner";
           el.setAttribute("data-testid", "indicator-diagonal-banner");
-          el.setAttribute("data-corner", banner.corner || "top-right");
-          el.setAttribute("data-angle", String(banner.angle ?? 45));
-          el.setAttribute("data-distance", String(banner.distanceFromCorner ?? 48));
-          el.setAttribute("data-thickness", String(parseFloat(banner.height || "32") || 32));
+          el.setAttribute("data-corner", banner.corner || diagonalDefaults.corner);
+          el.setAttribute("data-angle", String(banner.angle ?? diagonalDefaults.angle));
+          el.setAttribute("data-distance", String(banner.distanceFromCorner ?? diagonalDefaults.distanceFromCorner));
+          el.setAttribute(
+            "data-thickness",
+            String(parseFloat(banner.height || String(diagonalDefaults.height)) || diagonalDefaults.height)
+          );
           el.textContent = "";
           const textEl = document.createElement("span");
           textEl.className = "labeler-diagonal-text";
@@ -220,7 +224,10 @@ export class IndicatorRenderer {
 
           el.style.setProperty("--labeler-base-opacity", String(banner.opacity));
           el.style.setProperty("--labeler-border-color", borderColor);
-          el.style.setProperty("--labeler-pulse-duration", `${banner.pulseDuration || 3}s`);
+          el.style.setProperty(
+            "--labeler-pulse-duration",
+            `${banner.pulseDuration || ACTION_DEFAULTS["page-border"].pulseDuration}s`
+          );
 
           if (banner.pulse) {
             el.classList.add("is-pulsing");
@@ -310,7 +317,7 @@ export class IndicatorRenderer {
           const { width, height } = el.getBoundingClientRect();
           const thickness = Number(el.getAttribute("data-thickness"));
           const layout = computeDiagonalLayout({
-            corner: (el.getAttribute("data-corner") || "top-right") as BadgeCorner,
+            corner: (el.getAttribute("data-corner") || ACTION_DEFAULTS["diagonal-banner"].corner) as BadgeCorner,
             angle: Number(el.getAttribute("data-angle")),
             distance: Number(el.getAttribute("data-distance")),
             thickness,

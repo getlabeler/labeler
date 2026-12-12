@@ -330,6 +330,14 @@ describe("url extraction", () => {
     );
     expect(vars.X).toBe("dflt");
   });
+
+  test("Bug 8: url hostname extraction strips IPv6 brackets", () => {
+    const vars = executeExtractions(
+      [{ type: "url", part: "hostname", targetVariable: "HOST" }],
+      ctxFromUrl("http://[::1]:8080/")
+    );
+    expect(vars.HOST).toBe("::1");
+  });
 });
 
 // --- Universal pattern capture across ALL 8 extraction types ---

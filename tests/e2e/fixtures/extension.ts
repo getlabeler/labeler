@@ -13,6 +13,8 @@ import {
   VALIDATED_COPY_VERSION,
 } from '../../../src/schema/values';
 import { parseConfigurationItem } from '../../../src/schema/parse';
+import { validateBundle } from '../../../src/schema/validate';
+import type { Configuration } from '../../../src/schema/configuration';
 
 export { LIBRARY_KEY, SCHEMA_VERSION, VALIDATED_COPY_KEY, VALIDATED_COPY_VERSION };
 
@@ -75,7 +77,10 @@ export type ExtensionTestFixtures = {
   /** Firefox only: runs code in Labeler's extension contexts. */
   firefoxExtension: FirefoxExtensionDebugger;
   page: Page;
-  seedConfigurations: (configs: unknown[], options?: { allowInvalid?: boolean }) => Promise<void>;
+  seedConfigurations: (
+    configs: unknown[],
+    options?: { allowInvalid?: boolean; allowSemanticErrors?: boolean }
+  ) => Promise<void>;
   currentTab: CurrentTabHarness;
 };
 
@@ -229,9 +234,32 @@ export const test = base.extend<ExtensionTestFixtures & ExtensionTestOptions>({
   },
 
   seedConfigurations: async ({ context, extensionOrigin, browserTarget }, use) => {
-    const seeder = async (configs: unknown[], options?: { allowInvalid?: boolean }) => {
+    const assertPublishedCopy = (
+      published: { version?: number; configurations?: Array<{ id?: unknown }> } | null | undefined,
+      expectedIds: unknown[],
+      contextLabel: string,
+    ) => {
+      if (!published || published.version !== VALIDATED_COPY_VERSION || !Array.isArray(published.configurations)) {
+        throw new Error(
+          `Published validated copy (${VALIDATED_COPY_KEY}) was missing or wrong version after ${contextLabel}: ${JSON.stringify(published)}`
+        );
+      }
+      const publishedIds = published.configurations.map((c) => c.id);
+      if (JSON.stringify(publishedIds) !== JSON.stringify(expectedIds)) {
+        throw new Error(
+          `Published validated copy IDs ${JSON.stringify(publishedIds)} did not match seeded IDs ${JSON.stringify(expectedIds)}`
+        );
+      }
+    };
+
+    const seeder = async (
+      configs: unknown[],
+      options?: { allowInvalid?: boolean; allowSemanticErrors?: boolean }
+    ) => {
       const allowInvalid = options?.allowInvalid === true;
+      const allowSemanticErrors = options?.allowSemanticErrors === true;
       if (!allowInvalid) {
+        const parsedConfigs: Configuration[] = [];
         configs.forEach((config, index) => {
           const parsed = parseConfigurationItem(config);
           if (!parsed.ok) {
@@ -243,7 +271,17 @@ export const test = base.extend<ExtensionTestFixtures & ExtensionTestOptions>({
               `Invalid seeded configuration at index ${index} (id=${JSON.stringify(id)}): ${parsed.error}`
             );
           }
+          parsedConfigs.push(parsed.config);
         });
+        if (!allowSemanticErrors) {
+          const semantic = validateBundle(parsedConfigs);
+          if (!semantic.ok) {
+            const details = semantic.errors
+              .map((issue) => `${issue.path.map(String).join('.')}: ${issue.message}`)
+              .join('; ');
+            throw new Error(`Seeded configurations failed Layer 2 validation: ${details}`);
+          }
+        }
       }
 
       const envelope = { schemaVersion: SCHEMA_VERSION, configurations: configs };
@@ -282,17 +320,7 @@ export const test = base.extend<ExtensionTestFixtures & ExtensionTestOptions>({
           })`
         );
         if (!allowInvalid) {
-          if (!published || published.version !== VALIDATED_COPY_VERSION || !Array.isArray(published.configurations)) {
-            throw new Error(
-              `Published validated copy (${VALIDATED_COPY_KEY}) was missing or wrong version after Firefox seeding: ${JSON.stringify(published)}`
-            );
-          }
-          const publishedIds = published.configurations.map((c) => c.id);
-          if (JSON.stringify(publishedIds) !== JSON.stringify(expectedIds)) {
-            throw new Error(
-              `Published validated copy IDs ${JSON.stringify(publishedIds)} did not match seeded IDs ${JSON.stringify(expectedIds)}`
-            );
-          }
+          assertPublishedCopy(published, expectedIds, 'Firefox seeding');
         }
         return;
       }
@@ -315,17 +343,7 @@ export const test = base.extend<ExtensionTestFixtures & ExtensionTestOptions>({
       await page.close();
 
       if (!allowInvalid) {
-        if (!published || published.version !== VALIDATED_COPY_VERSION || !Array.isArray(published.configurations)) {
-          throw new Error(
-            `Published validated copy (${VALIDATED_COPY_KEY}) was missing or wrong version after seeding: ${JSON.stringify(published)}`
-          );
-        }
-        const publishedIds = published.configurations.map((c) => c.id);
-        if (JSON.stringify(publishedIds) !== JSON.stringify(expectedIds)) {
-          throw new Error(
-            `Published validated copy IDs ${JSON.stringify(publishedIds)} did not match seeded IDs ${JSON.stringify(expectedIds)}`
-          );
-        }
+        assertPublishedCopy(published, expectedIds, 'seeding');
       }
     };
     await use(seeder);

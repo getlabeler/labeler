@@ -443,7 +443,7 @@ export interface ValidationResult<T = void> {
 | Invalid or undeclared action `predicate` | **Warning** | **Allowed** (card shows `skipped-invalid` / `Never shows`) | **Blocks save** (user can fix in place) |
 | Bare `$NAME` matching a declared variable outside `{{ }}` in action `text` | **Warning** | Allowed (shown as warning) | Allowed (shown as warning) |
 | Host trigger whose `pattern` starts with `*.` and has `includeSubdomains: true` | **Warning** | Allowed (shown as warning) | Allowed (shown as warning) |
-| Transformation referencing an undeclared `sourceVariable` | **Warning** | Allowed (shown as warning) | Allowed (shown as warning) |
+| Transformation referencing an undeclared `sourceVariable` | **Warning** | Allowed (shown as warning) | **Blocks save** (`specs/06-user-interface/spec.md` §1 Stage 3) |
 
 ### Storage loading resilience
 - Storage loading (`storage.ts` and `validated-copy-publisher.ts`) runs the version gate + **Layer 1 only**, per item, logging and skipping corrupt items without dropping healthy configurations.

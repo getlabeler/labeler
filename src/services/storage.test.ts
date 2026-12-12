@@ -7,6 +7,7 @@ import {
   getConfigurations,
   getStoredItemCount,
   LIBRARY_KEY,
+  LibraryVersionError,
   orderByIds,
   reorderConfigurations,
   replaceConfigurations,
@@ -212,6 +213,49 @@ describe("Storage validation (resilient per-item Layer 1 loading)", () => {
     localStorage.setItem(LIBRARY_KEY, JSON.stringify({ schemaVersion: 2, configurations: [validConfig] }));
     expect(await getConfigurations()).toEqual([]);
     expect(JSON.stringify(warnings)).toContain("newer Labeler");
+  });
+
+  it("Bug 2: refuses read-modify-write and preserves newer/damaged library envelope, and reports non-zero stored item count", async () => {
+    const v2Payload = JSON.stringify({ schemaVersion: 2, configurations: [validConfig] });
+    localStorage.setItem(LIBRARY_KEY, v2Payload);
+
+    expect(await getStoredItemCount()).toBe(1);
+
+    const err = await addConfiguration(makeConfig("valid-2", "Second")).catch((e) => e);
+    expect(err).toBeInstanceOf(LibraryVersionError);
+    expect(localStorage.getItem(LIBRARY_KEY)).toBe(v2Payload);
+
+    const delErr = await deleteConfiguration("valid-1").catch((e) => e);
+    expect(delErr).toBeInstanceOf(LibraryVersionError);
+    expect(localStorage.getItem(LIBRARY_KEY)).toBe(v2Payload);
+
+    const updErr = await updateConfiguration("valid-1", { name: "Changed" }).catch((e) => e);
+    expect(updErr).toBeInstanceOf(LibraryVersionError);
+    expect(localStorage.getItem(LIBRARY_KEY)).toBe(v2Payload);
+
+    const reordErr = await reorderConfigurations(["valid-1"]).catch((e) => e);
+    expect(reordErr).toBeInstanceOf(LibraryVersionError);
+    expect(localStorage.getItem(LIBRARY_KEY)).toBe(v2Payload);
+
+    const appendErr = await appendSharedConfiguration(makeConfig("shared", "Shared"), true).catch((e) => e);
+    expect(appendErr).toBeInstanceOf(LibraryVersionError);
+    expect(localStorage.getItem(LIBRARY_KEY)).toBe(v2Payload);
+
+    const cloneErr = await cloneConfiguration("valid-1").catch((e) => e);
+    expect(cloneErr).toBeInstanceOf(LibraryVersionError);
+    expect(localStorage.getItem(LIBRARY_KEY)).toBe(v2Payload);
+
+    // Explicit import overwrite after confirmation (matching count 1) succeeds cleanly
+    await replaceConfigurations([makeConfig("imported", "Imported")], 1);
+    expect((await getConfigurations()).map((c) => c.id)).toEqual(["imported"]);
+
+    // Damaged v1 envelope (non-array configurations) also refuses writes and reports 1 for confirmation
+    const damagedPayload = JSON.stringify({ schemaVersion: 1, configurations: "corrupt" });
+    localStorage.setItem(LIBRARY_KEY, damagedPayload);
+    expect(await getStoredItemCount()).toBe(1);
+    const dmgErr = await addConfiguration(makeConfig("valid-3", "Third")).catch((e) => e);
+    expect(dmgErr).toBeInstanceOf(LibraryVersionError);
+    expect(localStorage.getItem(LIBRARY_KEY)).toBe(damagedPayload);
   });
 });
 

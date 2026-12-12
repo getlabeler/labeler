@@ -222,4 +222,36 @@ describe("Layer 2 semantic validation (validateConfiguration & validateBundle)",
     expect(res.warnings[0]).toMatchObject({ path: ["transformations", 0, "sourceVariable"], severity: "warning" });
     expect(res.warnings[1]).toMatchObject({ path: ["transformations", 1, "others", 0], severity: "warning" });
   });
+
+  test("Bug 7: inspects trailing regex flags after a duplicate flag instead of breaking early", () => {
+    const res = validateConfiguration(
+      baseConfig({
+        transformations: [
+          { id: "t1", operation: "regex-replace", sourceVariable: "REGION", pattern: "a", flags: "ggx" },
+        ],
+      })
+    );
+    expect(res.ok).toBe(false);
+    expect(res.errors).toContainEqual(
+      expect.objectContaining({ path: ["transformations", 0, "flags"], severity: "error" })
+    );
+    expect(res.errors).toContainEqual(
+      expect.objectContaining({ path: ["transformations", 0, "pattern"], severity: "error" })
+    );
+  });
+
+  test("Bug 12: warns on host trigger starting with *. and includeSubdomains: true even with leading whitespace", () => {
+    const res = validateConfiguration({
+      id: "c1",
+      name: "T",
+      triggers: [{ type: "host", pattern: " *.example.com", includeSubdomains: true }],
+    });
+    expect(res.ok).toBe(true);
+    expect(res.warnings).toContainEqual(
+      expect.objectContaining({
+        path: ["triggers", 0, "includeSubdomains"],
+        severity: "warning",
+      })
+    );
+  });
 });

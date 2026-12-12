@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { Action, Configuration, Extraction } from "../../schema";
+import { evaluateTrigger } from "../../engine/triggers/trigger-evaluator";
 import type { ExtractionData } from "../molecules/ExtractionRow";
 import {
   buildExtractions,
@@ -8,6 +9,7 @@ import {
   checkNameAndTarget,
   configurationUpdate,
   declaredVariableNames,
+  extractionRowErrors,
   extractionVariableNames,
   formatValidationIssue,
   hostnameForNewForm,
@@ -336,5 +338,69 @@ describe("configurationUpdate and newConfiguration", () => {
       actions: [],
     });
     expect("enabled" in created).toBe(false);
+  });
+});
+
+describe("regression tests (code review bugs 1, 4, 5, 6, 11)", () => {
+  it("Bug 1: blocks invalid variable names in validateEditorConfiguration and extractionRowErrors, and rejects empty normalized host pattern", () => {
+    const badVarCfg: Configuration = {
+      id: "c1",
+      name: "Test",
+      triggers: [{ type: "host", pattern: "example.com" }],
+      extractions: [{ type: "query", key: "k", targetVariable: "MY-VAR" }],
+    };
+    expect(validateEditorConfiguration(badVarCfg).ok).toBe(false);
+
+    const badDigitVarCfg: Configuration = {
+      id: "c1",
+      name: "Test",
+      triggers: [{ type: "host", pattern: "example.com" }],
+      extractions: [{ type: "query", key: "k", targetVariable: "123BAD" }],
+    };
+    expect(validateEditorConfiguration(badDigitVarCfg).ok).toBe(false);
+
+    const rowErrs = extractionRowErrors([
+      row({ source: "query", queryKey: "k", targetVariable: "MY-VAR" }),
+      row({ source: "domain", domainLevel: "DOMAIN", targetVariable: "123BAD" }),
+    ]);
+    expect(rowErrs[0]).toBeTruthy();
+    expect(rowErrs[1]).toBeTruthy();
+
+    const emptyHost = checkNameAndTarget("Test", "https://", "exact");
+    expect(emptyHost.ok).toBe(false);
+    if (!emptyHost.ok) {
+      expect(emptyHost.error.field).toBe("target");
+    }
+  });
+
+  it("Bug 4b: preserves stored extraction defaultValue: '' on unchanged round-trip", () => {
+    const stored: Extraction[] = [{ type: "query", key: "k", targetVariable: "V", defaultValue: "" }];
+    const built = buildExtractions(rowsFromExtractions(stored));
+    expect(built[0].defaultValue).toBe("");
+  });
+
+  it("Bug 5: preserves :port on unchanged stored host trigger", () => {
+    const existing = { type: "host" as const, pattern: "localhost:3000" };
+    const checked = checkNameAndTarget("Local", "localhost:3000", "exact", existing);
+    expect(checked).toEqual({ ok: true, value: { name: "Local", pattern: "localhost:3000" } });
+  });
+
+  it("Bug 6: does not synthesize React UI IDs onto id-less stored extractions on unchanged save", () => {
+    const stored: Extraction[] = [{ type: "query", key: "env", targetVariable: "ENV" }];
+    const built = buildExtractions(rowsFromExtractions(stored));
+    expect(built).toEqual(stored);
+    expect("id" in built[0]).toBe(false);
+  });
+
+  it("Bug 11: Stage 1 regex trigger emits target: 'host' so hostname patterns match", () => {
+    const trigger = buildFormTrigger("^.*\\.labeler\\.test$", "regex");
+    expect(trigger).toEqual({ type: "regex", target: "host", pattern: "^.*\\.labeler\\.test$" });
+    const matched = evaluateTrigger(trigger, {
+      hostname: "app.labeler.test",
+      pathname: "/",
+      search: "",
+      href: "https://app.labeler.test/",
+    });
+    expect(matched).toBe(true);
   });
 });
