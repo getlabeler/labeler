@@ -1,56 +1,68 @@
-# Specification: 01.1.1 - Subdomain & Wildcard Matching
+# Specification: 01.1.1 - Subdomain & Wildcard Host Matching
 
 ## 1. Functional Requirements
-1. **Wildcard Resolution**: The wildcard character `*` represents one or more DNS label segments (e.g., `*.staging.example.com` matches `app.staging.example.com` and `eu.api.staging.example.com`).
-2. **Apex Domain Policy**: The `includeApex` boolean flag determines whether the root domain itself matches the wildcard rule (e.g., whether `*.example.com` matches `example.com`).
-3. **Prefix Matching**: Wildcards can appear at the start of a domain segment (e.g., `pr-*.preview.io`).
+1. **Wildcard Globs (`*`)**: A `host` trigger's `pattern` may contain `*` wildcard globs to match subdomains, prefixes, or ports:
+   - `*.staging.example.com` matches subdomains (`app.staging.example.com`, `eu.api.staging.example.com`) and does **not** match the apex `staging.example.com`.
+   - `pr-*.preview.io` matches prefix patterns (`pr-102.preview.io`).
+   - `localhost:*` matches any port on `localhost`.
+2. **Apex + Subdomains (`includeSubdomains: true`)**: Setting `includeSubdomains: true` on a host pattern (e.g. `pattern: "preview.myapp.com", includeSubdomains: true`) matches both the apex host (`preview.myapp.com`) and any subdomain (`pr-102.preview.myapp.com`, `eu.pr-102.preview.myapp.com`).
+3. **Redundant Combination Warning**: Layer 2 semantic validation emits a non-blocking **warning** when a `host` trigger has a `pattern` starting with `*.` and `includeSubdomains: true` (prefer `pattern: "example.com", includeSubdomains: true` for apex + subdomains, or `pattern: "*.example.com"` for subdomains only).
 
 ---
 
 ## 2. Configuration Schema (JSON)
 
-Subdomain triggers are declared as items within the configuration's `triggers` array:
+Subdomain and wildcard host triggers are declared as items within the configuration's `triggers` array:
 
 ```json
 {
   "triggers": [
     {
-      "type": "domain",
-      "pattern": "*.preview.myapp.com",
-      "matchType": "subdomain",
-      "includeApex": false
+      "type": "host",
+      "pattern": "*.preview.myapp.com"
+    },
+    {
+      "type": "host",
+      "pattern": "prod.myapp.com",
+      "includeSubdomains": true
     }
   ]
 }
 ```
 
 ### JSON Compatibility Contract
-- When `matchType` is `"subdomain"`, `pattern` must contain a wildcard expression `*`.
-- Configurations declaring `type: "wildcard"` are normalized to `type: "domain", matchType: "subdomain"`.
-- `includeApex` is optional and defaults to `false`.
-- Legacy configurations declaring `"trigger": { ... }` (singular) must be accepted and normalized.
+- `type` must be `"host"`.
+- `pattern` is a non-blank string (`/\S/`) and may include `*` wildcard globs.
+- `includeSubdomains` is optional (boolean, default `false`).
+- Legacy `type: "wildcard"`, `matchType: "subdomain"`, and `includeApex` are removed in v1.
 
 ---
 
 ## 3. Acceptance Criteria & Validation
 
 ```gherkin
-@trigger @domain @wildcard
-Feature: Wildcard Subdomain Matching
+@trigger @host @wildcard
+Feature: Subdomain and Wildcard Host Matching
   As a developer working with dynamic preview environments
-  I want wildcard subdomain triggers
+  I want wildcard and subdomain host triggers
   So that ephemeral deployments (PR environments) automatically inherit staging labels
 
-  Scenario Outline: Evaluating wildcard subdomain patterns
-    Given a trigger with pattern "<pattern>" and includeApex is <includeApex>
+  Scenario Outline: Evaluating host wildcard and includeSubdomains patterns
+    Given a host trigger with pattern "<pattern>" and includeSubdomains is <includeSubdomains>
     When the active tab hostname is "<hostname>"
     Then the trigger match result should be <expected>
 
     Examples:
-      | pattern                 | includeApex | hostname                      | expected |
-      | *.preview.myapp.com     | false       | pr-102.preview.myapp.com      | true     |
-      | *.preview.myapp.com     | false       | preview.myapp.com             | false    |
-      | *.preview.myapp.com     | true        | preview.myapp.com             | true     |
-      | tenant-*.staging.io     | false       | tenant-acme.staging.io        | true     |
-      | tenant-*.staging.io     | false       | other-acme.staging.io         | false    |
+      | pattern              | includeSubdomains | hostname                      | expected |
+      | *.preview.myapp.com  | false             | pr-102.preview.myapp.com      | true     |
+      | *.preview.myapp.com  | false             | preview.myapp.com             | false    |
+      | preview.myapp.com    | true              | preview.myapp.com             | true     |
+      | preview.myapp.com    | true              | pr-102.preview.myapp.com      | true     |
+      | tenant-*.staging.io  | false             | tenant-acme.staging.io        | true     |
+      | tenant-*.staging.io  | false             | other-acme.staging.io         | false    |
+
+  Scenario: Warning when wildcard prefix is combined with includeSubdomains
+    Given a host trigger with pattern "*.example.com" and includeSubdomains true
+    When Layer 2 semantic validation runs
+    Then validation should succeed with a warning advising against combining "*." with includeSubdomains
 ```

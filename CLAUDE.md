@@ -33,9 +33,9 @@ Every **configuration** runs through a 4-stage pipeline:
 
 - **First match wins.** Only the first matching configuration in array order runs.
 - When every trigger fails, the configuration's indicators are torn down.
-- Configurations are 100% JSON and must stay **backwards compatible**: new fields are optional and have safe defaults.
-- Storage uses two keys, `configurations` plus the legacy `labeler_rules`, and both are read and written.
-- Content scripts do not read those keys. They read `configurations_validated`, a copy the background validates with the schemas (`src/services/validated-copy.ts`). Never import `src/schema/` runtime values or `src/services/storage.ts` from `src/content/`: that pulls zod into every page.
+- Configurations are 100% JSON using the pre-release **v1** schema (`schemaVersion: 1`, strict discriminated unions, no legacy compatibility). Additive backwards-compatible evolution starts at the public v1.0 release.
+- Storage uses a single source key, `"library"`, storing `{ schemaVersion: 1, configurations: [...] }` in `chrome.storage.local` (and in the dev `localStorage` fallback).
+- Content scripts do not read `"library"`. They read `"configurations_validated"` (`VALIDATED_COPY_VERSION = 2`), a copy the background validates with Layer 1 schemas (`src/services/validated-copy.ts`). Never import `src/schema/configuration.ts`, `src/schema/configuration-file.ts`, `src/schema/parse.ts`, or `src/services/storage.ts` from `src/content/`: that pulls zod into every page. (`src/schema/values.ts` and `src/schema/validate.ts` are Zod-free.)
 
 ## Code map
 
@@ -43,10 +43,10 @@ Every **configuration** runs through a 4-stage pipeline:
 |---|---|
 | Side panel UI (the main UI; it is a side panel, not a popup) | `src/App.tsx`, `index.html` |
 | Components (atoms / molecules / organisms, colocated `*.stories.tsx`) | `src/components/` |
-| Pipeline engine (triggers, extractions, rules/predicates, actions) | `src/engine/` |
+| Pipeline engine (triggers, extractions, transformations, predicates, actions, resolved indicators) | `src/engine/` |
 | Content script and Shadow DOM renderer, tab title | `src/content/` |
 | Background service worker | `src/background/index.ts` |
-| Zod schemas (`configuration.ts` holds the pipeline config, `labeler-rules.ts` the legacy/UI rules) | `src/schema/` |
+| Schema v1: Zod-free `values.ts` & `validate.ts` (Layer 2); Zod `configuration.ts`, `configuration-file.ts`, `parse.ts` (Layer 1) | `src/schema/` |
 | Typed storage with a `localStorage` fallback for dev and Storybook | `src/services/storage.ts` |
 | E2E tests, mock sites, mock server | `tests/` |
 

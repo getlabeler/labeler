@@ -14,7 +14,7 @@ The configuration list in the Management View is a **Reorderable List** (`specs/
    - Storage is not written while a card is lifted.
 
 3. **Commit on drop**:
-   - A drop saves the new array order to storage at once, in one write that updates both storage keys (`configurations` and `labeler_rules`).
+   - A drop saves the new array order to storage at once, in one write to the `"library"` key (`{ schemaVersion: 1, configurations }`).
    - The write triggers `chrome.storage.onChanged`, so open tabs re-evaluate and the Current Tab View updates.
    - A cancel (Escape), or a drop at the original position, writes nothing.
    - A drag-and-drop drop also saves at once, in one write.
@@ -42,9 +42,10 @@ Before:
 
 ```json
 {
+  "schemaVersion": 1,
   "configurations": [
-    { "id": "config-prod-console", "name": "Prod Console Guard", "isActive": true, "triggers": [{ "type": "domain", "pattern": "app.prod.example.com", "matchType": "exact" }], "extractions": [], "transformations": [], "actions": [] },
-    { "id": "config-all-prod", "name": "All Prod", "isActive": true, "triggers": [{ "type": "domain", "pattern": "*.prod.example.com", "matchType": "subdomain" }], "extractions": [], "transformations": [], "actions": [] }
+    { "id": "config-prod-console", "name": "Prod Console Guard", "enabled": true, "triggers": [{ "type": "host", "pattern": "app.prod.example.com" }], "extractions": [], "transformations": [], "actions": [] },
+    { "id": "config-all-prod", "name": "All Prod", "enabled": true, "triggers": [{ "type": "host", "pattern": "*.prod.example.com" }], "extractions": [], "transformations": [], "actions": [] }
   ]
 }
 ```
@@ -53,16 +54,17 @@ After moving `config-all-prod` to position 1:
 
 ```json
 {
+  "schemaVersion": 1,
   "configurations": [
-    { "id": "config-all-prod", "name": "All Prod", "isActive": true, "triggers": [{ "type": "domain", "pattern": "*.prod.example.com", "matchType": "subdomain" }], "extractions": [], "transformations": [], "actions": [] },
-    { "id": "config-prod-console", "name": "Prod Console Guard", "isActive": true, "triggers": [{ "type": "domain", "pattern": "app.prod.example.com", "matchType": "exact" }], "extractions": [], "transformations": [], "actions": [] }
+    { "id": "config-all-prod", "name": "All Prod", "enabled": true, "triggers": [{ "type": "host", "pattern": "*.prod.example.com" }], "extractions": [], "transformations": [], "actions": [] },
+    { "id": "config-prod-console", "name": "Prod Console Guard", "enabled": true, "triggers": [{ "type": "host", "pattern": "app.prod.example.com" }], "extractions": [], "transformations": [], "actions": [] }
   ]
 }
 ```
 
 ### JSON Compatibility Contract
 - No `order` or `priority` field is added. Every configuration keeps all its properties.
-- Both storage keys hold the same order after a drop.
+- Storage key `"library"` holds the new order after a drop.
 
 ---
 
@@ -92,8 +94,7 @@ Feature: Reorder configurations to change evaluation order
     And "config-status-config-prod-console" must show "⚠ Shadowed"
     And storage must still hold the original order
     When the user presses Enter
-    Then storage key "configurations" must hold the order "config-all-prod", "config-prod-console", "config-staging"
-    And storage key "labeler_rules" must hold the same order
+    Then storage key "library" must hold the order "config-all-prod", "config-prod-console", "config-staging"
     And "config-reorder-status" must announce "Dropped All Prod at position 1 of 3"
 
   Scenario: Reorder changes the page indicators

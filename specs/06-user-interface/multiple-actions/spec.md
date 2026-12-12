@@ -12,8 +12,8 @@
    - **DOM Indicator Rendering & Stacking**:
      - Visual DOM elements (banners, page borders, corner badges, diagonal banners) mount inside the isolated Shadow DOM host (`#__labeler_indicator_host__`) in configured array order.
      - Later actions in the array stack or render after earlier actions in DOM tree sequence, ensuring predictable visual precedence and styling layering.
-   - **Tab Title Mutations**:
-     - When multiple `tab_title` actions are present, they are applied sequentially to the document title in their configured array order (e.g. Action 1 adds a prefix `"[PROD] "`, Action 2 appends a suffix `" - US-EAST"`).
+   - **Browser Tab Mutations**:
+     - When multiple `browser-tab` actions are present, they are applied sequentially to the document title in their configured array order (e.g. Action 1 adds a prefix `"[PROD] "`, Action 2 appends a suffix `" - US-EAST"`).
 
 3. **Action Management UI Workflows**:
    - **Action List Presentation**:
@@ -32,7 +32,7 @@
          - `Never shows` (`data-state="invalid"`, danger style): outcome `skipped-invalid`.
          - No status tag when the action is disabled (the `Disabled` tag shows instead), or when the Tab Context is not `ready`.
        - For an action with an invalid predicate (syntax error, undeclared variable or not a string), a danger border and an error line (`action-condition-error-${index}`) with the problem and its fix, for example `$REGOIN is not declared. Add an extraction for it, or edit the condition.`. The card shows this without the editor open, for example after an import.
-       - For a disabled action (`isActive: false`), a dashed card border, dimmed content and a `Disabled` tag (`action-disabled-${index}`).
+       - For a disabled action (`enabled: false`), a dashed card border, dimmed content and a `Disabled` tag (`action-disabled-${index}`).
        - One control at the right of line 1: the action menu trigger (`btn-action-menu-${index}`, accessible name `Action <n> menu`). The trigger shows the Edit icon (a pen over an open square, Feather `edit`). The card has no other top-level buttons: there is no top-level trash can.
    - **Action Menu**:
      - The menu opens when the pointer rests on the trigger, and when the user clicks the trigger (or presses Enter/Space on it).
@@ -44,7 +44,7 @@
      - The card does not show an index number. The execution order is the list order, and the grip's accessible name gives the position (`"Reorder Action #N <type>…"`).
    - **Adding New Actions**:
      - The UI provides an explicit icon-only add button (`+`, accessible name `Add action`, `btn-add-action`).
-     - Clicking the add button presents an action type selector (`select-action-type`) allowing the user to select from available types (`page_border`, `banner`, `tab_title`, `corner_badge`, `diagonal_banner`).
+     - Clicking the add button presents an action type selector (`select-action-type`) allowing the user to select from available types (`page-border`, `banner`, `browser-tab`, `corner-badge`, `diagonal-banner`).
      - Upon selection, the corresponding parameter configuration controls are presented (color picker, size/thickness, text template, position, opacity, animation options).
      - Confirming adds the new action to the end of the configuration's `actions` array.
      - Users can configure multiple actions of different types, or multiple actions of the same type (e.g. both a top banner and a bottom banner).
@@ -63,11 +63,11 @@
      - A drop moves the action to its new position in the form's `actions` array and re-indexes the list. It does not write to storage; the order is saved with `Save Configuration`.
      - Reordering immediately updates the form's JSON order, which controls runtime evaluation order and visual stacking once saved.
    - **Cloning Actions**:
-     - The `Clone` menu item (`btn-clone-action-${index}`) inserts a copy of the action directly after it (at `index + 1`) and re-indexes the actions after it. The copy keeps every field, including `predicate` and `isActive`.
+     - The `Clone` menu item (`btn-clone-action-${index}`) inserts a copy of the action directly after it (at `index + 1`) with a fresh `id` and re-indexes the actions after it. The copy keeps every other field, including `predicate` and `enabled`.
      - Cloning changes only the unsaved form. It is saved with `Save Configuration`.
    - **Disabling Actions**:
-     - The `Disable` menu item (`btn-toggle-action-${index}`) sets `isActive: false` on the action. On a disabled action the item reads `Enable`, and it removes the `isActive` key.
-     - A missing `isActive` means the action is enabled. Older configurations without the field keep working unchanged.
+     - The `Disable` menu item (`btn-toggle-action-${index}`) sets `enabled: false` on the action. On a disabled action the item reads `Enable`, and it removes the `enabled` key (or sets it to `true`).
+     - A missing `enabled` means the action is enabled (`true`).
      - At runtime, a disabled action is skipped as if its predicate were false. The configuration still matches and still shadows lower configurations.
      - Editing a disabled action keeps it disabled.
      - Disabling changes only the unsaved form. It is saved with `Save Configuration`.
@@ -115,44 +115,47 @@ An example configuration exhibiting multiple ordered actions:
 ```json
 {
   "$schema": "https://getlabeler.com/schemas/v1/config.schema.json",
-  "version": "1.0.0",
+  "schemaVersion": 1,
   "configurations": [
     {
       "id": "config-prod-multi-action",
       "name": "Production Database Admin",
-      "isActive": true,
+      "enabled": true,
       "triggers": [
         {
-          "type": "domain",
-          "pattern": "db-admin.prod.corp.net",
-          "matchType": "exact"
+          "type": "host",
+          "pattern": "db-admin.prod.corp.net"
         }
       ],
       "extractions": [],
       "transformations": [],
       "actions": [
         {
-          "type": "page_border",
+          "id": "act-border",
+          "type": "page-border",
           "color": "#D32F2F",
-          "width": "4px",
+          "width": 4,
           "style": "solid",
           "pulse": true,
           "pulseDuration": 3
         },
         {
+          "id": "act-banner",
           "type": "banner",
           "position": "top",
           "color": "#D32F2F",
           "textColor": "#FFFFFF",
-          "content": "CRITICAL: PRODUCTION DATABASE ACCESS"
+          "text": "CRITICAL: PRODUCTION DATABASE ACCESS"
         },
         {
-          "type": "tab_title",
+          "id": "act-tab",
+          "type": "browser-tab",
           "mode": "prefix",
           "text": "[PROD] "
         },
         {
-          "type": "corner_badge",
+          "id": "act-badge",
+          "type": "corner-badge",
           "corner": "top-right",
           "text": "LIVE DB",
           "color": "#B71C1C"
@@ -164,13 +167,13 @@ An example configuration exhibiting multiple ordered actions:
 ```
 
 ### JSON Compatibility Contract
-- `actions` is an ordered array of action definitions (`Action[]`).
+- `actions` is an ordered array of strict action definitions (`Action[]`).
 - The index in the `actions` array defines the execution and DOM rendering order:
   - `actions[0]` executes first, followed by `actions[1]`, `actions[2]`, etc.
-- Legacy configurations with single action properties (e.g. `border`, `banners`, `cornerBadge`, `tabTitle`) or a single item in `actions` continue to parse and normalize into the canonical `actions` array without data loss.
 - An empty array (`"actions": []`) is valid and indicates zero actions.
-- `isActive` (optional boolean) switches one action off when `false`. A missing value means on.
-- Action properties must conform to their respective action type schemas (`page_border`, `banner`, `tab_title`, `corner_badge`, `diagonal_banner`).
+- `id` (optional non-blank string) provides a stable per-action key (always written by the editor).
+- `enabled` (optional boolean) switches one action off when `false`. A missing value means enabled (`true`).
+- Action properties must conform to their respective strict v1 action type schemas (`page-border`, `banner`, `browser-tab`, `corner-badge`, `diagonal-banner`).
 
 ---
 
@@ -187,36 +190,36 @@ Feature: Multiple Actions Configuration and Sequential Ordering
     Given the user is on the "view-add-config" form
     When the user enters name "Staging Environment" and domain "staging.app.net"
     And clicks the "btn-add-action" button
-    And selects action type "page_border" with color "#FF0000" and width "4px"
+    And selects action type "page-border" with color "#FF0000" and width 4
     And clicks "btn-save-action"
     And clicks the "btn-add-action" button again
-    And selects action type "banner" with position "top" and content "STAGING"
+    And selects action type "banner" with position "top" and text "STAGING"
     And clicks "btn-save-action"
     Then the action list "section-actions-list" must display 2 actions
-    And "action-item-0" must display type badge "page_border"
+    And "action-item-0" must display type badge "page-border"
     And "action-item-1" must display type badge "banner"
     When the user clicks "btn-save-config"
     Then the saved configuration must contain an "actions" array with 2 items in that order
 
   Scenario: Edit an existing action in a configuration
     Given an existing configuration "Prod Guard" with actions:
-      | Index | Type        | Color   | Content  |
-      | 0     | page_border | #FF0000 |          |
+      | Index | Type        | Color   | Text     |
+      | 0     | page-border | #FF0000 |          |
       | 1     | banner      | #FF0000 | OLD TEXT |
     When the user edits the configuration in the UI
     And opens the menu "btn-action-menu-1"
     And clicks "btn-edit-action-1"
-    And updates the banner content to "NEW PRODUCTION TEXT"
+    And updates the banner text to "NEW PRODUCTION TEXT"
     And clicks "btn-save-action"
     And clicks "btn-save-config"
     Then the stored configuration must retain 2 actions
-    And action 1 must have content "NEW PRODUCTION TEXT"
-    And action 0 must remain unchanged with type "page_border"
+    And action 1 must have text "NEW PRODUCTION TEXT"
+    And action 0 must remain unchanged with type "page-border"
 
   Scenario: Save Configuration does not drop an invalid action in the open editor
     Given an existing configuration "Prod Guard" with actions:
-      | Index | Type        | Color   | Content  |
-      | 0     | page_border | #FF0000 |          |
+      | Index | Type        | Color   | Text     |
+      | 0     | page-border | #FF0000 |          |
       | 1     | banner      | #FF0000 | OLD TEXT |
     When the user edits the configuration in the UI
     And opens the menu "btn-action-menu-1"
@@ -226,15 +229,15 @@ Feature: Multiple Actions Configuration and Sequential Ordering
     Then "view-add-config" must still be visible
     And "error-banner-text" must be visible
     And "error-config-general" must read "Fix the open action before you save: Banner text is required"
-    And the stored action 1 must still have content "OLD TEXT"
+    And the stored action 1 must still have text "OLD TEXT"
     When the user enters the banner text "NEW TEXT"
     And clicks "btn-save-config"
-    Then the stored action 1 must have content "NEW TEXT"
+    Then the stored action 1 must have text "NEW TEXT"
 
   Scenario: Save Configuration does not drop an invalid new action
-    Given an existing configuration with 1 page_border action
+    Given an existing configuration with 1 page-border action
     When the user clicks "btn-add-action"
-    And selects action type "tab_title" and leaves the tab text empty
+    And selects action type "browser-tab" and leaves the tab text empty
     And clicks "btn-save-config"
     Then "view-add-config" must still be visible
     And "error-tab-text" must be visible
@@ -243,22 +246,22 @@ Feature: Multiple Actions Configuration and Sequential Ordering
   Scenario: Reorder actions shifts JSON array order
     Given an existing configuration with actions in order:
       | Index | Type        | Color   |
-      | 0     | page_border | #FF0000 |
+      | 0     | page-border | #FF0000 |
       | 1     | banner      | #0000FF |
-      | 2     | tab_title   | #00FF00 |
+      | 2     | browser-tab | #00FF00 |
     When the user edits the configuration in the UI
     And clicks "action-drag-handle-0" to lift the first action
     And clicks "btn-move-down-action-0"
     And presses Enter to drop it
     Then "action-item-0" must now display type "banner"
-    And "action-item-1" must now display type "page_border"
-    And "action-item-2" must remain type "tab_title"
+    And "action-item-1" must now display type "page-border"
+    And "action-item-2" must remain type "browser-tab"
     When the user clicks "btn-save-config"
     Then the stored JSON "actions" array must have items in order:
       | Index | Type        |
       | 0     | banner      |
-      | 1     | page_border |
-      | 2     | tab_title   |
+      | 1     | page-border |
+      | 2     | browser-tab |
 
   Scenario: Reorder controls follow the Reorderable List pattern
     Given a configuration with 2 actions in the action list
@@ -281,14 +284,14 @@ Feature: Multiple Actions Configuration and Sequential Ordering
   Scenario: Delete a single action from multiple configured actions
     Given a configuration with actions:
       | Index | Type        |
-      | 0     | page_border |
+      | 0     | page-border |
       | 1     | banner      |
-      | 2     | tab_title   |
+      | 2     | browser-tab |
     When the user opens the menu "btn-action-menu-1"
     And clicks "btn-delete-action-1"
     Then the action list must display 2 actions
-    And "action-item-0" must be type "page_border"
-    And "action-item-1" must be type "tab_title"
+    And "action-item-0" must be type "page-border"
+    And "action-item-1" must be type "browser-tab"
     When the user clicks "btn-save-config"
     Then the stored configuration "actions" array must contain 2 items
 
@@ -306,46 +309,46 @@ Feature: Multiple Actions Configuration and Sequential Ordering
   Scenario: Clone an action
     Given a configuration with actions:
       | Index | Type        |
-      | 0     | page_border |
+      | 0     | page-border |
       | 1     | banner      |
     When the user opens the menu "btn-action-menu-0" and clicks "btn-clone-action-0"
     Then the action list must display 3 actions
-    And "action-item-0" and "action-item-1" must be type "page_border"
+    And "action-item-0" and "action-item-1" must be type "page-border"
     And "action-item-2" must be type "banner"
     When the user clicks "btn-save-config"
     Then the stored "actions" array must contain 3 items with the copy at index 1
 
   Scenario: Disable and enable an action
     Given a matched configuration with actions:
-      | Index | Type   | Content |
-      | 0     | banner | ONE     |
-      | 1     | banner | TWO     |
+      | Index | Type   | Text |
+      | 0     | banner | ONE  |
+      | 1     | banner | TWO  |
     When the user opens the menu "btn-action-menu-0" and clicks "btn-toggle-action-0"
     Then "action-disabled-0" must be visible
     And the menu item "btn-toggle-action-0" must read "Enable"
     When the user clicks "btn-save-config"
-    Then the stored action 0 must have "isActive": false
+    Then the stored action 0 must have "enabled": false
     And the matched page must show the banner "TWO" and not the banner "ONE"
     When the user enables action 0 again and saves
-    Then the stored action 0 must not have an "isActive" key
+    Then the stored action 0 must not have "enabled": false
 
   Scenario: Multiple actions execute concurrently on matched page in configured order
     Given a matched configuration with actions configured in order:
-      | Index | Type        | Config                                      |
-      | 0     | page_border | color: #D32F2F, width: 4px                  |
-      | 1     | banner      | position: top, content: "PRODUCTION LIVE"   |
-      | 2     | tab_title   | mode: prefix, text: "[PROD] "               |
+      | Index | Type        | Config                                   |
+      | 0     | page-border | color: #D32F2F, width: 4                 |
+      | 1     | banner      | position: top, text: "PRODUCTION LIVE"   |
+      | 2     | browser-tab | mode: prefix, text: "[PROD] "            |
     When the page content script evaluates the configuration
     Then all 3 actions must execute on the page
     And the Shadow DOM host must contain the page border element with testid "indicator-border"
     And the Shadow DOM host must contain the banner element with testid "indicator-banner-top"
     And the browser tab title must begin with "[PROD] "
 
-  Scenario: Sequential application of multiple tab title actions
-    Given a matched configuration with tab title actions in order:
-      | Index | Type      | Mode   | Text       |
-      | 0     | tab_title | prefix | [PROD]     |
-      | 1     | tab_title | suffix |  - CLUSTER |
+  Scenario: Sequential application of multiple browser-tab actions
+    Given a matched configuration with browser-tab actions in order:
+      | Index | Type        | Mode   | Text       |
+      | 0     | browser-tab | prefix | [PROD]     |
+      | 1     | browser-tab | suffix |  - CLUSTER |
     And the original document title is "Dashboard"
     When the actions are applied in order
     Then the final document title must be "[PROD] Dashboard - CLUSTER"
@@ -353,14 +356,14 @@ Feature: Multiple Actions Configuration and Sequential Ordering
   Scenario: Action cards show the condition as a sentence and the status on this tab
     Given the active tab is "http://state.labeler.test/?local.env=prod&local.role=viewer"
     And a configuration form whose draft has the trigger "state.labeler.test"
-    And the draft extracts the localStorage keys "env", "role" and "debug" into "ENV", "ROLE" and "DEBUG"
+    And the draft extracts the local-storage keys "env", "role" and "debug" into "ENV", "ROLE" and "DEBUG"
     And the form has actions:
-      | Index | Type        | Predicate                            | isActive |
-      | 0     | tab_title   |                                      | true     |
-      | 1     | page_border | $ENV == 'prod' and $ROLE != 'admin'  | true     |
-      | 2     | banner      | $DEBUG                               | true     |
-      | 3     | corner_badge| $REGOIN contains 'eu'                | true     |
-      | 4     | banner      | $ENV == 'prod'                       | false    |
+      | Index | Type         | Predicate                           | enabled |
+      | 0     | browser-tab  |                                     | true    |
+      | 1     | page-border  | $ENV == 'prod' and $ROLE != 'admin' | true    |
+      | 2     | banner       | $DEBUG                              | true    |
+      | 3     | corner-badge | $REGOIN contains 'eu'               | true    |
+      | 4     | banner       | $ENV == 'prod'                      | false   |
     When the Tab Context is ready
     Then "action-status-0" must have data-state "shows"
     And "action-conditional-0" must not exist

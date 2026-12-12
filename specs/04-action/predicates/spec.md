@@ -35,10 +35,11 @@
    4. `and`
    5. `xor`
    6. `or` (lowest)
-7. **Graceful Error Handling**: A predicate evaluates to `false`, without crashing the extension, in only two cases:
+7. **Graceful Error Handling & Validation Severity**: A predicate evaluates to `false`, without crashing the extension, in only two cases:
    - It contains a syntax error.
-   - It refers to an **undeclared** variable: a name that is not the `targetVariable` of any extraction or transformation step in the same configuration (for example, the typo `$EVN`). The editor should show this as a configuration error.
+   - It refers to an **undeclared** variable: a name that is not an extraction `targetVariable` or a transformation output (`targetVariable ?? sourceVariable`) in the same configuration (for example, the typo `$EVN`).
    - A declared variable that holds `undefined` is not an error (see rule 5).
+   - **Import vs. Editor**: In Layer 2 semantic validation, an invalid or undeclared predicate is a **warning** (not a blocking error) on full import and share paste—so an imported configuration still loads and its action card shows `skipped-invalid` / `Never shows` (`specs/06-user-interface/multiple-actions/spec.md`). The side panel editor **blocks saving** on predicate warnings so the author can fix them in place.
 8. **Error Location**: A syntax error identifies the part of the predicate at fault, so that an editor can mark it:
    - `start`: the index of the first character of the token at fault (0-based, in UTF-16 code units).
    - `end`: the index after the last character of that token. For an unclosed string, `end` is the end of the predicate.
@@ -46,7 +47,7 @@
    - The message names the problem and the fix in plain words, for example `Use == to compare. A single = is not allowed.`, `Put text in quotes, for example 'prod'.` or `A ")" is missing.`. It does not contain a character number.
    - An undeclared variable is reported with the span of each occurrence of that variable.
 9. **Action Outcome**: Each action of the applied configuration has exactly one outcome on a page. The outcome is computed with the same rules that decide if the action runs, and it never changes what runs. The checks run in this order:
-   1. `skipped-disabled`: the action has `isActive: false`. The predicate is not evaluated.
+   1. `skipped-disabled`: the action has `enabled: false`. The predicate is not evaluated.
    2. `skipped-invalid`: the predicate is not a string, has a syntax error, or uses an undeclared variable (rule 7). The outcome includes the problem (rule 8).
    3. `skipped-condition`: the predicate evaluates to false.
    4. `shown`: the predicate is omitted, empty, or evaluates to true.
@@ -73,7 +74,7 @@
   "type": "banner",
   "position": "top",
   "color": "#D32F2F",
-  "content": "ALERT: SENSITIVE ACCESS ($ROLE)",
+  "text": "ALERT: SENSITIVE ACCESS ({{$ROLE}})",
   "predicate": "($ROLE == 'admin' and ($ENV == 'prod' xor not $DEBUG_MODE))"
 }
 ```
@@ -97,12 +98,12 @@ Feature: Action Predicate Evaluation
   Scenario: Unconditional action runs alongside conditional action
     Given variable "$ROLE" equals "viewer"
     And a configuration with actions:
-      | Type        | Predicate            | Text              |
-      | tab_title   |                      | [STAGING]         |
-      | page_border | $ROLE == 'admin'     | Red Border        |
+      | Type        | Predicate        | Text       |
+      | browser-tab |                  | [STAGING]  |
+      | page-border | $ROLE == 'admin' | Red Border |
     When the actions are evaluated
-    Then the "tab_title" action must execute
-    And the "page_border" action must be skipped
+    Then the "browser-tab" action must execute
+    And the "page-border" action must be skipped
 
   Scenario: Evaluating AND logic
     Given variable "$ENV" equals "prod"
@@ -164,7 +165,7 @@ Feature: Action Predicate Evaluation
       | undefined        | not ($V == 'prod') | true     |
 
   Scenario: A declared but missing variable does not fail the whole predicate
-    Given a configuration that extracts "SUBDOMAIN_1" into "ENV_CODE" without defaultValue
+    Given a configuration with a subdomain extraction at index 1 into "ENV_CODE" without defaultValue
     And the page URL is "https://example.com"
     When an action predicate "$ENV_CODE != 'dev'" is evaluated
     Then the predicate result must be true
@@ -206,19 +207,19 @@ Feature: Predicate error location, action outcome and explanation
   Scenario Outline: Each action has exactly one outcome
     Given variable "$ROLE" equals "viewer"
     And a configuration that declares "ROLE"
-    And an action with isActive "<isActive>" and predicate "<predicate>"
+    And an action with enabled "<enabled>" and predicate "<predicate>"
     When the outcome of the action is computed
     Then the outcome must be "<outcome>"
 
     Examples:
-      | isActive | predicate          | outcome           |
-      | true     |                    | shown             |
-      | true     | $ROLE == 'viewer'  | shown             |
-      | true     | $ROLE == 'admin'   | skipped-condition |
-      | true     | $ROLE ==           | skipped-invalid   |
-      | true     | $RLOE == 'viewer'  | skipped-invalid   |
-      | false    | $ROLE == 'viewer'  | skipped-disabled  |
-      | false    | $ROLE ==           | skipped-disabled  |
+      | enabled | predicate         | outcome           |
+      | true    |                   | shown             |
+      | true    | $ROLE == 'viewer' | shown             |
+      | true    | $ROLE == 'admin'  | skipped-condition |
+      | true    | $ROLE ==          | skipped-invalid   |
+      | true    | $RLOE == 'viewer' | skipped-invalid   |
+      | false   | $ROLE == 'viewer' | skipped-disabled  |
+      | false   | $ROLE ==          | skipped-disabled  |
 
   Scenario: The deciding clause of a false "and" is its first false operand
     Given variable "$ENV" equals "prod"

@@ -27,37 +27,36 @@
      - **Configuration Name**: Mandatory text input (`minLength: 1`). Displays validation error if submitted empty.
      - **Target Domain (Exact Match)**: Mandatory text input. Automatically normalizes inputs by stripping protocols (`http://`, `https://`), trailing paths (`/.*`), and port numbers (`:3000`).
      - **Stage 2: Extractions Summary**: Displays static summary confirming 0 extractions configured.
-     - **Stage 2: Extraction Rows**: Each extraction field (Source, Domain Level, Subdomain Index, Path Segment, Query Param Key, Hash Key, Storage Key, Cookie Name, Meta Name, Match On, JSON Path, Pattern, Assign Variable, Fallback Value) sits on its own line. Fields are never placed side by side, because the side panel is narrow. A Hash row is saved as the URL component read `{ "type": "url", "key": "hash" }` (specs/02-extract/url/spec.md); opening a stored `url`/`hash` extraction without a `pattern`, or a legacy `type: "hash"` extraction, shows it as a Hash row.
-     - **Stage 2: Storage sources**: The Source select (`extraction-row-source-<n>`) has the options `Local Storage` (value `localStorage`) and `Session Storage` (value `sessionStorage`), next to Domain, Path, Query and Hash.
+     - **Stage 2: Extraction Rows**: Each extraction field (Source, Domain Level, Subdomain Index, Path Segment, Query Param Key, Hash Key, Storage Key, Cookie Name, Meta Name, Match On, JSON Path, Pattern, Assign Variable, Fallback Value) sits on its own line. Fields are never placed side by side, because the side panel is narrow. A Hash row is saved as `{ "type": "url", "part": "hash" }` (`specs/02-extract/url/spec.md`), and a Path row is saved as `{ "type": "url", "part": "pathname" }`.
+     - **Stage 2: Storage sources**: The Source select (`extraction-row-source-<n>`) has the options `Local Storage` (value `local-storage`) and `Session Storage` (value `session-storage`), next to Domain, Subdomain, Path, Query and Hash.
        - Both storage sources show `Storage Key` (`extraction-row-storageKey-<n>`, required), `JSON Path` (`extraction-row-jsonPath-<n>`, optional, placeholder `e.g. user.organization.tier`) and `Pattern` (`extraction-row-pattern-<n>`, optional, see **Stage 2: Pattern field**). Each field is on its own line. The domain, path, query and hash fields are hidden.
        - An empty or whitespace-only Storage Key blocks save and shows `extraction-row-error-<n>` with the text "Storage key is required." The key and the JSON Path are saved trimmed.
-       - Save writes the standard stored form `{ "type": "localStorage" | "sessionStorage", "key", "jsonPath"?, "pattern"?, "defaultValue"?, "targetVariable" }` (specs/02-extract/spec.md §2). It writes no `source`. A cleared JSON Path, Pattern or Fallback Value is removed, never stored as `""`.
-       - A stored storage extraction opens as an editable row. `type` matches case-insensitively, and the legacy `source` form (for example `source: "sessionStorage"`) is accepted. Opening and saving with no changes keeps `id`, `jsonPath` and `pattern`, and changes a legacy `source` to `type`.
-     - **Stage 2: Cookie source**: The Source select has the option `Cookie` (value `cookie`), after Session Storage (specs/02-extract/cookies/spec.md).
+       - Save writes the canonical v1 form `{ "id"?, "type": "local-storage" | "session-storage", "key", "jsonPath"?, "capture"?, "defaultValue"?, "targetVariable" }` (`specs/02-extract/spec.md` §2). A cleared JSON Path, Pattern or Fallback Value is removed, never stored as `""`.
+       - A stored storage extraction opens as an editable row. Opening and saving with no changes keeps `id`, `jsonPath`, and `capture`.
+     - **Stage 2: Cookie source**: The Source select has the option `Cookie` (value `cookie`), after Session Storage (`specs/02-extract/cookies/spec.md`).
        - A Cookie row shows `Cookie Name` (`extraction-row-cookieName-<n>`, required, placeholder `e.g. session_role`), `JSON Path` (`extraction-row-jsonPath-<n>`, optional) and `Pattern` (`extraction-row-pattern-<n>`, optional). Each field is on its own line. The domain, path, query, hash and storage key fields are hidden.
        - Under Cookie Name, the help text `extraction-row-cookie-help-<n>` says: "Only cookies that the page can read. HttpOnly cookies cannot be read, so the fallback value is used."
        - An empty or whitespace-only Cookie Name blocks save and shows `extraction-row-error-<n>` with the text "Cookie name is required." The name is saved trimmed.
-       - Save writes the standard stored form `{ "type": "cookie", "key", "jsonPath"?, "pattern"?, "defaultValue"?, "targetVariable" }`. It writes no `source`. A cleared JSON Path, Pattern or Fallback Value is removed, never stored as `""`.
-       - A stored cookie extraction opens as an editable Cookie row. `type` matches case-insensitively, and the legacy `source: "cookie"` form is accepted. Opening and saving with no changes keeps `id`, `jsonPath` and `pattern`, and changes a legacy `source` to `type`.
-     - **Stage 2: Meta Tag source**: The Source select has the option `Meta Tag` (value `meta`), after Cookie (specs/02-extract/meta-tag/spec.md).
+       - Save writes the canonical v1 form `{ "id"?, "type": "cookie", "key", "jsonPath"?, "capture"?, "defaultValue"?, "targetVariable" }`. A cleared JSON Path, Pattern or Fallback Value is removed, never stored as `""`.
+       - A stored cookie extraction opens as an editable Cookie row. Opening and saving with no changes keeps `id`, `jsonPath`, and `capture`.
+     - **Stage 2: Meta Tag source**: The Source select has the option `Meta Tag` (value `meta`), after Cookie (`specs/02-extract/meta-tag/spec.md`).
        - A Meta Tag row shows `Meta Name` (`extraction-row-metaName-<n>`, required, placeholder `e.g. user-login`), `Match On` (`extraction-row-metaAttribute-<n>`, a select with the options `name` and `property`, default `name`) and `Pattern` (`extraction-row-pattern-<n>`, optional). Each field is on its own line. The domain, path, query, hash, storage key, cookie name and JSON Path fields are hidden.
        - Under Meta Name, the help text `extraction-row-meta-help-<n>` says: "Reads the content of a <meta> element in the page head. Example: user-login on GitHub."
        - An empty or whitespace-only Meta Name blocks save and shows `extraction-row-error-<n>` with the text "Meta name is required." The name is saved trimmed.
-       - Save writes the standard stored form `{ "type": "meta", "key", "metaAttribute"?, "pattern"?, "defaultValue"?, "targetVariable" }`. It writes no `source`. `metaAttribute` is written when it is `property`, and also when it is `name` and the stored extraction already had `metaAttribute: "name"`. A cleared Pattern or Fallback Value is removed, never stored as `""`.
-       - A stored meta extraction opens as an editable Meta Tag row. `type` matches case-insensitively, and the legacy `source: "meta"` form is accepted. Opening and saving with no changes keeps `id`, `metaAttribute`, `pattern` and a stored `jsonPath` (the row has no JSON Path field), and changes a legacy `source` to `type`.
-       - A stored meta extraction whose `metaAttribute` is neither `name` nor `property` (for example from a newer version) is a read-only row (Stage 2: Extractions the editor cannot edit) and is saved unchanged.
-     - **Stage 2: Pattern field** (Cookie, Local Storage, Session Storage and Meta Tag rows): an optional regular expression that is applied after the JSON Path (specs/02-extract/cookies/spec.md §1 rule 6). The help text `extraction-row-pattern-help-<n>` says: "Optional regex. Capture group 1 is used; with no groups, the whole match."
+       - Save writes the canonical v1 form `{ "id"?, "type": "meta", "key", "attribute"?, "jsonPath"?, "capture"?, "defaultValue"?, "targetVariable" }`. `attribute` is written when it is `"property"`, and also when it is `"name"` and the stored extraction already had `attribute: "name"`. A cleared Pattern or Fallback Value is removed, never stored as `""`.
+       - A stored meta extraction opens as an editable Meta Tag row. Opening and saving with no changes keeps `id`, `attribute`, `capture`, and a stored `jsonPath` (the row has no JSON Path field).
+     - **Stage 2: Pattern field** (Cookie, Local Storage, Session Storage and Meta Tag rows): an optional regular expression saved in `capture.pattern` and applied after `jsonPath` (`specs/02-extract/spec.md` rule 7). The help text `extraction-row-pattern-help-<n>` says: "Optional regex. Capture group 1 is used; with no groups, the whole match."
        - A pattern that the shared regex compiler rejects blocks save and shows `extraction-row-error-<n>` with the text "Pattern is not a valid regular expression." When the key is also empty, the key error shows.
-       - The pattern is saved as typed, not trimmed, because spaces can be part of a regex. A pattern that is empty or only whitespace is removed.
+       - The pattern is saved as typed, not trimmed, because spaces can be part of a regex. A pattern that is empty or only whitespace removes `capture`.
        - When the user changes the Source of a row, the form clears JSON Path and Pattern, because they describe the old source's value. The Storage Key is kept between Local Storage and Session Storage.
-     - **Stage 2: Saving an editable extraction**: Save starts from the stored extraction and overwrites only the fields the form owns (`type`, `sourceVariable`, `subdomainIndex`, `paramKey`, `key`, `jsonPath` (cookie and storage rows only; a meta row keeps a stored `jsonPath`), `pattern` (cookie, storage and meta rows only), `metaAttribute` (meta rows only), `targetVariable`, `defaultValue`, and the legacy `source`, `variable` and `subdomainLevel`). Other stored fields, such as `id`, `pattern`, `captureIndex` or `captureName`, are kept, so opening and saving a configuration without changes leaves it unchanged. On cookie, storage and meta rows, changing or clearing `pattern` drops stale `captureIndex` and `captureName` selectors that belonged to the previous pattern. A cleared optional field is removed, never stored as `""`. When the user changes the Source of a row, only the stored `id` is kept, because fields of the old source could change what the new source extracts.
-     - **Stage 2: Extractions the editor cannot edit** (URL regex capture, URL components other than the hash): shown as a read-only row (`extraction-row-readonly-<n>`) with a remove (trash-can) button, kept in their position and saved unchanged. Opening and saving a configuration never changes them.
+     - **Stage 2: Saving an editable extraction**: Save writes canonical v1 fields (`id`, `type`, `part`/`index`/`key`/`attribute`/`jsonPath`/`capture`/`targetVariable`/`defaultValue`) and preserves `capture.group` while `capture.pattern` is unchanged. Changing or clearing the pattern drops a stale `capture.group`. A cleared optional field is removed, never stored as `""`. When the user changes the Source of a row, only the stored `id` is kept, because fields of the old source could change what the new source extracts. Duplicate `targetVariable` across extractions blocks saving (Layer 2 error).
+     - **Stage 2: Extractions the editor cannot edit** (URL `href` / `port` / `hostname` components or custom `capture` not exposed in the form): shown as a read-only row (`extraction-row-readonly-<n>`) with a remove (trash-can) button, kept in their position and saved unchanged. Opening and saving a configuration never changes them.
      - **Stage 3: Transformations**: Lists the transformation steps in evaluation order as a Reorderable List (entity `transformation`, key = step `id`). The badge shows the number of steps (`0 Configured`, `2 Configured`). The add button (`+`, `btn-add-transformation`) appends a `to-upper` step. Each step row has, each on its own line: an operation select, a source variable select, an optional target name input, and the parameter fields of the selected operation (none for casing and trim). Changing the operation removes the parameters of the old operation.
        - The source select offers only variables that exist at that position: extraction targets and the targets of earlier steps. Names are shown as `$NAME` and stored without `$`.
        - A target name that does not match `^[a-zA-Z][a-zA-Z0-9_]*$`, or a source that does not exist at that position, shows an error on the step and blocks saving.
        - An operation without an editor form yet (for example from an imported file) is shown read-only and kept unchanged on save.
        - Editing a configuration keeps its stored steps; saving writes the edited list.
-     - **Stage 4: Action Summary**: Displays static summary and visual preview confirming 1 unconditional Red Page Outline action (`type: "page_border"`, `color: "red"` / `#FF0000`, `width: "4px"`).
+     - **Stage 4: Action Summary**: Displays static summary and visual preview confirming 1 unconditional Red Page Outline action (`type: "page-border"`, `color: "#dc2626"`, `width: 4`).
    - **Form Actions**:
      - `Save Configuration`: Validates input, builds the canonical configuration object, persists it to storage, and returns to the view that opened the form (Current Tab View or Management View).
      - `Cancel`: Discards form input and returns to the view that opened the form without saving.
@@ -86,30 +85,30 @@ The Add Configuration workflow constructs and saves a conforming configuration o
 {
   "id": "config-1732296000000-abcde",
   "name": "Production Console Guard",
-  "isActive": true,
+  "enabled": true,
   "triggers": [
     {
-      "type": "domain",
-      "pattern": "app.labeler.test",
-      "matchType": "exact"
+      "type": "host",
+      "pattern": "app.labeler.test"
     }
   ],
   "extractions": [],
   "transformations": [],
   "actions": [
     {
-      "type": "page_border",
-      "color": "red",
-      "width": "4px"
+      "id": "act-border-1",
+      "type": "page-border",
+      "color": "#dc2626",
+      "width": 4
     }
   ]
 }
 ```
 
 ### JSON Compatibility Contract
-- The UI layer strictly emits valid JSON conforming to the master `LabelerConfiguration` schema.
-- Default empty arrays (`[]`) are emitted for `extractions` and `transformations`.
-- The `page_border` action emits `type: "page_border"`, default width `"4px"`, and color `"red"` (or hex `#FF0000`).
+- The UI layer strictly emits valid v1 JSON conforming to `configurationSchema` and passes Layer 2 validation (blocking save on errors and on predicate warnings).
+- Default empty arrays (`[]`) may be omitted or emitted for `extractions` and `transformations`.
+- The `page-border` action emits `type: "page-border"`, numeric `width: 4`, and `color: "#dc2626"`.
 
 ---
 

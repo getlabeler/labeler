@@ -47,23 +47,23 @@ The **Management View** is the workspace for maintaining configurations: list, a
 
 ## 2. Configuration Schema (JSON)
 
-The view edits existing fields only: array order, `isActive`, and deletion of whole configurations.
+The view edits existing fields only: array order, `enabled`, and deletion of whole configurations.
 
 ```json
 {
   "id": "config-prod-console",
   "name": "Prod Console Guard",
-  "isActive": true,
-  "triggers": [{ "type": "domain", "pattern": "app.prod.example.com", "matchType": "exact" }],
+  "enabled": true,
+  "triggers": [{ "type": "host", "pattern": "app.prod.example.com" }],
   "extractions": [],
   "transformations": [],
-  "actions": [{ "type": "page_border", "color": "red", "width": "4px" }]
+  "actions": [{ "type": "page-border", "color": "#dc2626", "width": 4 }]
 }
 ```
 
 ### JSON Compatibility Contract
-- Every write updates both storage keys (`configurations` and `labeler_rules`).
-- The enable toggle writes only `isActive`. Other fields are unchanged.
+- Every write updates the single storage key `"library"` (`{ schemaVersion: 1, configurations }`).
+- The enable toggle writes only `enabled`. Other fields are unchanged.
 
 ---
 
@@ -93,7 +93,7 @@ Feature: Configuration Management View
   Scenario: Enable toggle updates status at once
     Given the user is on "view-manage"
     When the user switches "toggle-active-config-prod-console" off
-    Then the configuration must be saved with "isActive" false
+    Then the configuration must be saved with "enabled" false
     And "config-status-config-prod-console" must show "Disabled"
     And "config-status-config-all-prod" must show "Applied"
 

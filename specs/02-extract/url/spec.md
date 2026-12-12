@@ -1,12 +1,14 @@
 # Specification: 02.1 - URL Extraction
 
 ## 1. Functional Requirements
-1. **Component Retrieval**: Extracts standard URL properties from the current page address:
-   - `hostname`: Fully qualified domain name (e.g. `alpha.internal.net`).
-   - `pathname`: Full URL path (e.g. `/orgs/engineering/settings`).
-   - `port`: Port number string (e.g. `3000`).
-   - `hash`: URL anchor fragment including `#` (e.g. `#security`).
-2. **Decoding**: All path and hash segments must be safely decoded using URL decoding (`decodeURIComponent`).
+1. **Component Retrieval**: Extracts standard URL properties from the current page address via `type: "url"` and required `part`:
+   - `href`: Full URL string (e.g. `https://alpha.internal.net:3000/orgs/engineering/settings#security`).
+   - `hostname`: Hostname without port or brackets (e.g. `alpha.internal.net`, `10.0.0.5`, `::1`, `localhost`). This is the canonical way to read the full hostname.
+   - `pathname`: Full URL path with leading `/` (e.g. `/orgs/engineering/settings`, see `specs/02-extract/path/spec.md`).
+   - `port`: Port number string (e.g. `3000`, or `undefined` / `defaultValue` when the URL has no explicit port).
+   - `hash`: URL anchor fragment including `#` (e.g. `#security`, or `undefined` / `defaultValue` when no hash is present).
+2. **Decoding**: `pathname` and `hash` are percent-decoded safely (`decodeURIComponent`, falling back to the raw string if malformed).
+3. **Optional Regex Capture**: Supports the shared `capture: { pattern, group? }` (`specs/02-extract/url/regex-capture/spec.md`).
 
 ---
 
@@ -16,22 +18,29 @@
 {
   "extractions": [
     {
-      "targetVariable": "HOST",
-      "source": "url",
-      "key": "hostname"
+      "type": "url",
+      "part": "hostname",
+      "targetVariable": "HOST"
     },
     {
-      "targetVariable": "FULL_PATH",
-      "source": "url",
-      "key": "pathname"
+      "type": "url",
+      "part": "pathname",
+      "targetVariable": "FULL_PATH"
+    },
+    {
+      "type": "url",
+      "part": "href",
+      "targetVariable": "FULL_URL"
     }
   ]
 }
 ```
 
 ### JSON Compatibility Contract
-- When `source` is `"url"`, `key` must be one of `"hostname"`, `"pathname"`, `"port"`, or `"hash"`.
-- If `key` is omitted, `hostname` is assumed as default.
+- `type` must be `"url"`.
+- `part` is required and must be one of `"href"`, `"hostname"`, `"pathname"`, `"port"`, or `"hash"`.
+- Accepts optional `id`, required unique `targetVariable`, optional `defaultValue`, and optional `capture`.
+- Legacy `source: "url"`, `key` on `url` extractions, and `type: "path"` are removed in v1.
 
 ---
 
@@ -42,17 +51,18 @@
 Feature: URL Component Extraction
   As a rule creator
   I want to extract standard URL components into variables
-  So that I can label pages based on domain or path hierarchies
+  So that I can label pages based on host, path, port, hash, or full URL
 
-  Scenario Outline: Extracting specific URL properties
+  Scenario Outline: Extracting specific URL parts
     Given the page URL is "https://alpha.internal.net:3000/orgs/engineering/settings#security"
-    When an extractor targets property "<property>" into variable "<varName>"
+    When a url extractor targets part "<part>" into variable "<varName>"
     Then the variable "<varName>" should be "<expectedValue>"
 
     Examples:
-      | property | varName    | expectedValue              |
-      | hostname | $HOST      | alpha.internal.net         |
-      | port     | $PORT      | 3000                       |
-      | pathname | $FULL_PATH | /orgs/engineering/settings |
-      | hash     | $SECTION   | #security                  |
+      | part     | varName   | expectedValue                                                    |
+      | href     | FULL_URL  | https://alpha.internal.net:3000/orgs/engineering/settings#security |
+      | hostname | HOST      | alpha.internal.net                                               |
+      | port     | PORT      | 3000                                                             |
+      | pathname | FULL_PATH | /orgs/engineering/settings                                       |
+      | hash     | SECTION   | #security                                                        |
 ```

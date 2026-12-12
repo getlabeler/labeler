@@ -19,11 +19,11 @@ The **Action Variable Syntax Help** guides rule authors on how to inject extract
      | Action Type | Field Label | Input Test ID |
      |---|---|---|
      | `banner` | `Banner Text` | `input-banner-text` |
-     | `tab` / `tab_title` | `Tab Text / Name` | `input-tab-text` |
-     | `corner_badge` | `Badge Text` | `input-badge-text` |
-     | `diagonal_banner` | `Banner Text` | `input-diagonal-text` |
+     | `browser-tab` | `Tab Text / Name` | `input-tab-text` |
+     | `corner-badge` | `Badge Text` | `input-badge-text` |
+     | `diagonal-banner` | `Banner Text` | `input-diagonal-text` |
 
-   - They do **not** appear on `page_border` (no text field) or on non-interpolated action fields (colors, fonts, numeric dimensions, corners, positions, modes).
+   - They do **not** appear on `page-border` (no text field) or on non-interpolated action fields (colors, fonts, numeric dimensions, corners, positions, modes).
    - Existing input `placeholder` attributes stay unchanged (including `e.g. LIVE DB` for Corner Badge and `e.g. PROD {{$ENV}}` for Diagonal Banner).
 
 2. **Label Info Tooltip Trigger**:
@@ -104,7 +104,7 @@ The **Action Variable Syntax Help** guides rule authors on how to inject extract
 
 This feature is purely an editor authoring aid. It adds **no configuration fields**, **no schema changes**, and **no storage keys**.
 
-Inserted tokens are stored verbatim in the existing `text` and `content` string fields of actions:
+Inserted tokens are stored verbatim in the `text` field of actions:
 
 ```json
 {
@@ -113,23 +113,23 @@ Inserted tokens are stored verbatim in the existing `text` and `content` string 
       "type": "banner",
       "position": "top",
       "color": "#dc2626",
-      "content": "Signed in as {{$ROLE}} ({{$ENV}})"
+      "text": "Signed in as {{$ROLE}} ({{$ENV}})"
     },
     {
-      "type": "tab_title",
+      "type": "browser-tab",
       "mode": "prefix",
       "text": "[{{$ENV}}] "
     },
     {
-      "type": "corner_badge",
+      "type": "corner-badge",
       "corner": "top-right",
       "text": "{{$ENV}} DB",
       "color": "#b71c1c"
     },
     {
-      "type": "diagonal_banner",
+      "type": "diagonal-banner",
       "corner": "top-right",
-      "content": "PROD {{$ENV}}",
+      "text": "PROD {{$ENV}}",
       "color": "#dc2626"
     }
   ]
@@ -137,8 +137,7 @@ Inserted tokens are stored verbatim in the existing `text` and `content` string 
 ```
 
 ### JSON Compatibility Contract
-- Existing configurations load and save identically without migration.
-- Tokens inserted via quick-insert chips are persisted as literal `{{$NAME}}` substrings inside the action's existing text/content fields, trimmed only at the outer ends on save according to existing action save rules.
+- Tokens inserted via quick-insert chips are persisted as literal `{{$NAME}}` substrings inside the action's `text` field.
 - Tooltip open/closed UI state is ephemeral and never persisted to storage.
 
 ---
@@ -161,13 +160,13 @@ Feature: Action Variable Syntax Help Tooltip and Quick-Insert Chips
     Examples:
       | actionType      |
       | banner          |
-      | tab_title       |
-      | corner_badge    |
-      | diagonal_banner |
+      | browser-tab     |
+      | corner-badge    |
+      | diagonal-banner |
 
   Scenario: Variable syntax help does not appear on Page Border
     Given the user is on the Add Configuration form
-    And the user opens the Action Editor and selects action type "page_border"
+    And the user opens the Action Editor and selects action type "page-border"
     Then "btn-variable-syntax-help" must not exist
     And "action-variable-chips" must not exist
 
@@ -209,10 +208,10 @@ Feature: Action Variable Syntax Help Tooltip and Quick-Insert Chips
     And "input-banner-text" must have focus
     And "preview-banner" must display "[prod]"
     When the user clicks "btn-save-action" and saves the configuration
-    Then the stored banner action content must be "[{{$ENV}}]"
+    Then the stored banner action text must be "[{{$ENV}}]"
 
   Scenario: Clicking a quick-insert chip replaces selected text and clears a required-field error
-    Given the user is editing a "corner_badge" action on a configuration with declared variable "ENV"
+    Given the user is editing a "corner-badge" action on a configuration with declared variable "ENV"
     And "input-badge-text" is empty
     When the user clicks "btn-save-action"
     Then "error-badge-text" must be visible
@@ -224,7 +223,7 @@ Feature: Action Variable Syntax Help Tooltip and Quick-Insert Chips
     Then "input-badge-text" must have value "{{$ENV}}"
 
   Scenario: Stage 2 extraction changes live-update the chips while the Action Editor is open
-    Given the user is editing a "diagonal_banner" action with 0 declared variables
+    Given the user is editing a "diagonal-banner" action with 0 declared variables
     Then "action-variable-chips" must not exist
     When the user adds a Stage 2 extraction assigning variable "REGION"
     Then "action-variable-chips" must become visible
@@ -232,7 +231,7 @@ Feature: Action Variable Syntax Help Tooltip and Quick-Insert Chips
 
   Scenario: Existing placeholders and Formula mode variable buttons remain unaffected
     Given a configuration form declaring variable "ENV"
-    And the user opens the Action Editor and selects action type "corner_badge"
+    And the user opens the Action Editor and selects action type "corner-badge"
     Then "input-badge-text" must have placeholder "e.g. LIVE DB"
     When the user opens "Only when…" in Formula mode
     Then "btn-insert-action-variable-ENV" must display "{{$ENV}}"

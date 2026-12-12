@@ -3,15 +3,12 @@
 ## 1. Functional Requirements
 
 1. **Purpose**: Sites often write cookies and web storage after the page loads, for example when an auth request returns. Single-page sites can also change meta elements in the head without a reload. The indicators must show the new value without a reload or a navigation.
-2. **Watched Keys**: The watched keys are the cookie, `localStorage`, `sessionStorage` and meta keys from rule 6 in `specs/02-extract/spec.md`:
-   - the keys that the applied configuration references (extractions, legacy `accessor` content and legacy template tokens), and
-   - the keys of legacy cookie or storage `rules` of each enabled configuration that is matched by its rules.
-   The watched keys are computed again after each evaluation (URL change, configuration change, live change).
+2. **Watched Keys**: The watched keys are the `cookie`, `local-storage`, `session-storage`, and `meta` keys referenced in the `extractions` of the applied configuration (rule 6 in `specs/02-extract/spec.md`). The watched keys are computed again after each evaluation (URL change, configuration change, live change).
 3. **Checks**:
    - While the tab is visible (`document.visibilityState === "visible"`) and at least one key is watched, the extension checks the watched keys every 1000 ms.
    - With no watched keys, no timer runs.
    - When the tab becomes hidden, the timer stops. When the tab becomes visible again, one check runs at once and the timer starts again.
-   - A `storage` event (a change from another tab of the same origin) for a watched `localStorage` or `sessionStorage` key, or with `key === null` (a `clear()`) while at least one such key is watched, runs one check at once. A storage event never checks because of a watched cookie or meta key.
+   - A `storage` event (a change from another tab of the same origin) for a watched `local-storage` or `session-storage` key, or with `key === null` (a `clear()`) while at least one such key is watched, runs one check at once. A storage event never checks because of a watched cookie or meta key.
    - A check reads each watched key with the same key-scoped reader as an evaluation. It never lists keys, never builds a map of all cookies and never lists all meta elements. Meta elements are read again at each check; the extension does not observe DOM changes to find them.
 4. **Change Detection**: A check compares each watched value with the value from the last evaluation. Only a difference, including a value that appears or disappears, runs a full evaluation.
 5. **No Page Patching**: The extension never replaces or wraps page functions (for example `Storage.prototype.setItem` or the `document.cookie` setter) and adds no script to the page's main world.
@@ -26,12 +23,17 @@
 
 ## 2. Configuration Schema (JSON)
 
-Live values add no configuration fields. Any cookie, `localStorage`, `sessionStorage` or `meta` extraction is watched:
+Live values add no configuration fields. Any `cookie`, `local-storage`, `session-storage`, or `meta` extraction is watched:
 
 ```json
 {
   "extractions": [
-    { "type": "localStorage", "key": "active_workspace", "defaultValue": "none", "targetVariable": "WS" }
+    {
+      "type": "local-storage",
+      "key": "active_workspace",
+      "defaultValue": "none",
+      "targetVariable": "WS"
+    }
   ]
 }
 ```
@@ -48,7 +50,7 @@ Feature: Live Values
   So that the label is right as soon as the site knows the account or workspace
 
   Background:
-    Given a matching configuration extracts localStorage key "active_workspace" into "$WS" with defaultValue "none"
+    Given a matching configuration extracts local-storage key "active_workspace" into "WS" with defaultValue "none"
     And its banner text is "WS {{$WS}}"
 
   Scenario: Delayed write by the same tab
@@ -79,7 +81,7 @@ Feature: Live Values
     Then the banner element should not be drawn again
 
   Scenario: No pulse or flash replay on a live change
-    Given the configuration also has a page border with pulse and flash
+    Given the configuration also has a page-border with pulse and flash
     And the flash from the page load has ended
     When the page writes a new value to localStorage key "active_workspace"
     Then the banner text should update
@@ -94,6 +96,6 @@ Feature: Live Values
     And the checks should continue every 1 s
 
   Scenario: No timer without watched keys
-    Given the applied configuration references no cookie and no storage key
+    Given the applied configuration references no cookie, storage, or meta key
     Then no check timer should run
 ```

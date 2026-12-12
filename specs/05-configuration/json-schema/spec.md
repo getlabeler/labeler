@@ -1,182 +1,75 @@
-# Specification: 05.1 - JSON Schema & Version Migrations
+# Specification: 05.1 - JSON Schema, Two-Layer Validation & Version Migrations
 
 ## 1. Functional Requirements
-1. **User-Provided Name**: Every configuration within the JSON must include a user-provided, non-empty `name` string to identify and manage the configuration.
-2. **Schema Validation**: All configuration payloads (from storage, file imports, or remote Git sync) must validate against the official JSON Schema.
-3. **Cardinality Verification**:
-   - `triggers`: Array with at least 1 item (`minItems: 1`).
-   - `extractions`: Array with 0 or more items (defaults to `[]`).
-   - `transformations`: Array with 0 or more items (defaults to `[]`).
-   - `actions`: Array with 0 or more items (defaults to `[]`).
-4. **Backwards Compatibility**:
-   - Both `configurations` and `labels` array keys are supported at the root level.
-   - Unknown properties in imported JSON must be ignored rather than triggering fatal failures.
+1. **User-Provided Name & Non-Blank Identifiers**: Every configuration requires non-blank `id` and `name` (`/\S/`). Non-blank strings never mutate on parse (no `.trim()` side effects; JSON Schema emits `pattern: "\\S"`).
+2. **Pre-Parse Version Gate**:
+   - Before Layer 1 structural validation runs, raw input is inspected for `schemaVersion`:
+     - If `schemaVersion > 1`, parsing rejects immediately with: `"This file is from a newer Labeler. Update Labeler."`.
+     - If `schemaVersion` is missing or not integer `1`, parsing rejects with a clear v1 envelope error.
+   - Future migrations (e.g. v1 → v2) run between the version gate and Layer 1.
+3. **Layer 1 — Strict Structural Schema (Zod ↔ JSON Schema 1:1)**:
+   - Every object in the file envelope and all four pipeline stages is strict (`additionalProperties: false` — unknown properties are **rejected**).
+   - Every stage uses a strict discriminated union (`triggers` by `type`, `extractions` by `type`, `transformations` by `operation`, `actions` by `type`).
+   - Schemas declare **no** `.default()` and **no** `.refine()`/`.superRefine()` checks that disappear from JSON Schema, keeping Zod and the published `schemas/v1/config.schema.json` in exact 1:1 alignment. All default values live in the Zod-free module `src/schema/values.ts`.
+   - Cardinality:
+     - `triggers`: array with `minItems: 1`.
+     - `extractions`: optional array (default `[]`).
+     - `transformations`: optional array (default `[]`).
+     - `actions`: optional array (default `[]`).
+4. **Layer 2 — Semantic Validation (`src/schema/validate.ts`, Zod-free)**:
+   - Runs after Layer 1 on all write paths (full import, share paste, side panel editor) and returns `{ ok, errors, warnings }` where each `ValidationIssue` has `{ path: PropertyKey[]; message: string; severity: "error" | "warning" }`.
+   - "Declared variables" means all extraction `targetVariable` values plus all transformation output variable names (`targetVariable ?? sourceVariable`) in the same configuration.
+   - **Blocking Errors (block import, share paste, and editor save)**:
+     - Invalid or newer `schemaVersion` (pre-parse gate).
+     - Any Layer 1 structural / unknown-key / range error.
+     - Duplicate `configuration.id` within a bundle.
+     - Duplicate `transformation.id` within a configuration.
+     - Duplicate extraction `targetVariable` within a configuration.
+     - Invalid RE2 regex (`regex` trigger `pattern`, extraction `capture.pattern`, `regex-replace` `pattern`) or duplicate flags in `regex-replace` `flags`.
+     - `banner.positionMode` present when `position === "bottom"`.
+     - Invalid or undeclared `{{...}}` template token in action `text` (any `{{...}}` token that is not `{{$NAME}}` referencing a declared variable).
+   - **Non-Blocking Warnings (do NOT block import or share paste)**:
+     - Invalid or undeclared action `predicate` (imported configuration still loads and its action card shows `skipped-invalid` / `Never shows`; **editor save still blocks on predicate warnings**).
+     - Bare `$NAME` matching a declared variable outside `{{ }}` in action `text`.
+     - `host` trigger whose `pattern` starts with `*.` and has `includeSubdomains: true`.
+     - Transformation referencing an undeclared `sourceVariable`.
+5. **Storage Loading Scope**:
+   - Storage loading (`"library"`) runs the version gate + Layer 1 only, per item, skipping invalid items without running Layer 2.
 
 ---
 
-## 2. Configuration Schema (JSON Schema)
+## 2. Published JSON Schema
 
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://getlabeler.com/schemas/v1/config.schema.json",
-  "title": "LabelerConfiguration",
-  "type": "object",
-  "required": ["version"],
-  "properties": {
-    "version": {
-      "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
-    },
-    "metadata": {
-      "type": "object",
-      "properties": {
-        "name": { "type": "string", "description": "Optional name for this configuration bundle" },
-        "description": { "type": "string" },
-        "author": { "type": "string" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      }
-    },
-    "sync": {
-      "type": "object",
-      "properties": {
-        "provider": { "type": "string", "enum": ["github", "raw_url", "manual"] },
-        "url": { "type": "string" },
-        "branch": { "type": "string" },
-        "autoSync": { "type": "boolean" },
-        "syncIntervalMinutes": { "type": "integer", "minimum": 5 }
-      }
-    },
-    "configurations": {
-      "type": "array",
-      "description": "List of user-defined configurations",
-      "items": {
-        "type": "object",
-        "required": ["id", "name", "triggers"],
-        "properties": {
-          "id": { "type": "string", "description": "Unique identifier for this configuration" },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "description": "User-provided human-readable name for the configuration"
-          },
-          "isActive": { "type": "boolean", "default": true },
-          "triggers": {
-            "type": "array",
-            "minItems": 1,
-            "items": {
-              "type": "object",
-              "required": ["type", "pattern"],
-              "properties": {
-                "type": { "type": "string", "enum": ["domain", "regex"] },
-                "pattern": { "type": "string", "minLength": 1 },
-                "matchType": { "type": "string", "enum": ["exact", "subdomain", "regex"] },
-                "caseSensitive": { "type": "boolean" },
-                "includeApex": { "type": "boolean", "default": false }
-              }
-            }
-          },
-          "extractions": {
-            "type": "array",
-            "default": [],
-            "items": {
-              "type": "object",
-              "required": ["targetVariable", "source"],
-              "properties": {
-                "targetVariable": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$" },
-                "source": { "type": "string", "enum": ["url", "query", "cookie", "localStorage", "sessionStorage"] },
-                "key": { "type": "string" },
-                "pattern": { "type": "string" },
-                "jsonPath": { "type": "string" },
-                "defaultValue": { "type": "string" }
-              }
-            }
-          },
-          "transformations": {
-            "type": "array",
-            "default": [],
-            "items": {
-              "type": "object",
-              "required": ["id", "operation", "sourceVariable"],
-              "properties": {
-                "id": { "type": "string", "minLength": 1 },
-                "operation": {
-                  "type": "string",
-                  "enum": ["to-upper", "to-lower", "capitalize", "trim", "split-take", "slice", "truncate", "replace", "replace-all", "regex-replace", "url-decode", "base64-decode", "lookup"]
-                },
-                "sourceVariable": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$" },
-                "targetVariable": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$" },
-                "delimiter": { "type": "string", "minLength": 1, "default": "-" },
-                "side": { "type": "string", "enum": ["left", "right"], "default": "left" },
-                "count": { "type": "integer", "minimum": 1, "default": 1 },
-                "start": { "type": "integer", "default": 0 },
-                "end": { "type": "integer" },
-                "length": { "type": "integer", "minimum": 1, "default": 20 },
-                "suffix": { "type": "string", "default": "..." },
-                "search": { "type": "string" },
-                "pattern": { "type": "string" },
-                "replacement": { "type": "string", "default": "" },
-                "flags": { "type": "string", "pattern": "^[gimsu]*$", "default": "g" },
-                "map": { "type": "object", "additionalProperties": { "type": "string" } },
-                "default": { "type": "string" },
-                "caseSensitive": { "type": "boolean", "default": false },
-                "plusAsSpace": { "type": "boolean", "default": false }
-              },
-              "allOf": [
-                { "if": { "properties": { "operation": { "enum": ["to-upper", "to-lower", "capitalize", "trim", "base64-decode"] } } },
-                  "then": { "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable"] } } },
-                { "if": { "properties": { "operation": { "const": "url-decode" } } },
-                  "then": { "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "plusAsSpace"] } } },
-                { "if": { "properties": { "operation": { "const": "split-take" } } },
-                  "then": { "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "delimiter", "side", "count"] } } },
-                { "if": { "properties": { "operation": { "const": "slice" } } },
-                  "then": { "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "start", "end"] } } },
-                { "if": { "properties": { "operation": { "const": "truncate" } } },
-                  "then": { "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "length", "suffix"] } } },
-                { "if": { "properties": { "operation": { "enum": ["replace", "replace-all"] } } },
-                  "then": { "required": ["search"], "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "search", "replacement"] } } },
-                { "if": { "properties": { "operation": { "const": "regex-replace" } } },
-                  "then": { "required": ["pattern"], "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "pattern", "replacement", "flags"] } } },
-                { "if": { "properties": { "operation": { "const": "lookup" } } },
-                  "then": { "required": ["map"], "propertyNames": { "enum": ["id", "operation", "sourceVariable", "targetVariable", "map", "default", "caseSensitive"] } } }
-              ]
-            }
-          },
-          "actions": {
-            "type": "array",
-            "default": [],
-            "items": {
-              "type": "object",
-              "required": ["type"],
-              "properties": {
-                "type": { "type": "string", "enum": ["banner", "tab_title", "page_border", "corner_badge", "diagonal_banner"] },
-                "position": { "type": "string", "enum": ["top", "bottom"] },
-                "color": { "type": "string" },
-                "content": { "type": "string" },
-                "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
-                "mode": { "type": "string", "enum": ["prefix", "suffix", "replace"] },
-                "text": { "type": "string" },
-                "width": { "type": "string" },
-                "corner": { "type": "string", "enum": ["top-left", "top-right", "bottom-left", "bottom-right"] },
-                "textColor": { "type": "string" },
-                "textFont": { "type": "string" },
-                "textSize": { "type": "string" },
-                "height": { "type": ["string", "number"], "description": "px length; a bare number means px" },
-                "angle": { "type": "number", "description": "diagonal_banner only: degrees, 0-90 (clamped at render time), default 45" },
-                "distanceFromCorner": { "type": ["string", "number"], "description": "diagonal_banner only: px length >= 0, default 48px" },
-                "predicate": {
-                  "type": "string",
-                  "description": "Optional boolean logic predicate (supports and, or, xor, not, and parentheses)"
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-```
+The authoritative machine-readable JSON Schema (Draft 2020-12) is generated directly from `configurationFileSchema` in `src/schema/configuration-file.ts` via `bun run schema` and published at:
+
+- Repository artifact: `schemas/v1/config.schema.json`
+- Canonical `$id`: `https://getlabeler.com/schemas/v1/config.schema.json`
+
+### Summary of Canonical v1 Structure
+- **Envelope (`ConfigurationFile`, strict)**:
+  - `$schema?: string`
+  - `schemaVersion: 1` (required literal)
+  - `metadata?: { name?: string, description?: string, author?: string, updatedAt?: ISO-8601 datetime with offset | ISO-8601 date }` (strict)
+  - `configurations: Configuration[]` (required)
+- **Configuration (strict)**: `id` (`/\S/`), `name` (`/\S/`), `description?`, `enabled?` (default `true`), `triggers` (`minItems: 1`), `extractions?`, `transformations?`, `actions?`.
+- **Triggers (`type`, strict)**:
+  - `host`: `pattern` (`/\S/`), `includeSubdomains?` (boolean, default `false`).
+  - `regex`: `pattern` (`/\S/`), `target?` (`"url" | "host" | "path"`, default `"url"`), `caseSensitive?` (boolean, default `false`).
+- **Extractions (`type`, strict; base: `id?`, `targetVariable`, `defaultValue?`, `capture?: { pattern, group? }`)**:
+  - `domain`: `part` (`"tld" | "domain"`).
+  - `subdomain`: `index?` (integer ≥ 1, default `1`).
+  - `url`: `part` (`"href" | "hostname" | "pathname" | "port" | "hash"`).
+  - `query`: `key` (`/\S/`).
+  - `cookie` | `local-storage` | `session-storage`: `key` (`/\S/`), `jsonPath?` (`/\S/`).
+  - `meta`: `key` (`/\S/`), `attribute?` (`"name" | "property"`, default `"name"`), `jsonPath?` (`/\S/`).
+- **Transformations (`operation`, strict; base: `id`, `sourceVariable`, `targetVariable?`)**:
+  - `to-upper`, `to-lower`, `capitalize`, `trim`, `base64-decode`, `url-decode`, `split-take`, `slice`, `truncate`, `replace`, `replace-all`, `regex-replace`, `lookup`, `coalesce` (`others: VariableName[]` min 1, `skipEmpty?: boolean` default `false`).
+- **Actions (`type`, strict; base: `id?`, `enabled?`, `predicate?`)**:
+  - `banner`: `position?`, `positionMode?`, `text`, `color?`, `textColor?`, `opacity?`, `height?` (`> 0`), `textFont?`, `textSize?` (`> 0`, default `14`).
+  - `diagonal-banner`: `corner?`, `text`, `color?`, `textColor?`, `opacity?`, `textFont?`, `textSize?` (`> 0`, default `14`), `height?` (`> 0`, default `32`), `angle?` (`0..90`, default `45`), `distanceFromCorner?` (`>= 0`, default `48`).
+  - `corner-badge`: `corner?`, `text`, `color?` (default `"#2e7d32"`), `textColor?`, `opacity?`, `textFont?`, `textSize?` (`> 0`, default `12`).
+  - `page-border`: `color?`, `width?` (`> 0`, default `4`), `style?` (`"solid" | "dashed" | "double"`, default `"solid"`), `opacity?`, `pulse?`, `pulseDuration?` (`> 0`, default `3`), `flash?`.
+  - `browser-tab`: `text`, `mode?` (`"prefix" | "suffix" | "replace"`, default `"prefix"`), `color?`, `groupTab?` (default `false`).
 
 ---
 
@@ -184,25 +77,31 @@
 
 ```gherkin
 @configuration @schema
-Feature: JSON Schema Validation & User-Provided Names
+Feature: JSON Schema Validation, Version Gate, and Layer 2 Semantics
   As the configuration system
-  I want strict JSON Schema validation enforcing user-provided configuration names
-  So that configurations are cleanly identified and valid
+  I want strict v1 structural validation and shared Layer 2 semantic checks
+  So that configurations are cleanly identified, unambiguous, and safe
 
-  Scenario: Validate conforming configuration with user-provided name
-    Given a configuration JSON payload with name "Production Database Guard" and 1 trigger
+  Scenario: Validate conforming v1 configuration file
+    Given a configuration JSON payload with schemaVersion 1, name "Production Database Guard", and 1 host trigger
     When parsed by the configuration validator
     Then validation should succeed without errors
-    And the parsed object should preserve the name "Production Database Guard"
+    And the parsed object should preserve the name "Production Database Guard" without mutating whitespace
+
+  Scenario: Reject file from a newer schema version before Layer 1 parse
+    Given a configuration JSON payload with "schemaVersion": 2
+    When parsed by the configuration validator
+    Then validation must fail immediately
+    And the error message must read "This file is from a newer Labeler. Update Labeler."
 
   Scenario: Reject configuration missing user-provided name
     Given a configuration JSON payload missing the "name" property:
       """
       {
-        "version": "1.0.0",
+        "schemaVersion": 1,
         "configurations": [{
           "id": "unnamed-rule",
-          "triggers": [{ "type": "domain", "pattern": "app.com" }]
+          "triggers": [{ "type": "host", "pattern": "app.com" }]
         }]
       }
       """
@@ -210,19 +109,35 @@ Feature: JSON Schema Validation & User-Provided Names
     Then validation should fail
     And the error details must pinpoint the missing "name" field
 
-  Scenario: Reject configuration with empty string name
-    Given a configuration JSON payload with an empty string name `""`:
+  Scenario: Reject configuration with whitespace-only name
+    Given a configuration JSON payload with name "   ":
       """
       {
-        "version": "1.0.0",
+        "schemaVersion": 1,
         "configurations": [{
-          "id": "empty-name-rule",
-          "name": "",
-          "triggers": [{ "type": "domain", "pattern": "app.com" }]
+          "id": "blank-name-rule",
+          "name": "   ",
+          "triggers": [{ "type": "host", "pattern": "app.com" }]
         }]
       }
       """
     When parsed by the configuration validator
     Then validation should fail
-    And the error details must indicate that "name" cannot be empty
+    And the error details must indicate that "name" cannot be blank
+
+  Scenario: Reject unknown properties strictly
+    Given a configuration JSON payload with an unknown property "sync" on the envelope
+    When parsed by the configuration validator
+    Then validation should fail
+
+  Scenario: Accept both ISO datetime with offset and ISO date for metadata.updatedAt
+    Given a configuration file with metadata.updatedAt "2026-12-12"
+    And another configuration file with metadata.updatedAt "2026-12-12T20:00:00Z"
+    When parsed by the configuration validator
+    Then both files should pass validation
+
+  Scenario: Invalid predicate produces a warning rather than a blocking import error
+    Given a configuration file whose action has predicate "$UNDECLARED == 'prod'"
+    When Layer 2 semantic validation runs
+    Then validation should return ok true with a warning for the action predicate
 ```

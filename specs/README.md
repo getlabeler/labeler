@@ -8,10 +8,10 @@ The Labeler evaluation and rendering pipeline consists of 4 sequential stages:
 
 $$\mathbf{Trigger\ (1:m) \longrightarrow Extract\ (0:m) \longrightarrow Transform\ (0:m) \longrightarrow Action\ (0:m)}$$
 
-* **`triggers` (1:m, Required)**: A rule must have at least one trigger condition (domain, wildcard, or regex). If multiple triggers are defined, any match triggers the rule.
-* **`extractions` (0:m, Optional)**: Zero or more extractors pulling dynamic data into named variables (`$VAR`).
-* **`transformations` (0:m, Optional)**: Zero or more transformations (casing, trimming, splitting, find/replace, decoding, lookups).
-* **`actions` (0:m, Optional)**: Zero or more actions (banners, corner badges, diagonal banners, colored page borders, tab titles). While an active rule normally has actions, allowing 0 actions provides flexibility for drafting, testing, and maintenance.
+* **`triggers` (1:m, Required)**: A rule must have at least one trigger condition (`host` or `regex`). If multiple triggers are defined, any match triggers the rule.
+* **`extractions` (0:m, Optional)**: Zero or more extractors pulling dynamic data into unique named variables (`$VAR`).
+* **`transformations` (0:m, Optional)**: Zero or more transformations (casing, trimming, splitting, find/replace, decoding, lookups, coalesce).
+* **`actions` (0:m, Optional)**: Zero or more actions (`banner`, `corner-badge`, `diagonal-banner`, `page-border`, `browser-tab`). While an enabled rule normally has actions, allowing 0 actions provides flexibility for drafting, testing, and maintenance.
 
 ---
 
@@ -32,30 +32,36 @@ $$\mathbf{Trigger\ (1:m) \longrightarrow Extract\ (0:m) \longrightarrow Transfor
 specs/
 ├── spec.md                                      # Master Pipeline Architecture & Cardinalities
 ├── 01-trigger/                                  # Trigger Stage (1:m)
-│   ├── spec.md                                  # Trigger gating & evaluation contract
-│   ├── domain-match/                            # Domain & Hostname evaluation
+│   ├── spec.md                                  # Trigger gating & evaluation contract (host, regex)
+│   ├── domain-match/                            # Host matching (exact + www. equivalence)
 │   │   ├── spec.md                              # Exact host matching
-│   │   └── subdomains/                          # Wildcard subdomains (*.domain.com)
+│   │   └── subdomains/                          # Wildcard & includeSubdomains host matching
 │   │       └── spec.md
-│   └── regex/                                   # Regex URL pattern matching
+│   └── regex/                                   # Regex URL/host/path pattern matching
 │       └── spec.md
 ├── 02-extract/                                  # Extract Stage (0:m)
 │   ├── spec.md                                  # Variable extraction engine & type system
-│   ├── domain/                                  # Domain & Subdomain extraction (TLD, DOMAIN, SUBDOMAIN_1..N)
+│   ├── domain/                                  # Domain & Subdomain extraction (domain, subdomain)
 │   │   └── spec.md
-│   ├── path/                                    # Whole URL path extraction
+│   ├── url/                                     # URL component extraction (href, hostname, pathname, port, hash)
+│   │   ├── spec.md
+│   │   ├── query-params/                        # Query string extraction (see query-parameter/)
+│   │   │   └── spec.md
+│   │   └── regex-capture/                       # Regex capture extraction (capture: { pattern, group })
+│   │       └── spec.md
+│   ├── path/                                    # URL pathname extraction (type: "url", part: "pathname")
 │   │   └── spec.md
-│   ├── query-parameter/                         # Query string parameter parsing
+│   ├── query-parameter/                         # Query string parameter parsing (type: "query")
 │   │   └── spec.md
-│   ├── storage/                                 # Web Storage extraction
+│   ├── storage/                                 # Web Storage extraction (local-storage, session-storage)
 │   │   ├── spec.md                              # LocalStorage and SessionStorage key access
 │   │   └── json-path/                           # Nested JSON structure traversal
 │   │       └── spec.md
-│   ├── cookies/                                 # Cookie value extraction
+│   ├── cookies/                                 # Cookie value extraction (type: "cookie")
 │   │   └── spec.md
 │   ├── live-values/                             # Watched cookie/storage/meta keys update indicators live
 │   │   └── spec.md
-│   └── meta-tag/                                # <meta> element content (name or property)
+│   └── meta-tag/                                # <meta> element content (type: "meta", name or property)
 │       └── spec.md
 ├── 03-transform/                                # Transform Stage (0:m)
 │   ├── spec.md                                  # Linear transformation engine & debug preview
@@ -69,7 +75,7 @@ specs/
 │   │   └── spec.md
 │   ├── lookup-table/                            # Dictionary key-value lookups
 │   │   └── spec.md
-│   └── fallbacks/                               # Optional semantics (undefined vs empty "") & fallbacks
+│   └── fallbacks/                               # Optional semantics (undefined vs empty "") & coalesce
 │       └── spec.md
 ├── 04-action/                                   # Action Stage (0:m)
 │   ├── spec.md                                  # Visual indicator actions & isolation

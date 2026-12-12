@@ -14,14 +14,14 @@ The **Current Tab View** is the view the side panel opens on. It shows how the s
    - Pages without an evaluable web URL (for example `chrome://` pages, the new tab page, or a tab with no URL) have no match. The view shows the empty applied state for them.
 
 3. **Matching and status**:
-   - A configuration **matches** when it is enabled (`isActive` is not `false`) and at least one of its triggers matches the current page URL.
+   - A configuration **matches** when it is enabled (`enabled` is not `false`) and at least one of its triggers matches the current page URL.
    - Matching uses the same trigger evaluation contract as the content script (`specs/01-trigger/`). The side panel and the page must never disagree about which configuration is applied.
    - Predicates and actions have no effect on matching. A matching configuration with zero actions, or with every action gated off by its predicate, is still applied or shadowed.
    - Every configuration has exactly one status for the current page:
      - `Applied`: the first matching configuration in evaluation order.
      - `Shadowed`: matches, but comes after the applied configuration.
      - `No match`: enabled, but no trigger matches.
-     - `Disabled`: `isActive` is `false`. A disabled configuration is never applied or shadowed, even when its triggers match the URL.
+     - `Disabled`: `enabled` is `false`. A disabled configuration is never applied or shadowed, even when its triggers match the URL.
    - A page has zero or one applied configuration.
 
 4. **Live updates**:
@@ -78,34 +78,35 @@ The **Current Tab View** is the view the side panel opens on. It shows how the s
 
 ## 2. Configuration Schema (JSON)
 
-The view adds no fields. It reads `isActive`, `triggers` and array order.
+The view adds no fields. It reads `enabled`, `triggers` and array order.
 
 ```json
 {
+  "schemaVersion": 1,
   "configurations": [
     {
       "id": "config-prod-console",
       "name": "Prod Console Guard",
-      "isActive": true,
-      "triggers": [{ "type": "domain", "pattern": "app.prod.example.com", "matchType": "exact" }],
+      "enabled": true,
+      "triggers": [{ "type": "host", "pattern": "app.prod.example.com" }],
       "extractions": [],
       "transformations": [],
-      "actions": [{ "type": "page_border", "color": "red", "width": "4px" }]
+      "actions": [{ "type": "page-border", "color": "#dc2626", "width": 4 }]
     },
     {
       "id": "config-all-prod",
       "name": "All Prod",
-      "isActive": true,
-      "triggers": [{ "type": "domain", "pattern": "*.prod.example.com", "matchType": "subdomain" }],
+      "enabled": true,
+      "triggers": [{ "type": "host", "pattern": "*.prod.example.com" }],
       "extractions": [],
       "transformations": [],
-      "actions": [{ "type": "banner", "position": "top", "content": "PROD" }]
+      "actions": [{ "type": "banner", "position": "top", "text": "PROD" }]
     },
     {
       "id": "config-old-prod",
       "name": "Old prod rule",
-      "isActive": false,
-      "triggers": [{ "type": "domain", "pattern": "app.prod.example.com", "matchType": "exact" }],
+      "enabled": false,
+      "triggers": [{ "type": "host", "pattern": "app.prod.example.com" }],
       "extractions": [],
       "transformations": [],
       "actions": []
@@ -117,7 +118,7 @@ The view adds no fields. It reads `isActive`, `triggers` and array order.
 On `https://app.prod.example.com/` this gives: `config-prod-console` is Applied, `config-all-prod` is Shadowed, `config-old-prod` is Disabled.
 
 ### JSON Compatibility Contract
-- `isActive` absent is treated as enabled (`true`), as in the pipeline.
+- `enabled` absent is treated as enabled (`true`), as in the pipeline.
 - Status is derived at runtime and is never written to storage.
 
 ---

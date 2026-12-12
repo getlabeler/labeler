@@ -11,35 +11,36 @@ Labeler evaluates and renders ambient environment indicators through a strict se
 
 $$\mathbf{Trigger\ (1:m) \longrightarrow Extract\ (0:m) \longrightarrow Transform\ (0:m) \longrightarrow Action\ (0:m)}$$
 
-* **Configuration (or Rule)**: A complete, self-contained declarative definition containing an identifier (`id`), mandatory user-provided name (`name`), activation status (`isActive`), triggers, extractions, transformations, and visual actions.
+* **Configuration (or Rule)**: A complete, self-contained declarative definition containing an identifier (`id`), mandatory user-provided name (`name`), optional `description`, activation status (`enabled`, default `true`), triggers, extractions, transformations, and visual actions.
 * **User-Provided Name**: A mandatory, human-readable label string assigned to each configuration by the user (e.g. `"Production Console Guard"`). Enables searching, sorting, and identifying configurations in the UI and version-controlled JSON files.
 * **Stage 1: Trigger (`1:m`, Required)**: Gatekeeper condition evaluating the active webpage address. A configuration must define at least one trigger. Multiple triggers evaluate with **OR** logic (if any trigger matches, the configuration executes).
-  * **Domain Match**: Compares the hostname against a pattern string. Supports `exact` matching (with automatic stripping of `http://`, `https://`, paths, and ports) and `subdomain` / `wildcard` matching (`*.example.com`).
-  * **Regex Match**: Evaluates a regular expression against the full URL (`href`), pathname, or combined address.
-* **Stage 2: Extract (`0:m`, Optional)**: Extracts dynamic runtime values from the target site into named variables.
-  * **Target Variable**: A named token prefixed with `$` (e.g., `$CLUSTER`, `$ROLE`, `$TENANT`) that stores extracted runtime data.
-  * **Sources**: Supported extraction origins including `url` (hostname, pathname, hash), `query` (search params), `localStorage`, `sessionStorage`, `cookie`, and `meta` (the `content` of a `<meta>` element in the page head).
-  * **JSON Path**: Dot-notation path (e.g., `user.organization.tier`) used to traverse serialized JSON objects in web storage.
-  * **Default Value**: Fallback string applied when an extraction source key does not exist or evaluates to null.
-  * **Key-Scoped Access**: The extension reads a cookie, web storage value or meta element only for a key that a matching configuration references. It never lists storage keys, builds a map of all cookies or lists all meta elements (specs/02-extract/spec.md rule 6).
-  * **Watched Key**: A cookie, `localStorage`, `sessionStorage` or meta key that the applied configuration (or a legacy rule) references. The content script checks watched keys for changes (specs/02-extract/live-values/spec.md).
+  * **Host Match (`host`)**: Case-insensitive comparison of the page hostname against a pattern string (`pattern`). Supports exact host matching (with `www.` equivalence), `*` wildcard globs (`*.example.com`, `localhost:*`), and optional `includeSubdomains: true` to match both the apex host and all subdomains.
+  * **Regex Match (`regex`)**: Evaluates a linear-time (RE2) regular expression against an explicit `target` (`"url"`, `"host"`, or `"path"`, default `"url"`), with optional `caseSensitive` (default `false`).
+* **Stage 2: Extract (`0:m`, Optional)**: Extracts dynamic runtime values from the target site into named variables. Each extraction's `targetVariable` must be unique within a configuration.
+  * **Target Variable**: A named token referenced with `$` in predicates and `{{$NAME}}` in action text (e.g., `$CLUSTER`, `$ROLE`, `$TENANT`) that stores extracted runtime data. Stored in JSON without `$`.
+  * **Sources**: Supported extraction types: `domain` (`tld`, `domain`), `subdomain` (1-based right-to-left `index`), `url` (`href`, `hostname`, `pathname`, `port`, `hash`), `query` (`key`), `cookie`, `local-storage`, `session-storage`, and `meta` (`content` of a `<meta>` element in `<head>` matched by `name` or `property`).
+  * **Regex Capture (`capture`)**: Optional `{ pattern, group? }` applied uniformly across every extraction type (after `jsonPath` when present) using the RE2 engine.
+  * **JSON Path (`jsonPath`)**: Dot/bracket path (e.g., `user.organization.tier`, `roles[0]`) used to traverse serialized JSON objects in `cookie`, `local-storage`, `session-storage`, and `meta` extractions.
+  * **Default Value**: Fallback string applied only when an extraction result is `undefined` (never when it is `""`).
+  * **Key-Scoped Access**: The extension reads a cookie, web storage value or meta element only for a key that a matching configuration references. It never lists storage keys, builds a map of all cookies or lists all meta elements (`specs/02-extract/spec.md` rule 6).
+  * **Watched Key**: A cookie, `local-storage`, `session-storage` or `meta` key that the applied configuration references. The content script checks watched keys for changes (`specs/02-extract/live-values/spec.md`).
   * **Live Value**: A watched cookie, storage or meta value that the page writes or changes after it loads. A change to a live value updates the indicators within about 1 s, without a reload and without replaying pulse or flash.
-* **Stage 3: Transform (`0:m`, Optional)**: Mutates, translates, or normalizes extracted variables before visual output.
-  * **Transformation Step**: One entry in the flat `transformations` list. Each step has an `id`, exactly one `operation`, a `sourceVariable`, and an optional `targetVariable` (omitted means the step changes `sourceVariable` in place). Steps run in array order.
-  * **Operations**: `to-upper`, `to-lower`, `capitalize`, `trim`, `split-take`, `slice`, `truncate`, `replace`, `replace-all`, `regex-replace`, `url-decode`, `base64-decode`, and `lookup` (dictionary key-value translation).
-* **Stage 4: Action (`0:m`, Optional)**: Produces visual indicators and browser tab modifications. Zero actions are explicitly supported to allow drafting rules and performing maintenance.
+* **Stage 3: Transform (`0:m`, Optional)**: Mutates, translates, combines, or normalizes extracted variables before visual output.
+  * **Transformation Step**: One entry in the flat `transformations` list. Each step has a unique `id`, exactly one `operation`, a `sourceVariable`, and an optional `targetVariable` (omitted means the step changes `sourceVariable` in place). Steps run in array order.
+  * **Operations**: `to-upper`, `to-lower`, `capitalize`, `trim`, `split-take`, `slice`, `truncate`, `replace`, `replace-all`, `regex-replace`, `url-decode`, `base64-decode`, `lookup` (dictionary key-value translation), and `coalesce` (first defined — or with `skipEmpty: true`, first non-empty — value across `sourceVariable` and `others`).
+* **Stage 4: Action (`0:m`, Optional)**: Produces visual indicators and browser tab modifications. Zero actions are explicitly supported to allow drafting rules and performing maintenance. Each action has an optional `id`, optional `enabled` flag (default `true`), and optional `predicate`.
   * **Action Types**:
-    * `page_border`: Continuous colored border framing the entire viewport perimeter with `pointer-events: none` click-through transparency.
+    * `page-border`: Continuous colored border framing the entire viewport perimeter with `pointer-events: none` click-through transparency. Supports `width` (px number), `style` (`solid`, `dashed`, `double`), `color`, `opacity`, `pulse`, `pulseDuration`, and `flash`.
     * `banner`: Horizontal status bar docked to the `top` or `bottom` edge of the viewport. A top banner shifts the whole page down by its height by default (`positionMode: "push-content"`); `"fixed-overlay"` floats it over the page instead.
-    * `corner_badge`: Compact pill indicator pinned to a viewport corner (`top-left`, `top-right`, `bottom-left`, `bottom-right`).
-    * `diagonal_banner`: Colored strip with text that crosses one viewport corner at an `angle` (0°–90°, default 45°). `height` is the strip thickness; `distanceFromCorner` is the shortest distance from the corner to the strip's near edge (`0` gives a filled corner triangle). Always an overlay; it never shifts the page.
-    * `tab_title`: Dynamic modification of the browser tab title (`prefix`, `suffix`, or `replace`).
+    * `corner-badge`: Compact pill indicator pinned to a viewport corner (`top-left`, `top-right`, `bottom-left`, `bottom-right`). Default background color is `#2e7d32`.
+    * `diagonal-banner`: Colored strip with text that crosses one viewport corner at an `angle` (0°–90°, default 45°). `height` is the strip thickness (px number); `distanceFromCorner` is the shortest distance from the corner to the strip's near edge (px number; `0` gives a filled corner triangle). Always an overlay; it never shifts the page.
+    * `browser-tab`: Dynamic modification of the browser tab title (`prefix`, `suffix`, or `replace`; default `prefix`), optional tab `color` (favicon and `theme-color`), and optional `groupTab` native tab grouping.
   * **Predicate (Conditional Action)**: Boolean expression gating individual action execution using operators `and`, `or`, `xor`, `not`, and parentheses `(...)` for nested grouping (e.g. `($ROLE == 'admin' and not ($DEBUG == 'true'))`). UI text calls it a **condition**; the JSON field stays `predicate`.
   * **Value State**: Each variable value is one of `value` (a non-empty string), `empty` (`""`) or `missing` (`undefined`). The UI shows a missing value as `missing`, never as `""`.
   * **Action Outcome**: What happens to one action of the applied configuration on a page: `shown`, `skipped-condition`, `skipped-disabled` or `skipped-invalid` (`specs/04-action/predicates/spec.md` rule 9). The UI shows it as `Shows here`, `Hidden here` or `Never shows`.
   * **Deciding Clause**: The one part of a condition that explains its result, for example the first false part of an `and` (`specs/04-action/predicates/spec.md` rule 10).
 * **Evaluation Precedence (First-Match-Wins)**: When multiple configurations match the active webpage, the first matching configuration in array order executes. Subsequent matching configurations are skipped.
-* **Enabled / Disabled**: The user-facing state of a configuration's `isActive` flag. A disabled configuration never matches any page. An action has the same optional `isActive` flag: a disabled action is skipped at runtime, but its configuration still matches. Do not use "active" for this state in UI text; reserve it for the JSON field name only.
+* **Enabled / Disabled**: The state of a configuration's or action's optional `enabled` flag (default `true`). A disabled configuration (`enabled: false`) never matches any page. A disabled action (`enabled: false`) is skipped at runtime, while its configuration still matches. Avoid "active" for this concept.
 * **Match (Configuration Match)**: A configuration matches a page when it is enabled and at least one of its triggers matches the page URL. Predicates and actions play no part in matching; a configuration with zero actions, or with every action gated off by its predicate, still matches.
 * **Applied Configuration**: The single configuration that runs on the current page: the first matching configuration in array order. A page has zero or one applied configuration. Avoid "active configuration" for this concept.
 * **Shadowed Configuration**: A configuration that matches the current page but comes after the applied configuration in array order, so it does not run. A disabled configuration is never shadowed.
@@ -143,9 +144,9 @@ The extension interface runs inside the Chrome Side Panel and consists of dedica
 ## 4. Storage & Persistence Contracts
 
 * **Extension Storage (`chrome.storage.local`)**: Non-volatile Chromium storage persisting configurations across browser restarts.
-* **Dual-Key Storage Contract**: Writes and reads across both `"configurations"` (modern pipeline) and `"labeler_rules"` (legacy backwards-compatibility) storage keys simultaneously.
-* **Validated Copy (`"configurations_validated"`)**: Derived key the background worker writes with the schema-validated, normalized configurations (`{ version, configurations }`). Content scripts read only this key, so they do not contain the schema library. It is never a source of configurations (specs/05-configuration/spec.md, requirement 8).
-* **Development Storage Fallback (`localStorage`)**: Browser `window.localStorage` shim used when executing outside the Chromium extension runtime (e.g. Storybook or standalone Vite dev server).
+* **Library Storage Key (`"library"`)**: Single source key storing the versioned envelope `{ "schemaVersion": 1, "configurations": [...] }` in `chrome.storage.local` (and in the dev `localStorage` fallback).
+* **Validated Copy (`"configurations_validated"`)**: Derived key the background worker writes from `"library"` with Layer 1 validated configurations (`{ "version": 2, "configurations": [...] }`). Content scripts read only this key, so they do not contain the schema library. It is never a source of configurations (`specs/05-configuration/spec.md`, requirement 8).
+* **Development Storage Fallback (`localStorage`)**: Browser `window.localStorage` shim using the same `"library"` key and envelope when executing outside the Chromium extension runtime (e.g. Storybook or standalone Vite dev server).
 * **Storage Change Event (`chrome.storage.onChanged`)**: Live reactive event triggering instant re-evaluation across content scripts when rules are created, edited, or deleted in the side panel. The background writes a new Validated Copy, and content scripts re-evaluate on its change.
 
 ---

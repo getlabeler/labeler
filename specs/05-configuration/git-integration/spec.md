@@ -8,7 +8,9 @@
 
 ---
 
-## 2. Configuration Schema (JSON)
+## 2. Local Sync Settings Schema (JSON)
+
+> **Boundary Note:** Sync settings live in local extension settings and are **never** embedded inside the portable `ConfigurationFile` envelope (`specs/05-configuration/json-schema/spec.md`).
 
 ```json
 {
