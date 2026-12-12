@@ -1,4 +1,4 @@
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY } from './fixtures/extension';
 
 /**
  * Invalid stored configurations are excluded from evaluation and from the side panel
@@ -12,7 +12,7 @@ const invalidFirst = {
   id: 'invalid-first',
   name: 'Invalid first',
   enabled: true,
-  triggers: [{ type: 'domain', match: 'app.labeler.test' }],
+  triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
   actions: [{ type: 'explode', text: 'BROKEN' }],
 };
 
@@ -20,7 +20,7 @@ const validSecond = {
   id: 'valid-second',
   name: 'Valid second',
   enabled: true,
-  triggers: [{ type: 'domain', match: 'app.labeler.test' }],
+  triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
   actions: [{ type: 'banner', position: 'top', text: 'VALID SECOND', color: '#10b981' }],
 };
 
@@ -31,7 +31,7 @@ test.describe('Storage validation: invalid configurations are skipped', () => {
     extensionId,
     seedConfigurations,
   }) => {
-    await seedConfigurations([invalidFirst, validSecond]);
+    await seedConfigurations([invalidFirst, validSecond], { allowInvalid: true });
 
     await page.goto(SITE_URL);
     await expect(page.locator('h1')).toHaveText('Acme Console (Vanilla MPA)');
@@ -47,10 +47,11 @@ test.describe('Storage validation: invalid configurations are skipped', () => {
     await expect(panel.getByTestId('config-card-valid-second')).toBeVisible();
     await expect(panel.getByTestId('config-card-invalid-first')).toHaveCount(0);
 
-    const storedIds = await panel.evaluate(async () => {
-      const data = await chrome.storage.local.get('configurations');
-      return (data.configurations as Array<{ id: string }>).map((c) => c.id);
-    });
+    const storedIds = await panel.evaluate(async (key) => {
+      const data = await chrome.storage.local.get(key);
+      const lib = data[key] as { configurations?: Array<{ id: string }> } | undefined;
+      return (lib?.configurations ?? []).map((c) => c.id);
+    }, LIBRARY_KEY);
     expect(storedIds).toEqual(['invalid-first', 'valid-second']);
     await panel.close();
   });

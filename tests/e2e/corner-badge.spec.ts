@@ -1,4 +1,4 @@
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY } from './fixtures/extension';
 
 /**
  * specs/04-action/corner-badges/spec.md: a corner_badge action pins its badge to the
@@ -22,8 +22,8 @@ function badgeConfig(action: Record<string, unknown>) {
     id: 'corner-badge-config',
     name: 'Corner badge',
     enabled: true,
-    triggers: [{ type: 'domain', match: 'app.labeler.test' }],
-    actions: [{ type: 'corner_badge', text: 'UAT', color: '#F57C00', textColor: '#FFFFFF', ...action }],
+    triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
+    actions: [{ type: 'corner-badge', text: 'UAT', color: '#F57C00', textColor: '#FFFFFF', ...action }],
   };
 }
 
@@ -66,12 +66,21 @@ test.describe('Corner Badge Action: corner anchoring and click-through', () => {
     });
   }
 
-  test('legacy "position" field is honoured when "corner" is absent', async ({ page, seedConfigurations }) => {
-    await seedConfigurations([badgeConfig({ position: 'bottom-left' })]);
+  test('defaults to green (#2e7d32) background when color is omitted', async ({ page, seedConfigurations }) => {
+    await seedConfigurations([
+      {
+        id: 'corner-badge-default-color',
+        name: 'Corner badge default color',
+        enabled: true,
+        triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
+        actions: [{ type: 'corner-badge', text: 'UAT', corner: 'bottom-left' }],
+      },
+    ]);
 
     await page.goto(SITE_URL);
     const badge = page.locator('[data-testid="indicator-corner-badge"]');
     await expect(badge).toBeVisible();
+    await expect(badge).toHaveCSS('background-color', 'rgb(46, 125, 50)');
 
     const viewport = page.viewportSize();
     if (!viewport) throw new Error('No viewport size');
@@ -112,7 +121,7 @@ test.describe('Corner Badge Action: editor preview', () => {
     await panel.click($('btn-header-manage'));
     await panel.click($('btn-header-add'));
     await panel.click($('btn-add-action'));
-    await panel.selectOption($('select-action-type'), 'corner_badge');
+    await panel.selectOption($('select-action-type'), 'corner-badge');
 
     const input = panel.locator($('input-badge-text'));
     const preview = panel.locator($('preview-corner-badge'));
@@ -141,7 +150,7 @@ test.describe('Corner Badge Action: editor preview', () => {
     await panel.fill($('input-config-name'), 'Badge required');
     await panel.fill($('input-config-domain'), 'app.labeler.test');
     await panel.click($('btn-add-action'));
-    await panel.selectOption($('select-action-type'), 'corner_badge');
+    await panel.selectOption($('select-action-type'), 'corner-badge');
 
     const input = panel.locator($('input-badge-text'));
     const error = panel.locator($('error-badge-text'));
@@ -170,7 +179,13 @@ test.describe('Corner Badge Action: editor preview', () => {
     await expect(options).toBeVisible();
     await expect(panel.locator($('view-manage'))).toHaveCount(0);
     const before = await panel.evaluate(
-      () => new Promise<unknown[]>((resolve) => chrome.storage.local.get('configurations', (r) => resolve(r.configurations || [])))
+      (key) =>
+        new Promise<unknown[]>((resolve) =>
+          chrome.storage.local.get(key, (r) =>
+            resolve(((r[key] as { configurations?: unknown[] } | undefined)?.configurations) || [])
+          )
+        ),
+      LIBRARY_KEY
     );
     expect(before).toHaveLength(0);
 
@@ -182,14 +197,20 @@ test.describe('Corner Badge Action: editor preview', () => {
     await panel.click($('btn-save-config'));
     await expect(panel.locator($('view-manage'))).toBeVisible();
     const stored = await panel.evaluate(
-      () =>
+      (key) =>
         new Promise<Array<{ actions: Array<Record<string, unknown>> }>>((resolve) =>
-          chrome.storage.local.get('configurations', (r) => resolve(r.configurations || []))
-        )
+          chrome.storage.local.get(key, (r) =>
+            resolve(
+              ((r[key] as { configurations?: Array<{ actions: Array<Record<string, unknown>> }> } | undefined)
+                ?.configurations) || []
+            )
+          )
+        ),
+      LIBRARY_KEY
     );
     expect(stored).toHaveLength(1);
     expect(stored[0].actions).toHaveLength(1);
-    expect(stored[0].actions[0]).toMatchObject({ type: 'corner_badge', text: 'UAT', content: 'UAT' });
+    expect(stored[0].actions[0]).toMatchObject({ type: 'corner-badge', text: 'UAT' });
   });
 
   /** specs/04-action/corner-badges/spec.md §1.7: the first blocked Save Configuration also marks empty Badge Text. */
@@ -203,7 +224,7 @@ test.describe('Corner Badge Action: editor preview', () => {
     await panel.click($('btn-header-manage'));
     await panel.click($('btn-header-add'));
     await panel.click($('btn-add-action'));
-    await panel.selectOption($('select-action-type'), 'corner_badge');
+    await panel.selectOption($('select-action-type'), 'corner-badge');
 
     await panel.click($('btn-save-config'));
     await expect(panel.locator($('error-config-name'))).toBeVisible();

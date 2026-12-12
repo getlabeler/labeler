@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, BASE_PORT, type CurrentTabHarness } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY, SCHEMA_VERSION, type CurrentTabHarness } from './fixtures/extension';
 
 /**
  * Reorder configurations in the Management View
@@ -16,26 +16,26 @@ const BACKGROUND = [
   {
     id: 'config-prod-console',
     name: 'Prod Console Guard',
-    isActive: true,
-    triggers: [{ type: 'domain', pattern: 'app.labeler.test', matchType: 'exact' }],
+    enabled: true,
+    triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
     extractions: [],
     transformations: [],
-    actions: [{ type: 'page_border', color: 'red', width: '4px' }],
+    actions: [{ type: 'page-border', color: 'red', width: 4 }],
   },
   {
     id: 'config-all-prod',
     name: 'All Prod',
-    isActive: true,
+    enabled: true,
     triggers: [{ type: 'regex', pattern: ALL_PROD_REGEX }],
     extractions: [],
     transformations: [],
-    actions: [{ type: 'banner', position: 'top', text: 'ALL PROD', content: 'ALL PROD', color: '#dc2626' }],
+    actions: [{ type: 'banner', position: 'top', text: 'ALL PROD', color: '#dc2626' }],
   },
   {
     id: 'config-staging',
     name: 'Staging',
-    isActive: true,
-    triggers: [{ type: 'domain', pattern: 'app.staging.labeler.test', matchType: 'exact' }],
+    enabled: true,
+    triggers: [{ type: 'host', pattern: 'app.staging.labeler.test' }],
     extractions: [],
     transformations: [],
     actions: [],
@@ -51,25 +51,26 @@ const shownOrder = (panel: Page) =>
 
 const stored = (panel: Page) =>
   panel.evaluate(
-    () =>
-      new Promise<{ configurations: { id: string }[]; labeler_rules: { id: string }[] }>((resolve) =>
-        chrome.storage.local.get(['configurations', 'labeler_rules'], (r) =>
-          resolve({ configurations: r.configurations ?? [], labeler_rules: r.labeler_rules ?? [] })
-        )
-      )
+    (libraryKey) =>
+      new Promise<{ schemaVersion?: number; configurations: { id: string }[] }>((resolve) =>
+        chrome.storage.local.get([libraryKey], (r) => {
+          const lib = r[libraryKey] as { schemaVersion?: number; configurations?: { id: string }[] } | undefined;
+          resolve({ schemaVersion: lib?.schemaVersion, configurations: lib?.configurations ?? [] });
+        })
+      ),
+    LIBRARY_KEY
   );
-const storedOrder = async (panel: Page, key: 'configurations' | 'labeler_rules' = 'configurations') =>
-  (await stored(panel))[key].map((c) => c.id);
+const storedOrder = async (panel: Page) => (await stored(panel)).configurations.map((c) => c.id);
 
-/** Counts storage writes that touch the configuration keys, as seen by the side panel. */
+/** Counts storage writes that touch the library storage key, as seen by the side panel. */
 async function countWrites(panel: Page) {
-  await panel.evaluate(() => {
+  await panel.evaluate((libraryKey) => {
     const w = window as unknown as { __configWrites: number };
     w.__configWrites = 0;
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === 'local' && (changes.configurations || changes.labeler_rules)) w.__configWrites += 1;
+      if (area === 'local' && changes[libraryKey]) w.__configWrites += 1;
     });
-  });
+  }, LIBRARY_KEY);
   return () => panel.evaluate(() => (window as unknown as { __configWrites: number }).__configWrites);
 }
 
@@ -84,7 +85,7 @@ async function openManage(seedConfigurations: (c: unknown[]) => Promise<void>, c
 }
 
 test.describe('Management View: reorder configurations', () => {
-  test('keyboard lift, move and drop previews, then saves once to both keys', async ({
+  test('keyboard lift, move and drop previews, then saves once to library storage', async ({
     seedConfigurations,
     currentTab,
   }) => {
@@ -106,7 +107,7 @@ test.describe('Management View: reorder configurations', () => {
     await expect(panel.getByTestId('config-reorder-status')).toHaveText('Dropped All Prod at position 1 of 3');
     const expected = ['config-all-prod', 'config-prod-console', 'config-staging'];
     await expect.poll(() => storedOrder(panel)).toEqual(expected);
-    expect(await storedOrder(panel, 'labeler_rules')).toEqual(expected);
+    expect((await stored(panel)).schemaVersion).toBe(SCHEMA_VERSION);
     expect(await writes()).toBe(1);
     await expect(status(panel, 'config-all-prod')).toHaveText('Applied');
     expect(await shownOrder(panel)).toEqual(expected);
@@ -206,7 +207,7 @@ test.describe('Management View: reorder configurations', () => {
 
     const expected = ['config-staging', 'config-prod-console', 'config-all-prod'];
     await expect.poll(() => storedOrder(panel)).toEqual(expected);
-    expect(await storedOrder(panel, 'labeler_rules')).toEqual(expected);
+    expect((await stored(panel)).schemaVersion).toBe(SCHEMA_VERSION);
     expect(await writes()).toBe(1);
     expect(await shownOrder(panel)).toEqual(expected);
   });
@@ -267,7 +268,7 @@ test.describe('Management View: reorder configurations', () => {
 
   for (const [change, edit] of [
     ['a rename', (c: (typeof BACKGROUND)[number]) => ({ ...c, name: `${c.name} (renamed)` })],
-    ['a toggle', (c: (typeof BACKGROUND)[number]) => ({ ...c, isActive: false })],
+    ['a toggle', (c: (typeof BACKGROUND)[number]) => ({ ...c, enabled: false })],
   ] as const) {
     test(`${change} elsewhere cancels the lift without a write`, async ({ seedConfigurations, currentTab }) => {
       const { panel } = await openManage(seedConfigurations, currentTab);

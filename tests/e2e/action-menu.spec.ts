@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY } from './fixtures/extension';
 
 /**
  * Action card menu (specs/06-user-interface/multiple-actions/spec.md §3, Action Menu,
@@ -7,14 +7,14 @@ import { test, expect, BASE_PORT } from './fixtures/extension';
  * action card. Hover or click opens Edit, Clone, Disable/Enable, Delete.
  */
 
-type StoredAction = { type: string; content?: string; isActive?: boolean };
+type StoredAction = { type: string; text?: string; enabled?: boolean };
 type StoredConfig = { actions: StoredAction[] };
 
 const SITE = `http://app.labeler.test:${BASE_PORT}/`;
 
 const twoBanners = [
-  { type: 'banner', position: 'top', color: '#b91c1c', content: 'ONE' },
-  { type: 'banner', position: 'bottom', color: '#2563eb', content: 'TWO' },
+  { type: 'banner', position: 'top', color: '#b91c1c', text: 'ONE' },
+  { type: 'banner', position: 'bottom', color: '#2563eb', text: 'TWO' },
 ];
 
 const seedAndEdit = async (
@@ -27,8 +27,8 @@ const seedAndEdit = async (
     {
       id: 'config-action-menu',
       name: 'Action Menu Test',
-      isActive: true,
-      triggers: [{ type: 'domain', pattern: 'app.labeler.test' }],
+      enabled: true,
+      triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
       extractions: [],
       transformations: [],
       actions,
@@ -44,12 +44,14 @@ const seedAndEdit = async (
 
 const storedActions = (page: Page) =>
   page.evaluate(
-    () =>
+    (libraryKey) =>
       new Promise<StoredAction[]>((resolve) => {
-        chrome.storage.local.get('configurations', (res) =>
-          resolve(((res.configurations || []) as StoredConfig[])[0]?.actions ?? []),
-        );
+        chrome.storage.local.get(libraryKey, (res) => {
+          const lib = res[libraryKey] as { configurations?: StoredConfig[] } | undefined;
+          resolve(lib?.configurations?.[0]?.actions ?? []);
+        });
       }),
+    LIBRARY_KEY,
   );
 
 const saveConfig = async (panel: Page) => {
@@ -173,7 +175,7 @@ test.describe('Action card menu', () => {
 
     await saveConfig(panel);
     const stored = await storedActions(panel);
-    expect(stored.map((a) => a.content)).toEqual(['ONE', 'ONE', 'TWO']);
+    expect(stored.map((a) => a.text)).toEqual(['ONE', 'ONE', 'TWO']);
   });
 
   test('Disable switches one action off on the page, and Enable switches it back on', async ({
@@ -195,8 +197,8 @@ test.describe('Action card menu', () => {
 
     await saveConfig(panel);
     let stored = await storedActions(panel);
-    expect(stored[0].isActive).toBe(false);
-    expect('isActive' in stored[1]).toBe(false);
+    expect(stored[0].enabled).toBe(false);
+    expect('enabled' in stored[1]).toBe(false);
 
     const site = await context.newPage();
     await site.goto(SITE);
@@ -210,13 +212,13 @@ test.describe('Action card menu', () => {
     await expect(panel.locator('[data-testid="action-disabled-0"]')).toHaveCount(0);
     await saveConfig(panel);
     stored = await storedActions(panel);
-    expect('isActive' in stored[0]).toBe(false);
+    expect('enabled' in stored[0]).toBe(false);
     await expect(site.locator('[data-testid="indicator-banner-top"]')).toContainText('ONE');
   });
 
   test('editing a disabled action keeps it disabled', async ({ context, extensionId, seedConfigurations }) => {
     const panel = await seedAndEdit(context, extensionId, seedConfigurations, [
-      { ...twoBanners[0], isActive: false },
+      { ...twoBanners[0], enabled: false },
       twoBanners[1],
     ]);
     await expect(panel.locator('[data-testid="action-disabled-0"]')).toBeVisible();
@@ -229,6 +231,6 @@ test.describe('Action card menu', () => {
 
     await saveConfig(panel);
     const stored = await storedActions(panel);
-    expect(stored[0]).toMatchObject({ content: 'ONE EDITED', isActive: false });
+    expect(stored[0]).toMatchObject({ text: 'ONE EDITED', enabled: false });
   });
 });

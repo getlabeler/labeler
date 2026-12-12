@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY } from './fixtures/extension';
 
 /**
  * Specification 06.6: Action Variable Syntax Help & Quick-Insert Chips
  * (specs/06-user-interface/variable-syntax-help/spec.md).
  */
 
-type StoredAction = Record<string, unknown> & { type: string; content?: string; text?: string };
+type StoredAction = Record<string, unknown> & { type: string; text?: string };
 type StoredConfig = { name: string; actions: StoredAction[] };
 
 const $ = (id: string) => `[data-testid="${id}"]`;
@@ -27,7 +27,7 @@ async function ensureActionEditorOpen(panel: Page): Promise<void> {
 async function addExtraction(
   panel: Page,
   index: number,
-  options: { source: 'query' | 'localStorage'; key: string; targetVariable: string },
+  options: { source: 'query' | 'local-storage'; key: string; targetVariable: string },
 ): Promise<void> {
   await panel.click($('btn-add-extraction'));
   await panel.locator($(`extraction-row-source-${index}`)).selectOption(options.source);
@@ -41,10 +41,13 @@ async function addExtraction(
 
 async function storedConfigs(page: Page): Promise<StoredConfig[]> {
   return page.evaluate(
-    () =>
+    (key) =>
       new Promise<StoredConfig[]>((resolve) =>
-        chrome.storage.local.get('configurations', (res) => resolve((res.configurations as StoredConfig[]) || [])),
+        chrome.storage.local.get(key, (res) =>
+          resolve(((res[key] as { configurations?: StoredConfig[] } | undefined)?.configurations) || []),
+        ),
       ),
+    LIBRARY_KEY,
   );
 }
 
@@ -60,10 +63,9 @@ test.describe('Specification 06.6: Action Variable Syntax Help & Quick-Insert Ch
 
     const coveredActions = [
       { selectValue: 'banner', inputTestId: 'input-banner-text', label: 'banner' },
-      { selectValue: 'tab_title', inputTestId: 'input-tab-text', label: 'tab_title' },
-      { selectValue: 'tab', inputTestId: 'input-tab-text', label: 'tab' },
-      { selectValue: 'corner_badge', inputTestId: 'input-badge-text', label: 'corner_badge' },
-      { selectValue: 'diagonal_banner', inputTestId: 'input-diagonal-text', label: 'diagonal_banner' },
+      { selectValue: 'browser-tab', inputTestId: 'input-tab-text', label: 'browser-tab' },
+      { selectValue: 'corner-badge', inputTestId: 'input-badge-text', label: 'corner-badge' },
+      { selectValue: 'diagonal-banner', inputTestId: 'input-diagonal-text', label: 'diagonal-banner' },
     ] as const;
 
     for (const action of coveredActions) {
@@ -86,14 +88,14 @@ test.describe('Specification 06.6: Action Variable Syntax Help & Quick-Insert Ch
     await expect(panel.locator($('tooltip-variable-syntax'))).toBeVisible();
     await expect(panel.locator($('btn-variable-syntax-help'))).toHaveAttribute('aria-expanded', 'true');
 
-    await panel.selectOption($('select-action-type'), 'tab_title');
+    await panel.selectOption($('select-action-type'), 'browser-tab');
     await expect(panel.locator($('tooltip-variable-syntax'))).not.toBeVisible();
     await expect(panel.locator($('btn-variable-syntax-help'))).toHaveAttribute('aria-expanded', 'false');
 
-    // Pin tooltip open on tab_title, then switch to tab -> tooltip must also reset to closed.
+    // Pin tooltip open on browser-tab, then switch to corner-badge -> tooltip must also reset to closed.
     await panel.click($('btn-variable-syntax-help'));
     await expect(panel.locator($('tooltip-variable-syntax'))).toBeVisible();
-    await panel.selectOption($('select-action-type'), 'tab');
+    await panel.selectOption($('select-action-type'), 'corner-badge');
     await expect(panel.locator($('tooltip-variable-syntax'))).not.toBeVisible();
     await expect(panel.locator($('btn-variable-syntax-help'))).toHaveAttribute('aria-expanded', 'false');
 
@@ -107,7 +109,7 @@ test.describe('Specification 06.6: Action Variable Syntax Help & Quick-Insert Ch
 
     // Verify with 0 variables first.
     await ensureActionEditorOpen(panel);
-    await panel.selectOption($('select-action-type'), 'page_border');
+    await panel.selectOption($('select-action-type'), 'page-border');
     await expect(panel.locator($('btn-variable-syntax-help'))).toHaveCount(0);
     await expect(panel.locator($('action-variable-chips'))).toHaveCount(0);
     await expect(panel.locator($('tooltip-variable-syntax'))).toHaveCount(0);
@@ -255,8 +257,8 @@ test.describe('Specification 06.6: Action Variable Syntax Help & Quick-Insert Ch
     await panel.fill($('input-config-name'), 'Banner Chip Insert');
     await panel.fill($('input-config-domain'), 'state.labeler.test');
 
-    await addExtraction(panel, 0, { source: 'localStorage', key: 'env', targetVariable: 'ENV' });
-    await addExtraction(panel, 1, { source: 'localStorage', key: 'role', targetVariable: 'ROLE' });
+    await addExtraction(panel, 0, { source: 'local-storage', key: 'env', targetVariable: 'ENV' });
+    await addExtraction(panel, 1, { source: 'local-storage', key: 'role', targetVariable: 'ROLE' });
 
     await ensureActionEditorOpen(panel);
     await panel.selectOption($('select-action-type'), 'banner');
@@ -326,8 +328,8 @@ test.describe('Specification 06.6: Action Variable Syntax Help & Quick-Insert Ch
     const configs = await storedConfigs(panel);
     expect(configs).toHaveLength(1);
     expect(configs[0].actions).toHaveLength(1);
-    expect(configs[0].actions[0].content).toBe('[{{$ENV}}]');
-    expect(configs[0].actions[0].content).not.toContain('prod');
+    expect(configs[0].actions[0].text).toBe('[{{$ENV}}]');
+    expect(configs[0].actions[0].text).not.toContain('prod');
 
     await panel.close();
   });
@@ -344,7 +346,7 @@ test.describe('Specification 06.6: Action Variable Syntax Help & Quick-Insert Ch
     await addExtraction(panel, 0, { source: 'query', key: 'env', targetVariable: 'ENV' });
 
     await ensureActionEditorOpen(panel);
-    await panel.selectOption($('select-action-type'), 'corner_badge');
+    await panel.selectOption($('select-action-type'), 'corner-badge');
 
     const input = panel.locator($('input-badge-text'));
     const error = panel.locator($('error-badge-text'));
@@ -401,7 +403,7 @@ test.describe('Specification 06.6: Action Variable Syntax Help & Quick-Insert Ch
     await openAddConfigForm(panel);
 
     await ensureActionEditorOpen(panel);
-    await panel.selectOption($('select-action-type'), 'diagonal_banner');
+    await panel.selectOption($('select-action-type'), 'diagonal-banner');
 
     const input = panel.locator($('input-diagonal-text'));
     await input.fill('ALERT: ');
@@ -446,11 +448,11 @@ test.describe('Specification 06.6: Action Variable Syntax Help & Quick-Insert Ch
     await ensureActionEditorOpen(panel);
 
     // Check diagonal_banner placeholder remains unchanged.
-    await panel.selectOption($('select-action-type'), 'diagonal_banner');
+    await panel.selectOption($('select-action-type'), 'diagonal-banner');
     await expect(panel.locator($('input-diagonal-text'))).toHaveAttribute('placeholder', 'e.g. PROD {{$ENV}}');
 
     // Switch to corner_badge and check placeholder remains unchanged.
-    await panel.selectOption($('select-action-type'), 'corner_badge');
+    await panel.selectOption($('select-action-type'), 'corner-badge');
     await expect(panel.locator($('input-badge-text'))).toHaveAttribute('placeholder', 'e.g. LIVE DB');
 
     // Open "Only when…" in Formula mode.

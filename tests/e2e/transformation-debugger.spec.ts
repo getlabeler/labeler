@@ -1,18 +1,18 @@
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY } from './fixtures/extension';
 
 const seeded = {
   id: 'debugger-config',
   name: 'Debugger config',
-  triggers: [{ type: 'domain', pattern: 'app.labeler.test' }],
+  triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
   extractions: [
     { type: 'cookie', key: 'session', targetVariable: 'SESSION' },
-    { type: 'query_parameter', paramKey: 'env', targetVariable: 'ENV' },
+    { type: 'query', key: 'env', targetVariable: 'ENV' },
   ],
   transformations: [
     { id: 'first', operation: 'to-upper', sourceVariable: 'ENV', targetVariable: 'LABEL' },
     { id: 'second', operation: 'to-lower', sourceVariable: 'ENV', targetVariable: 'LABEL' },
   ],
-  actions: [{ type: 'banner', position: 'top', color: '#000', content: '{{$LABEL}}' }],
+  actions: [{ type: 'banner', position: 'top', color: '#000', text: '{{$LABEL}}' }],
 };
 
 test.describe('Live transformation debugger on the active tab', () => {
@@ -119,7 +119,10 @@ test.describe('Live transformation debugger', () => {
 
     // The preview changes nothing: the steps are unchanged and nothing was saved.
     await expect(steps).toHaveCount(3);
-    const stored = await panel.evaluate(async () => (await chrome.storage.local.get('configurations')).configurations ?? []);
+    const stored = await panel.evaluate(async (key) => {
+      const res = await chrome.storage.local.get(key);
+      return ((res[key] as { configurations?: unknown[] } | undefined)?.configurations) ?? [];
+    }, LIBRARY_KEY);
     expect(stored).toEqual([]);
     await panel.close();
   });

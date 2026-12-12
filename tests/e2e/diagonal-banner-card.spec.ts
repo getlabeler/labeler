@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY } from './fixtures/extension';
 
 /**
  * specs/04-action/diagonal-banner/spec.md §1.11 and specs/06-user-interface/multiple-actions,
@@ -15,10 +15,13 @@ const $ = (id: string) => `[data-testid="${id}"]`;
 
 async function storedConfigs(page: Page): Promise<StoredConfig[]> {
   return page.evaluate(
-    () =>
+    (key) =>
       new Promise<StoredConfig[]>((resolve) =>
-        chrome.storage.local.get('configurations', (res) => resolve(res.configurations || []))
-      )
+        chrome.storage.local.get(key, (res) =>
+          resolve(((res[key] as { configurations?: StoredConfig[] } | undefined)?.configurations) || [])
+        )
+      ),
+    LIBRARY_KEY
   );
 }
 
@@ -56,13 +59,13 @@ test.describe('Diagonal banner: action card (ticket 03)', () => {
       {
         id: 'diagonal-card',
         name: 'Diagonal card',
-        isActive: true,
-        triggers: [{ type: 'domain', pattern: 'app.labeler.test', matchType: 'exact' }],
+        enabled: true,
+        triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
         extractions: [],
         transformations: [],
         actions: [
-          { type: 'page_border', color: '#00ff00', width: '4px' },
-          { type: 'diagonal_banner', corner: 'top-right', angle: 45, content: 'PROD', height: '30px', distanceFromCorner: '20px' },
+          { type: 'page-border', color: '#00ff00', width: 4 },
+          { type: 'diagonal-banner', corner: 'top-right', angle: 45, text: 'PROD', height: 30, distanceFromCorner: 20 },
         ],
       },
     ]);
@@ -93,7 +96,7 @@ test.describe('Diagonal banner: action card (ticket 03)', () => {
     await saveConfig(panel);
     let [config] = await storedConfigs(panel);
     expect(config.actions).toHaveLength(3);
-    for (const key of ['angle', 'height', 'distanceFromCorner', 'corner', 'content']) {
+    for (const key of ['angle', 'height', 'distanceFromCorner', 'corner', 'text']) {
       expect(config.actions[2][key]).toEqual(config.actions[1][key]);
     }
 
@@ -115,7 +118,7 @@ test.describe('Diagonal banner: action card (ticket 03)', () => {
     await expect(panel.locator($('action-type-badge-0'))).toHaveText('Diagonal Banner');
     await saveConfig(panel);
     [config] = await storedConfigs(panel);
-    expect(config.actions[0].type).toBe('diagonal_banner');
+    expect(config.actions[0].type).toBe('diagonal-banner');
 
     // 7. Delete it; the remaining diagonal card keeps a correct summary.
     await openConfig(panel);
@@ -134,13 +137,13 @@ test.describe('Diagonal banner: action card (ticket 03)', () => {
       {
         id: 'corner-card',
         name: 'Corner card',
-        isActive: true,
-        triggers: [{ type: 'domain', pattern: 'app.labeler.test', matchType: 'exact' }],
+        enabled: true,
+        triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
         extractions: [],
         transformations: [],
         actions: [
-          { type: 'page_border', color: '#00ff00' },
-          { type: 'corner_badge', corner: 'bottom-left', content: 'UAT' },
+          { type: 'page-border', color: '#00ff00' },
+          { type: 'corner-badge', corner: 'bottom-left', text: 'UAT' },
         ],
       },
     ]);
@@ -152,7 +155,7 @@ test.describe('Diagonal banner: action card (ticket 03)', () => {
 
     await expect(panel.locator($('action-type-badge-1'))).toHaveText('Corner Badge');
     const thumb = panel.locator($('action-thumbnail-1'));
-    await expect(thumb).toHaveClass(/action-thumbnail-corner_badge/);
+    await expect(thumb).toHaveClass(/action-thumbnail-corner-badge/);
     // The badge sits in the bottom-left corner of the 48 × 36 page.
     const badge = thumb.locator('rect[rx="2"]').first();
     await expect(badge).toHaveAttribute('x', '4');

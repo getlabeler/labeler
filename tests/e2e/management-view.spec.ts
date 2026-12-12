@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, BASE_PORT, type CurrentTabHarness } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY, type CurrentTabHarness } from './fixtures/extension';
 
 /**
  * Management View: status pills, enable toggle, delete, search hint and the
@@ -14,11 +14,11 @@ const SPA_URL = `http://spa.labeler.test:${BASE_PORT}/dashboard`;
 const config = (id: string, name: string, pattern: string, extra: Record<string, unknown> = {}) => ({
   id,
   name,
-  isActive: true,
-  triggers: [{ type: 'domain', pattern, matchType: 'exact' }],
+  enabled: true,
+  triggers: [{ type: 'host', pattern }],
   extractions: [],
   transformations: [],
-  actions: [{ type: 'page_border', color: 'red', width: '4px' }],
+  actions: [{ type: 'page-border', color: 'red', width: 4 }],
   ...extra,
 });
 
@@ -34,13 +34,14 @@ const status = (panel: Page, id: string) => panel.getByTestId(`config-status-${i
 
 const storedConfigurations = (panel: Page) =>
   panel.evaluate(
-    () =>
-      new Promise<{ configurations: { id: string; isActive?: boolean }[]; labeler_rules: { id: string }[] }>(
-        (resolve) =>
-          chrome.storage.local.get(['configurations', 'labeler_rules'], (r) =>
-            resolve({ configurations: r.configurations ?? [], labeler_rules: r.labeler_rules ?? [] })
-          )
-      )
+    (libraryKey) =>
+      new Promise<{ configurations: { id: string; enabled?: boolean }[] }>((resolve) =>
+        chrome.storage.local.get([libraryKey], (r) => {
+          const lib = r[libraryKey] as { configurations?: { id: string; enabled?: boolean }[] } | undefined;
+          resolve({ configurations: lib?.configurations ?? [] });
+        })
+      ),
+    LIBRARY_KEY
   );
 
 async function openManage(
@@ -69,14 +70,14 @@ test.describe('Management View: status pills', () => {
     }
   });
 
-  test('enable toggle saves isActive and updates status at once', async ({ seedConfigurations, currentTab }) => {
+  test('enable toggle saves enabled and updates status at once', async ({ seedConfigurations, currentTab }) => {
     const { panel } = await openManage(seedConfigurations, currentTab);
 
     await panel.getByTestId('toggle-active-config-prod-console').click();
     await expect(status(panel, 'config-prod-console')).toHaveText('Disabled');
     await expect(status(panel, 'config-all-prod')).toHaveText('Applied');
     const stored = await storedConfigurations(panel);
-    expect(stored.configurations.find((c) => c.id === 'config-prod-console')?.isActive).toBe(false);
+    expect(stored.configurations.find((c) => c.id === 'config-prod-console')?.enabled).toBe(false);
   });
 
   test('the edit icon opens the configuration menu on hover', async ({ seedConfigurations, currentTab }) => {
@@ -109,7 +110,6 @@ test.describe('Management View: status pills', () => {
     await expect(status(panel, 'config-all-prod')).toHaveText('Applied');
     const stored = await storedConfigurations(panel);
     expect(stored.configurations.map((c) => c.id)).toEqual(['config-all-prod']);
-    expect(stored.labeler_rules.map((c) => c.id)).toEqual(['config-all-prod']);
   });
 
   test('status follows a tab change in the side panel window', async ({ seedConfigurations, currentTab }) => {

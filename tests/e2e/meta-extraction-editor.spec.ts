@@ -1,4 +1,4 @@
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY } from './fixtures/extension';
 import type { BrowserContext, Page } from '@playwright/test';
 
 /**
@@ -26,8 +26,11 @@ async function save(panel: Page): Promise<void> {
 }
 
 async function storedExtractions(panel: Page): Promise<Record<string, unknown>[]> {
-  const stored = await panel.evaluate(async () => (await chrome.storage.local.get('configurations')).configurations);
-  return (stored as Array<{ extractions: Record<string, unknown>[] }>)[0].extractions;
+  const stored = await panel.evaluate(async (key) => {
+    const res = await chrome.storage.local.get(key);
+    return ((res[key] as { configurations?: Array<{ extractions: Record<string, unknown>[] }> } | undefined)?.configurations) ?? [];
+  }, LIBRARY_KEY);
+  return stored[0].extractions;
 }
 
 async function addMetaRow(panel: Page): Promise<void> {
@@ -64,9 +67,14 @@ test.describe('Meta Tag source in the Stage 2 editor', () => {
       await panel.getByTestId('select-action-type').selectOption('banner');
       await panel.getByTestId('input-banner-text').fill('user: {{$user_name}}');
       await save(panel);
-      expect(await storedExtractions(panel)).toEqual([
-        { type: 'meta', key: 'user-login', defaultValue: 'signed out', targetVariable: 'user_name' },
-      ]);
+      const [saved] = await storedExtractions(panel);
+      expect(saved).toMatchObject({
+        type: 'meta',
+        key: 'user-login',
+        defaultValue: 'signed out',
+        targetVariable: 'user_name',
+      });
+      expect(saved).not.toHaveProperty('attribute');
     });
 
     await test.step('The page shows the user, and the default when signed out', async () => {
@@ -82,19 +90,19 @@ test.describe('Meta Tag source in the Stage 2 editor', () => {
       await panel.getByTestId('extraction-row-metaAttribute-0').selectOption('property');
       await panel.getByTestId('extraction-row-pattern-0').fill('^(\\w+)');
       await save(panel);
-      const expected = {
+      const [afterFirstSave] = await storedExtractions(panel);
+      expect(afterFirstSave).toMatchObject({
         type: 'meta',
         key: 'og:site_name',
-        metaAttribute: 'property',
-        pattern: '^(\\w+)',
+        attribute: 'property',
+        capture: { pattern: '^(\\w+)' },
         defaultValue: 'signed out',
         targetVariable: 'user_name',
-      };
-      expect(await storedExtractions(panel)).toEqual([expected]);
+      });
       await openEdit(panel);
       await expect(panel.getByTestId('extraction-row-metaAttribute-0')).toHaveValue('property');
       await save(panel);
-      expect(await storedExtractions(panel)).toEqual([expected]);
+      expect(await storedExtractions(panel)).toEqual([afterFirstSave]);
       await page.goto(`${STATE}/?clear=1&metaprop.og:site_name=Acme%20Docs`);
       await expect(page.getByTestId('indicator-banner-top')).toHaveText('user: Acme');
     });

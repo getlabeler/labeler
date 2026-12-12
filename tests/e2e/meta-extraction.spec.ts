@@ -13,8 +13,8 @@ function configuration(extractions: unknown[], text: string) {
   return {
     id: 'meta',
     name: 'Signed-in user',
-    isActive: true,
-    triggers: [{ type: 'domain', pattern: 'state.labeler.test', matchType: 'exact' }],
+    enabled: true,
+    triggers: [{ type: 'host', pattern: 'state.labeler.test' }],
     extractions,
     transformations: [],
     actions: [{ type: 'banner', position: 'top', text }],
@@ -69,7 +69,7 @@ test.describe('Meta tag extraction', () => {
   });
 
   test('property elements, first match, case-sensitivity and body elements', async ({ page, seedConfigurations }) => {
-    const SITE = { type: 'meta', key: 'og:site_name', metaAttribute: 'property', defaultValue: 'none', targetVariable: 'SITE' };
+    const SITE = { type: 'meta', key: 'og:site_name', attribute: 'property', defaultValue: 'none', targetVariable: 'SITE' };
     const SITE_BY_NAME = { type: 'meta', key: 'og:site_name', defaultValue: 'none', targetVariable: 'SITE_BY_NAME' };
     const TENANT = { type: 'meta', key: 'tenant', defaultValue: 'none', targetVariable: 'TENANT' };
     const UPPER = { type: 'meta', key: 'User-Login', defaultValue: 'none', targetVariable: 'UPPER' };
@@ -120,8 +120,8 @@ test.describe('Meta tag extraction', () => {
     await seedConfigurations([
       configuration(
         [
-          { type: 'meta', key: 'workspace', pattern: '/(.+)$', targetVariable: 'ENV' },
-          { type: 'meta', key: 'workspace', pattern: '(', defaultValue: 'unknown', targetVariable: 'BAD' },
+          { type: 'meta', key: 'workspace', capture: { pattern: '/(.+)$' }, targetVariable: 'ENV' },
+          { type: 'meta', key: 'workspace', capture: { pattern: '(' }, defaultValue: 'unknown', targetVariable: 'BAD' },
         ],
         '{{$ENV}} / {{$BAD}}'
       ),
@@ -165,7 +165,7 @@ test.describe('Meta tag extraction', () => {
     await seedConfigurations([
       configuration(
         [
-          { type: 'meta', key: 'csrf-token', pattern: '(', defaultValue: 'x', targetVariable: 'T' },
+          { type: 'meta', key: 'csrf-token', capture: { pattern: '(' }, defaultValue: 'x', targetVariable: 'T' },
           USER,
         ],
         'user: {{$user_name}}'

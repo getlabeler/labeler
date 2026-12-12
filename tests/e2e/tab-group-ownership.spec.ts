@@ -92,8 +92,8 @@ test.describe('Tab groups: Labeler leaves user-created groups alone', () => {
         id: 'tab-no-group',
         name: 'Tab action without grouping',
         enabled: true,
-        triggers: [{ type: 'domain', match: 'app.labeler.test' }],
-        actions: [{ type: 'tab', text: '[STAGING]', mode: 'prefix', color: '#ef4444', groupTab: false }],
+        triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
+        actions: [{ type: 'browser-tab', text: '[STAGING]', mode: 'prefix', color: '#ef4444', groupTab: false }],
       },
     ]);
 
@@ -121,8 +121,8 @@ test.describe('Tab groups: Labeler leaves user-created groups alone', () => {
       id: 'tab-with-group',
       name: 'Tab action with grouping',
       enabled: true,
-      triggers: [{ type: 'domain', match: 'app.labeler.test' }],
-      actions: [{ type: 'tab', text: 'STAGING', mode: 'prefix', color: '#ef4444', groupTab: true }],
+      triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
+      actions: [{ type: 'browser-tab', text: 'STAGING', mode: 'prefix', color: '#ef4444', groupTab: true }],
     };
     await seedConfigurations([config]);
 
@@ -149,8 +149,8 @@ test.describe('Tab groups: Labeler leaves user-created groups alone', () => {
       id: 'tab-color-mapping',
       name: 'Tab group color mapping',
       enabled: true,
-      triggers: [{ type: 'domain', match: 'app.labeler.test' }],
-      actions: [{ type: 'tab_title', text, mode: 'prefix', color, groupTab: true }],
+      triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
+      actions: [{ type: 'browser-tab', text, mode: 'prefix', color, groupTab: true }],
     });
 
     await seedConfigurations([makeConfig('PROD', '#D32F2F')]);

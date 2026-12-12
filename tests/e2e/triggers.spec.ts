@@ -9,7 +9,7 @@ test.describe('Pipeline Stage 1: Trigger Matching', () => {
         name: 'Vanilla MPA Production Match',
         enabled: true,
         triggers: [
-          { type: 'domain', match: 'app.labeler.test' }
+          { type: 'host', pattern: 'app.labeler.test' }
         ],
         actions: [
           {
@@ -29,11 +29,9 @@ test.describe('Pipeline Stage 1: Trigger Matching', () => {
     await expect(page.locator('h1')).toHaveText('Acme Console (Vanilla MPA)');
 
     // 4. Assert Labeler visual indicator is rendered by extension content script
-    const banner = page.locator('[data-labeler-banner]');
-    if (await banner.count() > 0) {
-      await expect(banner).toBeVisible();
-      await expect(banner).toContainText('TEST: PRODUCTION MPA DETECTED');
-    }
+    const banner = page.locator('[data-testid="indicator-banner-top"]');
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText('TEST: PRODUCTION MPA DETECTED');
   });
 
   test('matches wildcard subdomain (*.acme.test) on virtual host router', async ({ page, seedConfigurations }) => {
@@ -43,7 +41,7 @@ test.describe('Pipeline Stage 1: Trigger Matching', () => {
         name: 'Acme Wildcard Trigger Test',
         enabled: true,
         triggers: [
-          { type: 'wildcard', match: '*.acme.test' }
+          { type: 'host', pattern: '*.acme.test' }
         ],
         actions: [
           {
@@ -57,6 +55,7 @@ test.describe('Pipeline Stage 1: Trigger Matching', () => {
 
     await page.goto(`http://prod.acme.test:${BASE_PORT}/?env=production`);
     await expect(page.locator('h1')).toHaveText('Acme Console (Vanilla MPA)');
+    await expect(page.locator('[data-testid="indicator-banner-top"]')).toContainText('ACME ENVIRONMENT DETECTED');
   });
 
   test('extracts query parameters (?env=staging) and dynamically sets label', async ({ page, seedConfigurations }) => {
@@ -66,16 +65,16 @@ test.describe('Pipeline Stage 1: Trigger Matching', () => {
         name: 'Query Param Extractor Test',
         enabled: true,
         triggers: [
-          { type: 'domain', match: 'app.labeler.test' }
+          { type: 'host', pattern: 'app.labeler.test' }
         ],
-        extractors: [
-          { type: 'url_query', key: 'env', variable: 'environment' }
+        extractions: [
+          { type: 'query', key: 'env', targetVariable: 'environment' }
         ],
         actions: [
           {
-            type: 'badge',
-            position: 'top-right',
-            text: 'ENV: {{environment}}'
+            type: 'corner-badge',
+            corner: 'top-right',
+            text: 'ENV: {{$environment}}'
           }
         ]
       }
@@ -83,5 +82,6 @@ test.describe('Pipeline Stage 1: Trigger Matching', () => {
 
     await page.goto(`http://app.labeler.test:${BASE_PORT}/?env=staging`);
     await expect(page.locator('#query-display')).toContainText('?env=staging');
+    await expect(page.locator('[data-testid="indicator-corner-badge"]')).toContainText('ENV: staging');
   });
 });

@@ -9,16 +9,16 @@ import { test, expect, BASE_PORT } from './fixtures/extension';
 const config = {
   id: 'transform-casing',
   name: 'Transform casing',
-  triggers: [{ type: 'domain', pattern: 'app.labeler.test' }],
-  extractions: [{ type: 'query', targetVariable: 'ENV', paramKey: 'env' }],
+  triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
+  extractions: [{ type: 'query', targetVariable: 'ENV', key: 'env' }],
   transformations: [
     { id: 't1', operation: 'trim', sourceVariable: 'ENV' },
     { id: 't2', operation: 'capitalize', sourceVariable: 'ENV', targetVariable: 'ENV_TITLE' },
     { id: 't3', operation: 'to-upper', sourceVariable: 'ENV' },
   ],
   actions: [
-    { type: 'banner', position: 'top', color: '#b91c1c', content: '{{$ENV}} environment ({{$ENV_TITLE}})' },
-    { type: 'tab_title', mode: 'prefix', text: '[{{$ENV}}] ' },
+    { type: 'banner', position: 'top', color: '#b91c1c', text: '{{$ENV}} environment ({{$ENV_TITLE}})' },
+    { type: 'browser-tab', mode: 'prefix', text: '[{{$ENV}}] ' },
   ],
 };
 

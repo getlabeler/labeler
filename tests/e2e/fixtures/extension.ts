@@ -6,6 +6,15 @@ import { FirefoxExtensionDebugger } from './firefox-rdp';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import {
+  LIBRARY_KEY,
+  SCHEMA_VERSION,
+  VALIDATED_COPY_KEY,
+  VALIDATED_COPY_VERSION,
+} from '../../../src/schema/values';
+import { parseConfigurationItem } from '../../../src/schema/parse';
+
+export { LIBRARY_KEY, SCHEMA_VERSION, VALIDATED_COPY_KEY, VALIDATED_COPY_VERSION };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -66,7 +75,7 @@ export type ExtensionTestFixtures = {
   /** Firefox only: runs code in Labeler's extension contexts. */
   firefoxExtension: FirefoxExtensionDebugger;
   page: Page;
-  seedConfigurations: (configs: unknown[]) => Promise<void>;
+  seedConfigurations: (configs: unknown[], options?: { allowInvalid?: boolean }) => Promise<void>;
   currentTab: CurrentTabHarness;
 };
 
@@ -220,7 +229,28 @@ export const test = base.extend<ExtensionTestFixtures & ExtensionTestOptions>({
   },
 
   seedConfigurations: async ({ context, extensionOrigin, browserTarget }, use) => {
-    const seeder = async (configs: unknown[]) => {
+    const seeder = async (configs: unknown[], options?: { allowInvalid?: boolean }) => {
+      const allowInvalid = options?.allowInvalid === true;
+      if (!allowInvalid) {
+        configs.forEach((config, index) => {
+          const parsed = parseConfigurationItem(config);
+          if (!parsed.ok) {
+            const id =
+              config && typeof config === 'object' && 'id' in config
+                ? (config as { id?: unknown }).id
+                : undefined;
+            throw new Error(
+              `Invalid seeded configuration at index ${index} (id=${JSON.stringify(id)}): ${parsed.error}`
+            );
+          }
+        });
+      }
+
+      const envelope = { schemaVersion: SCHEMA_VERSION, configurations: configs };
+      const expectedIds = configs.map((c) =>
+        c && typeof c === 'object' && 'id' in c ? (c as { id?: unknown }).id : undefined
+      );
+
       // Content scripts read the background's validated copy (specs/05-configuration/spec.md,
       // requirement 8), so the seeder returns only after that copy is written. Otherwise a
       // "no indicator" check could pass before the configurations reach the page.
@@ -228,29 +258,75 @@ export const test = base.extend<ExtensionTestFixtures & ExtensionTestOptions>({
         // This runs inside the background page, which cannot message itself: wait for a copy
         // change that holds the seeded ids. An unchanged copy fires no change, and a seed with
         // invalid items never matches: the time limit covers both.
-        const ids = JSON.stringify(configs.map((c) => (c as { id?: unknown }).id));
-        await firefoxDebuggers.get(context)!.background(
+        const published = await firefoxDebuggers.get(context)!.background<{
+          version?: number;
+          configurations?: Array<{ id?: unknown }>;
+        } | null>(
           `new Promise((resolve) => {
-            const matches = (copy) => !!copy && JSON.stringify((copy.configurations || []).map((c) => c.id)) === ${JSON.stringify(ids)};
-            const done = () => { chrome.storage.onChanged.removeListener(listener); clearTimeout(timer); resolve(true); };
-            const listener = (changes, area) => { if (area === 'local' && changes.configurations_validated && matches(changes.configurations_validated.newValue)) done(); };
+            const copyKey = ${JSON.stringify(VALIDATED_COPY_KEY)};
+            const expectedVersion = ${JSON.stringify(VALIDATED_COPY_VERSION)};
+            const expectedIdsJson = ${JSON.stringify(JSON.stringify(expectedIds))};
+            const matches = (copy) => !!copy && copy.version === expectedVersion && JSON.stringify((copy.configurations || []).map((c) => c.id)) === expectedIdsJson;
+            const done = (value) => { chrome.storage.onChanged.removeListener(listener); clearTimeout(timer); resolve(value ?? null); };
+            const listener = (changes, area) => {
+              if (area === 'local' && changes[copyKey] && matches(changes[copyKey].newValue)) {
+                done(changes[copyKey].newValue);
+              }
+            };
             chrome.storage.onChanged.addListener(listener);
-            const timer = setTimeout(done, 3000);
+            const timer = setTimeout(() => {
+              chrome.storage.local.get(copyKey).then((res) => done(res[copyKey]), () => done(null));
+            }, 3000);
             // Only a change after this write counts: the old copy can hold the same ids.
-            chrome.storage.local.set({ configurations: ${JSON.stringify(configs)} });
+            chrome.storage.local.set({ [${JSON.stringify(LIBRARY_KEY)}]: ${JSON.stringify(envelope)} });
           })`
         );
+        if (!allowInvalid) {
+          if (!published || published.version !== VALIDATED_COPY_VERSION || !Array.isArray(published.configurations)) {
+            throw new Error(
+              `Published validated copy (${VALIDATED_COPY_KEY}) was missing or wrong version after Firefox seeding: ${JSON.stringify(published)}`
+            );
+          }
+          const publishedIds = published.configurations.map((c) => c.id);
+          if (JSON.stringify(publishedIds) !== JSON.stringify(expectedIds)) {
+            throw new Error(
+              `Published validated copy IDs ${JSON.stringify(publishedIds)} did not match seeded IDs ${JSON.stringify(expectedIds)}`
+            );
+          }
+        }
         return;
       }
+
       // Seed configurations into chrome.storage.local via an extension page
       const page = await context.newPage();
       await page.goto(`${extensionOrigin}/index.html`);
-      await page.evaluate(async (data) => {
-        await chrome.storage.local.set({ configurations: data });
-        // Answers after the publish that covers this write has finished.
-        await chrome.runtime.sendMessage({ type: 'labeler:publish-configurations' });
-      }, configs);
+      const published = await page.evaluate(
+        async ({ libraryKey, validatedCopyKey, payload }) => {
+          await chrome.storage.local.set({ [libraryKey]: payload });
+          // Answers after the publish that covers this write has finished.
+          await chrome.runtime.sendMessage({ type: 'labeler:publish-configurations' });
+          const stored = await chrome.storage.local.get(validatedCopyKey);
+          return stored[validatedCopyKey] as
+            | { version?: number; configurations?: Array<{ id?: unknown }> }
+            | undefined;
+        },
+        { libraryKey: LIBRARY_KEY, validatedCopyKey: VALIDATED_COPY_KEY, payload: envelope }
+      );
       await page.close();
+
+      if (!allowInvalid) {
+        if (!published || published.version !== VALIDATED_COPY_VERSION || !Array.isArray(published.configurations)) {
+          throw new Error(
+            `Published validated copy (${VALIDATED_COPY_KEY}) was missing or wrong version after seeding: ${JSON.stringify(published)}`
+          );
+        }
+        const publishedIds = published.configurations.map((c) => c.id);
+        if (JSON.stringify(publishedIds) !== JSON.stringify(expectedIds)) {
+          throw new Error(
+            `Published validated copy IDs ${JSON.stringify(publishedIds)} did not match seeded IDs ${JSON.stringify(expectedIds)}`
+          );
+        }
+      }
     };
     await use(seeder);
   },

@@ -14,11 +14,11 @@ const UNRELATED_URL = `http://other.domain.local:${BASE_PORT}/`;
 const config = (id: string, name: string, pattern: string, extra: Record<string, unknown> = {}) => ({
   id,
   name,
-  isActive: true,
-  triggers: [{ type: 'domain', pattern, matchType: 'exact' }],
+  enabled: true,
+  triggers: [{ type: 'host', pattern }],
   extractions: [],
   transformations: [],
-  actions: [{ type: 'page_border', color: 'red', width: '4px' }],
+  actions: [{ type: 'page-border', color: 'red', width: 4 }],
   ...extra,
 });
 
@@ -28,8 +28,8 @@ const CONFIGS = [
   }),
   config('config-app', 'App Guard', 'app.labeler.test', {
     triggers: [
-      { type: 'domain', pattern: 'app.labeler.test', matchType: 'exact' },
-      { type: 'domain', pattern: 'app2.labeler.test', matchType: 'exact' },
+      { type: 'host', pattern: 'app.labeler.test' },
+      { type: 'host', pattern: 'app2.labeler.test' },
     ],
   }),
   config('config-spa', 'SPA Guard', 'spa.labeler.test'),
@@ -118,7 +118,7 @@ test.describe('Current Tab View: Applied section', () => {
     await expect(applied(panel)).toContainText('App Guard');
 
     // Another window disables the applied configuration.
-    await seedConfigurations(CONFIGS.map((c) => (c.id === 'config-app' ? { ...c, isActive: false } : c)));
+    await seedConfigurations(CONFIGS.map((c) => (c.id === 'config-app' ? { ...c, enabled: false } : c)));
     await expect(panel.getByTestId('applied-empty')).toBeVisible();
   });
 
@@ -195,7 +195,7 @@ const BACKGROUND = [
     triggers: [{ type: 'regex', pattern: `^http://app\\.labeler\\.test:${BASE_PORT}/` }],
   }),
   config('config-staging', 'Staging', 'spa.labeler.test'),
-  config('config-old-prod', 'Old prod rule', 'app.labeler.test', { isActive: false }),
+  config('config-old-prod', 'Old prod rule', 'app.labeler.test', { enabled: false }),
 ];
 
 const status = (panel: Page, id: string) => panel.getByTestId(`config-status-${id}`);
@@ -276,7 +276,7 @@ test.describe('Current Tab View: Shadowed warning and All Configurations', () =>
     const panel = await currentTab.openSidePanel(windowId);
     await expect(panel.getByTestId('section-shadowed')).toBeVisible();
 
-    await seedConfigurations(BACKGROUND.map((c) => (c.id === 'config-prod-console' ? { ...c, isActive: false } : c)));
+    await seedConfigurations(BACKGROUND.map((c) => (c.id === 'config-prod-console' ? { ...c, enabled: false } : c)));
     await expect(applied(panel)).toContainText('All Prod');
     await expect(panel.getByTestId('section-shadowed')).toHaveCount(0);
     await expect(status(panel, 'config-prod-console')).toHaveText('Disabled');

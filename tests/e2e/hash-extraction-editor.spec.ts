@@ -1,4 +1,4 @@
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY } from './fixtures/extension';
 
 /**
  * A Hash extraction built in the Stage 2 editor must work on the page.
@@ -28,8 +28,11 @@ async function addHashConfiguration(
 }
 
 async function storedExtractions(panel: import('@playwright/test').Page): Promise<unknown[]> {
-  const stored = await panel.evaluate(async () => (await chrome.storage.local.get('configurations')).configurations);
-  return (stored as Array<{ extractions: unknown[] }>)[0].extractions;
+  const stored = await panel.evaluate(async (key) => {
+    const res = await chrome.storage.local.get(key);
+    return ((res[key] as { configurations?: Array<{ extractions: unknown[] }> } | undefined)?.configurations) ?? [];
+  }, LIBRARY_KEY);
+  return stored[0].extractions;
 }
 
 test.describe('Hash extraction built in the editor', () => {
@@ -43,8 +46,8 @@ test.describe('Hash extraction built in the editor', () => {
     await addHashConfiguration(panel, 'app.labeler.test', 'no-section');
 
     const [ext] = await storedExtractions(panel);
-    expect(ext).toMatchObject({ type: 'url', key: 'hash', targetVariable: 'SECTION', defaultValue: 'no-section' });
-    expect(ext).not.toHaveProperty('pattern');
+    expect(ext).toMatchObject({ type: 'url', part: 'hash', targetVariable: 'SECTION', defaultValue: 'no-section' });
+    expect(ext).not.toHaveProperty('capture');
 
     await page.goto(`http://app.labeler.test:${BASE_PORT}/#security`);
     await expect(page.locator('[data-testid="indicator-banner-top"]')).toContainText('AT #security');
@@ -74,7 +77,8 @@ test.describe('Hash extraction built in the editor', () => {
     // The domain input strips the port, so the trigger is the bare IP.
     await addHashConfiguration(panel, `127.0.0.1:${BASE_PORT}`);
     const [ext] = await storedExtractions(panel);
-    expect(ext).toEqual({ type: 'url', key: 'hash', targetVariable: 'SECTION' });
+    expect(ext).toMatchObject({ type: 'url', part: 'hash', targetVariable: 'SECTION' });
+    expect(ext).not.toHaveProperty('defaultValue');
     await panel.close();
 
     const banner = page.locator('[data-testid="indicator-banner-top"]');

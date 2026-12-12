@@ -1,4 +1,4 @@
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY } from './fixtures/extension';
 import type { BrowserContext, Page } from '@playwright/test';
 
 /**
@@ -27,8 +27,11 @@ async function save(panel: Page): Promise<void> {
 }
 
 async function storedExtractions(panel: Page): Promise<Record<string, unknown>[]> {
-  const stored = await panel.evaluate(async () => (await chrome.storage.local.get('configurations')).configurations);
-  return (stored as Array<{ extractions: Record<string, unknown>[] }>)[0].extractions;
+  const stored = await panel.evaluate(async (key) => {
+    const res = await chrome.storage.local.get(key);
+    return (res[key] as { configurations?: Array<{ extractions: Record<string, unknown>[] }> } | undefined)?.configurations ?? [];
+  }, LIBRARY_KEY);
+  return stored[0].extractions;
 }
 
 /** Starts a new configuration for the console with one Cookie row. */
@@ -78,11 +81,11 @@ test.describe('Cookie source in the Stage 2 editor', () => {
       await panel.getByTestId('input-banner-text').fill('Account {{$ACCOUNT_ID}}');
       await save(panel);
       const [ext] = await storedExtractions(panel);
-      expect(ext).toEqual({
+      expect(ext).toMatchObject({
         type: 'cookie',
         key: 'console-userInfo',
         jsonPath: 'arn',
-        pattern: ACCOUNT_PATTERN,
+        capture: { pattern: ACCOUNT_PATTERN },
         defaultValue: 'unknown',
         targetVariable: 'ACCOUNT_ID',
       });
@@ -101,7 +104,7 @@ test.describe('Cookie source in the Stage 2 editor', () => {
       await panel.getByTestId('extraction-row-jsonPath-0').fill('');
       await save(panel);
       const [ext] = await storedExtractions(panel);
-      expect(ext).not.toHaveProperty('pattern');
+      expect(ext).not.toHaveProperty('capture');
       expect(ext).not.toHaveProperty('jsonPath');
     });
     await panel.close();
@@ -140,16 +143,16 @@ test.describe('Cookie source in the Stage 2 editor', () => {
     await panel.close();
   });
 
-  test('round trip: a legacy source cookie extraction opens as an editable row and saves as type', async ({
+  test('round trip: a cookie extraction with capture opens as an editable row and preserves id and capture.group', async ({
     context,
     extensionId,
     seedConfigurations,
   }) => {
-    const legacy = {
-      source: 'cookie',
+    const cookieExt = {
+      type: 'cookie',
       key: 'console-userInfo',
       jsonPath: 'arn',
-      pattern: ACCOUNT_PATTERN,
+      capture: { pattern: ACCOUNT_PATTERN, group: 1 },
       targetVariable: 'ACCOUNT_ID',
       id: 'e1',
     };
@@ -157,9 +160,9 @@ test.describe('Cookie source in the Stage 2 editor', () => {
       {
         id: 'rt',
         name: 'Round trip',
-        isActive: true,
-        triggers: [{ type: 'domain', pattern: 'console.labeler.test', matchType: 'exact' }],
-        extractions: [legacy],
+        enabled: true,
+        triggers: [{ type: 'host', pattern: 'console.labeler.test' }],
+        extractions: [cookieExt],
         transformations: [],
         actions: [],
       },
@@ -177,11 +180,10 @@ test.describe('Cookie source in the Stage 2 editor', () => {
       type: 'cookie',
       key: 'console-userInfo',
       jsonPath: 'arn',
-      pattern: ACCOUNT_PATTERN,
+      capture: { pattern: ACCOUNT_PATTERN, group: 1 },
       targetVariable: 'ACCOUNT_ID',
       id: 'e1',
     });
-    expect(ext).not.toHaveProperty('source');
     await panel.close();
   });
 });

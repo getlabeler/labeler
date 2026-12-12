@@ -8,12 +8,12 @@ import { test, expect, BASE_PORT } from './fixtures/extension';
 const config = {
   id: 'predicate-gating',
   name: 'Predicate gating',
-  triggers: [{ type: 'domain', pattern: 'app.labeler.test' }],
-  extractions: [{ type: 'query', targetVariable: 'ROLE', paramKey: 'role' }],
+  triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
+  extractions: [{ type: 'query', targetVariable: 'ROLE', key: 'role' }],
   actions: [
-    { type: 'banner', position: 'top', color: '#b91c1c', content: 'ADMIN SESSION', predicate: "$ROLE == 'admin'" },
-    { type: 'banner', position: 'bottom', color: '#2563eb', content: 'READ ONLY', predicate: "$ROLE != 'admin'" },
-    { type: 'tab_title', mode: 'prefix', text: '[ADMIN] ', predicate: "defined $ROLE and $ROLE == 'admin'" },
+    { type: 'banner', position: 'top', color: '#b91c1c', text: 'ADMIN SESSION', predicate: "$ROLE == 'admin'" },
+    { type: 'banner', position: 'bottom', color: '#2563eb', text: 'READ ONLY', predicate: "$ROLE != 'admin'" },
+    { type: 'browser-tab', mode: 'prefix', text: '[ADMIN] ', predicate: "defined $ROLE and $ROLE == 'admin'" },
   ],
 };
 

@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures/extension';
+import { test, expect, LIBRARY_KEY } from './fixtures/extension';
 
 /**
  * Editing a configuration must not change extractions that the editor cannot edit
@@ -9,13 +9,13 @@ import { test, expect } from './fixtures/extension';
 const seeded = {
   id: 'preserve-me',
   name: 'Preserve me',
-  triggers: [{ type: 'domain', pattern: 'app.labeler.test' }],
+  triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
   extractions: [
-    { type: 'cookie', key: 'session', targetVariable: 'SESSION' },
-    { type: 'query_parameter', paramKey: 'env', targetVariable: 'ENV' },
-    { type: 'url', key: 'href', pattern: '^https?://([a-z]+)\\.', targetVariable: 'SUB' },
+    { id: 'ext-session', type: 'cookie', key: 'session', targetVariable: 'SESSION' },
+    { id: 'ext-env', type: 'query', key: 'env', targetVariable: 'ENV' },
+    { type: 'url', part: 'href', capture: { pattern: '^https?://([a-z]+)\\.' }, targetVariable: 'SUB' },
   ],
-  actions: [{ type: 'banner', position: 'top', color: '#000', content: '{{$ENV}}' }],
+  actions: [{ type: 'banner', position: 'top', color: '#000', text: '{{$ENV}}' }],
 };
 
 test('opening and saving a configuration keeps cookie and URL-regex extractions unchanged', async ({
@@ -38,10 +38,13 @@ test('opening and saving a configuration keeps cookie and URL-regex extractions 
   await panel.click('[data-testid="btn-save-config"]');
   await expect(panel.locator('[data-testid="view-add-config"]')).toHaveCount(0);
 
-  const stored = await panel.evaluate(async () => (await chrome.storage.local.get('configurations')).configurations);
-  const exts = (stored as Array<{ extractions: unknown[] }>)[0].extractions;
+  const stored = await panel.evaluate(async (key) => {
+    const res = await chrome.storage.local.get(key);
+    return ((res[key] as { configurations?: Array<{ extractions: unknown[] }> } | undefined)?.configurations) ?? [];
+  }, LIBRARY_KEY);
+  const exts = stored[0].extractions;
   expect(exts[0]).toEqual(seeded.extractions[0]);
-  expect(exts[1]).toMatchObject({ paramKey: 'env', targetVariable: 'ENV' });
+  expect(exts[1]).toMatchObject({ type: 'query', key: 'env', targetVariable: 'ENV' });
   expect(exts[2]).toEqual(seeded.extractions[2]);
   await panel.close();
 });

@@ -1,30 +1,29 @@
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY } from './fixtures/extension';
 
 /**
  * Opening and saving a configuration must keep the stored fields of extractions that the
  * Stage 2 editor CAN edit (specs/06-user-interface/spec.md, Stage 2). Save starts from the
  * stored extraction and overwrites only the fields the form owns. Before this fix, Save
- * rebuilt each editable extraction from the form, so `id`, a `pattern` on a query
- * extraction and `captureIndex` were lost.
+ * rebuilt each editable extraction from the form, so `id` and `capture` on a query
+ * extraction were lost.
  */
 const seeded = {
   id: 'keep-fields',
   name: 'Keep fields',
-  triggers: [{ type: 'domain', pattern: '127.0.0.1' }],
+  triggers: [{ type: 'host', pattern: '127.0.0.1' }],
   extractions: [
-    { id: 'ext-tld', type: 'domain', sourceVariable: 'TLD', targetVariable: 'SITE_TLD' },
+    { id: 'ext-tld', type: 'domain', part: 'tld', targetVariable: 'SITE_TLD' },
     {
       id: 'ext-env',
-      type: 'query_parameter',
-      paramKey: 'env',
-      pattern: '^(\\w+)',
-      captureIndex: 1,
+      type: 'query',
+      key: 'env',
+      capture: { pattern: '^(\\w+)', group: 1 },
       targetVariable: 'ENV',
       defaultValue: 'none',
     },
-    { id: 'ext-path', type: 'path', targetVariable: 'PATH_NAME' },
+    { id: 'ext-path', type: 'url', part: 'pathname', targetVariable: 'PATH_NAME' },
   ],
-  actions: [{ type: 'banner', position: 'top', color: '#000', content: 'ENV {{$ENV}}' }],
+  actions: [{ type: 'banner', position: 'top', color: '#000', text: 'ENV {{$ENV}}' }],
 };
 
 async function openEditor(panel: import('@playwright/test').Page): Promise<void> {
@@ -37,8 +36,11 @@ async function openEditor(panel: import('@playwright/test').Page): Promise<void>
 async function save(panel: import('@playwright/test').Page): Promise<unknown[]> {
   await panel.click('[data-testid="btn-save-config"]');
   await expect(panel.locator('[data-testid="view-add-config"]')).toHaveCount(0);
-  const stored = await panel.evaluate(async () => (await chrome.storage.local.get('configurations')).configurations);
-  return (stored as Array<{ extractions: unknown[] }>)[0].extractions;
+  const stored = await panel.evaluate(async (key) => {
+    const res = await chrome.storage.local.get(key);
+    return ((res[key] as { configurations?: Array<{ extractions: unknown[] }> } | undefined)?.configurations) ?? [];
+  }, LIBRARY_KEY);
+  return stored[0].extractions;
 }
 
 test.describe('Save keeps stored fields of editable extractions', () => {
@@ -75,10 +77,9 @@ test.describe('Save keeps stored fields of editable extractions', () => {
     // A cleared fallback is removed (missing), never stored as "".
     expect(exts[1]).toEqual({
       id: 'ext-env',
-      type: 'query_parameter',
-      paramKey: 'env',
-      pattern: '^(\\w+)',
-      captureIndex: 1,
+      type: 'query',
+      key: 'env',
+      capture: { pattern: '^(\\w+)', group: 1 },
       targetVariable: 'STAGE',
     });
     expect(exts[0]).toEqual(seeded.extractions[0]);
@@ -108,7 +109,7 @@ test.describe('Save keeps stored fields of editable extractions', () => {
     await panel.locator('[data-testid="extraction-row-source-1"]').selectOption('path');
 
     const exts = await save(panel);
-    expect(exts[1]).toEqual({ id: 'ext-env', type: 'path', targetVariable: 'ENV', defaultValue: 'none' });
+    expect(exts[1]).toEqual({ id: 'ext-env', type: 'url', part: 'pathname', targetVariable: 'ENV', defaultValue: 'none' });
     await panel.close();
 
     await page.goto(`http://127.0.0.1:${BASE_PORT}/`);

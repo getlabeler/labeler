@@ -38,7 +38,7 @@ test.describe('Minimum Viable Delivery: Configuration Management & Page Outline 
     const isSelect = await actionTypeSelect.evaluate((el) => el.tagName.toLowerCase() === 'select');
     if (isSelect) {
       const selectedValue = await actionTypeSelect.inputValue();
-      expect(selectedValue).toMatch(/page_outline|page_border/i);
+      expect(selectedValue).toMatch(/page-border/i);
     } else {
       await expect(actionTypeSelect).toContainText(/Page Outline/i);
     }

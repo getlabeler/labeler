@@ -15,7 +15,7 @@ const ACCOUNT_ID = {
   type: 'cookie',
   key: 'console-userInfo',
   jsonPath: 'arn',
-  pattern: ACCOUNT_PATTERN,
+  capture: { pattern: ACCOUNT_PATTERN },
   defaultValue: 'unknown',
   targetVariable: 'ACCOUNT_ID',
 };
@@ -33,8 +33,8 @@ function configuration(extractions: unknown[], text: string, transformations: un
   return {
     id: 'cloud-console',
     name: 'Cloud console account',
-    isActive: true,
-    triggers: [{ type: 'domain', pattern: 'console.labeler.test', matchType: 'exact' }],
+    enabled: true,
+    triggers: [{ type: 'host', pattern: 'console.labeler.test' }],
     extractions,
     transformations,
     actions: [{ type: 'banner', position: 'top', text }],
@@ -124,7 +124,7 @@ test.describe('Cookie extraction on a cloud console', () => {
 
   test('an invalid pattern gives the fallback and does not break the page', async ({ page, seedConfigurations }) => {
     await seedConfigurations([
-      configuration([{ ...ACCOUNT_ID, pattern: '(' }], 'Account {{$ACCOUNT_ID}}'),
+      configuration([{ ...ACCOUNT_ID, capture: { pattern: '(' } }], 'Account {{$ACCOUNT_ID}}'),
     ]);
     await page.goto(`${CONSOLE}/?account=999988887777`);
     await expect(page.getByTestId('indicator-banner-top')).toHaveText('Account unknown');

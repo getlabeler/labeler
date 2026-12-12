@@ -19,7 +19,7 @@ function orgRouteConfig(actions: unknown[]) {
     id: 'test-spa-route',
     name: 'SPA Org Route Match',
     enabled: true,
-    triggers: [{ type: 'regex', match: ORG_ROUTE_REGEX }],
+    triggers: [{ type: 'regex', pattern: ORG_ROUTE_REGEX }],
     actions,
   };
 }
@@ -109,8 +109,8 @@ test.describe('Pipeline SPA Navigation & Client-Side Routing', () => {
     await expect(page.locator(BANNER)).toHaveCount(0);
   });
 
-  test('applies and clears a tab_title prefix on SPA route changes', async ({ page, seedConfigurations }) => {
-    await seedConfigurations([orgRouteConfig([{ type: 'tab_title', mode: 'prefix', text: '[PROD]' }])]);
+  test('applies and clears a browser-tab prefix on SPA route changes', async ({ page, seedConfigurations }) => {
+    await seedConfigurations([orgRouteConfig([{ type: 'browser-tab', mode: 'prefix', text: '[PROD]' }])]);
 
     await page.goto(`${SPA_ORIGIN}/dashboard`);
     await expect(page).toHaveTitle('Cloud Portal - /dashboard');
@@ -124,7 +124,7 @@ test.describe('Pipeline SPA Navigation & Client-Side Routing', () => {
     await expect(page).toHaveTitle('Cloud Portal - /dashboard');
   });
 
-  test('re-applies the tab_title prefix when the page sets the title twice in a row', async ({
+  test('re-applies the browser-tab prefix when the page sets the title twice in a row', async ({
     page,
     seedConfigurations,
   }) => {
@@ -133,8 +133,8 @@ test.describe('Pipeline SPA Navigation & Client-Side Routing', () => {
         id: 'test-title-race',
         name: 'Title race',
         enabled: true,
-        triggers: [{ type: 'domain', pattern: 'spa.labeler.test' }],
-        actions: [{ type: 'tab_title', mode: 'prefix', text: '[ADM]' }],
+        triggers: [{ type: 'host', pattern: 'spa.labeler.test' }],
+        actions: [{ type: 'browser-tab', mode: 'prefix', text: '[ADM]' }],
       },
     ]);
 

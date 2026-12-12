@@ -10,16 +10,16 @@ const STATE = `http://state.labeler.test:${BASE_PORT}`;
 /** The 1 s check interval plus margin. */
 const LIVE = { timeout: 3000 };
 
-const WS = { type: 'localStorage', key: 'active_workspace', targetVariable: 'WS', defaultValue: 'none' };
-const ROLE = { type: 'sessionStorage', key: 'active_role', targetVariable: 'ROLE', defaultValue: 'guest' };
+const WS = { type: 'local-storage', key: 'active_workspace', targetVariable: 'WS', defaultValue: 'none' };
+const ROLE = { type: 'session-storage', key: 'active_role', targetVariable: 'ROLE', defaultValue: 'guest' };
 const ACC = { type: 'cookie', key: 'account_type', targetVariable: 'ACC', defaultValue: 'std' };
 
 function configuration(extractions: unknown[], actions: unknown[]) {
   return {
     id: 'live',
     name: 'Live values',
-    isActive: true,
-    triggers: [{ type: 'domain', pattern: 'state.labeler.test', matchType: 'exact' }],
+    enabled: true,
+    triggers: [{ type: 'host', pattern: 'state.labeler.test' }],
     extractions,
     transformations: [],
     actions,
@@ -102,7 +102,7 @@ test.describe('Live values', () => {
       configuration(
         [WS],
         [
-          { type: 'page_border', color: '#ff0000', width: '6px', pulse: true, pulseDuration: 3, flash: true },
+          { type: 'page-border', color: '#ff0000', width: 6, pulse: true, pulseDuration: 3, flash: true },
           banner('WS {{$WS}}'),
         ],
       ),

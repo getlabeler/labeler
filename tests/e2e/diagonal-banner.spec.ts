@@ -1,4 +1,4 @@
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, VALIDATED_COPY_KEY } from './fixtures/extension';
 import type { Page } from '@playwright/test';
 
 /**
@@ -30,7 +30,7 @@ function config(actions: Record<string, unknown>[], extra: Record<string, unknow
     id: 'diagonal-banner-config',
     name: 'Diagonal banner',
     enabled: true,
-    triggers: [{ type: 'domain', match: 'app.labeler.test' }],
+    triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
     actions,
     ...extra,
   };
@@ -38,7 +38,7 @@ function config(actions: Record<string, unknown>[], extra: Record<string, unknow
 
 /** A diagonal banner whose text has the strip color, for pixel tests. */
 function solid(action: Record<string, unknown>) {
-  return { type: 'diagonal_banner', content: 'X', color: GREEN, textColor: GREEN, ...action };
+  return { type: 'diagonal-banner', text: 'X', color: GREEN, textColor: GREEN, ...action };
 }
 
 /** Screen point for a corner-local point (x from the vertical edge, y from the horizontal edge). */
@@ -79,15 +79,6 @@ async function expectCovered(page: Page, covered: Array<[number, number]>, uncov
   });
 }
 
-/** Collects console warnings from the page, including the content script. */
-function collectWarnings(page: Page) {
-  const warnings: string[] = [];
-  page.on('console', (msg) => {
-    if (msg.type() === 'warning') warnings.push(msg.text());
-  });
-  return warnings;
-}
-
 /** CSS rotation of an element in degrees, from its computed transform matrix. */
 async function rotation(page: Page, selector: string) {
   return page.locator(selector).evaluate((el) => {
@@ -104,7 +95,7 @@ async function h1Box(page: Page) {
 
 test.describe('Diagonal banner: render from JSON (ticket 01)', () => {
   test('1. defaults: top-right, 45°, red strip with white text', async ({ page, seedConfigurations }) => {
-    await seedConfigurations([config([{ type: 'diagonal_banner', content: 'PROD' }])]);
+    await seedConfigurations([config([{ type: 'diagonal-banner', text: 'PROD' }])]);
     await page.goto(SITE_URL);
 
     await expect(banner(page)).toHaveAttribute('data-corner', 'top-right');
@@ -125,14 +116,14 @@ test.describe('Diagonal banner: render from JSON (ticket 01)', () => {
   }
 
   test('3. distance 0 draws a triangle with legs of 56.6px', async ({ page, seedConfigurations }) => {
-    await seedConfigurations([config([solid({ corner: 'top-left', angle: 45, height: '40px', distanceFromCorner: '0px' })])]);
+    await seedConfigurations([config([solid({ corner: 'top-left', angle: 45, height: 40, distanceFromCorner: 0 })])]);
     await page.goto(SITE_URL);
     await expect(banner(page)).toBeVisible();
     await expectCovered(page, [[1, 1], [52, 1], [1, 52], [20, 20]], [[59, 1], [1, 59], [32, 32]]);
   });
 
   test('4. distance 48 leaves the corner uncovered; the strip covers 48px–80px', async ({ page, seedConfigurations }) => {
-    await seedConfigurations([config([solid({ corner: 'top-right', angle: 45, height: '32px', distanceFromCorner: '48px' })])]);
+    await seedConfigurations([config([solid({ corner: 'top-right', angle: 45, height: 32, distanceFromCorner: 48 })])]);
     await page.goto(SITE_URL);
     await expect(banner(page)).toBeVisible();
     // Perpendicular distance from the corner = (x + y) / √2.
@@ -148,7 +139,7 @@ test.describe('Diagonal banner: render from JSON (ticket 01)', () => {
     await page.goto(SITE_URL);
     const before = await h1Box(page);
 
-    await seedConfigurations([config([solid({ corner: 'top-left', angle: 0, height: '28px', distanceFromCorner: '0px' })])]);
+    await seedConfigurations([config([solid({ corner: 'top-left', angle: 0, height: 28, distanceFromCorner: 0 })])]);
     await page.goto(SITE_URL);
     await expect(banner(page)).toBeVisible();
     const vp = page.viewportSize()!;
@@ -157,40 +148,39 @@ test.describe('Diagonal banner: render from JSON (ticket 01)', () => {
   });
 
   test('6. angle 90 is a full-height strip on the right edge', async ({ page, seedConfigurations }) => {
-    await seedConfigurations([config([solid({ corner: 'bottom-right', angle: 90, height: '28px', distanceFromCorner: '0px' })])]);
+    await seedConfigurations([config([solid({ corner: 'bottom-right', angle: 90, height: 28, distanceFromCorner: 0 })])]);
     await page.goto(SITE_URL);
     await expect(banner(page)).toBeVisible();
     const vp = page.viewportSize()!;
     await expectCovered(page, [[vp.width - 2, 1], [vp.width - 26, vp.height - 2], [vp.width - 14, vp.height / 2]], [[vp.width - 31, vp.height / 2]]);
   });
 
-  test('7. angle 120 is drawn as 90, warned, and stored unchanged', async ({ page, seedConfigurations, openExtensionPage }) => {
-    const warnings = collectWarnings(page);
-    await seedConfigurations([config([{ type: 'diagonal_banner', content: 'X', angle: 120 }])]);
+  test('7. angle outside 0..90 is rejected at Layer 1 validation and not rendered', async ({ page, seedConfigurations, openExtensionPage }) => {
+    await seedConfigurations([config([{ type: 'diagonal-banner', text: 'X', angle: 120 }])], { allowInvalid: true });
     await page.goto(SITE_URL);
-    await expect(banner(page)).toHaveAttribute('data-angle', '90');
-    await expect.poll(() => warnings.some((w) => w.includes('angle 120'))).toBe(true);
+    await expect(page.locator('h1')).toBeVisible();
+    await expect(banner(page)).toHaveCount(0);
 
     const ext = await openExtensionPage('index.html');
-    const stored = await ext.evaluate<number>(
-      `new Promise((r) => chrome.storage.local.get('configurations', (d) => r(d.configurations[0].actions[0].angle)))`
+    const publishedCount = await ext.evaluate<number>(
+      `new Promise((r) => chrome.storage.local.get(${JSON.stringify(VALIDATED_COPY_KEY)}, (d) => r((d[${JSON.stringify(VALIDATED_COPY_KEY)}]?.configurations || []).length)))`
     );
-    expect(stored).toBe(120);
+    expect(publishedCount).toBe(0);
   });
 
-  test('8. negative distance draws the step 3 triangle and warns', async ({ page, seedConfigurations }) => {
-    const warnings = collectWarnings(page);
-    await seedConfigurations([config([solid({ corner: 'top-left', angle: 45, height: '40px', distanceFromCorner: '-10px' })])]);
+  test('8. negative distanceFromCorner is rejected at Layer 1 validation and not rendered', async ({ page, seedConfigurations }) => {
+    await seedConfigurations([config([solid({ corner: 'top-left', angle: 45, height: 40, distanceFromCorner: -10 })])], {
+      allowInvalid: true,
+    });
     await page.goto(SITE_URL);
-    await expect(banner(page)).toBeVisible();
-    await expectCovered(page, [[1, 1], [52, 1], [1, 52], [20, 20]], [[59, 1], [1, 59], [32, 32]]);
-    await expect.poll(() => warnings.some((w) => w.includes('distanceFromCorner'))).toBe(true);
+    await expect(page.locator('h1')).toBeVisible();
+    await expect(banner(page)).toHaveCount(0);
   });
 
   test('9. text is interpolated', async ({ page, seedConfigurations }) => {
     await seedConfigurations([
-      config([{ type: 'diagonal_banner', corner: 'bottom-right', content: 'PROD {{$REGION}}' }], {
-        extractions: [{ type: 'query', paramKey: 'region', targetVariable: 'REGION' }],
+      config([{ type: 'diagonal-banner', corner: 'bottom-right', text: 'PROD {{$REGION}}' }], {
+        extractions: [{ type: 'query', key: 'region', targetVariable: 'REGION' }],
       }),
     ]);
     await page.goto(`${SITE_URL}?region=us-east-1`);
@@ -200,7 +190,7 @@ test.describe('Diagonal banner: render from JSON (ticket 01)', () => {
   const expectedRotation: Record<Corner, number> = { 'top-left': -90, 'bottom-right': -90, 'top-right': 90, 'bottom-left': 90 };
   for (const corner of CORNERS) {
     test(`10. ${corner} at 90°: text rotation ${expectedRotation[corner]}°`, async ({ page, seedConfigurations }) => {
-      await seedConfigurations([config([{ type: 'diagonal_banner', content: 'TEXT', corner, angle: 90 }])]);
+      await seedConfigurations([config([{ type: 'diagonal-banner', text: 'TEXT', corner, angle: 90 }])]);
       await page.goto(SITE_URL);
       await expect(banner(page)).toBeVisible();
       expect(await rotation(page, '[data-testid="indicator-diagonal-banner"] .labeler-diagonal-text')).toBe(expectedRotation[corner]);
@@ -209,7 +199,7 @@ test.describe('Diagonal banner: render from JSON (ticket 01)', () => {
 
   test('11. long text stays on one line with an ellipsis', async ({ page, seedConfigurations }) => {
     await seedConfigurations([
-      config([{ type: 'diagonal_banner', content: 'PRODUCTION ENVIRONMENT – HANDLE WITH CARE', height: '20px', distanceFromCorner: '0px' }]),
+      config([{ type: 'diagonal-banner', text: 'PRODUCTION ENVIRONMENT – HANDLE WITH CARE', height: 20, distanceFromCorner: 0 }]),
     ]);
     await page.goto(SITE_URL);
     const text = banner(page).locator('.labeler-diagonal-text');
@@ -238,8 +228,8 @@ test.describe('Diagonal banner: render from JSON (ticket 01)', () => {
   test('13. a push-content top banner does not move the diagonal banner', async ({ page, seedConfigurations }) => {
     await seedConfigurations([
       config([
-        { type: 'banner', position: 'top', content: 'TOP', color: BLUE, textColor: BLUE, height: '28px' },
-        solid({ corner: 'top-right', angle: 0, height: '20px', distanceFromCorner: '0px' }),
+        { type: 'banner', position: 'top', text: 'TOP', color: BLUE, textColor: BLUE, height: 28 },
+        solid({ corner: 'top-right', angle: 0, height: 20, distanceFromCorner: 0 }),
       ]),
     ]);
     await page.goto(SITE_URL);
@@ -263,8 +253,8 @@ test.describe('Diagonal banner: render from JSON (ticket 01)', () => {
   test('14. two banners in one corner layer in array order with no offset', async ({ page, seedConfigurations }) => {
     await seedConfigurations([
       config([
-        { type: 'diagonal_banner', content: 'A', corner: 'top-right', color: GREEN, textColor: GREEN },
-        { type: 'diagonal_banner', content: 'B', corner: 'top-right', color: BLUE, textColor: BLUE },
+        { type: 'diagonal-banner', text: 'A', corner: 'top-right', color: GREEN, textColor: GREEN },
+        { type: 'diagonal-banner', text: 'B', corner: 'top-right', color: BLUE, textColor: BLUE },
       ]),
     ]);
     await page.goto(SITE_URL);
@@ -278,8 +268,8 @@ test.describe('Diagonal banner: render from JSON (ticket 01)', () => {
 
   test('15. teardown on a false predicate and on a non-matching URL', async ({ page, seedConfigurations }) => {
     await seedConfigurations([
-      config([{ type: 'diagonal_banner', content: 'ADMIN', predicate: "$ROLE == 'admin'" }], {
-        extractions: [{ type: 'query', paramKey: 'role', targetVariable: 'ROLE' }],
+      config([{ type: 'diagonal-banner', text: 'ADMIN', predicate: "$ROLE == 'admin'" }], {
+        extractions: [{ type: 'query', key: 'role', targetVariable: 'ROLE' }],
       }),
     ]);
     await page.goto(`${SITE_URL}?role=admin`);
@@ -296,16 +286,16 @@ test.describe('Diagonal banner: render from JSON (ticket 01)', () => {
     await expect(banner(page)).toHaveCount(0);
   });
 
-  test('16. pulse and flash are ignored', async ({ page, seedConfigurations }) => {
-    await seedConfigurations([config([{ type: 'diagonal_banner', content: 'X', pulse: true, flash: true }])]);
+  test('16. diagonal banner renders without pulse or flash animations', async ({ page, seedConfigurations }) => {
+    await seedConfigurations([config([{ type: 'diagonal-banner', text: 'X' }])]);
     await page.goto(SITE_URL);
     await expect(banner(page)).toBeVisible();
     await expect(banner(page)).toHaveCSS('animation-name', 'none');
     await expect(banner(page)).not.toHaveClass(/is-pulsing|is-flashing/);
   });
 
-  test('17. a corner badge with style "ribbon" renders as a pill', async ({ page, seedConfigurations }) => {
-    await seedConfigurations([config([{ type: 'corner_badge', content: 'UAT', style: 'ribbon' }])]);
+  test('17. a corner badge renders as a pill without diagonal rotation', async ({ page, seedConfigurations }) => {
+    await seedConfigurations([config([{ type: 'corner-badge', text: 'UAT' }])]);
     await page.goto(SITE_URL);
     const badge = page.locator('[data-testid="indicator-corner-badge"]');
     await expect(badge).toBeVisible();

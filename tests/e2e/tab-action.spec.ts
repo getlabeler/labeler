@@ -22,7 +22,7 @@ test.describe('Tab Action: Browser Tab Renaming & Tab Color Customizer', () => {
     // 3. Switch Action Type to "Tab"
     const actionTypeSelect = popupPage.locator('[data-testid="select-action-type"]');
     await expect(actionTypeSelect).toBeVisible();
-    await actionTypeSelect.selectOption('tab');
+    await actionTypeSelect.selectOption('browser-tab');
 
     // 4. Verify tab options container is visible
     const tabOptions = popupPage.locator('[data-testid="tab-options"]');
@@ -33,7 +33,7 @@ test.describe('Tab Action: Browser Tab Renaming & Tab Color Customizer', () => {
     await expect(textInput).toHaveValue('');
 
     const modeSelect = popupPage.locator('[data-testid="select-tab-mode"]');
-    await expect(modeSelect).toHaveValue('replace');
+    await expect(modeSelect).toHaveValue('prefix');
 
     const colorInput = popupPage.locator('[data-testid="input-tab-color"]');
     await expect(colorInput).toHaveValue('#06b6d4');
@@ -95,7 +95,7 @@ test.describe('Tab Action: Browser Tab Renaming & Tab Color Customizer', () => {
     await expect(popupPage.locator('[data-testid="view-add-config"]')).toBeVisible();
 
     // Verify existing values populated
-    await expect(popupPage.locator('[data-testid="select-action-type"]')).toHaveValue('tab');
+    await expect(popupPage.locator('[data-testid="select-action-type"]')).toHaveValue('browser-tab');
     await expect(popupPage.locator('[data-testid="input-tab-text"]')).toHaveValue('[STAGING]');
     await expect(popupPage.locator('[data-testid="select-tab-mode"]')).toHaveValue('prefix');
     await expect(popupPage.locator('[data-testid="input-tab-color"]')).toHaveValue('rgb(16, 185, 129)');
