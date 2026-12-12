@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import type { Configuration, Extraction } from "../../schema/configuration";
-import { configurationSchema, metaExtractionSchema } from "../../schema/configuration";
+import { configurationSchema, extractionSchema } from "../../schema/configuration";
 import {
   createPageDataReader,
   findMetaContent,
@@ -12,15 +12,6 @@ import {
 import { referencedKeys, watchedKeys } from "../pipeline/watched-keys";
 import { executeExtractions } from "./extraction-evaluator";
 
-/**
- * Meta tag extraction (specs/02-extract/meta-tag/spec.md).
- *
- * The unit tests run without a DOM, so `fakeHead` stands in for `document.head`. It parses the
- * one selector shape that `findMetaContent` builds and undoes CSS escapes. It matches values
- * case-insensitively on purpose: that is the worst case for a selector engine, and it proves that
- * the `===` check after the query keeps the comparison case-sensitive. Real DOM behavior is
- * covered by the e2e spec `tests/e2e/meta-extraction.spec.ts`.
- */
 interface FakeMeta {
   name?: string;
   property?: string;
@@ -130,7 +121,6 @@ describe("findMetaContent", () => {
       { name: tricky, content: "literal" },
     ]);
     expect(findMetaContent(head, "name", tricky)).toBe("literal");
-    // The selector is still one attribute test: the quote in the key was escaped.
     expect(selectors).toHaveLength(1);
     expect(selectors[0].startsWith('meta[name="')).toBe(true);
     expect(selectors[0].endsWith('"]')).toBe(true);
@@ -190,14 +180,11 @@ describe("createPageDataReader meta reads", () => {
 
 describe("executeExtractions with type meta", () => {
   test("reads the signed-in user", () => {
-    expect(run({ type: "meta", key: "user-login", targetVariable: "user_name" }, { metaName: { "user-login": "octocat" } })).toEqual({
+    expect(
+      run({ type: "meta", key: "user-login", targetVariable: "user_name" }, { metaName: { "user-login": "octocat" } })
+    ).toEqual({
       user_name: "octocat",
     });
-  });
-
-  test("type matches case-insensitively", () => {
-    const vars = run({ type: "Meta", key: "user-login", targetVariable: "U" }, { metaName: { "user-login": "octocat" } });
-    expect(vars.U).toBe("octocat");
   });
 
   test("missing element: defaultValue, or undefined without one", () => {
@@ -215,79 +202,122 @@ describe("executeExtractions with type meta", () => {
     expect(vars.U).toBe("");
   });
 
-  test("metaAttribute property reads property elements only", () => {
+  test("attribute: 'property' reads property elements only", () => {
     const records = { metaProperty: { "og:site_name": "Acme Docs" } };
-    expect(run({ type: "meta", key: "og:site_name", metaAttribute: "property", targetVariable: "S" } as Extraction, records).S).toBe(
+    expect(run({ type: "meta", key: "og:site_name", attribute: "property", targetVariable: "S" }, records).S).toBe(
       "Acme Docs"
     );
     expect(run({ type: "meta", key: "og:site_name", defaultValue: "none", targetVariable: "S" }, records).S).toBe("none");
   });
 
-  test("an unknown metaAttribute falls back to name", () => {
-    const vars = run({ type: "meta", key: "k", metaAttribute: "itemprop", targetVariable: "V" } as Extraction, {
+  test("an unknown runtime attribute falls back to name", () => {
+    const vars = run({ type: "meta", key: "k", attribute: "itemprop" as "name", targetVariable: "V" }, {
       metaName: { k: "by-name" },
     });
     expect(vars.V).toBe("by-name");
   });
 
-  test("the value is not URL-decoded, and jsonPath is ignored", () => {
-    const records = { metaName: { k: '{"a":"x%20y"}' } };
-    expect(run({ type: "meta", key: "k", jsonPath: "a", targetVariable: "V" }, records).V).toBe('{"a":"x%20y"}');
+  test("supports jsonPath on JSON-encoded meta content (e.g. AWS console session meta)", () => {
+    const records = {
+      metaName: {
+        "awsc-session-data": JSON.stringify({ accountId: "123456789012", user: { role: "admin" } }),
+      },
+    };
+    expect(
+      run({ type: "meta", key: "awsc-session-data", jsonPath: "accountId", targetVariable: "ACCT" }, records).ACCT
+    ).toBe("123456789012");
+    expect(
+      run({ type: "meta", key: "awsc-session-data", jsonPath: "user.role", targetVariable: "ROLE" }, records).ROLE
+    ).toBe("admin");
   });
 
-  test("pattern keeps capture group 1", () => {
-    const vars = run({ type: "meta", key: "workspace", pattern: "/(.+)$", targetVariable: "ENV" }, {
-      metaName: { workspace: "acme/prod-eu" },
-    });
+  test("supports jsonPath followed by capture on meta content", () => {
+    const records = {
+      metaName: {
+        session: JSON.stringify({ arn: "arn:aws:iam::999888777666:role/Admin" }),
+      },
+    };
+    expect(
+      run(
+        {
+          type: "meta",
+          key: "session",
+          jsonPath: "arn",
+          capture: { pattern: "::(\\d{12}):", group: 1 },
+          targetVariable: "ACCT",
+        },
+        records
+      ).ACCT
+    ).toBe("999888777666");
+  });
+
+  test("malformed JSON with jsonPath on meta applies defaultValue and does not throw", () => {
+    const records = { metaName: { k: "not-json" } };
+    expect(
+      run({ type: "meta", key: "k", jsonPath: "a", defaultValue: "fallback", targetVariable: "V" }, records).V
+    ).toBe("fallback");
+    expect(warnSpy).toHaveBeenCalled();
+  });
+
+  test("capture keeps capture group 1", () => {
+    const vars = run(
+      { type: "meta", key: "workspace", capture: { pattern: "/(.+)$" }, targetVariable: "ENV" },
+      { metaName: { workspace: "acme/prod-eu" } }
+    );
     expect(vars.ENV).toBe("prod-eu");
   });
 
-  test("a pattern without groups keeps the whole match", () => {
-    const vars = run({ type: "meta", key: "workspace", pattern: "prod-\\w+", targetVariable: "ENV" }, {
-      metaName: { workspace: "acme/prod-eu" },
-    });
+  test("a capture pattern without groups keeps the whole match", () => {
+    const vars = run(
+      { type: "meta", key: "workspace", capture: { pattern: "prod-\\w+" }, targetVariable: "ENV" },
+      { metaName: { workspace: "acme/prod-eu" } }
+    );
     expect(vars.ENV).toBe("prod-eu");
   });
 
-  test("an invalid or non-matching pattern applies the default and never throws", () => {
+  test("an invalid or non-matching capture pattern applies the default and never throws", () => {
     const records = { metaName: { workspace: "acme/prod-eu" } };
-    expect(run({ type: "meta", key: "workspace", pattern: "(", defaultValue: "unknown", targetVariable: "E" }, records).E).toBe(
-      "unknown"
-    );
-    expect(run({ type: "meta", key: "workspace", pattern: "^zzz", defaultValue: "unknown", targetVariable: "E" }, records).E).toBe(
-      "unknown"
-    );
+    expect(
+      run({ type: "meta", key: "workspace", capture: { pattern: "(" }, defaultValue: "unknown", targetVariable: "E" }, records).E
+    ).toBe("unknown");
+    expect(
+      run({ type: "meta", key: "workspace", capture: { pattern: "^zzz" }, defaultValue: "unknown", targetVariable: "E" }, records).E
+    ).toBe("unknown");
   });
 
   test("a missing key gives the default and logs no value", () => {
-    const vars = run({ type: "meta", defaultValue: "d", targetVariable: "E" } as Extraction, { metaName: { "": "secret" } });
+    const vars = run({ type: "meta", defaultValue: "d", targetVariable: "E" } as unknown as Extraction, {
+      metaName: { "": "secret" },
+    });
     expect(vars.E).toBe("d");
   });
 
   test("warnings never contain a meta value", () => {
-    run({ type: "meta", key: "csrf-token", pattern: "(", targetVariable: "T" }, { metaName: { "csrf-token": "s3cr3t-token" } });
+    run(
+      { type: "meta", key: "csrf-token", capture: { pattern: "(" }, targetVariable: "T" },
+      { metaName: { "csrf-token": "s3cr3t-token" } }
+    );
     const logged = JSON.stringify(warnSpy.mock.calls);
     expect(logged).not.toContain("s3cr3t-token");
   });
 });
 
 describe("meta keys are referenced and watched keys", () => {
-  const config = (extractions: Extraction[]): Configuration =>
-    ({
-      id: "c",
-      name: "C",
-      isActive: true,
-      triggers: [{ type: "domain", pattern: "github.com", matchType: "exact" }],
-      extractions,
-      transformations: [],
-      actions: [],
-    }) as Configuration;
+  const config = (extractions: Extraction[]): Configuration => ({
+    id: "c",
+    name: "C",
+    enabled: true,
+    triggers: [{ type: "host", pattern: "github.com" }],
+    extractions,
+    transformations: [],
+    actions: [],
+  });
 
   test("name and property keys go to separate kinds", () => {
     const keys = referencedKeys(
       config([
         { type: "meta", key: "user-login", targetVariable: "A" },
-        { type: "META", key: "og:site_name", metaAttribute: "property", targetVariable: "B" } as Extraction,
+        { type: "meta", key: "og:site_name", attribute: "property", targetVariable: "B" },
       ])
     );
     expect([...keys.metaName]).toEqual(["user-login"]);
@@ -297,45 +327,53 @@ describe("meta keys are referenced and watched keys", () => {
 
   test("only the winning configuration's meta keys are watched", () => {
     const winner = config([{ type: "meta", key: "user-login", targetVariable: "A" }]);
-    const other = {
+    const other: Configuration = {
       ...config([{ type: "meta", key: "csrf-token", targetVariable: "B" }]),
       id: "o",
-      triggers: [{ type: "domain", pattern: "other.example", matchType: "exact" }],
-    } as Configuration;
+      triggers: [{ type: "host", pattern: "other.example" }],
+    };
     const keys = watchedKeys([other, winner], ctx());
     expect([...keys.metaName]).toEqual(["user-login"]);
   });
 });
 
-describe("metaExtractionSchema", () => {
+describe("meta extraction schema", () => {
   test("accepts the standard stored form", () => {
-    expect(metaExtractionSchema.safeParse({ type: "meta", key: "user-login", targetVariable: "U" }).success).toBe(true);
+    expect(extractionSchema.safeParse({ type: "meta", key: "user-login", targetVariable: "U" }).success).toBe(true);
     expect(
-      metaExtractionSchema.safeParse({ type: "meta", key: "og:x", metaAttribute: "property", pattern: "(a)", targetVariable: "U" })
-        .success
+      extractionSchema.safeParse({
+        type: "meta",
+        key: "og:x",
+        attribute: "property",
+        jsonPath: "user.role",
+        capture: { pattern: "(a)" },
+        targetVariable: "U",
+      }).success
     ).toBe(true);
   });
 
-  test("rejects an empty key, an unknown attribute and an empty pattern", () => {
-    expect(metaExtractionSchema.safeParse({ type: "meta", key: "  ", targetVariable: "U" }).success).toBe(false);
-    expect(metaExtractionSchema.safeParse({ type: "meta", key: "k", metaAttribute: "itemprop", targetVariable: "U" }).success).toBe(
+  test("rejects an empty key, an unknown attribute and an empty capture pattern", () => {
+    expect(extractionSchema.safeParse({ type: "meta", key: "  ", targetVariable: "U" }).success).toBe(false);
+    expect(extractionSchema.safeParse({ type: "meta", key: "k", attribute: "itemprop", targetVariable: "U" }).success).toBe(
       false
     );
-    expect(metaExtractionSchema.safeParse({ type: "meta", key: "k", pattern: " ", targetVariable: "U" }).success).toBe(false);
+    expect(
+      extractionSchema.safeParse({ type: "meta", key: "k", capture: { pattern: " " }, targetVariable: "U" }).success
+    ).toBe(false);
   });
 
-  test("a stored configuration keeps metaAttribute after parsing", () => {
+  test("a stored configuration keeps attribute after parsing", () => {
     const parsed = configurationSchema.parse({
       id: "c",
       name: "C",
-      triggers: [{ type: "domain", pattern: "github.com" }],
-      extractions: [{ id: "m", type: "meta", key: "og:site_name", metaAttribute: "property", targetVariable: "S" }],
+      triggers: [{ type: "host", pattern: "github.com" }],
+      extractions: [{ id: "m", type: "meta", key: "og:site_name", attribute: "property", targetVariable: "S" }],
     });
-    expect(parsed.extractions[0]).toEqual({
+    expect(parsed.extractions?.[0]).toEqual({
       id: "m",
       type: "meta",
       key: "og:site_name",
-      metaAttribute: "property",
+      attribute: "property",
       targetVariable: "S",
     });
   });

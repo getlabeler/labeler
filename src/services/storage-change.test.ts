@@ -1,12 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
-import { getConfigurations, onStorageChange } from "./storage";
+import { getConfigurations, LIBRARY_KEY, onStorageChange } from "./storage";
 import type { Configuration } from "../schema/configuration";
-
-/**
- * The side panel (onStorageChange) and the background's validated copy (getConfigurations)
- * must compute the same list after any change to the stored keys, or the side panel and the
- * page disagree about which configuration matches (content-script/task-02, review finding).
- */
+import { SCHEMA_VERSION } from "../schema/values";
 
 type ChangeListener = (changes: Record<string, { newValue?: unknown }>, area: string) => void;
 const g = globalThis as unknown as { chrome?: unknown };
@@ -40,7 +35,11 @@ afterEach(() => {
   else g.chrome = saved;
 });
 
-const cfg = (id: string) => ({ id, name: id, triggers: [{ pattern: `${id}.test` }] });
+const cfg = (id: string): Configuration => ({
+  id,
+  name: id,
+  triggers: [{ type: "host", pattern: `${id}.test` }],
+});
 const flush = () => new Promise((r) => setTimeout(r, 5));
 
 async function fire(changes: Record<string, { newValue?: unknown }>): Promise<Configuration[] | "no callback"> {
@@ -53,21 +52,23 @@ async function fire(changes: Record<string, { newValue?: unknown }>): Promise<Co
 }
 
 describe("onStorageChange agrees with getConfigurations", () => {
-  it("after storage.local.clear() (the source keys are removed)", async () => {
+  it("after storage.local.clear() (the library key is removed)", async () => {
     store = {};
-    const got = await fire({ configurations: { newValue: undefined } });
-    expect(got).toEqual(await getConfigurations()); // []
-  });
-
-  it("after a legacy { labels: [...] } object is written to labeler_rules", async () => {
-    store = { labeler_rules: { labels: [cfg("legacy")] } };
-    const got = await fire({ labeler_rules: { newValue: store.labeler_rules } });
+    const got = await fire({ [LIBRARY_KEY]: { newValue: undefined } });
     expect(got).toEqual(await getConfigurations());
+    expect(got).toEqual([]);
   });
 
-  it("after labeler_rules changes while configurations holds other items (configurations wins)", async () => {
-    store = { configurations: [cfg("modern")], labeler_rules: [cfg("legacy")] };
-    const got = await fire({ labeler_rules: { newValue: store.labeler_rules } });
-    expect(got).toEqual(await getConfigurations()); // [modern]
+  it("after library changes with a valid v1 envelope", async () => {
+    store = { [LIBRARY_KEY]: { schemaVersion: SCHEMA_VERSION, configurations: [cfg("modern")] } };
+    const got = await fire({ [LIBRARY_KEY]: { newValue: store[LIBRARY_KEY] } });
+    expect(got).toEqual(await getConfigurations());
+    expect(got).toEqual([cfg("modern")]);
+  });
+
+  it("ignores changes to legacy or unrelated storage keys", async () => {
+    store = { [LIBRARY_KEY]: { schemaVersion: SCHEMA_VERSION, configurations: [cfg("modern")] } };
+    const got = await fire({ configurations: { newValue: [] }, labeler_rules: { newValue: [] } });
+    expect(got).toBe("no callback");
   });
 });

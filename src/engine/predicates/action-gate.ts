@@ -21,8 +21,7 @@ const bare = (name: string) => (name.startsWith("$") ? name.slice(1) : name);
 export function declaredVariables(config: Pick<Configuration, "extractions" | "transformations">): Set<string> {
   const names = new Set<string>();
   for (const ext of config.extractions ?? []) {
-    const name = (ext as { targetVariable?: string; variable?: string }).targetVariable ?? (ext as { variable?: string }).variable;
-    if (name) names.add(bare(name));
+    if (ext.targetVariable) names.add(bare(ext.targetVariable));
   }
   for (const step of config.transformations ?? []) {
     names.add(bare(step.targetVariable || step.sourceVariable));
@@ -47,7 +46,7 @@ export function actionPredicatePasses(
   }
   if (predicate.trim() === "") return true;
   try {
-    const res = computeActionOutcome({ isActive: true, predicate }, config, variables);
+    const res = computeActionOutcome({ enabled: true, predicate }, config, variables);
     if (res.outcome === "skipped-invalid") {
       if (res.problem?.kind === "undeclared") {
         warnOnce(

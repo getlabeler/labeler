@@ -213,15 +213,15 @@ export function App() {
     return () => document.removeEventListener("paste", handlePaste);
   }, [view, share, openPaste]);
 
-  const handleAddPasted = async (configuration: Configuration, isActive: boolean) => {
-    const { configuration: saved, position } = await addShared(configuration, isActive);
+  const handleAddPasted = async (configuration: Configuration, enabled: boolean) => {
+    const { configuration: saved, position } = await addShared(configuration, enabled);
     setPaste(null);
     setForm(null);
     // The new card must be visible, so the Management View search is cleared.
     setSearchQuery("");
     setHighlight({ id: saved.id });
     setView("manage");
-    setToast({ message: pasteSuccessMessage(saved.name, position, isActive), testId: "toast-paste-success" });
+    setToast({ message: pasteSuccessMessage(saved.name, position, enabled), testId: "toast-paste-success" });
   };
 
   /** Opens the Share dialog for a stored configuration (share-configuration spec rule 1). */

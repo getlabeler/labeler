@@ -5,8 +5,14 @@ import {
   startValidatedCopyPublisher,
   type PublisherDeps,
 } from "./validated-copy-publisher";
-import { PUBLISH_CONFIGURATIONS_MESSAGE, VALIDATED_COPY_KEY, type ValidatedCopy } from "../services/validated-copy";
+import {
+  PUBLISH_CONFIGURATIONS_MESSAGE,
+  VALIDATED_COPY_KEY,
+  VALIDATED_COPY_VERSION,
+  type ValidatedCopy,
+} from "../services/validated-copy";
 import type { Configuration } from "../schema/configuration";
+import { LIBRARY_KEY, SCHEMA_VERSION } from "../schema/values";
 
 type ChangeListener = (changes: Record<string, unknown>, area: string) => void;
 type MessageListener = (message: unknown, sender: unknown, sendResponse: (r: unknown) => void) => unknown;
@@ -58,52 +64,44 @@ const flush = async () => {
   for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
 };
 
-describe("publisher with the real schemas", () => {
-  it("writes the schema output: defaults filled in, unknown keys dropped, invalid items skipped", async () => {
-    store.configurations = [
-      { id: "a", name: "A", triggers: [{ pattern: "a.test" }], unknownKey: "dropped" },
-      { id: "no-name" }, // invalid: name is required
-      { id: "b", name: "B", isActive: false, actions: [{ type: "banner", content: "B" }] },
-    ];
-    await createValidatedCopyPublisher().publish();
+const sampleConfig = (id: string, extra: Partial<Configuration> = {}): Configuration => ({
+  id,
+  name: id.toUpperCase(),
+  triggers: [{ type: "host", pattern: `${id}.test` }],
+  ...extra,
+});
 
-    const copy = store[VALIDATED_COPY_KEY] as ValidatedCopy;
-    expect(copy.version).toBe(1);
-    expect(copy.configurations.map((c) => c.id)).toEqual(["a", "b"]);
-    expect(copy.configurations[0]).toMatchObject({
-      isActive: true,
-      triggers: [{ type: "domain", pattern: "a.test" }],
-      extractions: [],
-      transformations: [],
-      actions: [],
-    });
-    expect(copy.configurations[0]).not.toHaveProperty("unknownKey");
-    expect(copy.configurations[1].isActive).toBe(false);
-    // The source is never changed.
-    expect((store.configurations as unknown[]).length).toBe(3);
-  });
-
-  it("normalizes a legacy Label stored under labeler_rules with the labels root key", async () => {
-    // A legacy Label (empty name, so only the Label schema accepts it) as storage.test.ts stores it.
-    store.labeler_rules = {
-      labels: [
-        {
-          id: "legacy",
-          name: "",
-          rules: [{ dataSource: "hostname", accessor: "", operator: "=", value: "legacy.test" }],
-          uiLabels: { banners: [] },
-        },
+describe("publisher with the real v1 schemas", () => {
+  it("writes Layer 1 validated v1 configurations with version 2 and skips invalid items without mutating source", async () => {
+    store[LIBRARY_KEY] = {
+      schemaVersion: SCHEMA_VERSION,
+      configurations: [
+        sampleConfig("a"),
+        { id: "bad-unknown", name: "Bad", triggers: [{ type: "host", pattern: "x.test" }], unknownKey: "rejected" },
+        { id: "no-name", triggers: [{ type: "host", pattern: "x.test" }] },
+        sampleConfig("b", { enabled: false, actions: [{ type: "banner", text: "B" }] }),
       ],
     };
     await createValidatedCopyPublisher().publish();
+
     const copy = store[VALIDATED_COPY_KEY] as ValidatedCopy;
-    expect(copy.configurations.map((c) => c.id)).toEqual(["legacy"]);
-    expect(copy.configurations[0].isActive).toBe(true);
+    expect(copy.version).toBe(VALIDATED_COPY_VERSION);
+    expect(copy.version).toBe(2);
+    expect(copy.configurations.map((c) => c.id)).toEqual(["a", "b"]);
+    expect(copy.configurations[0]).toEqual({
+      id: "a",
+      name: "A",
+      triggers: [{ type: "host", pattern: "a.test" }],
+    });
+    expect("enabled" in copy.configurations[0]).toBe(false);
+    expect(copy.configurations[1].enabled).toBe(false);
+    // The source is never changed.
+    expect(((store[LIBRARY_KEY] as { configurations: unknown[] }).configurations)).toHaveLength(4);
   });
 
   it("writes an empty copy when nothing is stored", async () => {
     await createValidatedCopyPublisher().publish();
-    expect(store[VALIDATED_COPY_KEY]).toEqual({ version: 1, configurations: [] });
+    expect(store[VALIDATED_COPY_KEY]).toEqual({ version: VALIDATED_COPY_VERSION, configurations: [] });
   });
 });
 
@@ -115,7 +113,6 @@ describe("publisher scheduling", () => {
     const deps: PublisherDeps = {
       readConfigurations: async () => {
         reads++;
-        // Read first, then wait: a change made during the run is not in this read.
         const snapshot = configs();
         await new Promise((r) => setTimeout(r, 5));
         return snapshot;
@@ -128,7 +125,7 @@ describe("publisher scheduling", () => {
     };
     return { deps, writes, reads: () => reads };
   }
-  const cfg = (id: string) => ({ id, name: id }) as Configuration;
+  const cfg = (id: string) => sampleConfig(id);
 
   it("does not write an unchanged copy", async () => {
     const { deps, writes } = fakeDeps(() => [cfg("a")]);
@@ -148,7 +145,7 @@ describe("publisher scheduling", () => {
     current = [cfg("v3")];
     const third = publisher.publish();
     await Promise.all([first, second, third]);
-    expect(reads()).toBe(2); // the first run, then one run for both later calls
+    expect(reads()).toBe(2);
     expect(writes.at(-1)!.configurations.map((c) => c.id)).toEqual(["v3"]);
   });
 
@@ -156,9 +153,9 @@ describe("publisher scheduling", () => {
     let current = [cfg("v1")];
     const { deps, writes, reads } = fakeDeps(() => current);
     const publisher = createValidatedCopyPublisher(deps);
-    void publisher.publish(); // this run reads v1
+    void publisher.publish();
     current = [cfg("v2")];
-    await publisher.publish(); // must wait for a second run, which reads v2
+    await publisher.publish();
     expect(reads()).toBe(2);
     expect(writes.map((w) => w.configurations.map((c) => c.id))).toEqual([["v1"], ["v2"]]);
   });
@@ -191,12 +188,13 @@ describe("publisher scheduling", () => {
 });
 
 describe("isSourceChange", () => {
-  it("is true only for the stored configuration keys in local storage", () => {
-    expect(isSourceChange({ configurations: {} }, "local")).toBe(true);
-    expect(isSourceChange({ labeler_rules: {} }, "local")).toBe(true);
+  it("is true only for the library key in local storage", () => {
+    expect(isSourceChange({ [LIBRARY_KEY]: {} }, "local")).toBe(true);
+    expect(isSourceChange({ configurations: {} }, "local")).toBe(false);
+    expect(isSourceChange({ labeler_rules: {} }, "local")).toBe(false);
     expect(isSourceChange({ [VALIDATED_COPY_KEY]: {} }, "local")).toBe(false);
     expect(isSourceChange({ other: {} }, "local")).toBe(false);
-    expect(isSourceChange({ configurations: {} }, "session")).toBe(false);
+    expect(isSourceChange({ [LIBRARY_KEY]: {} }, "session")).toBe(false);
   });
 });
 
@@ -210,9 +208,9 @@ describe("startValidatedCopyPublisher", () => {
       },
     });
     await flush();
-    expect(runs).toBe(1); // at start
+    expect(runs).toBe(1);
 
-    changeListeners[0]({ configurations: { newValue: [] } }, "local");
+    changeListeners[0]({ [LIBRARY_KEY]: { newValue: { schemaVersion: 1, configurations: [] } } }, "local");
     expect(runs).toBe(2);
     changeListeners[0]({ [VALIDATED_COPY_KEY]: { newValue: {} } }, "local");
     expect(runs).toBe(2);
@@ -234,7 +232,7 @@ describe("startValidatedCopyPublisher", () => {
 
 describe("review findings (regression tests)", () => {
   it("finding 1: an unchanged copy is not written again when storage returns the keys sorted (as Chrome does)", async () => {
-    const cfg = { id: "a", name: "A" } as Configuration;
+    const cfg = sampleConfig("a");
     let stored: unknown;
     const writes: ValidatedCopy[] = [];
     const sortKeys = (v: unknown): unknown =>
@@ -245,7 +243,7 @@ describe("review findings (regression tests)", () => {
           : v;
     const publisher = createValidatedCopyPublisher({
       readConfigurations: async () => [{ ...cfg }],
-      readStored: async () => sortKeys(stored), // Chrome gives back object keys in sorted order
+      readStored: async () => sortKeys(stored),
       write: async (copy) => {
         writes.push(copy);
         stored = structuredClone(copy);
@@ -257,7 +255,7 @@ describe("review findings (regression tests)", () => {
   });
 
   it("finding 2: a failed storage read keeps the last good copy (does not publish an empty one)", async () => {
-    store.configurations = [{ id: "a", name: "A" }];
+    store[LIBRARY_KEY] = { schemaVersion: SCHEMA_VERSION, configurations: [sampleConfig("a")] };
     const publisher = createValidatedCopyPublisher();
     await publisher.publish();
     expect((store[VALIDATED_COPY_KEY] as ValidatedCopy).configurations.map((c) => c.id)).toEqual(["a"]);
@@ -265,7 +263,7 @@ describe("review findings (regression tests)", () => {
     const local = (g.chrome as { storage: { local: { get: unknown } } }).storage.local;
     const realGet = local.get;
     local.get = async (keys: string | string[]) => {
-      if ((Array.isArray(keys) ? keys : [keys]).includes("configurations")) throw new Error("IO error");
+      if ((Array.isArray(keys) ? keys : [keys]).includes(LIBRARY_KEY)) throw new Error("IO error");
       return (realGet as (k: string | string[]) => Promise<unknown>)(keys);
     };
     await publisher.publish();

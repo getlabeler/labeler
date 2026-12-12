@@ -5,7 +5,12 @@ import type { Extraction } from '../../schema/configuration';
 
 describe('ExtractionRow with an extraction the editor cannot edit', () => {
   it('renders a read-only summary with a remove button and no editable fields', () => {
-    const preserved = { type: 'url', key: 'href', pattern: '/t/(\\w+)', targetVariable: 'SESSION' } as Extraction;
+    const preserved: Extraction = {
+      type: 'url',
+      part: 'href',
+      capture: { pattern: '/t/(\\w+)' },
+      targetVariable: 'SESSION',
+    };
     const html = renderToStaticMarkup(
       <ExtractionRow
         index={0}

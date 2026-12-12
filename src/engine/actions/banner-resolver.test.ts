@@ -3,6 +3,7 @@ import { interpolateString, resolveActionToBanner } from "./banner-resolver";
 import { getActiveBanners } from "../pipeline/pipeline-evaluator";
 import { executeExtractions } from "../extractions/extraction-evaluator";
 import type { PageEvaluationContext } from "../context/page-context";
+import { recordPageData } from "../context/page-context";
 import { configurationSchema } from "../../schema/configuration";
 
 function ctxFor(
@@ -12,66 +13,65 @@ function ctxFor(
   const u = new URL(url);
   return {
     hostname: u.hostname,
+    port: u.port,
     pathname: u.pathname,
     search: u.search,
     href: u.href,
+    data: recordPageData({ cookies: { env: "cookie-prod" }, localStorage: { env: "ls-prod" } }),
     ...(variables ? { variables } : {}),
   };
 }
 
-// specs/02-extract/spec.md §5: a declared variable that is not set is `undefined`,
-// distinct from "" — it must never be silently filled in from the URL query string.
-describe("interpolateString: declared-but-undefined variable vs same-named query param", () => {
-  test("declared 'env' = undefined does not fall back to ?env=prod (domain host)", () => {
-    const ctx = ctxFor("https://example.com/?env=prod", { env: undefined });
-    expect(interpolateString("{{env}}", ctx)).toBe("");
+// specs/04-action/spec.md §1.4: strict {{$VAR}} interpolation only; no implicit template reads.
+describe("interpolateString: strict {{$VAR}} only (no implicit template reads)", () => {
+  test("interpolates declared {{$NAME}} variables (with optional whitespace inside braces)", () => {
+    const ctx = ctxFor("https://example.com/?env=prod", { env: "staging", REGION: "eu-west" });
+    expect(interpolateString("{{$env}} / {{ $REGION }}", ctx)).toBe("staging / eu-west");
   });
 
-  test("declared 'env' = undefined does not fall back to ?env=prod (IP host with port)", () => {
+  test("declared variable = undefined renders '' and never falls back to query param", () => {
     const ctx = ctxFor("http://10.0.0.5:8080/?env=prod", { env: undefined });
-    expect(interpolateString("{{env}}", ctx)).toBe("");
+    expect(interpolateString("ENV: {{$env}}", ctx)).toBe("ENV: ");
   });
 
-  test("declared 'env' = undefined referenced as {{$env}} does not fall back to query", () => {
-    const ctx = ctxFor("http://10.0.0.5:8080/?env=prod", { env: undefined });
-    expect(interpolateString("{{$env}}", ctx)).toBe("");
-  });
-
-  test("declared 'env' = '' (empty) renders empty, not the query param", () => {
+  test("declared variable = '' (empty) renders empty", () => {
     const ctx = ctxFor("http://10.0.0.5:8080/?env=prod", { env: "" });
-    expect(interpolateString("[{{env}}]", ctx)).toBe("[]");
+    expect(interpolateString("[{{$env}}]", ctx)).toBe("[]");
   });
 
-  test("declared 'env' with a value wins over the query param", () => {
-    const ctx = ctxFor("http://10.0.0.5:8080/?env=prod", { env: "staging" });
-    expect(interpolateString("{{env}}", ctx)).toBe("staging");
-  });
-
-  test("undeclared variable still falls back to query param (IP host with port)", () => {
+  test("undeclared {{$MISSING}} renders '' (never 'undefined' and never reads query)", () => {
     const ctx = ctxFor("http://10.0.0.5:8080/?env=prod", { OTHER: "x" });
-    expect(interpolateString("{{env}}", ctx)).toBe("prod");
+    expect(interpolateString("{{$env}}", ctx)).toBe("");
+    expect(interpolateString("{{$MISSING}}", ctx)).toBe("");
   });
 
-  test("no variables at all still falls back to query param (IP host with port)", () => {
-    const ctx = ctxFor("http://10.0.0.5:8080/?env=prod");
-    expect(interpolateString("{{env}}", ctx)).toBe("prod");
+  test("implicit template tokens ({{hostname}}, {{path}}, {{env}}, {{cookie.env}}, {{localStorage.env}}) are NEVER read", () => {
+    const ctx = ctxFor("https://app.example.com/admin?env=prod&tenant=acme");
+    expect(interpolateString("{{hostname}}", ctx)).toBe("{{hostname}}");
+    expect(interpolateString("{{path}}", ctx)).toBe("{{path}}");
+    expect(interpolateString("{{env}}", ctx)).toBe("{{env}}");
+    expect(interpolateString("{{environment}}", ctx)).toBe("{{environment}}");
+    expect(interpolateString("{{tenant}}", ctx)).toBe("{{tenant}}");
+    expect(interpolateString("{{cookie.env}}", ctx)).toBe("{{cookie.env}}");
+    expect(interpolateString("{{localStorage.env}}", ctx)).toBe("{{localStorage.env}}");
+    expect(interpolateString("$env", ctx)).toBe("$env");
   });
 });
 
-describe("pipeline: domain extraction yielding undefined is not filled from the URL", () => {
+describe("pipeline: extraction yielding undefined is not filled from the URL", () => {
   function reproConfig() {
     return configurationSchema.parse({
       id: "c1",
       name: "Repro",
       triggers: [{ type: "regex", pattern: ".*" }],
-      extractions: [{ type: "domain", sourceVariable: "SUBDOMAIN_1", targetVariable: "env" }],
-      actions: [{ type: "banner", text: "{{env}}" }],
+      extractions: [{ type: "subdomain", index: 1, targetVariable: "env" }],
+      actions: [{ type: "banner", text: "{{$env}}" }],
     });
   }
 
-  test("SUBDOMAIN_1 on example.com -> env undefined; '{{env}}' with ?env=prod renders ''", () => {
+  test("subdomain on example.com -> env undefined; '{{$env}}' with ?env=prod renders ''", () => {
     const ctx = ctxFor("https://example.com/?env=prod");
-    const vars = executeExtractions(reproConfig().extractions, ctx);
+    const vars = executeExtractions(reproConfig().extractions ?? [], ctx);
     expect("env" in vars).toBe(true);
     expect(vars.env).toBeUndefined();
 
@@ -80,18 +80,16 @@ describe("pipeline: domain extraction yielding undefined is not filled from the 
     expect(banners[0].text).toBe("");
   });
 
-  // IP-only system: use a query_parameter extraction whose target is absent, so the
-  // test isolates interpolation from domain decomposition of IP hosts.
-  test("IP host with port: missing query_parameter extraction into 'env' does not leak ?env=prod", () => {
+  test("IP host with port: missing query extraction into 'env' does not leak ?env=prod", () => {
     const conf = configurationSchema.parse({
       id: "c2",
       name: "Repro IP",
       triggers: [{ type: "regex", pattern: ".*" }],
-      extractions: [{ type: "query_parameter", paramKey: "stage", targetVariable: "env" }],
-      actions: [{ type: "banner", text: "ENV: {{env}}" }],
+      extractions: [{ type: "query", key: "stage", targetVariable: "env" }],
+      actions: [{ type: "banner", text: "ENV: {{$env}}" }],
     });
     const ctx = ctxFor("http://10.0.0.5:8080/?env=prod");
-    const vars = executeExtractions(conf.extractions, ctx);
+    const vars = executeExtractions(conf.extractions ?? [], ctx);
     expect("env" in vars).toBe(true);
     expect(vars.env).toBeUndefined();
 
@@ -101,13 +99,11 @@ describe("pipeline: domain extraction yielding undefined is not filled from the 
   });
 });
 
-// specs/04-action/corner-badges/spec.md: a corner badge is pinned to one of four corners.
-// The side panel saves both `corner` and `position`; `corner` wins. Default: top-right.
-describe("resolveActionToBanner: corner_badge keeps corner and textColor", () => {
+describe("resolveActionToBanner: corner-badge", () => {
   const conf = configurationSchema.parse({
     id: "c1",
     name: "Badge Conf",
-    triggers: [{ type: "domain", match: "example.com" }],
+    triggers: [{ type: "host", pattern: "example.com" }],
   });
   const ctx = ctxFor("https://example.com/");
   const corners = ["top-left", "top-right", "bottom-left", "bottom-right"] as const;
@@ -115,81 +111,119 @@ describe("resolveActionToBanner: corner_badge keeps corner and textColor", () =>
   for (const corner of corners) {
     test(`corner "${corner}" is kept`, () => {
       const res = resolveActionToBanner(
-        { type: "corner_badge", corner, text: "UAT", textColor: "#123456" },
+        {
+          type: "corner-badge",
+          corner,
+          text: "UAT",
+          textColor: "#123456",
+          textFont: "monospace",
+          textSize: 15,
+          opacity: 0.85,
+        },
         conf,
         ctx
       );
       expect(res?.banner.type).toBe("corner_banner");
       expect(res?.banner.corner).toBe(corner);
       expect(res?.banner.textColor).toBe("#123456");
+      expect(res?.banner.textFont).toBe("monospace");
+      expect(res?.banner.textSize).toBe("15px");
+      expect(res?.banner.opacity).toBe(0.85);
       expect(res?.text).toBe("UAT");
-    });
-
-    test(`legacy position "${corner}" is kept when corner is absent`, () => {
-      const res = resolveActionToBanner({ type: "badge", position: corner, text: "UAT" }, conf, ctx);
-      expect(res?.banner.corner).toBe(corner);
     });
   }
 
-  test("corner wins over position", () => {
+  test("defaults apply from ACTION_DEFAULTS['corner-badge'] (#2e7d32, 12px, top-right)", () => {
+    const res = resolveActionToBanner({ type: "corner-badge", text: "X" }, conf, ctx);
+    expect(res?.banner).toMatchObject({
+      type: "corner_banner",
+      corner: "top-right",
+      color: "#2e7d32",
+      textColor: "#ffffff",
+      opacity: 1,
+      textFont: "sans-serif",
+      textSize: "12px",
+    });
+  });
+
+  test("an invalid runtime corner value falls back to top-right", () => {
     const res = resolveActionToBanner(
-      { type: "corner_badge", corner: "bottom-left", position: "top-right", text: "X" },
+      { type: "corner-badge", corner: "middle" as "top-right", text: "X" },
       conf,
       ctx
     );
-    expect(res?.banner.corner).toBe("bottom-left");
-  });
-
-  test("defaults to top-right when corner and position are missing", () => {
-    const res = resolveActionToBanner({ type: "corner_badge", text: "X" }, conf, ctx);
     expect(res?.banner.corner).toBe("top-right");
-  });
-
-  test("an invalid corner value falls back to top-right", () => {
-    const res = resolveActionToBanner({ type: "corner_badge", corner: "middle", text: "X" }, conf, ctx);
-    expect(res?.banner.corner).toBe("top-right");
-  });
-
-  test("position 'top'/'bottom' (banner values) fall back to top-right", () => {
-    const res = resolveActionToBanner({ type: "corner_badge", position: "bottom", text: "X" }, conf, ctx);
-    expect(res?.banner.corner).toBe("top-right");
-  });
-
-  test("textColor defaults to #ffffff", () => {
-    const res = resolveActionToBanner({ type: "corner_badge", text: "X" }, conf, ctx);
-    expect(res?.banner.textColor).toBe("#ffffff");
   });
 });
 
-describe("resolveActionToBanner: top banner positionMode (top-banner spec §2)", () => {
-  const conf = configurationSchema.parse({ id: "c", name: "C", triggers: [{ type: "domain", match: "x.test" }] });
+describe("resolveActionToBanner: banner (positionMode, height, textSize)", () => {
+  const conf = configurationSchema.parse({ id: "c", name: "C", triggers: [{ type: "host", pattern: "x.test" }] });
   const ctx = ctxFor("https://x.test/");
-  const mode = (action: Record<string, unknown>) =>
-    resolveActionToBanner({ type: "banner", text: "X", ...action } as never, conf, ctx)?.banner.positionMode;
 
-  test("defaults to push-content", () => {
-    expect(mode({})).toBe("push-content");
-    expect(mode({ position: "top" })).toBe("push-content");
-  });
-  test("explicit positionMode wins", () => {
-    expect(mode({ positionMode: "fixed-overlay" })).toBe("fixed-overlay");
-    expect(mode({ positionMode: "push-content", pushContent: false })).toBe("push-content");
-  });
-  test("legacy pushContent is read when positionMode is absent", () => {
-    expect(mode({ pushContent: false })).toBe("fixed-overlay");
-    expect(mode({ pushContent: true })).toBe("push-content");
-  });
-  test("bottom banners carry no positionMode", () => {
-    expect(mode({ position: "bottom" })).toBeUndefined();
-  });
-  test("schema accepts and keeps the fields", () => {
-    const parsed = configurationSchema.parse({
-      id: "c",
-      name: "C",
-      triggers: [{ type: "domain", match: "x.test" }],
-      actions: [{ type: "banner", positionMode: "fixed-overlay", pushContent: true }],
+  test("defaults to push-content, 14px textSize, #dc2626 color, sans-serif font", () => {
+    const res = resolveActionToBanner({ type: "banner", text: "X" }, conf, ctx);
+    expect(res?.banner).toMatchObject({
+      type: "top_banner",
+      positionMode: "push-content",
+      color: "#dc2626",
+      textColor: "#ffffff",
+      opacity: 1,
+      textFont: "sans-serif",
+      textSize: "14px",
     });
-    expect(parsed.actions[0].positionMode).toBe("fixed-overlay");
-    expect(parsed.actions[0].pushContent).toBe(true);
+    expect(res?.banner.height).toBeUndefined();
+  });
+
+  test("wires custom banner.textSize and numeric height as px strings", () => {
+    const res = resolveActionToBanner(
+      { type: "banner", position: "top", positionMode: "fixed-overlay", text: "PROD", textSize: 18, height: 42 },
+      conf,
+      ctx
+    );
+    expect(res?.banner.textSize).toBe("18px");
+    expect(res?.banner.height).toBe("42px");
+    expect(res?.banner.positionMode).toBe("fixed-overlay");
+  });
+
+  test("bottom banners carry no positionMode and wire textSize", () => {
+    const res = resolveActionToBanner({ type: "banner", position: "bottom", text: "B", textSize: 16 }, conf, ctx);
+    expect(res?.banner.type).toBe("bottom_banner");
+    expect(res?.banner.positionMode).toBeUndefined();
+    expect(res?.banner.textSize).toBe("16px");
+  });
+});
+
+describe("resolveActionToBanner: page-border (style, width, defaults)", () => {
+  const conf = configurationSchema.parse({ id: "c", name: "C", triggers: [{ type: "host", pattern: "x.test" }] });
+  const ctx = ctxFor("https://x.test/");
+
+  test("defaults apply from ACTION_DEFAULTS['page-border'] (solid, 4px, #dc2626)", () => {
+    const res = resolveActionToBanner({ type: "page-border" }, conf, ctx);
+    expect(res?.banner).toMatchObject({
+      type: "page_border",
+      color: "#dc2626",
+      bannerSize: "4px",
+      borderStyle: "solid",
+      opacity: 1,
+      pulse: false,
+      pulseDuration: 3,
+      flash: false,
+    });
+  });
+
+  test("wires style ('dashed' / 'double') and numeric width", () => {
+    const dashed = resolveActionToBanner({ type: "page-border", style: "dashed", width: 6 }, conf, ctx);
+    expect(dashed?.banner.borderStyle).toBe("dashed");
+    expect(dashed?.banner.bannerSize).toBe("6px");
+
+    const dbl = resolveActionToBanner({ type: "page-border", style: "double", width: 8, pulse: true, pulseDuration: 2 }, conf, ctx);
+    expect(dbl?.banner.borderStyle).toBe("double");
+    expect(dbl?.banner.bannerSize).toBe("8px");
+    expect(dbl?.banner.pulse).toBe(true);
+    expect(dbl?.banner.pulseDuration).toBe(2);
+  });
+
+  test("browser-tab returns null from resolveActionToBanner", () => {
+    expect(resolveActionToBanner({ type: "browser-tab", text: "[PROD]" }, conf, ctx)).toBeNull();
   });
 });

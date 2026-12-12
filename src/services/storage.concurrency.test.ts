@@ -1,21 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
 import {
   addConfiguration,
+  appendSharedConfiguration,
   cloneConfiguration,
   deleteConfiguration,
   getConfigurations,
-  importConfig,
+  LIBRARY_KEY,
   onStorageChange,
   updateConfiguration,
-  updateLabel,
 } from "./storage";
 import type { Configuration } from "../schema/configuration";
+import { SCHEMA_VERSION } from "../schema/values";
 
-/**
- * Asynchronous chrome.storage.local mock. Every get/set waits a few
- * milliseconds, as the real API does, so overlapping read-modify-write
- * sequences interleave and a lost update becomes visible.
- */
 type ChangeListener = (changes: Record<string, { newValue?: unknown; oldValue?: unknown }>, areaName: string) => void;
 
 let store: Record<string, unknown> = {};
@@ -31,10 +27,10 @@ function installChromeMock() {
   (globalThis as unknown as { chrome: unknown }).chrome = {
     storage: {
       local: {
-        get: async (keys: string[]) => {
+        get: async (keys: string | string[]) => {
           await delay();
           const out: Record<string, unknown> = {};
-          for (const k of keys) {
+          for (const k of Array.isArray(keys) ? keys : [keys]) {
             if (k in store) out[k] = structuredClone(store[k]);
           }
           return out;
@@ -67,10 +63,8 @@ function makeConfig(id: string, name = id): Configuration {
   return {
     id,
     name,
-    isActive: true,
-    triggers: [{ type: "domain", pattern: `${id}.example.com` }],
-    extractions: [],
-    transformations: [],
+    enabled: true,
+    triggers: [{ type: "host", pattern: `${id}.example.com` }],
     actions: [{ type: "banner", text: name }],
   };
 }
@@ -95,8 +89,7 @@ describe("Storage writes are serialized (lost-update race)", () => {
 
     const all = await getConfigurations();
     expect(all.map((c) => c.id).sort()).toEqual([...ids].sort());
-    // Both storage keys stay in sync.
-    expect((store.labeler_rules as unknown[]).length).toBe(10);
+    expect((store[LIBRARY_KEY] as { schemaVersion: number; configurations: unknown[] }).configurations).toHaveLength(10);
   });
 
   it("keeps both effects when an update and a delete overlap", async () => {
@@ -113,14 +106,14 @@ describe("Storage writes are serialized (lost-update race)", () => {
     expect(all[0].name).toBe("A renamed");
   });
 
-  it("keeps every effect when add, clone, updateLabel and a merge import overlap", async () => {
+  it("keeps every effect when add, clone, update and appendShared overlap", async () => {
     await addConfiguration(makeConfig("base"));
 
     await Promise.all([
       addConfiguration(makeConfig("added")),
       cloneConfiguration("base"),
-      updateLabel("base", { name: "Base renamed" }),
-      importConfig(JSON.stringify({ configurations: [makeConfig("imported")] }), "merge"),
+      updateConfiguration("base", { name: "Base renamed" }),
+      appendSharedConfiguration(makeConfig("shared"), true),
     ]);
 
     const all = await getConfigurations();
@@ -128,7 +121,7 @@ describe("Storage writes are serialized (lost-update race)", () => {
     expect(all.length).toBe(4);
     expect(names).toContain("Base renamed");
     expect(names).toContain("added");
-    expect(names).toContain("imported");
+    expect(names).toContain("shared");
     expect(names.some((n) => n.endsWith("(copy)"))).toBe(true);
   });
 
@@ -152,10 +145,12 @@ describe("Storage writes are serialized (lost-update race)", () => {
     console.warn = () => {};
     try {
       await (globalThis as unknown as { chrome: typeof chrome }).chrome.storage.local.set({
-        configurations: [makeConfig("ok"), { id: "bad", name: "Bad", triggers: "not-an-array" }],
+        [LIBRARY_KEY]: {
+          schemaVersion: SCHEMA_VERSION,
+          configurations: [makeConfig("ok"), { id: "bad", name: "Bad", triggers: "not-an-array" }],
+        },
       });
-      // The listener reads storage again (both keys), so the callback comes asynchronously.
-      await new Promise((r) => setTimeout(r, 5));
+      await new Promise((r) => setTimeout(r, 15));
     } finally {
       console.warn = originalWarn;
       unsubscribe();

@@ -255,9 +255,9 @@ describe('Organisms', () => {
 
   describe('ActionsList', () => {
     const threeActions: Action[] = [
-      { type: 'page_border', color: '#ff0000', width: '4px' },
-      { type: 'banner', position: 'top', content: 'STAGING' },
-      { type: 'tab_title', mode: 'prefix', text: '[PROD] ' },
+      { id: 'act-1', type: 'page-border', color: '#dc2626', width: 4 },
+      { id: 'act-2', type: 'banner', position: 'top', text: 'STAGING' },
+      { id: 'act-3', type: 'browser-tab', mode: 'prefix', text: '[PROD] ' },
     ];
 
     const renderList = (props: Partial<ActionsListProps> = {}) =>

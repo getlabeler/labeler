@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it } from 'bun:test';
-import { z } from 'zod';
+import { afterEach, describe, expect, it } from "bun:test";
+import { z } from "zod";
 // Importing the schemas must switch zod to jitless mode for the whole bundle.
-import './configuration';
-import './configuration-file';
-import './labeler-rules';
+import "./configuration";
+import "./configuration-file";
+import "./parse";
 
 /**
  * zod v4 compiles a fast parser with `new Function(...)` and probes for eval support the
@@ -15,7 +15,7 @@ import './labeler-rules';
  * inside the counter: a shared schema that other test files already parsed would pass
  * even with jit on.
  */
-describe('zod jitless mode', () => {
+describe("zod jitless mode", () => {
   const RealFunction = globalThis.Function;
   afterEach(() => {
     globalThis.Function = RealFunction;
@@ -41,21 +41,21 @@ describe('zod jitless mode', () => {
     return calls;
   };
 
-  it('turns on jitless mode when the schemas are imported', () => {
+  it("turns on jitless mode when the schemas are imported", () => {
     expect(z.config().jitless).toBe(true);
   });
 
-  it('creates and parses object schemas without calling the Function constructor', () => {
+  it("creates and parses object schemas without calling the Function constructor", () => {
     const calls = countFunctionConstructorCalls(() => {
       const schema = z.object({
         name: z.string(),
         nested: z.object({ count: z.number() }),
         items: z.array(z.object({ id: z.string() })),
       });
-      expect(schema.parse({ name: 'a', nested: { count: 1 }, items: [{ id: 'x' }] })).toEqual({
-        name: 'a',
+      expect(schema.parse({ name: "a", nested: { count: 1 }, items: [{ id: "x" }] })).toEqual({
+        name: "a",
         nested: { count: 1 },
-        items: [{ id: 'x' }],
+        items: [{ id: "x" }],
       });
     });
     expect(calls).toBe(0);

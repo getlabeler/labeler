@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { configurationSchema, transformationSchema } from "./configuration";
 
-const base = { id: "c1", name: "C", triggers: [{ type: "domain", pattern: "app.test" }] };
+const base = { id: "c1", name: "C", triggers: [{ type: "host" as const, pattern: "app.test" }] };
 const parseSteps = (transformations: unknown[]) =>
   configurationSchema.safeParse({ ...base, transformations });
 
-describe("transformation step schema (specs/03-transform/spec.md §2)", () => {
-  test("accepts one step of each operation with only its own parameters", () => {
+describe("v1 transformation step schema", () => {
+  test("accepts all 14 canonical operations including coalesce", () => {
     const steps = [
       { id: "a", operation: "to-upper", sourceVariable: "ENV" },
       { id: "b", operation: "to-lower", sourceVariable: "ENV", targetVariable: "ENV_LOW" },
@@ -21,16 +21,18 @@ describe("transformation step schema (specs/03-transform/spec.md §2)", () => {
       { id: "k", operation: "url-decode", sourceVariable: "ENV", plusAsSpace: true },
       { id: "l", operation: "base64-decode", sourceVariable: "ENV" },
       { id: "m", operation: "lookup", sourceVariable: "ENV", map: { dev: "DEV" }, default: "PROD", caseSensitive: false },
+      { id: "n", operation: "coalesce", sourceVariable: "ENV", others: ["FALLBACK_1", "FALLBACK_2"], targetVariable: "OUT", skipEmpty: true },
     ];
     const result = parseSteps(steps);
     expect(result.success).toBe(true);
-    expect(result.data?.transformations).toHaveLength(13);
+    expect(result.data?.transformations).toHaveLength(14);
   });
 
-  test("transformations default to []", () => {
+  test("omitted transformations stays undefined (no mutating defaults)", () => {
     const result = configurationSchema.safeParse(base);
     expect(result.success).toBe(true);
-    expect(result.data?.transformations).toEqual([]);
+    expect(result.data?.transformations).toBeUndefined();
+    expect("transformations" in (result.data ?? {})).toBe(false);
   });
 
   test("rejects a parameter of another operation", () => {
@@ -46,8 +48,9 @@ describe("transformation step schema (specs/03-transform/spec.md §2)", () => {
     ).toBe(false);
   });
 
-  test("requires id, operation and sourceVariable", () => {
+  test("requires non-blank id, operation, and sourceVariable", () => {
     expect(transformationSchema.safeParse({ operation: "trim", sourceVariable: "ENV" }).success).toBe(false);
+    expect(transformationSchema.safeParse({ id: "   ", operation: "trim", sourceVariable: "ENV" }).success).toBe(false);
     expect(transformationSchema.safeParse({ id: "t1", sourceVariable: "ENV" }).success).toBe(false);
     expect(transformationSchema.safeParse({ id: "t1", operation: "trim" }).success).toBe(false);
   });
@@ -62,26 +65,33 @@ describe("transformation step schema (specs/03-transform/spec.md §2)", () => {
     ).toBe(false);
   });
 
-  test("rejects values outside the stated ranges", () => {
+  test("rejects values outside the stated ranges (including coalesce others)", () => {
     const bad = [
       { id: "t", operation: "split-take", sourceVariable: "A", count: 0 },
       { id: "t", operation: "split-take", sourceVariable: "A", delimiter: "" },
       { id: "t", operation: "split-take", sourceVariable: "A", count: 1.5 },
       { id: "t", operation: "truncate", sourceVariable: "A", length: 0 },
       { id: "t", operation: "regex-replace", sourceVariable: "A", pattern: "a", flags: "y" },
-      { id: "t", operation: "regex-replace", sourceVariable: "A", pattern: "a", flags: "gg" },
       { id: "t", operation: "replace", sourceVariable: "A" },
       { id: "t", operation: "lookup", sourceVariable: "A" },
+      { id: "t", operation: "coalesce", sourceVariable: "A" },
+      { id: "t", operation: "coalesce", sourceVariable: "A", others: [] },
+      { id: "t", operation: "coalesce", sourceVariable: "A", others: ["$B"] },
     ];
-    for (const step of bad) expect(transformationSchema.safeParse(step).success).toBe(false);
+    for (const step of bad) {
+      expect(transformationSchema.safeParse(step).success).toBe(false);
+    }
   });
 
-  test("step ids must be unique within a configuration", () => {
-    const result = parseSteps([
-      { id: "t1", operation: "trim", sourceVariable: "A" },
-      { id: "t1", operation: "to-upper", sourceVariable: "A" },
-    ]);
-    expect(result.success).toBe(false);
-    expect(result.error?.issues[0].message).toContain('Duplicate step id "t1"');
+  test("Layer 1 leaves duplicate step ids and duplicate regex flags to Layer 2 (validate.ts)", () => {
+    expect(
+      parseSteps([
+        { id: "t1", operation: "trim", sourceVariable: "A" },
+        { id: "t1", operation: "to-upper", sourceVariable: "A" },
+      ]).success
+    ).toBe(true);
+    expect(
+      transformationSchema.safeParse({ id: "t", operation: "regex-replace", sourceVariable: "A", pattern: "a", flags: "gg" }).success
+    ).toBe(true);
   });
 });

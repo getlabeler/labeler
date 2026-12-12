@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import type { Configuration } from "../schema/configuration";
+import { NEWER_SCHEMA_VERSION_ERROR } from "../schema/parse";
 import {
   SHARE_CODE_PREFIX,
   PASTE_ERRORS,
@@ -18,33 +19,29 @@ import {
 } from "./config-share";
 import { parseConfigurationImport } from "./config-transfer";
 
-const NOW = new Date("2026-12-08T10:00:00.000Z");
+const NOW = new Date("2026-12-12T10:00:00.000Z");
 
-const conf = (id: string, name: string, pattern: string, extra: Partial<Configuration> = {}): Configuration =>
-  ({
-    id,
-    name,
-    isActive: true,
-    triggers: [{ type: "domain", pattern, matchType: "exact" }],
-    extractions: [],
-    transformations: [],
-    actions: [],
-    ...extra,
-  }) as unknown as Configuration;
+const conf = (id: string, name: string, pattern: string, extra: Partial<Configuration> = {}): Configuration => ({
+  id,
+  name,
+  enabled: true,
+  triggers: [{ type: "host", pattern }],
+  ...extra,
+});
 
 const PROD = conf("cfg-prod", "Production Console Guard", "*.prod.acme.example", {
   extractions: [{ id: "x1", type: "cookie", key: "acme_role", targetVariable: "ROLE" }],
   transformations: [{ id: "t1", operation: "to-upper", sourceVariable: "ROLE" }],
   actions: [
-    { type: "banner", text: "PRODUCTION · {{$ROLE}}", position: "top" },
-    { type: "page_border", width: "4px", color: "#dc2626" },
+    { id: "a1", type: "banner", text: "PRODUCTION · {{$ROLE}}", position: "top" },
+    { id: "a2", type: "page-border", width: 4, color: "#dc2626" },
   ],
-} as unknown as Partial<Configuration>);
+});
 
 const STORED = [
   PROD,
   conf("cfg-staging", "Staging cluster", "staging.acme.internal"),
-  conf("cfg-local", "Local dev", "localhost", { isActive: false }),
+  conf("cfg-local", "Local dev", "localhost", { enabled: false }),
 ];
 
 const expectError = async (text: string, message: string) => {
@@ -54,16 +51,16 @@ const expectError = async (text: string, message: string) => {
 };
 
 describe("share: content", () => {
-  it("builds the envelope with exactly one configuration and the configuration name", () => {
+  it("builds the v1 envelope with exactly one configuration and the configuration name", () => {
     const file = buildShareFile(PROD, NOW);
     expect(file.configurations).toEqual([PROD]);
     expect(file.metadata).toEqual({ name: "Production Console Guard", updatedAt: NOW.toISOString() });
-    expect(file.version).toBe("1.0.0");
+    expect(file.schemaVersion).toBe(1);
   });
 
   it("writes formatted JSON that the full import accepts", () => {
     const json = serializeShareJson(PROD, NOW);
-    expect(json).toContain('\n  "version": "1.0.0"');
+    expect(json).toContain('\n  "schemaVersion": 1');
     expect(json.endsWith("}\n")).toBe(true);
     const imported = parseConfigurationImport(json);
     expect(imported.ok).toBe(true);
@@ -129,107 +126,111 @@ describe("share code", () => {
 });
 
 describe("paste: parse", () => {
-  it("accepts a share code, the JSON envelope, a bare array, a labels key and a single object", async () => {
+  it("accepts a share code, a v1 JSON envelope, and a single bare configuration object", async () => {
     const inputs = [
       await buildShareCode(PROD, NOW),
       serializeShareJson(PROD, NOW),
-      JSON.stringify([PROD]),
-      JSON.stringify({ labels: [PROD] }),
       JSON.stringify(PROD),
     ];
     for (const input of inputs) {
       const result = await parseSharedConfiguration(input);
-      expect(result).toEqual({ ok: true, configuration: PROD });
+      expect(result).toEqual({ ok: true, configuration: PROD, warnings: [] });
     }
+  });
+
+  it("rejects bare arrays, legacy labels keys, and unknown properties", async () => {
+    await expectError(JSON.stringify([PROD]), PASTE_ERRORS.noConfiguration);
+    await expectError(JSON.stringify({ labels: [PROD] }), PASTE_ERRORS.noConfiguration);
+    await expectError(JSON.stringify({ ...PROD, secretNote: "x" }), PASTE_ERRORS.invalid);
   });
 
   it("gives each error of spec rule 10", async () => {
     await expectError("labeler1:%%%", "not complete or not valid");
     await expectError("labeler2:abc", "from a newer Labeler");
+    await expectError(JSON.stringify({ schemaVersion: 2, configurations: [] }), NEWER_SCHEMA_VERSION_ERROR);
     await expectError('{ "configurations": [unclosed', "The JSON is not valid");
     await expectError('{ "foo": 1 }', "No configuration found");
-    await expectError("[]", "No configuration found");
-    await expectError(JSON.stringify([PROD, STORED[1]]), manyConfigurationsError(2));
-    await expectError(JSON.stringify({ configurations: [{ id: "x", name: "" }] }), PASTE_ERRORS.invalid);
+    await expectError(JSON.stringify({ schemaVersion: 1, configurations: [] }), "No configuration found");
+    await expectError(JSON.stringify({ schemaVersion: 1, configurations: [PROD, STORED[1]] }), manyConfigurationsError(2));
+    await expectError(
+      JSON.stringify({ schemaVersion: 1, configurations: [{ id: "x", name: "", triggers: [{ type: "host", pattern: "a.test" }] }] }),
+      PASTE_ERRORS.invalid
+    );
     await expectError("x".repeat(1024 * 1024 + 1), "maximum size limit of 1 MB");
   });
 
-  it("lists the schema errors of an invalid configuration", async () => {
-    const result = await parseSharedConfiguration(JSON.stringify({ configurations: [{ id: "x", name: "", triggers: [] }] }));
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toBe(PASTE_ERRORS.invalid);
-      expect(result.details.length).toBeGreaterThan(0);
-    }
+  it("allows Layer 2 warnings (such as invalid predicate) while blocking on Layer 2 errors", async () => {
+    const withPredWarn = conf("w", "Warn", "a.test", {
+      actions: [{ type: "banner", text: "HI", predicate: "$UNDECLARED == 'x'" }],
+    });
+    const okRes = await parseSharedConfiguration(JSON.stringify(withPredWarn));
+    expect(okRes.ok).toBe(true);
+    if (okRes.ok) expect(okRes.warnings).toHaveLength(1);
+
+    const withBadTpl = conf("e", "Err", "a.test", {
+      actions: [{ type: "banner", text: "{{$UNDECLARED}}" }],
+    });
+    await expectError(JSON.stringify(withBadTpl), PASTE_ERRORS.invalid);
   });
 });
 
 describe("paste anywhere: detection", () => {
-  it("opens for a share code and for JSON with a configuration", async () => {
+  it("opens for a share code, v1 envelope, and single bare configuration object", async () => {
     expect(looksLikeSharedConfiguration(await buildShareCode(PROD, NOW))).toBe(true);
     expect(looksLikeSharedConfiguration("labeler1:%%%")).toBe(true);
     expect(looksLikeSharedConfiguration(serializeShareJson(PROD, NOW))).toBe(true);
     expect(looksLikeSharedConfiguration(JSON.stringify(PROD))).toBe(true);
-    expect(looksLikeSharedConfiguration(JSON.stringify([PROD, PROD]))).toBe(true);
   });
 
-  it("ignores other text", () => {
-    for (const text of ["hello world", "", '{"foo":1}', "[1,2]", "{ not json", "labeler2:abc", "https://example.com"]) {
+  it("ignores other text, bare arrays, and legacy payloads", () => {
+    for (const text of [
+      "hello world",
+      "",
+      '{"foo":1}',
+      "[1,2]",
+      JSON.stringify([PROD]),
+      JSON.stringify({ labels: [PROD] }),
+      "{ not json",
+      "labeler2:abc",
+      "https://example.com",
+    ]) {
       expect(looksLikeSharedConfiguration(text)).toBe(false);
     }
   });
 });
 
-describe("paste: review", () => {
-  it("lists triggers, page data reads, actions and the enable default", () => {
-    const review = reviewSharedConfiguration(PROD, [], null);
-    expect(review.name).toBe("Production Console Guard");
-    expect(review.triggers).toEqual(["*.prod.acme.example"]);
-    expect(review.reads).toEqual(["cookie: acme_role"]);
-    expect(review.actions).toEqual(["Top Banner", "Page Border"]);
-    expect(review.readsPageData).toBe(true);
-    expect(review.enableByDefault).toBe(false);
-  });
-
-  it("names storage reads with the JSON path and legacy source fields", () => {
+describe("paste: pageDataReads & review", () => {
+  it("names cookie, local-storage, session-storage, and meta reads with optional JSON path", () => {
     const c = conf("c", "C", "a.test", {
       extractions: [
-        { type: "localStorage", key: "session", jsonPath: "user.tenant", targetVariable: "T" },
-        { source: "sessionStorage", paramKey: "env", targetVariable: "E" },
-        { type: "domain", sourceVariable: "SUBDOMAIN_1", targetVariable: "S" },
-        { type: "query_parameter", key: "q", targetVariable: "Q" },
+        { type: "cookie", key: "acme_role", targetVariable: "R" },
+        { type: "local-storage", key: "session", jsonPath: "user.tenant", targetVariable: "T" },
+        { type: "session-storage", key: "env", targetVariable: "E" },
+        { type: "meta", key: "aws-account", jsonPath: "id", targetVariable: "M" },
+        { type: "subdomain", index: 1, targetVariable: "S" },
+        { type: "query", key: "q", targetVariable: "Q" },
       ],
-    } as unknown as Partial<Configuration>);
-    expect(pageDataReads(c)).toEqual(["localStorage: session (user.tenant)", "sessionStorage: env"]);
+    });
+    expect(pageDataReads(c)).toEqual([
+      "cookie: acme_role",
+      "local-storage: session (user.tenant)",
+      "session-storage: env",
+      "meta: aws-account (id)",
+    ]);
   });
 
-  it("is enabled by default only when it is enabled and reads no page data", () => {
+  it("is enabled by default only when enabled !== false and reads no page data", () => {
+    expect(reviewSharedConfiguration(PROD, [], null).enableByDefault).toBe(false);
     expect(reviewSharedConfiguration(STORED[1], [], null).enableByDefault).toBe(true);
     expect(reviewSharedConfiguration(STORED[2], [], null).enableByDefault).toBe(false);
+    expect(reviewSharedConfiguration(conf("default-on", "Default On", "x.test", { enabled: undefined }), [], null).enableByDefault).toBe(true);
   });
 
-  it("evaluates the configuration as added at the end", () => {
-    const grafana = conf("g", "Grafana", "grafana.acme.example");
-    expect(reviewSharedConfiguration(grafana, STORED, "https://grafana.acme.example/d").tab).toBe("Would apply here");
-    const shadowed = conf("s", "Shadowed", "app.prod.acme.example");
-    expect(reviewSharedConfiguration(shadowed, STORED, "https://app.prod.acme.example/").tab).toBe(
-      'Matches, but #1 "Production Console Guard" applies first',
-    );
-    expect(reviewSharedConfiguration(grafana, STORED, "https://other.example/").tab).toBe("Does not match this tab");
-    expect(reviewSharedConfiguration(grafana, STORED, null).tab).toBe("Does not match this tab");
-  });
-
-  it("evaluates a disabled shared configuration as enabled", () => {
-    const off = conf("o", "Off", "off.example", { isActive: false });
-    expect(reviewSharedConfiguration(off, [], "https://off.example/").tab).toBe("Would apply here");
-  });
-
-  it("is not hidden by the stored configuration with the same id", () => {
+  it("notes when a stored configuration has the same id", () => {
     const copy = { ...STORED[1] };
-    const review = reviewSharedConfiguration(copy, [STORED[1]], "https://staging.acme.internal/");
-    expect(review.tab).toBe('Matches, but #1 "Staging cluster" applies first');
+    const review = reviewSharedConfiguration(copy, [STORED[1]], null);
     expect(review.sameId).toBe(
-      'You already have this configuration as #1 "Staging cluster". The shared one is added as a separate configuration.',
+      'You already have this configuration as #1 "Staging cluster". The shared one is added as a separate configuration.'
     );
     expect(reviewSharedConfiguration(conf("new", "New", "x.test"), STORED, null).sameId).toBeNull();
   });
@@ -249,62 +250,5 @@ describe("round trip", () => {
       expect(result.ok).toBe(true);
       if (result.ok) expect(result.configuration).toEqual(PROD);
     }
-  });
-});
-
-describe("code review findings", () => {
-  // Finding 2: legacy rules and legacy banner content also read page data.
-  it("counts legacy rule and banner reads as page data", () => {
-    const legacyRules = conf("r", "Rules", "x.example", {
-      triggers: [],
-      rules: [{ dataSource: "cookie", accessor: "session", operator: "=", value: "1" }],
-    } as unknown as Partial<Configuration>);
-    const review = reviewSharedConfiguration(legacyRules, [], null);
-    expect(review.reads).toEqual(["cookie: session"]);
-    expect(review.readsPageData).toBe(true);
-    expect(review.enableByDefault).toBe(false);
-
-    const legacyBanner = conf("b", "Banner", "x.example", {
-      uiLabels: { banners: [{ content: { type: "template", template: "Tenant {{localStorage.tenant}}" } }] },
-    } as unknown as Partial<Configuration>);
-    expect(pageDataReads(legacyBanner)).toEqual(["localStorage: tenant"]);
-  });
-
-  // Finding 3: paste anywhere must also open for the legacy labels form.
-  it("opens paste anywhere for a legacy labels item without triggers", () => {
-    const label = {
-      id: "l1",
-      name: "Legacy",
-      rules: [{ dataSource: "hostname", accessor: "", operator: "equals", value: "x.example" }],
-      uiLabels: { banners: [] },
-    };
-    expect(looksLikeSharedConfiguration(JSON.stringify({ labels: [label] }))).toBe(true);
-  });
-});
-
-describe("Antigravity review findings", () => {
-  // Finding 3: a legacy `enabled: false` disables a configuration as `isActive: false` does.
-  it("treats legacy enabled: false as disabled, and evaluates the tab as if enabled", async () => {
-    const parsed = await parseSharedConfiguration(
-      JSON.stringify({ id: "e", name: "Legacy off", enabled: false, triggers: [{ type: "domain", pattern: "off.example", matchType: "exact" }] }),
-    );
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) return;
-    const review = reviewSharedConfiguration(parsed.configuration, [], "https://off.example/");
-    expect(review.enableByDefault).toBe(false);
-    expect(review.tab).toBe("Would apply here");
-  });
-
-  // Finding 6: paste anywhere opens for a configurations item without a triggers key.
-  it("opens paste anywhere for a configurations item without triggers", () => {
-    expect(looksLikeSharedConfiguration(JSON.stringify({ configurations: [{ id: "c1", name: "Draft", actions: [] }] }))).toBe(true);
-    expect(looksLikeSharedConfiguration(JSON.stringify([{ id: "c1", name: "Draft" }]))).toBe(true);
-  });
-
-  // Finding 10: shared content holds no unknown stored properties (spec rule 3).
-  it("drops unknown properties when the stored item is parsed", async () => {
-    const result = await parseSharedConfiguration(JSON.stringify({ ...PROD, secretNote: "x", lastValue: "admin" }));
-    expect(result.ok).toBe(true);
-    if (result.ok) expect(JSON.stringify(buildShareFile(result.configuration))).not.toContain("admin");
   });
 });

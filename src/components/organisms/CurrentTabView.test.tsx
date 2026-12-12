@@ -1,35 +1,33 @@
 import { describe, it, expect } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CurrentTabView } from "./CurrentTabView";
-import type { Configuration } from "../../schema";
+import type { Configuration, Trigger } from "../../schema";
 
 const conf = (
   id: string,
   name: string,
   patterns: string[],
   extra: Partial<Configuration> = {}
-): Configuration =>
-  ({
-    id,
-    name,
-    isActive: true,
-    triggers: patterns.map((pattern) => ({ type: "domain", pattern, matchType: "exact" })),
-    extractions: [],
-    transformations: [],
-    actions: [],
-    ...extra,
-  }) as unknown as Configuration;
+): Configuration => ({
+  id,
+  name,
+  triggers: patterns.map((pattern): Trigger => ({ type: "host", pattern })) as [Trigger, ...Trigger[]],
+  extractions: [],
+  transformations: [],
+  actions: [],
+  ...extra,
+});
 
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
 describe("CurrentTabView: Applied section", () => {
-  const configs = [
+  const configs: Configuration[] = [
     conf("config-staging", "Staging", ["app.staging.example.com"]),
     conf("config-prod-console", "Prod Console Guard", ["app.prod.example.com", "a.test", "b.test"], {
       actions: [
-        { type: "page_border", color: "red", width: "4px" },
-        { type: "banner", position: "top", content: "PROD" },
-      ] as Configuration["actions"],
+        { id: "a1", type: "page-border", color: "#dc2626", width: 4 },
+        { id: "a2", type: "banner", position: "top", text: "PROD" },
+      ],
     }),
   ];
 
@@ -82,7 +80,7 @@ describe("CurrentTabView: Applied section", () => {
   it("does not apply a disabled configuration", () => {
     const html = renderToStaticMarkup(
       <CurrentTabView
-        configurations={[conf("off", "Off", ["app.prod.example.com"], { isActive: false })]}
+        configurations={[conf("off", "Off", ["app.prod.example.com"], { enabled: false })]}
         url="https://app.prod.example.com/"
       />
     );
@@ -90,13 +88,13 @@ describe("CurrentTabView: Applied section", () => {
   });
 });
 
-const spec = [
+const spec: Configuration[] = [
   conf("config-prod-console", "Prod Console Guard", ["app.prod.example.com"]),
-  conf("config-all-prod", "All Prod", ["*.prod.example.com"], {
-    triggers: [{ type: "domain", pattern: "prod.example.com", matchType: "subdomain" }] as Configuration["triggers"],
+  conf("config-all-prod", "All Prod", ["prod.example.com"], {
+    triggers: [{ type: "host", pattern: "prod.example.com", includeSubdomains: true }],
   }),
   conf("config-staging", "Staging", ["app.staging.example.com"]),
-  conf("config-old-prod", "Old prod rule", ["app.prod.example.com"], { isActive: false }),
+  conf("config-old-prod", "Old prod rule", ["app.prod.example.com"], { enabled: false }),
 ];
 const PROD = "https://app.prod.example.com/dashboard";
 
@@ -113,7 +111,10 @@ describe("CurrentTabView: Shadowed warning", () => {
 
   it("shows the count and one item per shadowed configuration with Hidden by and Manage order", () => {
     const html = renderToStaticMarkup(<CurrentTabView configurations={spec} url={PROD} />);
-    const section = html.slice(html.indexOf('data-testid="section-shadowed"'), html.indexOf('data-testid="section-all-configurations"'));
+    const section = html.slice(
+      html.indexOf('data-testid="section-shadowed"'),
+      html.indexOf('data-testid="section-all-configurations"')
+    );
     const t = text(section);
     expect(t).toContain("⚠ 1 configuration matches this page but is hidden");
     expect(section).toContain('data-testid="shadowed-item-config-all-prod"');

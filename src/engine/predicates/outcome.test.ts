@@ -6,33 +6,33 @@ describe("specs/04-action/predicates/spec.md rules 9-10", () => {
   const config = {
     name: "Test Config",
     extractions: [
-      { type: "localStorage" as const, key: "env", targetVariable: "ENV" },
-      { type: "localStorage" as const, key: "role", targetVariable: "ROLE" },
-      { type: "localStorage" as const, key: "debug", targetVariable: "DEBUG" },
+      { type: "local-storage" as const, key: "env", targetVariable: "ENV" },
+      { type: "local-storage" as const, key: "role", targetVariable: "ROLE" },
+      { type: "local-storage" as const, key: "debug", targetVariable: "DEBUG" },
     ],
     transformations: [],
   };
 
   describe("Scenario Outline: Each action has exactly one outcome", () => {
     const examples = [
-      { isActive: true, predicate: "", outcome: "shown" },
-      { isActive: true, predicate: "$ROLE == 'viewer'", outcome: "shown" },
-      { isActive: true, predicate: "$ROLE == 'admin'", outcome: "skipped-condition" },
-      { isActive: true, predicate: "$ROLE ==", outcome: "skipped-invalid" },
-      { isActive: true, predicate: "$RLOE == 'viewer'", outcome: "skipped-invalid" },
-      { isActive: false, predicate: "$ROLE == 'viewer'", outcome: "skipped-disabled" },
-      { isActive: false, predicate: "$ROLE ==", outcome: "skipped-disabled" },
+      { enabled: true, predicate: "", outcome: "shown" },
+      { enabled: true, predicate: "$ROLE == 'viewer'", outcome: "shown" },
+      { enabled: true, predicate: "$ROLE == 'admin'", outcome: "skipped-condition" },
+      { enabled: true, predicate: "$ROLE ==", outcome: "skipped-invalid" },
+      { enabled: true, predicate: "$RLOE == 'viewer'", outcome: "skipped-invalid" },
+      { enabled: false, predicate: "$ROLE == 'viewer'", outcome: "skipped-disabled" },
+      { enabled: false, predicate: "$ROLE ==", outcome: "skipped-disabled" },
     ];
 
     for (const ex of examples) {
-      test(`isActive=${ex.isActive}, predicate="${ex.predicate}" -> ${ex.outcome}`, () => {
+      test(`enabled=${ex.enabled}, predicate="${ex.predicate}" -> ${ex.outcome}`, () => {
         const vars = { ROLE: "viewer", ENV: "prod" };
         const result: ActionOutcomeResult = computeActionOutcome(
-          { isActive: ex.isActive, predicate: ex.predicate },
+          { enabled: ex.enabled, predicate: ex.predicate },
           config,
           vars
         );
-        expect(result.outcome).toBe(ex.outcome as any);
+        expect(result.outcome).toBe(ex.outcome as ActionOutcomeResult["outcome"]);
       });
     }
   });

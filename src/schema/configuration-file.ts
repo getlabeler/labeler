@@ -1,38 +1,50 @@
 import { z } from "./z";
 import type { Configuration } from "./configuration";
+import { SCHEMA_VERSION } from "./values";
 
 /**
- * The configuration file envelope that export writes and import reads
+ * The canonical v1 configuration file envelope that export writes and import/share read
  * (specs/05-configuration/import-export/spec.md §2).
  *
- * The envelope fields are checked loosely: import also accepts a bare array or a
- * legacy `labels` key, and each configuration item is validated on its own with
- * `configurationSchema`, so one bad item can be named in the error.
+ * `configurations` holds raw items here so import can validate each item independently
+ * and report per-item errors. `json-schema.ts` extends this with `z.array(configurationSchema)`
+ * to emit the complete published JSON Schema.
  */
-export const CONFIGURATION_FILE_VERSION = "1.0.0";
 export const CONFIGURATION_FILE_SCHEMA_URL = "https://getlabeler.com/schemas/v1/config.schema.json";
 export const CONFIGURATION_FILE_NAME = "labeler-config.json";
 export const CONFIGURATION_FILE_TITLE = "Exported Labeler Rules";
 
-export const configurationFileMetadataSchema = z.object({
+export const configurationFileMetadataSchema = z.strictObject({
   name: z.string().optional(),
-  updatedAt: z.string().optional(),
+  description: z.string().optional(),
+  author: z.string().optional(),
+  updatedAt: z.union([z.iso.datetime({ offset: true }), z.iso.date()]).optional(),
 });
 
-export const configurationFileSchema = z.object({
+export const configurationFileSchema = z.strictObject({
   $schema: z.string().optional(),
-  version: z.string().optional(),
+  schemaVersion: z.literal(SCHEMA_VERSION),
   metadata: configurationFileMetadataSchema.optional(),
   /** Raw items; each one is validated separately on import. */
   configurations: z.array(z.unknown()),
 });
 
+/** Local storage `"library"` envelope (`{ schemaVersion: 1, configurations }`). */
+export const libraryDocumentSchema = z.strictObject({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  configurations: z.array(z.unknown()),
+});
+
 export type ConfigurationFileMetadata = z.infer<typeof configurationFileMetadataSchema>;
 
-/** The envelope as export writes it: every field is present. */
 export interface ConfigurationFile {
-  $schema: string;
-  version: string;
-  metadata: Required<ConfigurationFileMetadata>;
+  $schema?: string;
+  schemaVersion: typeof SCHEMA_VERSION;
+  metadata?: ConfigurationFileMetadata;
+  configurations: Configuration[];
+}
+
+export interface LibraryDocument {
+  schemaVersion: typeof SCHEMA_VERSION;
   configurations: Configuration[];
 }

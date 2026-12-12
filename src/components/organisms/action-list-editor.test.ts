@@ -9,9 +9,9 @@ import {
   type ActionListEditorState,
 } from "./action-list-editor";
 
-const border = { type: "page_border", color: "#f00" } as Action;
-const banner = { type: "banner", content: "B" } as Action;
-const title = { type: "tab_title", text: "T" } as Action;
+const border: Action = { id: "a-border", type: "page-border", color: "#dc2626" };
+const banner: Action = { id: "a-banner", type: "banner", text: "B" };
+const title: Action = { id: "a-tab", type: "browser-tab", text: "T" };
 
 const editing = (index: number | null, actions: Action[] = [border, banner, title]): ActionListEditorState => ({
   actions,
@@ -22,9 +22,9 @@ const editing = (index: number | null, actions: Action[] = [border, banner, titl
 });
 
 describe("initial states", () => {
-  it("a new configuration opens the editor on a new page border", () => {
+  it("a new configuration opens the editor on a new page-border", () => {
     expect(newActionListState()).toMatchObject({ actions: [], editingIndex: null, isEditorOpen: true });
-    expect(newActionListState().draft.actionType).toBe("page_border");
+    expect(newActionListState().draft.actionType).toBe("page-border");
   });
 
   it("a configuration with one action opens that action in the editor", () => {
@@ -40,8 +40,8 @@ describe("initial states", () => {
 
 describe("placeAction", () => {
   it("replaces the edited action and keeps it disabled", () => {
-    const next = placeAction([border, { ...banner, isActive: false }], 1, { type: "banner", content: "X" } as Action);
-    expect(next[1]).toEqual({ type: "banner", content: "X", isActive: false });
+    const next = placeAction([border, { ...banner, enabled: false }], 1, { id: "a-banner", type: "banner", text: "X" });
+    expect(next[1]).toEqual({ id: "a-banner", type: "banner", text: "X", enabled: false });
   });
 
   it("appends a new action, and also when the index is out of range", () => {
@@ -72,10 +72,15 @@ describe("actionListEditorReducer", () => {
     expect(reduce(editing(0), { type: "delete", index: 2 }).editingIndex).toBe(0);
   });
 
-  it("clone puts a copy after the original and moves a lower editor down", () => {
+  it("clone puts a copy with a fresh id after the original and moves a lower editor down", () => {
     const s = reduce(editing(2), { type: "clone", index: 0 });
-    expect(s.actions).toEqual([border, border, banner, title]);
-    expect(s.actions[1]).not.toBe(border);
+    expect(s.actions).toHaveLength(4);
+    expect(s.actions[0]).toEqual(border);
+    expect(s.actions[1]).toMatchObject({ type: "page-border", color: "#dc2626" });
+    expect(s.actions[1].id).toBeTruthy();
+    expect(s.actions[1].id).not.toBe(border.id);
+    expect(s.actions[2]).toEqual(banner);
+    expect(s.actions[3]).toEqual(title);
     expect(s.editingIndex).toBe(3);
     expect(reduce(editing(0), { type: "clone", index: 0 }).editingIndex).toBe(0);
   });
@@ -85,11 +90,12 @@ describe("actionListEditorReducer", () => {
     expect(reduce(s, { type: "clone", index: 9 })).toBe(s);
   });
 
-  it("toggle-active disables, then enables without an isActive key", () => {
+  it("toggle-active disables, then enables without an enabled key", () => {
     const off = reduce(editing(null), { type: "toggle-active", index: 0 });
-    expect(off.actions[0]).toEqual({ ...border, isActive: false });
+    expect(off.actions[0]).toEqual({ ...border, enabled: false });
     const on = reduce(off, { type: "toggle-active", index: 0 });
     expect(on.actions[0]).toEqual(border);
+    expect("enabled" in on.actions[0]).toBe(false);
   });
 
   it("reorder moves the action and keeps the editor on it", () => {

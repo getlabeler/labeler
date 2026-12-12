@@ -1,4 +1,5 @@
 import type { Configuration } from "../../schema/configuration";
+import { isEnabled } from "../../schema/values";
 import {
   parsePredicate,
   type Operand,
@@ -251,12 +252,12 @@ export function explainPredicate(node: PredicateNode, vars: Variables): Predicat
  * (specs/04-action/predicates/spec.md rule 9).
  */
 export function computeActionOutcome(
-  action: { isActive?: boolean; predicate?: unknown },
+  action: { enabled?: boolean; predicate?: unknown },
   config: Pick<Configuration, "extractions" | "transformations" | "name">,
   variables: Variables | undefined
 ): ActionOutcomeResult {
   // 1. skipped-disabled
-  if (action.isActive === false) {
+  if (!isEnabled(action)) {
     return { outcome: "skipped-disabled" };
   }
 

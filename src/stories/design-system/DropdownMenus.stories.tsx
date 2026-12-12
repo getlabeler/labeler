@@ -57,10 +57,10 @@ const DropdownBoard: React.FC<{ theme: 'light' | 'dark' }> = ({ theme }) => (
     <div>
       <Label>Form select (.form-select)</Label>
       <select className="form-select" data-testid="select-design-form" defaultValue="banner">
-        <option value="page_border">Page Border</option>
+        <option value="page-border">Page Border</option>
         <option value="banner">Banner</option>
-        <option value="tab_title">Tab Title</option>
-        <option value="corner_badge">Corner Badge</option>
+        <option value="browser-tab">Tab Title</option>
+        <option value="corner-badge">Corner Badge</option>
       </select>
     </div>
     <div>

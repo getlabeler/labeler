@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { Mock } from "bun:test";
 import { resolveActionToBanner } from "./banner-resolver";
+import { resolveDiagonalSettings } from "./diagonal-banner";
 import { configurationSchema } from "../../schema/configuration";
 import type { PageEvaluationContext } from "../context/page-context";
 
@@ -16,9 +17,10 @@ function resolve(action: Record<string, unknown>) {
   const conf = configurationSchema.parse({
     id: "c1",
     name: "Conf",
-    actions: [{ type: "diagonal_banner", content: "PROD", ...action }],
+    triggers: [{ type: "host", pattern: "app.example.com" }],
+    actions: [{ type: "diagonal-banner", text: "PROD", ...action }],
   });
-  return resolveActionToBanner(conf.actions[0], conf, ctx);
+  return resolveActionToBanner(conf.actions![0], conf, ctx);
 }
 
 let warn: Mock<typeof console.warn>;
@@ -27,8 +29,8 @@ beforeEach(() => {
 });
 afterEach(() => warn.mockRestore());
 
-describe("resolveActionToBanner: diagonal_banner (spec 04-action/diagonal-banner)", () => {
-  test("only content: every default applies", () => {
+describe("resolveActionToBanner: diagonal-banner (spec 04-action/diagonal-banner)", () => {
+  test("only text: every default applies", () => {
     const resolved = resolve({});
     expect(resolved).not.toBeNull();
     expect(resolved!.text).toBe("PROD");
@@ -47,17 +49,17 @@ describe("resolveActionToBanner: diagonal_banner (spec 04-action/diagonal-banner
     expect(warn).not.toHaveBeenCalled();
   });
 
-  test("user values are kept; bare numbers mean px", () => {
+  test("user numeric values are kept and formatted as px", () => {
     const resolved = resolve({
       corner: "bottom-left",
       color: "#1565c0",
       textColor: "#000000",
       opacity: 0.5,
       textFont: "monospace",
-      textSize: "16",
+      textSize: 16,
       height: 40,
       angle: 30.5,
-      distanceFromCorner: "0",
+      distanceFromCorner: 0,
     });
     expect(resolved!.banner).toMatchObject({
       corner: "bottom-left",
@@ -72,68 +74,41 @@ describe("resolveActionToBanner: diagonal_banner (spec 04-action/diagonal-banner
     });
   });
 
-  test("text is interpolated", () => {
-    expect(resolve({ content: "PROD {{$REGION}}" })!.text).toBe("PROD us-east-1");
+  test("text is interpolated with {{$VAR}}", () => {
+    expect(resolve({ text: "PROD {{$REGION}}" })!.text).toBe("PROD us-east-1");
   });
 
-  test("an unknown corner falls back to top-right", () => {
-    expect(resolve({ corner: "middle" })!.banner.corner).toBe("top-right");
-  });
+  test("defensive runtime guards clamp out-of-range values when bypassing schema", () => {
+    expect(resolveDiagonalSettings({ corner: "middle" }).corner).toBe("top-right");
 
-  test("angle outside 0–90 is clamped and warned; the action is not changed", () => {
-    const conf = configurationSchema.parse({
-      id: "c1",
-      name: "Conf",
-      actions: [{ type: "diagonal_banner", content: "X", angle: 120 }],
-    });
-    const resolved = resolveActionToBanner(conf.actions[0], conf, ctx);
-    expect(resolved!.banner.angle).toBe(90);
-    expect(conf.actions[0].angle).toBe(120);
+    expect(resolveDiagonalSettings({ angle: 120 }).angle).toBe(90);
     expect(warn).toHaveBeenCalled();
+    warn.mockClear();
 
-    expect(resolve({ angle: -5 })!.banner.angle).toBe(0);
-  });
-
-  test("negative distance is used as 0 with a warning", () => {
-    expect(resolve({ distanceFromCorner: "-10px" })!.banner.distanceFromCorner).toBe(0);
+    expect(resolveDiagonalSettings({ angle: -5 }).angle).toBe(0);
     expect(warn).toHaveBeenCalled();
-  });
+    warn.mockClear();
 
-  test("bad height (zero, negative, other unit) uses the default with a warning", () => {
-    for (const height of ["0px", "-4px", "2em", "abc"]) {
+    expect(resolveDiagonalSettings({ distanceFromCorner: -10 }).distanceFromCorner).toBe(0);
+    expect(warn).toHaveBeenCalled();
+    warn.mockClear();
+
+    for (const bad of [0, -4, Number.NaN, "32px"]) {
       warn.mockClear();
-      expect(resolve({ height })!.banner.height).toBe("32px");
+      expect(resolveDiagonalSettings({ height: bad }).height).toBe(32);
       expect(warn).toHaveBeenCalled();
     }
   });
-
-  test("a non-px distance uses the default", () => {
-    expect(resolve({ distanceFromCorner: "10%" })!.banner.distanceFromCorner).toBe(48);
-  });
-
-  test("pulse and flash are ignored", () => {
-    const banner = resolve({ pulse: true, flash: true })!.banner;
-    expect(banner.pulse).toBeFalsy();
-    expect(banner.flash).toBeFalsy();
-  });
 });
 
-describe("configuration schema: compatibility", () => {
-  test("a corner badge with style ribbon still parses", () => {
+describe("configuration schema: strict v1 banner numeric height", () => {
+  test("a top banner with a numeric height resolves as px string", () => {
     const conf = configurationSchema.parse({
       id: "c1",
       name: "Conf",
-      actions: [{ type: "corner_badge", content: "UAT", style: "ribbon" }],
+      triggers: [{ type: "host", pattern: "app.example.com" }],
+      actions: [{ type: "banner", text: "X", height: 40 }],
     });
-    expect(resolveActionToBanner(conf.actions[0], conf, ctx)!.banner.type).toBe("corner_banner");
-  });
-
-  test("a top banner with a string height resolves as before", () => {
-    const conf = configurationSchema.parse({
-      id: "c1",
-      name: "Conf",
-      actions: [{ type: "banner", content: "X", height: "40px" }],
-    });
-    expect(resolveActionToBanner(conf.actions[0], conf, ctx)!.banner.height).toBe("40px");
+    expect(resolveActionToBanner(conf.actions![0], conf, ctx)!.banner.height).toBe("40px");
   });
 });

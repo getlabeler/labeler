@@ -1,5 +1,6 @@
 import type { Transformation, TransformationOperation } from '../../schema/configuration';
 import { transformationSchema } from '../../schema/configuration';
+import { TRANSFORMATION_DEFAULTS } from '../../schema/values';
 import { compilePattern } from '../../engine/regex';
 
 /**
@@ -34,6 +35,7 @@ export const EDITABLE_OPERATIONS: readonly OperationOption[] = [
   { value: 'url-decode', label: 'URL decode' },
   { value: 'base64-decode', label: 'Base64 decode (also JWT parts)' },
   { value: 'lookup', label: 'Lookup table' },
+  { value: 'coalesce', label: 'Coalesce (fallback variables)' },
 ];
 
 export function isEditableOperation(operation: string): boolean {
@@ -92,6 +94,7 @@ const REQUIRED_PARAMS: Partial<Record<TransformationOperation, Record<string, un
   'replace-all': { search: '' },
   'regex-replace': { pattern: '' },
   lookup: { map: {} },
+  coalesce: { others: [''] },
 };
 
 /** Changes the operation, drops every parameter of the old operation and seeds required ones. */
@@ -131,7 +134,8 @@ export function validateSteps(
       errors[step.id] = 'Select a source variable.';
       return;
     }
-    if (!availableVariables(extractionVariables, steps, index).includes(step.sourceVariable)) {
+    const available = availableVariables(extractionVariables, steps, index);
+    if (!available.includes(step.sourceVariable)) {
       errors[step.id] = `$${step.sourceVariable} does not exist at this position.`;
       return;
     }
@@ -139,13 +143,33 @@ export function validateSteps(
       errors[step.id] = 'The target name must start with a letter and use only letters, digits and _.';
       return;
     }
+    if (step.operation === 'coalesce') {
+      if (!step.others || step.others.length === 0 || step.others.some((v) => !v)) {
+        errors[step.id] = 'Select at least one fallback variable.';
+        return;
+      }
+      const missing = step.others.find((v) => !available.includes(v));
+      if (missing) {
+        errors[step.id] = `$${missing} does not exist at this position.`;
+        return;
+      }
+    }
     const parsed = transformationSchema.safeParse(step);
     if (!parsed.success) {
       errors[step.id] = parsed.error.issues[0]?.message ?? 'This step is not valid.';
       return;
     }
     if (step.operation === 'regex-replace') {
-      const compiled = compilePattern(step.pattern, step.flags ?? 'g');
+      const flags = step.flags ?? TRANSFORMATION_DEFAULTS.regexReplace.flags;
+      const seenFlags = new Set<string>();
+      for (const ch of flags) {
+        if (seenFlags.has(ch)) {
+          errors[step.id] = `Duplicate regex flag "${ch}" in flags "${flags}".`;
+          return;
+        }
+        seenFlags.add(ch);
+      }
+      const compiled = compilePattern(step.pattern, flags);
       if (!compiled.ok) errors[step.id] = `Invalid regular expression: ${compiled.reason}`;
     }
   });

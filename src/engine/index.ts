@@ -10,40 +10,33 @@ export {
   type CachingPageDataReader,
 } from "./context";
 
-// Rules & Comparisons
-export {
-  compareValues,
-  evaluateRule,
-  evaluateLabel,
-} from "./rules";
-
 // Triggers
 export {
   evaluateTrigger,
-  matchDomainTrigger,
-  matchWildcardTrigger,
+  matchHostTrigger,
   matchRegexTrigger,
 } from "./triggers";
 
 // Actions
 export {
-  resolveBannerText,
   interpolateString,
   resolveActionToBanner,
+  resolveBannerPositionMode,
   type ResolvedBanner,
 } from "./actions";
 
-// Pipeline Execution
+// Extractions
 export {
   executeExtractions,
-  extractDomainVariable,
+  extractDomainPart,
+  extractSubdomain,
   deconstructDomain,
   extractHostname,
   type DomainComponents,
-  type DomainSourceVariable,
-  type DomainExtractionConfig,
+  type DomainPart,
 } from "./extractions";
 
+// Pipeline Execution
 export {
   evaluateConfiguration,
   findWinningConfiguration,

@@ -49,24 +49,29 @@ This configuration labels a staging site and, for admins only, shows who is sign
 
 ```json
 {
-  "id": "acme-staging",
-  "name": "Acme Staging",
-  "triggers": [
-    { "type": "domain", "pattern": "staging.acme.example", "matchType": "exact" }
-  ],
-  "extractions": [
-    { "type": "localStorage", "key": "acme_role", "targetVariable": "ROLE", "defaultValue": "viewer" }
-  ],
-  "actions": [
-    { "type": "diagonal_banner", "corner": "top-right", "color": "#f97316", "text": "STAGING" },
-    { "type": "tab", "mode": "prefix", "text": "STAGING", "color": "#f97316", "groupTab": true },
+  "schemaVersion": 1,
+  "configurations": [
     {
-      "type": "banner",
-      "position": "top",
-      "color": "#b45309",
-      "textColor": "#ffffff",
-      "text": "Signed in as {{$ROLE}} on staging",
-      "predicate": "$ROLE == 'admin'"
+      "id": "acme-staging",
+      "name": "Acme Staging",
+      "triggers": [
+        { "type": "host", "pattern": "staging.acme.example" }
+      ],
+      "extractions": [
+        { "type": "local-storage", "key": "acme_role", "targetVariable": "ROLE", "defaultValue": "viewer" }
+      ],
+      "actions": [
+        { "type": "diagonal-banner", "corner": "top-right", "color": "#f97316", "text": "STAGING" },
+        { "type": "browser-tab", "mode": "prefix", "text": "STAGING", "color": "#f97316", "groupTab": true },
+        {
+          "type": "banner",
+          "position": "top",
+          "color": "#b45309",
+          "textColor": "#ffffff",
+          "text": "Signed in as {{$ROLE}} on staging",
+          "predicate": "$ROLE == 'admin'"
+        }
+      ]
     }
   ]
 }

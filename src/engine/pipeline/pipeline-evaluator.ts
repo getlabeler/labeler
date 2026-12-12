@@ -1,11 +1,9 @@
-import type { Label } from "../../schema/labeler-rules";
 import type { Configuration } from "../../schema/configuration";
+import { ACTION_DEFAULTS, isEnabled, type TabMode } from "../../schema/values";
 import type { PageEvaluationContext } from "../context/page-context";
-import { evaluateLabel } from "../rules/rule-evaluator";
 import { evaluateTrigger } from "../triggers/trigger-evaluator";
 import {
   resolveActionToBanner,
-  resolveBannerText,
   interpolateString,
   type ResolvedBanner,
 } from "../actions/banner-resolver";
@@ -15,8 +13,8 @@ import { actionPredicatePasses } from "../predicates";
 export interface ResolvedTabAction {
   text: string;
   color?: string;
-  mode?: "prefix" | "suffix" | "replace";
-  groupTab?: boolean;
+  mode: TabMode;
+  groupTab: boolean;
   labelName: string;
 }
 
@@ -27,7 +25,7 @@ export function evaluateConfiguration(
   config: Configuration,
   ctx: PageEvaluationContext
 ): boolean {
-  if (config.isActive === false || config.enabled === false) {
+  if (!isEnabled(config)) {
     return false;
   }
 
@@ -36,45 +34,17 @@ export function evaluateConfiguration(
     return config.triggers.some((t) => evaluateTrigger(t, ctx));
   }
 
-  // Backwards compatibility for legacy rules
-  if (config.rules && config.rules.length > 0) {
-    return evaluateLabel(config as unknown as Label, ctx);
-  }
-
   // Triggers are 1:m (specs/spec.md, specs/01-trigger/spec.md): a configuration
   // with no triggers has nothing that can evaluate to true, so it never matches.
   return false;
 }
 
-/**
- * Decides whether an item is a legacy `labeler_rules` Label rather than a pipeline
- * Configuration. Items normalized through `configurationSchema` get `triggers: []`
- * by default, so the presence of a `triggers` key cannot tell the two apart.
- * A legacy Label has `rules`/`uiLabels` and none of the pipeline-only content
- * (non-empty triggers/actions/extractions/transformations, or an `enabled` flag).
- */
-export function isLegacyLabel(item: Configuration | Label): boolean {
-  const c = item as Partial<Configuration>;
-  const hasItems = (arr: unknown) => Array.isArray(arr) && arr.length > 0;
-  if (
-    hasItems(c.triggers) ||
-    hasItems(c.actions) ||
-    hasItems(c.extractions) ||
-    hasItems(c.transformations) ||
-    c.enabled !== undefined
-  ) {
-    return false;
-  }
-  return Array.isArray(c.rules) || c.uiLabels !== undefined;
-}
-
 /** How one configuration relates to a page, before First-Match-Wins is applied. */
 export type ConfigurationMatch = "disabled" | "match" | "no-match";
 
-/** True when the user switched the configuration off (`isActive: false`, or legacy `enabled: false`). */
-export function isConfigurationDisabled(config: Configuration | Label): boolean {
-  const c = config as Partial<Configuration>;
-  return c.isActive === false || c.enabled === false;
+/** True when the user switched the configuration off (`enabled: false`). */
+export function isConfigurationDisabled(config: Configuration): boolean {
+  return !isEnabled(config);
 }
 
 /**
@@ -83,14 +53,11 @@ export function isConfigurationDisabled(config: Configuration | Label): boolean 
  * so they cannot disagree. Predicates and actions have no effect here.
  */
 export function classifyConfiguration(
-  config: Configuration | Label,
+  config: Configuration,
   ctx: PageEvaluationContext
 ): ConfigurationMatch {
-  if (isConfigurationDisabled(config)) return "disabled";
-  const matches = isLegacyLabel(config)
-    ? evaluateLabel(config as Label, ctx)
-    : evaluateConfiguration(config as Configuration, ctx);
-  return matches ? "match" : "no-match";
+  if (!isEnabled(config)) return "disabled";
+  return evaluateConfiguration(config, ctx) ? "match" : "no-match";
 }
 
 /**
@@ -127,12 +94,11 @@ export function urlContextFromUrl(url: string): PageEvaluationContext | null {
 
 /**
  * Returns the configuration that wins under First-Match-Wins (specs/spec.md
- * "Evaluation Precedence"): the first configuration in array order that is active
- * and whose triggers match (OR), or null when none matches. Legacy `rules`-based
- * labels are evaluated as before. This is the only place that selects the winner;
- * the content script and the background worker both use it.
+ * "Evaluation Precedence"): the first configuration in array order that is enabled
+ * and whose triggers match (OR), or null when none matches. This is the only place
+ * that selects the winner; the content script and the background worker both use it.
  */
-export function findWinningConfiguration<T extends Configuration | Label>(
+export function findWinningConfiguration<T extends Configuration>(
   configs: readonly T[],
   ctx: UrlEvaluationContext
 ): T | null {
@@ -143,38 +109,27 @@ export function findWinningConfiguration<T extends Configuration | Label>(
 }
 
 /**
- * Evaluates a list of configurations/labels against a context.
+ * Evaluates a list of configurations against a context.
  * Enforces First-Match-Wins precedence: the first matching configuration in the list
  * executes its actions and stops further evaluation.
  */
 export function getActiveBanners(
-  configs: (Configuration | Label)[],
+  configs: readonly Configuration[],
   ctx: PageEvaluationContext
 ): ResolvedBanner[] {
   const winner = findWinningConfiguration(configs, ctx);
   if (!winner) return [];
 
-  const conf = winner as Configuration;
-  const evalCtx = withResolvedVariables(conf, ctx);
+  const evalCtx = withResolvedVariables(winner, ctx);
   const activeBanners: ResolvedBanner[] = [];
 
-  // 1. Process modern Configuration actions
-  for (const action of conf.actions ?? []) {
-    if (action.isActive === false) continue;
-    if (!actionPredicatePasses(action.predicate, conf, evalCtx.variables)) continue;
-    const resolved = resolveActionToBanner(action, conf, evalCtx);
+  for (const action of winner.actions ?? []) {
+    if (!isEnabled(action)) continue;
+    if (!actionPredicatePasses(action.predicate, winner, evalCtx.variables)) continue;
+    const resolved = resolveActionToBanner(action, winner, evalCtx);
     if (resolved) {
       activeBanners.push(resolved);
     }
-  }
-
-  // 2. Process legacy uiLabels banners
-  for (const banner of (winner as Label).uiLabels?.banners ?? []) {
-    activeBanners.push({
-      banner,
-      text: resolveBannerText(banner.content, evalCtx),
-      labelName: winner.name,
-    });
   }
 
   return activeBanners;
@@ -185,7 +140,7 @@ export function getActiveBanners(
  * Enforces First-Match-Wins precedence across configurations.
  */
 export function getActiveTabActions(
-  configs: (Configuration | Label)[],
+  configs: readonly Configuration[],
   ctx: PageEvaluationContext
 ): ResolvedTabAction[] {
   const winner = findWinningConfiguration(configs, ctx);
@@ -197,36 +152,22 @@ export function getActiveTabActions(
  * findWinningConfiguration), in action order.
  */
 export function resolveTabActions(
-  config: Configuration | Label,
+  config: Configuration,
   ctx: UrlEvaluationContext
 ): ResolvedTabAction[] {
-  const conf = config as Configuration;
-  const evalCtx = withResolvedVariables(conf, ctx);
+  const evalCtx = withResolvedVariables(config, ctx);
   const activeTabActions: ResolvedTabAction[] = [];
+  const tabDefaults = ACTION_DEFAULTS["browser-tab"];
 
-  // 1. Check modern configuration actions
-  for (const action of conf.actions ?? []) {
-    if (action.isActive === false) continue;
-    if (action.type === "tab" || action.type === "tab_title") {
-      if (!actionPredicatePasses(action.predicate, conf, evalCtx.variables)) continue;
-      const rawText = action.text || action.content || conf.name;
+  for (const action of config.actions ?? []) {
+    if (!isEnabled(action)) continue;
+    if (action.type === "browser-tab") {
+      if (!actionPredicatePasses(action.predicate, config, evalCtx.variables)) continue;
       activeTabActions.push({
-        text: interpolateString(rawText, evalCtx),
+        text: interpolateString(action.text, evalCtx),
         color: action.color,
-        mode: (action.mode as "prefix" | "suffix" | "replace") || "replace",
-        groupTab: Boolean(action.groupTab),
-        labelName: conf.name,
-      });
-    }
-  }
-
-  // 2. Check legacy uiLabels browser_tab
-  for (const banner of (config as Label).uiLabels?.banners ?? []) {
-    if (banner.type === "browser_tab") {
-      activeTabActions.push({
-        text: resolveBannerText(banner.content, evalCtx),
-        color: banner.color,
-        mode: "prefix",
+        mode: action.mode ?? tabDefaults.mode,
+        groupTab: action.groupTab ?? tabDefaults.groupTab,
         labelName: config.name,
       });
     }
@@ -240,7 +181,7 @@ export function resolveTabActions(
  * Enforces First-Match-Wins precedence.
  */
 export function getActiveTabAction(
-  configs: (Configuration | Label)[],
+  configs: readonly Configuration[],
   ctx: PageEvaluationContext
 ): ResolvedTabAction | null {
   const actions = getActiveTabActions(configs, ctx);

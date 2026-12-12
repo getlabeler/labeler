@@ -30,7 +30,7 @@ function renderEditor(
 }
 
 function renderBadgeEditor(draft: Partial<ActionDraft>, tabContext?: TabContextHookResult, errorMessage?: string): string {
-  return renderEditor('corner_badge', draft, tabContext, errorMessage);
+  return renderEditor('corner-badge', draft, tabContext, errorMessage);
 }
 
 /** The text inside the corner badge preview (specs/04-action/corner-badges/spec.md §1.6). */
@@ -82,17 +82,17 @@ describe('ActionEditor: corner badge text error', () => {
 
   // Same rule as Banner Text and the diagonal Banner Text: a blocked Save Configuration marks empty required text.
   it('shows the badge text error with a form error while Badge Text is empty', () => {
-    const html = renderEditor('corner_badge', {}, undefined, undefined, 'Configuration name is required');
+    const html = renderEditor('corner-badge', {}, undefined, undefined, 'Configuration name is required');
     expect(html).toMatch(/data-testid="error-badge-text"[^>]*>Badge text is required</);
   });
 
   it('shows the badge text error with a form error while Badge Text is only whitespace', () => {
-    const html = renderEditor('corner_badge', { badgeText: '   ' }, undefined, undefined, 'Configuration name is required');
+    const html = renderEditor('corner-badge', { badgeText: '   ' }, undefined, undefined, 'Configuration name is required');
     expect(html).toContain('data-testid="error-badge-text"');
   });
 
   it('shows no badge text error with a form error when Badge Text is filled in', () => {
-    const html = renderEditor('corner_badge', { badgeText: 'UAT' }, undefined, undefined, 'Configuration name is required');
+    const html = renderEditor('corner-badge', { badgeText: 'UAT' }, undefined, undefined, 'Configuration name is required');
     expect(html).not.toContain('error-badge-text');
   });
 
@@ -103,7 +103,7 @@ describe('ActionEditor: corner badge text error', () => {
 
 /** The text inside the diagonal banner preview (specs/04-action/diagonal-banner/spec.md §1.10). */
 function diagonalPreviewText(draft: Partial<ActionDraft>, tabContext?: TabContextHookResult): string {
-  const html = renderEditor('diagonal_banner', draft, tabContext);
+  const html = renderEditor('diagonal-banner', draft, tabContext);
   const match = html.match(/data-testid="preview-diagonal-banner".*?<text[^>]*>(.*?)<\/text>/s);
   if (!match) throw new Error('preview-diagonal-banner text not rendered');
   return match[1];
@@ -119,7 +119,7 @@ describe('ActionEditor: diagonal banner preview', () => {
   });
 
   it('keeps the example only as the input placeholder', () => {
-    expect(renderEditor('diagonal_banner', {})).toMatch(/placeholder="e\.g\. PROD \{\{\$ENV\}\}"[^>]*data-testid="input-diagonal-text"/);
+    expect(renderEditor('diagonal-banner', {})).toMatch(/placeholder="e\.g\. PROD \{\{\$ENV\}\}"[^>]*data-testid="input-diagonal-text"/);
   });
 
   it('shows the prompt for whitespace-only text, which cannot be saved', () => {
@@ -155,10 +155,9 @@ describe('ActionEditor: variable syntax help and quick-insert chips', () => {
     placeholder: string;
   }> = [
     { type: 'banner', inputTestId: 'input-banner-text', placeholder: 'e.g. STAGING ENVIRONMENT' },
-    { type: 'tab_title', inputTestId: 'input-tab-text', placeholder: 'e.g. [PROD] Acme Console' },
-    { type: 'tab', inputTestId: 'input-tab-text', placeholder: 'e.g. [PROD] Acme Console' },
-    { type: 'corner_badge', inputTestId: 'input-badge-text', placeholder: 'e.g. LIVE DB' },
-    { type: 'diagonal_banner', inputTestId: 'input-diagonal-text', placeholder: 'e.g. PROD {{$ENV}}' },
+    { type: 'browser-tab', inputTestId: 'input-tab-text', placeholder: 'e.g. [PROD] Acme Console' },
+    { type: 'corner-badge', inputTestId: 'input-badge-text', placeholder: 'e.g. LIVE DB' },
+    { type: 'diagonal-banner', inputTestId: 'input-diagonal-text', placeholder: 'e.g. PROD {{$ENV}}' },
   ];
 
   for (const { type, inputTestId, placeholder } of coveredTypes) {
@@ -180,8 +179,8 @@ describe('ActionEditor: variable syntax help and quick-insert chips', () => {
     });
   }
 
-  it('does not render syntax help or chips for page_border', () => {
-    const html = renderEditor('page_border', {}, undefined, undefined, undefined, ['ENV', 'ROLE']);
+  it('does not render syntax help or chips for page-border', () => {
+    const html = renderEditor('page-border', {}, undefined, undefined, undefined, ['ENV', 'ROLE']);
     expect(html).not.toContain('data-testid="btn-variable-syntax-help"');
     expect(html).not.toContain('data-testid="action-variable-chips"');
   });

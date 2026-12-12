@@ -1,17 +1,40 @@
 import type { Action } from '../../schema/configuration';
+import {
+  ACTION_DEFAULTS,
+  isBadgeCorner,
+  type BadgeCorner,
+  type BannerPosition,
+  type BannerPositionMode,
+  type BorderStyle,
+  type TabMode,
+} from '../../schema/values';
 import { colorToHex, hexToRgb } from '../color';
-import { DIAGONAL_DEFAULTS } from '../../engine/actions/diagonal-banner';
 
 export { colorToHex, hexToRgb };
+export type { BadgeCorner };
+
+const TAB_DEFAULT_COLOR = '#06b6d4';
+const BANNER_DEFAULT_HEIGHT = 36;
 
 /**
  * The fields of the open action editor (Stage 4). Pure data: no React, no chrome.*.
- * Numbers stay strings while the user types; `buildActionFromDraft` converts them.
+ * Numbers stay strings while the user types; `buildActionFromDraft` converts them to numbers.
  */
-export type ActionDraftType = 'page_border' | 'banner' | 'tab' | 'tab_title' | 'corner_badge' | 'diagonal_banner';
-export type BadgeCorner = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+export type ActionDraftType = Action['type'];
+
+let actionIdCounter = 0;
+
+/** Generates a unique non-blank action id for editor-created or cloned actions. */
+export function newActionId(now: number = Date.now()): string {
+  actionIdCounter = (actionIdCounter + 1) % 1_000_000;
+  return `act-${now.toString(36)}-${actionIdCounter.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
 
 export interface ActionDraft {
+  /** Preserved action id when editing an existing action; generated on build for new actions. */
+  id?: string;
+  /** Preserved enabled state when editing (the editor has no on/off switch; card menu owns it). */
+  enabled?: boolean;
   actionType: ActionDraftType;
   actionPredicate: string;
   conditionError?: string | null;
@@ -20,11 +43,13 @@ export interface ActionDraft {
   outlineColor: string;
   outlineColorPicker: string;
   outlineOpacity: string;
+  outlineStyle: BorderStyle;
   outlinePulse: boolean;
   outlinePulseDuration: string;
   outlineFlash: boolean;
 
-  bannerPosition: 'top' | 'bottom';
+  bannerPosition: BannerPosition;
+  bannerPositionMode?: BannerPositionMode;
   bannerText: string;
   bannerHeight: string;
   bannerColor: string;
@@ -33,9 +58,10 @@ export interface ActionDraft {
   bannerTextColor: string;
   bannerTextColorPicker: string;
   bannerFont: string;
+  bannerTextSize?: number;
 
   tabText: string;
-  tabMode: 'prefix' | 'suffix' | 'replace';
+  tabMode: TabMode;
   tabColor: string;
   tabColorPicker: string;
   groupTab: boolean;
@@ -45,6 +71,9 @@ export interface ActionDraft {
   badgeColor: string;
   badgeColorPicker: string;
   badgeTextColor: string;
+  badgeOpacity?: number;
+  badgeTextFont?: string;
+  badgeTextSize?: number;
 
   diagonalCorner: BadgeCorner;
   diagonalText: string;
@@ -60,159 +89,167 @@ export interface ActionDraft {
   diagonalHeight: string;
   diagonalAngle: string;
   diagonalDistance: string;
-  /**
-   * The stored values of an edited diagonal banner. A field the user did not change is saved
-   * exactly as stored, so an out-of-range angle or a numeric height survives an edit (§2).
-   */
-  diagonalStored?: Pick<Action, 'angle' | 'height' | 'distanceFromCorner' | 'textSize'>;
 }
 
-export function createActionDraft(actionType: ActionDraftType = 'page_border'): ActionDraft {
+export function createActionDraft(actionType: ActionDraftType = 'page-border'): ActionDraft {
+  const border = ACTION_DEFAULTS['page-border'];
+  const banner = ACTION_DEFAULTS.banner;
+  const tab = ACTION_DEFAULTS['browser-tab'];
+  const badge = ACTION_DEFAULTS['corner-badge'];
+  const diagonal = ACTION_DEFAULTS['diagonal-banner'];
+
   return {
     actionType,
     actionPredicate: '',
     conditionError: null,
-    outlineThickness: '4',
-    outlineColor: 'rgb(255, 0, 0)',
-    outlineColorPicker: '#ff0000',
-    outlineOpacity: '100',
-    outlinePulse: false,
-    outlinePulseDuration: '3',
-    outlineFlash: false,
-    bannerPosition: 'top',
+    outlineThickness: String(border.width),
+    outlineColor: border.color,
+    outlineColorPicker: colorToHex(border.color),
+    outlineOpacity: String(Math.round(border.opacity * 100)),
+    outlineStyle: border.style,
+    outlinePulse: border.pulse,
+    outlinePulseDuration: String(border.pulseDuration),
+    outlineFlash: border.flash,
+    bannerPosition: banner.position,
     bannerText: '',
-    bannerHeight: '36',
-    bannerColor: '#dc2626',
-    bannerColorPicker: '#dc2626',
-    bannerOpacity: '100',
-    bannerTextColor: '#ffffff',
-    bannerTextColorPicker: '#ffffff',
-    bannerFont: 'sans-serif',
+    bannerHeight: String(BANNER_DEFAULT_HEIGHT),
+    bannerColor: banner.color,
+    bannerColorPicker: colorToHex(banner.color),
+    bannerOpacity: String(Math.round(banner.opacity * 100)),
+    bannerTextColor: banner.textColor,
+    bannerTextColorPicker: colorToHex(banner.textColor),
+    bannerFont: banner.textFont,
     tabText: '',
-    tabMode: 'replace',
-    tabColor: '#06b6d4',
-    tabColorPicker: '#06b6d4',
-    groupTab: false,
-    badgeCorner: 'top-right',
+    tabMode: tab.mode,
+    tabColor: TAB_DEFAULT_COLOR,
+    tabColorPicker: TAB_DEFAULT_COLOR,
+    groupTab: tab.groupTab,
+    badgeCorner: badge.corner,
     badgeText: '',
-    badgeColor: '#b71c1c',
-    badgeColorPicker: '#b71c1c',
-    badgeTextColor: '#ffffff',
-    diagonalCorner: DIAGONAL_DEFAULTS.corner,
+    badgeColor: badge.color,
+    badgeColorPicker: colorToHex(badge.color),
+    badgeTextColor: badge.textColor,
+    diagonalCorner: diagonal.corner,
     diagonalText: '',
-    diagonalColor: DIAGONAL_DEFAULTS.color,
-    diagonalColorPicker: DIAGONAL_DEFAULTS.color,
-    diagonalTextColor: DIAGONAL_DEFAULTS.textColor,
-    diagonalTextColorPicker: DIAGONAL_DEFAULTS.textColor,
-    diagonalOpacity: String(DIAGONAL_DEFAULTS.opacity),
-    diagonalFont: DIAGONAL_DEFAULTS.textFont,
-    diagonalTextSize: String(DIAGONAL_DEFAULTS.textSize),
-    diagonalHeight: String(DIAGONAL_DEFAULTS.height),
-    diagonalAngle: String(DIAGONAL_DEFAULTS.angle),
-    diagonalDistance: String(DIAGONAL_DEFAULTS.distanceFromCorner),
+    diagonalColor: diagonal.color,
+    diagonalColorPicker: colorToHex(diagonal.color),
+    diagonalTextColor: diagonal.textColor,
+    diagonalTextColorPicker: colorToHex(diagonal.textColor),
+    diagonalOpacity: String(diagonal.opacity),
+    diagonalFont: diagonal.textFont,
+    diagonalTextSize: String(diagonal.textSize),
+    diagonalHeight: String(diagonal.height),
+    diagonalAngle: String(diagonal.angle),
+    diagonalDistance: String(diagonal.distanceFromCorner),
   };
 }
-
-/** A stored px length as the editor shows it: `"32px"`, `"32"` and `32` all show `32`. */
-const lengthText = (value: string | number | undefined, fallback: number) =>
-  value === undefined || value === '' ? String(fallback) : String(value).trim().replace(/px$/i, '');
-
-const DIAGONAL_CORNERS: readonly BadgeCorner[] = ['top-right', 'top-left', 'bottom-right', 'bottom-left'];
 
 const percent = (opacity: number | undefined) =>
   opacity !== undefined ? String(Math.round(opacity * 100)) : '100';
 
-/** Opens a stored action in the editor. Fields of other action types keep their defaults. */
+/** Opens a stored canonical v1 action in the editor. Fields of other action types keep their defaults. */
 export function draftFromAction(act: Action): ActionDraft {
-  const base = createActionDraft();
+  const base = createActionDraft(act.type);
   const predicate = typeof act.predicate === 'string' ? act.predicate : '';
-
-  if (act.type === 'banner') {
-    const color = act.color || '#dc2626';
-    const textColor = act.textColor || '#ffffff';
-    return {
-      ...base,
-      actionType: 'banner',
-      actionPredicate: predicate,
-      bannerPosition: act.position === 'bottom' ? 'bottom' : 'top',
-      bannerText: act.content || act.text || '',
-      bannerHeight: act.height ? String(act.height).replace('px', '') : '36',
-      bannerColor: color,
-      bannerColorPicker: colorToHex(color),
-      bannerOpacity: percent(act.opacity),
-      bannerTextColor: textColor,
-      bannerTextColorPicker: colorToHex(textColor),
-      bannerFont: act.textFont || act.font || 'sans-serif',
-    };
-  }
-  if (act.type === 'tab' || act.type === 'tab_title') {
-    const color = act.color || '#06b6d4';
-    return {
-      ...base,
-      actionType: act.type === 'tab' ? 'tab' : 'tab_title',
-      actionPredicate: predicate,
-      tabText: act.text || act.content || '',
-      tabMode: (act.mode as ActionDraft['tabMode']) || 'replace',
-      tabColor: color,
-      tabColorPicker: colorToHex(color),
-      groupTab: Boolean(act.groupTab),
-    };
-  }
-  if (act.type === 'diagonal_banner') {
-    const color = act.color || DIAGONAL_DEFAULTS.color;
-    const textColor = act.textColor || DIAGONAL_DEFAULTS.textColor;
-    return {
-      ...base,
-      actionType: 'diagonal_banner',
-      actionPredicate: predicate,
-      diagonalCorner: DIAGONAL_CORNERS.includes(act.corner as BadgeCorner)
-        ? (act.corner as BadgeCorner)
-        : DIAGONAL_DEFAULTS.corner,
-      diagonalText: act.content || act.text || '',
-      diagonalColor: color,
-      diagonalColorPicker: colorToHex(color),
-      diagonalTextColor: textColor,
-      diagonalTextColorPicker: colorToHex(textColor),
-      diagonalOpacity: String(act.opacity ?? DIAGONAL_DEFAULTS.opacity),
-      diagonalFont: act.textFont || act.font || DIAGONAL_DEFAULTS.textFont,
-      diagonalTextSize: lengthText(act.textSize, DIAGONAL_DEFAULTS.textSize),
-      diagonalHeight: lengthText(act.height, DIAGONAL_DEFAULTS.height),
-      diagonalAngle: String(act.angle ?? DIAGONAL_DEFAULTS.angle),
-      diagonalDistance: lengthText(act.distanceFromCorner, DIAGONAL_DEFAULTS.distanceFromCorner),
-      diagonalStored: {
-        angle: act.angle,
-        height: act.height,
-        distanceFromCorner: act.distanceFromCorner,
-        textSize: act.textSize,
-      },
-    };
-  }
-  if (act.type === 'corner_badge' || act.type === 'badge') {
-    const color = act.color || '#b71c1c';
-    return {
-      ...base,
-      actionType: 'corner_badge',
-      actionPredicate: predicate,
-      badgeCorner: (act.corner || act.position || 'top-right') as BadgeCorner,
-      badgeText: act.text || act.content || '',
-      badgeColor: color,
-      badgeColorPicker: colorToHex(color),
-      badgeTextColor: act.textColor || '#ffffff',
-    };
-  }
-  const color = act.color || 'rgb(255, 0, 0)';
-  return {
-    ...base,
-    actionType: 'page_border',
+  const shared = {
+    id: act.id,
+    enabled: act.enabled,
     actionPredicate: predicate,
-    outlineThickness: act.width ? act.width.replace('px', '') : '4',
-    outlineColor: color,
-    outlineColorPicker: colorToHex(color),
-    outlineOpacity: percent(act.opacity),
-    outlinePulse: Boolean(act.pulse),
-    outlinePulseDuration: act.pulseDuration !== undefined ? String(act.pulseDuration) : '3',
-    outlineFlash: Boolean(act.flash),
   };
+
+  switch (act.type) {
+    case 'banner': {
+      const defaults = ACTION_DEFAULTS.banner;
+      const color = act.color || defaults.color;
+      const textColor = act.textColor || defaults.textColor;
+      return {
+        ...base,
+        ...shared,
+        actionType: 'banner',
+        bannerPosition: act.position === 'bottom' ? 'bottom' : 'top',
+        bannerPositionMode: act.positionMode,
+        bannerText: act.text,
+        bannerHeight: act.height !== undefined ? String(act.height) : String(BANNER_DEFAULT_HEIGHT),
+        bannerColor: color,
+        bannerColorPicker: colorToHex(color),
+        bannerOpacity: percent(act.opacity),
+        bannerTextColor: textColor,
+        bannerTextColorPicker: colorToHex(textColor),
+        bannerFont: act.textFont || defaults.textFont,
+        bannerTextSize: act.textSize,
+      };
+    }
+    case 'browser-tab': {
+      const defaults = ACTION_DEFAULTS['browser-tab'];
+      const color = act.color || TAB_DEFAULT_COLOR;
+      return {
+        ...base,
+        ...shared,
+        actionType: 'browser-tab',
+        tabText: act.text,
+        tabMode: act.mode ?? defaults.mode,
+        tabColor: color,
+        tabColorPicker: colorToHex(color),
+        groupTab: act.groupTab ?? defaults.groupTab,
+      };
+    }
+    case 'diagonal-banner': {
+      const defaults = ACTION_DEFAULTS['diagonal-banner'];
+      const color = act.color || defaults.color;
+      const textColor = act.textColor || defaults.textColor;
+      return {
+        ...base,
+        ...shared,
+        actionType: 'diagonal-banner',
+        diagonalCorner: isBadgeCorner(act.corner) ? act.corner : defaults.corner,
+        diagonalText: act.text,
+        diagonalColor: color,
+        diagonalColorPicker: colorToHex(color),
+        diagonalTextColor: textColor,
+        diagonalTextColorPicker: colorToHex(textColor),
+        diagonalOpacity: String(act.opacity ?? defaults.opacity),
+        diagonalFont: act.textFont || defaults.textFont,
+        diagonalTextSize: String(act.textSize ?? defaults.textSize),
+        diagonalHeight: String(act.height ?? defaults.height),
+        diagonalAngle: String(act.angle ?? defaults.angle),
+        diagonalDistance: String(act.distanceFromCorner ?? defaults.distanceFromCorner),
+      };
+    }
+    case 'corner-badge': {
+      const defaults = ACTION_DEFAULTS['corner-badge'];
+      const color = act.color || defaults.color;
+      return {
+        ...base,
+        ...shared,
+        actionType: 'corner-badge',
+        badgeCorner: isBadgeCorner(act.corner) ? act.corner : defaults.corner,
+        badgeText: act.text,
+        badgeColor: color,
+        badgeColorPicker: colorToHex(color),
+        badgeTextColor: act.textColor || defaults.textColor,
+        badgeOpacity: act.opacity,
+        badgeTextFont: act.textFont,
+        badgeTextSize: act.textSize,
+      };
+    }
+    case 'page-border': {
+      const defaults = ACTION_DEFAULTS['page-border'];
+      const color = act.color || defaults.color;
+      return {
+        ...base,
+        ...shared,
+        actionType: 'page-border',
+        outlineThickness: String(act.width ?? defaults.width),
+        outlineColor: color,
+        outlineColorPicker: colorToHex(color),
+        outlineOpacity: percent(act.opacity),
+        outlineStyle: act.style ?? defaults.style,
+        outlinePulse: act.pulse ?? defaults.pulse,
+        outlinePulseDuration: String(act.pulseDuration ?? defaults.pulseDuration),
+        outlineFlash: act.flash ?? defaults.flash,
+      };
+    }
+  }
 }
 
 export type BuildActionResult = { ok: true; action: Action } | { ok: false; error: string };
@@ -220,72 +257,75 @@ export type BuildActionResult = { ok: true; action: Action } | { ok: false; erro
 /** The Save Action error for empty Badge Text (corner-badges spec §1.7). */
 export const BADGE_TEXT_REQUIRED = 'Badge text is required';
 
-const toOpacity = (value: string) => Math.min(1, Math.max(0, (parseFloat(value) || 100) / 100));
-const toPx = (value: string, fallback: string) =>
-  value.trim() ? `${value.trim().replace(/px$/, '')}px` : fallback;
+const toOpacity = (value: string) => {
+  const n = parseFloat(value);
+  return Math.min(1, Math.max(0, (Number.isFinite(n) ? n : 100) / 100));
+};
+
+const toPositiveNumber = (value: string, fallback: number): number => {
+  const trimmed = value.trim();
+  if (!trimmed) return fallback;
+  const n = Number(trimmed);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+};
 
 type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
 
-/**
- * A px length field of the diagonal banner. An unchanged stored value is kept as stored.
- * `min` is the smallest allowed number; `exclusive` makes it a strict limit.
- */
-function diagonalLength(
+function checkNumericField(
   typed: string,
-  stored: string | number | undefined,
   fallback: number,
   label: string,
-  exclusive: boolean,
-): Checked<string | number> {
-  const text = typed.trim().replace(/px$/i, '');
-  if (stored !== undefined && stored !== '' && lengthText(stored, fallback) === text) return { ok: true, value: stored };
-  if (!text) return { ok: true, value: `${fallback}px` };
-  const n = Number(text);
-  if (!Number.isFinite(n) || (exclusive ? n <= 0 : n < 0)) {
-    return { ok: false, error: exclusive ? `${label} must be more than 0` : `${label} must be 0 or more` };
-  }
-  return { ok: true, value: `${n}px` };
-}
-
-function diagonalAngle(typed: string, stored: number | undefined): Checked<number> {
+  exclusiveZero: boolean,
+): Checked<number> {
   const text = typed.trim();
-  if (stored !== undefined && String(stored) === text) return { ok: true, value: stored };
-  if (!text) return { ok: true, value: DIAGONAL_DEFAULTS.angle };
+  if (!text) return { ok: true, value: fallback };
   const n = Number(text);
-  if (!Number.isFinite(n) || n < 0 || n > 90) return { ok: false, error: 'Angle must be between 0 and 90' };
+  if (!Number.isFinite(n) || (exclusiveZero ? n <= 0 : n < 0)) {
+    return { ok: false, error: exclusiveZero ? `${label} must be more than 0` : `${label} must be 0 or more` };
+  }
   return { ok: true, value: n };
 }
 
-function buildDiagonalBanner(d: ActionDraft): BuildActionResult {
+function checkDiagonalAngle(typed: string): Checked<number> {
+  const text = typed.trim();
+  if (!text) return { ok: true, value: ACTION_DEFAULTS['diagonal-banner'].angle };
+  const n = Number(text);
+  if (!Number.isFinite(n) || n < 0 || n > 90) {
+    return { ok: false, error: 'Angle must be between 0 and 90' };
+  }
+  return { ok: true, value: n };
+}
+
+function buildDiagonalBanner(d: ActionDraft, id: string): BuildActionResult {
+  const defaults = ACTION_DEFAULTS['diagonal-banner'];
   const text = d.diagonalText.trim();
   if (!text) return { ok: false, error: 'Banner text is required' };
-  const stored = d.diagonalStored ?? {};
-  const angle = diagonalAngle(d.diagonalAngle, stored.angle);
+  const angle = checkDiagonalAngle(d.diagonalAngle);
   if (!angle.ok) return angle;
-  const height = diagonalLength(d.diagonalHeight, stored.height, DIAGONAL_DEFAULTS.height, 'Height', true);
+  const height = checkNumericField(d.diagonalHeight, defaults.height, 'Height', true);
   if (!height.ok) return height;
-  const distance = diagonalLength(
+  const distance = checkNumericField(
     d.diagonalDistance,
-    stored.distanceFromCorner,
-    DIAGONAL_DEFAULTS.distanceFromCorner,
+    defaults.distanceFromCorner,
     'Distance from corner',
     false,
   );
   if (!distance.ok) return distance;
-  const textSize = diagonalLength(d.diagonalTextSize, stored.textSize, DIAGONAL_DEFAULTS.textSize, 'Text size', true);
+  const textSize = checkNumericField(d.diagonalTextSize, defaults.textSize, 'Text size', true);
   if (!textSize.ok) return textSize;
   const opacity = Number(d.diagonalOpacity);
   return {
     ok: true,
     action: {
-      type: 'diagonal_banner',
+      id,
+      type: 'diagonal-banner',
       corner: d.diagonalCorner,
-      content: text,
-      color: d.diagonalColor.trim() || DIAGONAL_DEFAULTS.color,
-      textColor: d.diagonalTextColor.trim() || DIAGONAL_DEFAULTS.textColor,
-      opacity: d.diagonalOpacity.trim() && Number.isFinite(opacity) ? Math.min(1, Math.max(0, opacity)) : 1,
-      textFont: d.diagonalFont.trim() || DIAGONAL_DEFAULTS.textFont,
-      textSize: String(textSize.value),
+      text,
+      color: d.diagonalColor.trim() || defaults.color,
+      textColor: d.diagonalTextColor.trim() || defaults.textColor,
+      opacity: d.diagonalOpacity.trim() && Number.isFinite(opacity) ? Math.min(1, Math.max(0, opacity)) : defaults.opacity,
+      textFont: d.diagonalFont.trim() || defaults.textFont,
+      textSize: textSize.value,
       height: height.value,
       angle: angle.value,
       distanceFromCorner: distance.value,
@@ -294,66 +334,96 @@ function buildDiagonalBanner(d: ActionDraft): BuildActionResult {
 }
 
 /**
- * Builds the action that the draft describes, with its trimmed predicate.
+ * Builds the canonical v1 action that the draft describes, with its `id` and trimmed `predicate`.
+ * Preserves stored fields without editor controls (`style` on page-border, `textSize` / `positionMode`
+ * on banner, `opacity` / `textFont` / `textSize` on corner-badge).
  * The predicate itself is validated by the caller, which knows the declared variables.
  */
 export function buildActionFromDraft(d: ActionDraft): BuildActionResult {
   if (d.conditionError) return { ok: false, error: d.conditionError };
+  const id = d.id?.trim() || newActionId();
   let body: Action;
-  if (d.actionType === 'diagonal_banner') {
-    const built = buildDiagonalBanner(d);
-    if (!built.ok) return built;
-    body = built.action;
-  } else if (d.actionType === 'banner') {
-    if (!d.bannerText.trim()) return { ok: false, error: 'Banner text is required' };
-    body = {
-      type: 'banner',
-      position: d.bannerPosition,
-      text: d.bannerText.trim(),
-      content: d.bannerText.trim(),
-      height: toPx(d.bannerHeight, '36px'),
-      color: d.bannerColor.trim() || '#dc2626',
-      opacity: toOpacity(d.bannerOpacity),
-      textColor: d.bannerTextColor.trim() || '#ffffff',
-      textFont: d.bannerFont || 'sans-serif',
-      font: d.bannerFont || 'sans-serif',
-    };
-  } else if (d.actionType === 'tab' || d.actionType === 'tab_title') {
-    if (!d.tabText.trim()) return { ok: false, error: 'Tab text is required' };
-    body = {
-      type: d.actionType === 'tab' ? 'tab' : 'tab_title',
-      text: d.tabText.trim(),
-      content: d.tabText.trim(),
-      mode: d.tabMode,
-      color: d.tabColor.trim() || '#06b6d4',
-      groupTab: d.groupTab,
-    };
-  } else if (d.actionType === 'corner_badge') {
-    const text = d.badgeText.trim();
-    if (!text) return { ok: false, error: BADGE_TEXT_REQUIRED };
-    body = {
-      type: 'corner_badge',
-      corner: d.badgeCorner,
-      position: d.badgeCorner,
-      text,
-      content: text,
-      color: d.badgeColor.trim() || '#b71c1c',
-      textColor: d.badgeTextColor.trim() || '#ffffff',
-    };
-  } else {
-    body = {
-      type: 'page_border',
-      color: d.outlineColor.trim() || 'rgb(255, 0, 0)',
-      width: toPx(d.outlineThickness, '4px'),
-      style: 'solid',
-      opacity: toOpacity(d.outlineOpacity),
-      pulse: d.outlinePulse,
-      pulseDuration: d.outlinePulse ? parseFloat(d.outlinePulseDuration) || 3 : undefined,
-      flash: d.outlineFlash,
-    };
+
+  switch (d.actionType) {
+    case 'diagonal-banner': {
+      const built = buildDiagonalBanner(d, id);
+      if (!built.ok) return built;
+      body = built.action;
+      break;
+    }
+    case 'banner': {
+      const defaults = ACTION_DEFAULTS.banner;
+      const text = d.bannerText.trim();
+      if (!text) return { ok: false, error: 'Banner text is required' };
+      body = {
+        id,
+        type: 'banner',
+        position: d.bannerPosition,
+        ...(d.bannerPosition === 'top' && d.bannerPositionMode !== undefined
+          ? { positionMode: d.bannerPositionMode }
+          : {}),
+        text,
+        height: toPositiveNumber(d.bannerHeight, BANNER_DEFAULT_HEIGHT),
+        color: d.bannerColor.trim() || defaults.color,
+        opacity: toOpacity(d.bannerOpacity),
+        textColor: d.bannerTextColor.trim() || defaults.textColor,
+        textFont: d.bannerFont || defaults.textFont,
+        ...(d.bannerTextSize !== undefined ? { textSize: d.bannerTextSize } : {}),
+      };
+      break;
+    }
+    case 'browser-tab': {
+      const text = d.tabText.trim();
+      if (!text) return { ok: false, error: 'Tab text is required' };
+      body = {
+        id,
+        type: 'browser-tab',
+        text,
+        mode: d.tabMode,
+        color: d.tabColor.trim() || TAB_DEFAULT_COLOR,
+        groupTab: d.groupTab,
+      };
+      break;
+    }
+    case 'corner-badge': {
+      const defaults = ACTION_DEFAULTS['corner-badge'];
+      const text = d.badgeText.trim();
+      if (!text) return { ok: false, error: BADGE_TEXT_REQUIRED };
+      body = {
+        id,
+        type: 'corner-badge',
+        corner: d.badgeCorner,
+        text,
+        color: d.badgeColor.trim() || defaults.color,
+        textColor: d.badgeTextColor.trim() || defaults.textColor,
+        ...(d.badgeOpacity !== undefined ? { opacity: d.badgeOpacity } : {}),
+        ...(d.badgeTextFont !== undefined ? { textFont: d.badgeTextFont } : {}),
+        ...(d.badgeTextSize !== undefined ? { textSize: d.badgeTextSize } : {}),
+      };
+      break;
+    }
+    case 'page-border': {
+      const defaults = ACTION_DEFAULTS['page-border'];
+      body = {
+        id,
+        type: 'page-border',
+        color: d.outlineColor.trim() || defaults.color,
+        width: toPositiveNumber(d.outlineThickness, defaults.width),
+        style: d.outlineStyle ?? defaults.style,
+        opacity: toOpacity(d.outlineOpacity),
+        pulse: d.outlinePulse,
+        ...(d.outlinePulse
+          ? { pulseDuration: toPositiveNumber(d.outlinePulseDuration, defaults.pulseDuration) }
+          : {}),
+        flash: d.outlineFlash,
+      };
+      break;
+    }
   }
+
   const predicate = d.actionPredicate.trim();
-  return { ok: true, action: predicate ? { ...body, predicate } : body };
+  const withPredicate = predicate ? { ...body, predicate } : body;
+  return { ok: true, action: withPredicate };
 }
 
 export interface ActionTypeMeta {
@@ -368,8 +438,7 @@ export interface ActionTypeMeta {
 /** The header badge and the description for the action type of a draft. */
 export function actionTypeMeta(d: Pick<ActionDraft, 'actionType' | 'bannerPosition'>): ActionTypeMeta {
   switch (d.actionType) {
-    case 'tab':
-    case 'tab_title':
+    case 'browser-tab':
       return {
         badgeClass: 'badge-cyan',
         label: 'Browser Tab',
@@ -381,19 +450,19 @@ export function actionTypeMeta(d: Pick<ActionDraft, 'actionType' | 'bannerPositi
         label: d.bannerPosition === 'bottom' ? 'Bottom Banner' : 'Top Banner',
         description: `Renders a ${d.bannerPosition} banner across the viewport displaying the specified label.`,
       };
-    case 'diagonal_banner':
+    case 'diagonal-banner':
       return {
         badgeClass: 'badge-red',
         label: 'Diagonal Banner',
         description: 'Renders a diagonal strip with text across the selected corner of the viewport. It never blocks clicks.',
       };
-    case 'corner_badge':
+    case 'corner-badge':
       return {
         badgeClass: 'badge-neutral',
         label: 'Corner Badge',
         description: 'Renders a compact badge pinned to the selected corner of the viewport.',
       };
-    default:
+    case 'page-border':
       return {
         badgeClass: 'badge-blue',
         label: 'Page Outline',
@@ -428,11 +497,14 @@ export function colorTextPatch(field: ColorField, text: string): Partial<ActionD
 }
 
 /**
- * Sets an action on or off. Off writes `isActive: false`. On removes the key,
- * because a missing `isActive` means on (multiple-actions spec §3, Disabling Actions).
+ * Sets an action on or off. Off writes `enabled: false`. On removes the key,
+ * because a missing `enabled` means on (multiple-actions spec §3, Disabling Actions).
  */
-export function withActiveState(action: Action, active: boolean): Action {
+export function withEnabledState(action: Action, enabled: boolean): Action {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { isActive: _ignored, ...rest } = action;
-  return active ? rest : { ...rest, isActive: false };
+  const { enabled: _ignored, ...rest } = action;
+  return enabled ? (rest as Action) : ({ ...rest, enabled: false } as Action);
 }
+
+/** Alias kept for callers migrating from `withActiveState`. */
+export const withActiveState = withEnabledState;

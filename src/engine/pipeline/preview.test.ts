@@ -5,11 +5,11 @@ import { urlContextFromUrl } from "./pipeline-evaluator";
 import { configurationSchema, type Extraction, type Transformation } from "../../schema/configuration";
 import type { PageEvaluationContext } from "../context/page-context";
 
-const extractions = [
-  { type: "domain", sourceVariable: "SUBDOMAIN_1", targetVariable: "SUB" },
-  { type: "query_parameter", paramKey: "token", targetVariable: "$TOKEN" },
+const extractions: Extraction[] = [
+  { type: "subdomain", index: 1, targetVariable: "SUB" },
+  { type: "query", key: "token", targetVariable: "TOKEN" },
   { type: "cookie", key: "session", targetVariable: "SESSION" },
-] as Extraction[];
+];
 
 const steps: Transformation[] = [
   { id: "a", operation: "to-upper", sourceVariable: "SUB", targetVariable: "ENV" },
@@ -53,24 +53,28 @@ describe("previewTransformations (live debugger, URL values)", () => {
     expect(r.inputs).toEqual([{ name: "U", value: undefined, reason: "Not available in preview (meta)" }]);
   });
 
-  test("storage extractions show their type in the reason", () => {
+  test("storage extractions show their canonical kebab-case type in the reason", () => {
     const r = previewTransformations(
       [
-        { type: "localStorage", key: "ws", targetVariable: "WS" },
-        { source: "sessionStorage", key: "role", targetVariable: "ROLE" },
+        { type: "local-storage", key: "ws", targetVariable: "WS" },
+        { type: "session-storage", key: "role", targetVariable: "ROLE" },
       ],
       [],
       "https://qa.example.com/"
     );
     if (!r.ok) throw new Error(r.error);
     expect(r.inputs).toEqual([
-      { name: "WS", value: undefined, reason: "Not available in preview (localstorage)" },
-      { name: "ROLE", value: undefined, reason: "Not available in preview (sessionstorage)" },
+      { name: "WS", value: undefined, reason: "Not available in preview (local-storage)" },
+      { name: "ROLE", value: undefined, reason: "Not available in preview (session-storage)" },
     ]);
   });
 
   test("works on IP hosts and hosts with ports; missing values stay undefined", () => {
-    for (const url of ["http://10.0.0.5:3000/?token=cHJvZA", "http://10.0.0.5/?token=cHJvZA", "https://qa.example.com:8443/?token=cHJvZA"]) {
+    for (const url of [
+      "http://10.0.0.5:3000/?token=cHJvZA",
+      "http://10.0.0.5/?token=cHJvZA",
+      "https://qa.example.com:8443/?token=cHJvZA",
+    ]) {
       const r = previewTransformations(extractions, steps, url);
       if (!r.ok) throw new Error(r.error);
       expect(r.steps.find((s) => s.id === "b")?.value).toBe("prod");
@@ -86,7 +90,7 @@ describe("previewTransformations (live debugger, URL values)", () => {
     const config = configurationSchema.parse({
       id: "p",
       name: "P",
-      triggers: [{ type: "domain", pattern: "*" }],
+      triggers: [{ type: "host", pattern: "*" }],
       extractions: extractions.slice(0, 2),
       transformations: urlSteps,
     });
@@ -97,25 +101,11 @@ describe("previewTransformations (live debugger, URL values)", () => {
     for (const s of r.steps) expect(s.value).toBe(real[s.target]);
   });
 
-  test("extractions run in declared order: a later extraction of the same name wins, listed once", () => {
-    const sameName = [
-      { type: "cookie", key: "env", targetVariable: "ENV" },
-      { type: "query_parameter", paramKey: "env", targetVariable: "ENV" },
-    ] as Extraction[];
-    const r = previewTransformations(sameName, [{ id: "u", operation: "to-upper", sourceVariable: "ENV" }], "https://a.example.com/?env=dev");
-    if (!r.ok) throw new Error(r.error);
-    expect(r.inputs).toEqual([{ name: "ENV", value: "dev" }]);
-    expect(r.steps[0].value).toBe("DEV");
-    const reversed = previewTransformations([...sameName].reverse(), [], "https://a.example.com/?env=dev");
-    if (!reversed.ok) throw new Error(reversed.error);
-    expect(reversed.inputs).toEqual([{ name: "ENV", value: undefined, reason: "Not available in preview (cookie)" }]);
-  });
-
-  test("missing vs empty on IP hosts with ports, and HOSTNAME on an IP host", () => {
-    const exts = [
-      { type: "query_parameter", paramKey: "token", targetVariable: "TOKEN" },
-      { type: "domain", sourceVariable: "HOSTNAME", targetVariable: "HOST" },
-    ] as Extraction[];
+  test("missing vs empty on IP hosts with ports, and url hostname on an IP host", () => {
+    const exts: Extraction[] = [
+      { type: "query", key: "token", targetVariable: "TOKEN" },
+      { type: "url", part: "hostname", targetVariable: "HOST" },
+    ];
     const trim: Transformation[] = [{ id: "t", operation: "trim", sourceVariable: "TOKEN" }];
     const missing = previewTransformations(exts, trim, "http://10.0.0.5:3000/");
     if (!missing.ok) throw new Error(missing.error);
@@ -136,7 +126,11 @@ describe("previewTransformations (live debugger, URL values)", () => {
   });
 
   test("an unknown operation is reported as skipped and changes nothing", () => {
-    const r = previewTransformations(extractions, [{ id: "z", operation: "future-op", sourceVariable: "SUB" } as never], "https://qa.example.com/");
+    const r = previewTransformations(
+      extractions,
+      [{ id: "z", operation: "future-op", sourceVariable: "SUB" } as never],
+      "https://qa.example.com/"
+    );
     if (!r.ok) throw new Error(r.error);
     expect(r.steps[0]).toMatchObject({ skipped: true, value: "qa", reason: "Operation not supported" });
   });

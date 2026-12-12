@@ -14,31 +14,38 @@ describe("published configuration JSON Schema", () => {
     expect(committed).toBe(generated);
   });
 
-  test("includes the published $id and generic extraction metaAttribute property", () => {
-    const schema = buildConfigJsonSchema() as {
-      $schema?: string;
-      $id?: string;
-      properties?: {
-        configurations?: {
-          items?: {
-            properties?: {
-              extractions?: {
-                items?: {
-                  anyOf?: Array<{ properties?: Record<string, unknown> }>;
-                };
-              };
-            };
-          };
-        };
-      };
-    };
+  test("emits strict v1 envelope, discriminated unions, and non-blank string patterns", () => {
+    const schema = buildConfigJsonSchema() as Record<string, any>;
 
     expect(schema.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
     expect(schema.$id).toBe(CONFIGURATION_FILE_SCHEMA_URL);
+    expect(schema.additionalProperties).toBe(false);
+    expect(schema.required).toEqual(["schemaVersion", "configurations"]);
+    expect(schema.properties.schemaVersion).toMatchObject({ type: "number", const: 1 });
+    expect(schema.properties.metadata.additionalProperties).toBe(false);
+    expect(schema.properties.metadata.properties.updatedAt.anyOf).toHaveLength(2);
 
-    const genericExtraction = schema.properties?.configurations?.items?.properties?.extractions?.items?.anyOf?.[1];
-    expect(genericExtraction?.properties?.metaAttribute).toEqual({ type: "string" });
-    expect(genericExtraction?.properties?.captureIndex).toMatchObject({ type: "integer", minimum: 0 });
-    expect(genericExtraction?.properties?.captureName).toEqual({ type: "string", pattern: "^[A-Za-z0-9_]+$" });
+    const configItem = schema.properties.configurations.items;
+    expect(configItem.additionalProperties).toBe(false);
+    expect(configItem.required).toEqual(["id", "name", "triggers"]);
+    expect(configItem.properties.id).toEqual({ type: "string", pattern: "\\S" });
+    expect(configItem.properties.name).toEqual({ type: "string", pattern: "\\S" });
+    expect(configItem.properties.triggers.minItems).toBe(1);
+    expect(configItem.properties.triggers.items.oneOf).toHaveLength(2);
+    expect(configItem.properties.extractions.items.oneOf).toHaveLength(8);
+    expect(configItem.properties.transformations.items.oneOf).toHaveLength(14);
+    expect(configItem.properties.actions.items.oneOf).toHaveLength(5);
+
+    const metaVariant = configItem.properties.extractions.items.oneOf.find(
+      (v: any) => v.properties?.type?.const === "meta"
+    );
+    expect(metaVariant.properties.attribute).toEqual({ type: "string", enum: ["name", "property"] });
+    expect(metaVariant.properties.jsonPath).toEqual({ type: "string", pattern: "\\S" });
+    expect(metaVariant.properties.capture.additionalProperties).toBe(false);
+    expect(metaVariant.properties.capture.properties.group.anyOf[0]).toMatchObject({ type: "integer", minimum: 0 });
+    expect(metaVariant.properties.capture.properties.group.anyOf[1]).toEqual({
+      type: "string",
+      pattern: "^[A-Za-z0-9_]+$",
+    });
   });
 });

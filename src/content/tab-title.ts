@@ -1,4 +1,5 @@
 import { isExtensionContextInvalidated } from "../services/context-invalidation";
+import { ACTION_DEFAULTS } from "../schema/values";
 
 export interface TabActionOptions {
   text: string;
@@ -25,7 +26,7 @@ function normalizeTitle(title: string): string {
 export function computeSequentialTitle(originalTitle: string, configs: TabActionOptions[]): string {
   let targetTitle = originalTitle;
   for (const config of configs) {
-    const mode = config.mode || "replace";
+    const mode = config.mode || ACTION_DEFAULTS["browser-tab"].mode;
     const text = config.text || "";
 
     if (mode === "prefix") {

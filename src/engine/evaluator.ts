@@ -1,9 +1,10 @@
 /**
- * Main entry point and backwards-compatible facade for the Labeler evaluation engine.
+ * Main entry point for the Labeler evaluation engine.
  * Modular implementations reside in:
  *  - src/engine/context/
- *  - src/engine/rules/
  *  - src/engine/triggers/
+ *  - src/engine/extractions/
+ *  - src/engine/transforms/
  *  - src/engine/actions/
  *  - src/engine/pipeline/
  */
@@ -20,22 +21,15 @@ export {
 } from "./context";
 
 export {
-  compareValues,
-  evaluateRule,
-  evaluateLabel,
-} from "./rules";
-
-export {
   evaluateTrigger,
-  matchDomainTrigger,
-  matchWildcardTrigger,
+  matchHostTrigger,
   matchRegexTrigger,
 } from "./triggers";
 
 export {
-  resolveBannerText,
   interpolateString,
   resolveActionToBanner,
+  resolveBannerPositionMode,
   type ResolvedBanner,
 } from "./actions";
 

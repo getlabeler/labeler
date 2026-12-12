@@ -1,6 +1,15 @@
 import React from 'react';
-import { normaliseDomainSourceVariable, type Extraction } from '../../schema/configuration';
-import { PATTERN_INVALID, SOURCE_TYPES, isKeyedValueSource, isStorageSource, ownsJsonPath } from './extraction-source-types';
+import type { Extraction } from '../../schema/configuration';
+import { EXTRACTION_DEFAULTS, type MetaAttribute } from '../../schema/values';
+import {
+  PATTERN_INVALID,
+  SOURCE_TYPES,
+  isDomainLevel,
+  isKeyedValueSource,
+  isStorageSource,
+  ownsJsonPath,
+  type DomainLevel,
+} from './extraction-source-types';
 import { IconButton } from '../atoms/IconButton';
 import { TrashIcon } from '../atoms/Icons';
 
@@ -9,17 +18,20 @@ export type ExtractionSource =
   | 'path'
   | 'query'
   | 'hash'
-  | 'localStorage'
-  | 'sessionStorage'
+  | 'local-storage'
+  | 'session-storage'
   | 'cookie'
   | 'meta';
 
+export type { DomainLevel };
+
 export interface ExtractionData {
   id?: string;
-  type?: 'domain' | 'path' | 'query_parameter' | string;
+  type?: Extraction['type'];
   source: ExtractionSource;
-  sourceVariable?: string;
-  subdomainLevel?: string;
+  /** Selected level when `source === "domain"`. Maps to `url.hostname`, `domain.tld|domain`, or `subdomain`. */
+  domainLevel?: DomainLevel;
+  /** 1-based subdomain index when `domainLevel === "SUBDOMAIN_N"`. */
   subdomainIndex?: number;
   pathSegment?: number;
   queryKey?: string;
@@ -31,24 +43,24 @@ export interface ExtractionData {
   /** Meta Name of a Meta Tag row (required; specs/02-extract/meta-tag/spec.md). */
   metaName?: string;
   /** The attribute a Meta Tag row matches its name on. Missing means "name". */
-  metaAttribute?: 'name' | 'property';
+  attribute?: MetaAttribute;
   /** Optional JSON Path of a cookie or storage row (specs/02-extract/storage/json-path/spec.md). */
   jsonPath?: string;
   /**
-   * Optional regex of a cookie or storage row, applied after the JSON Path
-   * (specs/02-extract/cookies/spec.md §1 rule 6). Kept as typed: spaces can be part of a regex.
+   * Optional regex of a cookie, storage, or meta row (`capture.pattern`), applied after JSON Path.
+   * Kept as typed: spaces can be part of a regex.
    */
   pattern?: string;
   targetVariable: string;
   defaultValue?: string;
   /**
-   * A stored extraction that this editor cannot edit (URL regex capture, URL components other than hash).
+   * A stored extraction that this editor cannot edit (e.g. URL `href`/`port` or URL regex capture).
    * The row is read-only and Save writes this object back unchanged.
    */
   preserved?: Extraction;
   /**
    * The stored extraction this editable row was opened from. Save starts from it and
-   * overwrites only the fields the form owns, so other stored fields (id, pattern...) are kept.
+   * overwrites only the fields the form owns, so other stored fields (`id`, `capture.group`, etc.) survive.
    */
   stored?: Extraction;
 }
@@ -81,16 +93,15 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
     });
   };
 
-  // Legacy configurations store values such as 'domain' or 'subdomain1'. Show them as the matching spec option.
-  const domainLevel =
-    normaliseDomainSourceVariable(data.sourceVariable) ??
-    normaliseDomainSourceVariable(data.subdomainLevel) ??
-    'HOSTNAME';
+  const domainLevel: DomainLevel = isDomainLevel(data.domainLevel) ? data.domainLevel : 'HOSTNAME';
 
   if (data.preserved) {
-    const p = data.preserved as Extraction & { key?: string; paramKey?: string; pattern?: string };
-    const type = String(p.type || (p as { source?: string }).source || 'unknown');
-    const detail = p.key || p.paramKey || p.pattern || '';
+    const p = data.preserved;
+    const detail =
+      ('part' in p ? p.part : undefined) ??
+      ('key' in p ? p.key : undefined) ??
+      p.capture?.pattern ??
+      '';
     return (
       <div className={`repeater-subcard ${className}`.trim()} data-testid={`${testId}-${index}`}>
         <div className="repeater-subcard-header">
@@ -105,7 +116,7 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
           />
         </div>
         <p className="form-help-text" data-testid={`${testId}-readonly-${index}`}>
-          {type}
+          {p.type}
           {detail ? ` "${detail}"` : ''} → ${data.targetVariable}. This source cannot be edited here; it is kept
           unchanged on save.
         </p>
@@ -113,8 +124,8 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
     );
   }
 
-  // The error belongs to the field it describes: the Pattern, the Storage Key or the Cookie Name
-  // on cookie and storage rows, and the Assign Variable on the other rows.
+  // The error belongs to the field it describes: the Pattern, the Storage Key, the Cookie Name,
+  // or the Meta Name on keyed rows, and Assign Variable on the other rows.
   const storageRow = isStorageSource(data.source);
   const cookieRow = data.source === 'cookie';
   const metaRow = data.source === 'meta';
@@ -128,8 +139,6 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
   ) : null;
 
   const handleSourceChange = (newSource: ExtractionSource) => {
-    // The type must follow the source: the save step reads `type`, so a stale
-    // "domain" type would save a domain extraction for a Query/Path/Hash row.
     // JSON Path and Pattern belong to the old source's value, so they are cleared
     // (specs/06-user-interface/spec.md, Stage 2): they must not change what the new
     // source extracts, and must not stay hidden on a row that has no such fields.
@@ -177,8 +186,8 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
             <option value="path">Path</option>
             <option value="query">Query Parameter</option>
             <option value="hash">URL Hash</option>
-            <option value="localStorage">Local Storage</option>
-            <option value="sessionStorage">Session Storage</option>
+            <option value="local-storage">Local Storage</option>
+            <option value="session-storage">Session Storage</option>
             <option value="cookie">Cookie</option>
             <option value="meta">Meta Tag</option>
           </select>
@@ -194,14 +203,7 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
                 id={`ext-subdomain-${index}`}
                 className="form-text-input"
                 value={domainLevel}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  onChange({
-                    ...data,
-                    sourceVariable: val,
-                    subdomainLevel: val,
-                  });
-                }}
+                onChange={(e) => handleFieldChange('domainLevel', e.target.value as DomainLevel)}
                 disabled={disabled}
                 data-testid={`${testId}-subdomain-${index}`}
               >
@@ -225,10 +227,10 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
                   type="number"
                   min="1"
                   className="form-text-input form-text-input-mono"
-                  placeholder="1"
-                  value={data.subdomainIndex !== undefined ? data.subdomainIndex : 1}
+                  placeholder={String(EXTRACTION_DEFAULTS.subdomainIndex)}
+                  value={data.subdomainIndex !== undefined ? data.subdomainIndex : EXTRACTION_DEFAULTS.subdomainIndex}
                   onChange={(e) =>
-                    handleFieldChange('subdomainIndex', Math.max(1, parseInt(e.target.value, 10) || 1))
+                    handleFieldChange('subdomainIndex', Math.max(1, parseInt(e.target.value, 10) || EXTRACTION_DEFAULTS.subdomainIndex))
                   }
                   disabled={disabled}
                   data-testid={`${testId}-subdomainIndex-${index}`}
@@ -296,25 +298,23 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
         )}
 
         {storageRow && (
-          <>
-            <div className="form-group-block">
-              <label className="form-label-title" htmlFor={`ext-storage-key-${index}`}>
-                Storage Key <span className="required-star">*</span>
-              </label>
-              <input
-                id={`ext-storage-key-${index}`}
-                type="text"
-                className={`form-text-input form-text-input-mono ${keyError ? 'is-invalid' : ''}`.trim()}
-                placeholder="e.g. active_workspace"
-                value={data.storageKey || ''}
-                onChange={(e) => handleFieldChange('storageKey', e.target.value)}
-                disabled={disabled}
-                aria-required="true"
-                data-testid={`${testId}-storageKey-${index}`}
-              />
-              {keyError && errorMessage}
-            </div>
-          </>
+          <div className="form-group-block">
+            <label className="form-label-title" htmlFor={`ext-storage-key-${index}`}>
+              Storage Key <span className="required-star">*</span>
+            </label>
+            <input
+              id={`ext-storage-key-${index}`}
+              type="text"
+              className={`form-text-input form-text-input-mono ${keyError ? 'is-invalid' : ''}`.trim()}
+              placeholder="e.g. active_workspace"
+              value={data.storageKey || ''}
+              onChange={(e) => handleFieldChange('storageKey', e.target.value)}
+              disabled={disabled}
+              aria-required="true"
+              data-testid={`${testId}-storageKey-${index}`}
+            />
+            {keyError && errorMessage}
+          </div>
         )}
 
         {cookieRow && (
@@ -375,8 +375,8 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
               <select
                 id={`ext-meta-attribute-${index}`}
                 className="form-text-input"
-                value={data.metaAttribute ?? 'name'}
-                onChange={(e) => handleFieldChange('metaAttribute', e.target.value as 'name' | 'property')}
+                value={data.attribute ?? EXTRACTION_DEFAULTS.metaAttribute}
+                onChange={(e) => handleFieldChange('attribute', e.target.value as MetaAttribute)}
                 disabled={disabled}
                 data-testid={`${testId}-metaAttribute-${index}`}
               >

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { Extraction } from "../../schema";
-import { cookieExtractionSchema, storageExtractionSchema } from "../../schema";
+import { extractionSchema, type Extraction } from "../../schema";
 import type { ExtractionData } from "../molecules/ExtractionRow";
 import {
   buildExtractions,
@@ -24,16 +23,20 @@ const cookieRow = (patch: Partial<ExtractionData>): ExtractionData => ({
 const ACCOUNT_PATTERN = "^arn:aws[\\w-]*:[^:]*::(\\d{12}):";
 
 describe("buildFormExtraction for cookie rows", () => {
-  it("writes the standard stored form with a trimmed name and no source", () => {
+  it("writes the canonical v1 stored form with a trimmed name", () => {
     const [ext] = buildExtractions([cookieRow({ cookieName: "  session_role ", defaultValue: "guest" })]);
     expect(ext).toEqual({ type: "cookie", key: "session_role", targetVariable: "ROLE", defaultValue: "guest" });
-    expect(ext).not.toHaveProperty("source");
-    expect(cookieExtractionSchema.safeParse(ext).success).toBe(true);
+    expect(extractionSchema.safeParse(ext).success).toBe(true);
   });
 
-  it("writes a trimmed jsonPath and the pattern as typed", () => {
+  it("writes a trimmed jsonPath and capture.pattern as typed", () => {
     const ext = buildFormExtraction(cookieRow({ cookieName: "console-userInfo", jsonPath: " arn ", pattern: " (a b) " }));
-    expect(ext).toMatchObject({ type: "cookie", key: "console-userInfo", jsonPath: "arn", pattern: " (a b) " });
+    expect(ext).toMatchObject({
+      type: "cookie",
+      key: "console-userInfo",
+      jsonPath: "arn",
+      capture: { pattern: " (a b) " },
+    });
   });
 
   it("removes an empty or whitespace-only JSON Path, Pattern and Fallback Value", () => {
@@ -47,52 +50,52 @@ describe("buildFormExtraction for cookie rows", () => {
 });
 
 describe("rowsFromExtractions for cookie extractions", () => {
-  it("opens every accepted spelling as an editable Cookie row", () => {
+  it("opens canonical cookie extractions as editable Cookie rows", () => {
     const rows = rowsFromExtractions([
-      { type: "cookie", key: "a", targetVariable: "A" },
-      { type: "COOKIE", key: "b", jsonPath: "x", pattern: "(y)", targetVariable: "B" },
-      { source: "cookie", key: "c", targetVariable: "C" },
-    ] as Extraction[]);
+      { id: "c1", type: "cookie", key: "a", targetVariable: "A" },
+      { id: "c2", type: "cookie", key: "b", jsonPath: "x", capture: { pattern: "(y)" }, targetVariable: "B" },
+    ]);
     expect(rows.map((r) => [r.source, r.cookieName, r.jsonPath, r.pattern, Boolean(r.preserved)])).toEqual([
       ["cookie", "a", undefined, undefined, false],
       ["cookie", "b", "x", "(y)", false],
-      ["cookie", "c", undefined, undefined, false],
     ]);
   });
 
-  it("round-trips a plain cookie extraction unchanged", () => {
-    const stored = { type: "cookie", key: "account_mode", defaultValue: "standard", targetVariable: "MODE" } as Extraction;
+  it("round-trips a plain cookie extraction with id unchanged", () => {
+    const stored: Extraction = {
+      id: "c1",
+      type: "cookie",
+      key: "account_mode",
+      defaultValue: "standard",
+      targetVariable: "MODE",
+    };
     expect(buildExtractions(rowsFromExtractions([stored]))).toEqual([stored]);
   });
 
-  it("round-trips a cookie with jsonPath and pattern and keeps the id", () => {
-    const stored = {
+  it("round-trips a cookie with jsonPath and capture (preserving group) and keeps the id", () => {
+    const stored: Extraction = {
       id: "e1",
       type: "cookie",
       key: "console-userInfo",
       jsonPath: "arn",
-      pattern: ACCOUNT_PATTERN,
+      capture: { pattern: ACCOUNT_PATTERN, group: 1 },
       defaultValue: "unknown",
       targetVariable: "ACCOUNT_ID",
-    } as Extraction;
+    };
     expect(buildExtractions(rowsFromExtractions([stored]))).toEqual([stored]);
   });
 
-  it("changes a legacy source to type and keeps everything else", () => {
-    const stored = { id: "e2", source: "cookie", key: "k", pattern: "(\\d+)", targetVariable: "N" } as Extraction;
-    expect(buildExtractions(rowsFromExtractions([stored]))).toEqual([
-      { id: "e2", type: "cookie", key: "k", pattern: "(\\d+)", targetVariable: "N" },
-    ]);
-  });
-
-  it("writes type in lower case for a mixed-case stored type", () => {
-    const stored = { id: "e3", type: "Cookie", key: "k", targetVariable: "N" } as Extraction;
-    expect(buildExtractions(rowsFromExtractions([stored]))).toEqual([{ id: "e3", type: "cookie", key: "k", targetVariable: "N" }]);
-  });
-
-  it("removes a stored jsonPath and pattern when the user clears the fields", () => {
+  it("removes a stored jsonPath and capture when the user clears the fields", () => {
     const [row] = rowsFromExtractions([
-      { id: "e4", type: "cookie", key: "k", jsonPath: "a", pattern: "(b)", defaultValue: "d", targetVariable: "T" } as Extraction,
+      {
+        id: "e4",
+        type: "cookie",
+        key: "k",
+        jsonPath: "a",
+        capture: { pattern: "(b)" },
+        defaultValue: "d",
+        targetVariable: "T",
+      },
     ]);
     expect(buildExtractions([{ ...row, jsonPath: "", pattern: " ", defaultValue: "" }])).toEqual([
       { id: "e4", type: "cookie", key: "k", targetVariable: "T" },
@@ -101,14 +104,16 @@ describe("rowsFromExtractions for cookie extractions", () => {
 
   it("keeps only the id when the source changes from cookie to path", () => {
     const [row] = rowsFromExtractions([
-      { id: "e5", type: "cookie", key: "k", jsonPath: "a", pattern: "(b)", targetVariable: "T" } as Extraction,
+      { id: "e5", type: "cookie", key: "k", jsonPath: "a", capture: { pattern: "(b)" }, targetVariable: "T" },
     ]);
-    expect(buildExtractions([{ ...row, source: "path", type: "path" }])).toEqual([{ id: "e5", type: "path", targetVariable: "T" }]);
+    expect(buildExtractions([{ ...row, source: "path", type: "url" }])).toEqual([
+      { id: "e5", type: "url", part: "pathname", targetVariable: "T" },
+    ]);
   });
 
   it("keeps only the id when the source changes from a URL row to cookie", () => {
     const [row] = rowsFromExtractions([
-      { id: "e6", type: "query_parameter", paramKey: "env", pattern: "x", targetVariable: "T" } as Extraction,
+      { id: "e6", type: "query", key: "env", capture: { pattern: "x" }, targetVariable: "T" },
     ]);
     expect(buildExtractions([{ ...row, source: "cookie", type: "cookie", cookieName: "env" }])).toEqual([
       { id: "e6", type: "cookie", key: "env", targetVariable: "T" },
@@ -118,27 +123,35 @@ describe("rowsFromExtractions for cookie extractions", () => {
 
 describe("Pattern on storage rows", () => {
   const storageRow = (patch: Partial<ExtractionData>): ExtractionData => ({
-    source: "sessionStorage",
-    type: "sessionStorage",
+    source: "session-storage",
+    type: "session-storage",
     storageKey: "active_role",
     targetVariable: "ROLE",
     ...patch,
   });
 
-  it("writes the pattern as typed and removes a whitespace-only pattern", () => {
-    const [withPattern, cleared] = buildExtractions([storageRow({ pattern: "^role-(\\w+)$" }), storageRow({ pattern: "  " })]);
-    expect(withPattern).toEqual({ type: "sessionStorage", key: "active_role", pattern: "^role-(\\w+)$", targetVariable: "ROLE" });
-    expect(storageExtractionSchema.safeParse(withPattern).success).toBe(true);
-    expect(cleared).toEqual({ type: "sessionStorage", key: "active_role", targetVariable: "ROLE" });
+  it("writes capture.pattern as typed and removes a whitespace-only pattern", () => {
+    const [withPattern, cleared] = buildExtractions([
+      storageRow({ pattern: "^role-(\\w+)$" }),
+      storageRow({ pattern: "  " }),
+    ]);
+    expect(withPattern).toEqual({
+      type: "session-storage",
+      key: "active_role",
+      capture: { pattern: "^role-(\\w+)$" },
+      targetVariable: "ROLE",
+    });
+    expect(extractionSchema.safeParse(withPattern).success).toBe(true);
+    expect(cleared).toEqual({ type: "session-storage", key: "active_role", targetVariable: "ROLE" });
   });
 
-  it("opens a stored pattern in the Pattern field and lets the user change it", () => {
+  it("opens a stored capture.pattern in the Pattern field and lets the user change it", () => {
     const [row] = rowsFromExtractions([
-      { id: "s1", type: "localStorage", key: "k", pattern: "old", targetVariable: "T" } as Extraction,
+      { id: "s1", type: "local-storage", key: "k", capture: { pattern: "old", group: 1 }, targetVariable: "T" },
     ]);
     expect(row.pattern).toBe("old");
     expect(buildExtractions([{ ...row, pattern: "(new)" }])).toEqual([
-      { id: "s1", type: "localStorage", key: "k", pattern: "(new)", targetVariable: "T" },
+      { id: "s1", type: "local-storage", key: "k", capture: { pattern: "(new)" }, targetVariable: "T" },
     ]);
   });
 });
@@ -158,7 +171,7 @@ describe("extractionRowErrors for cookie and pattern fields", () => {
         cookieRow({ pattern: "([" }),
         cookieRow({ pattern: "(?=lookahead)" }),
         cookieRow({ pattern: ACCOUNT_PATTERN }),
-        { source: "localStorage", storageKey: "k", pattern: "(", targetVariable: "T" },
+        { source: "local-storage", storageKey: "k", pattern: "(", targetVariable: "T" },
         cookieRow({ pattern: "   " }),
       ])
     ).toEqual({ 0: PATTERN_INVALID, 1: PATTERN_INVALID, 3: PATTERN_INVALID });
@@ -169,7 +182,7 @@ describe("extractionRowErrors for cookie and pattern fields", () => {
     expect(
       extractionRowErrors([
         cookieRow({ cookieName: "", pattern: "([" }),
-        { source: "localStorage", storageKey: " ", pattern: "([", targetVariable: "T" },
+        { source: "local-storage", storageKey: " ", pattern: "([", targetVariable: "T" },
       ])
     ).toEqual({ 0: COOKIE_NAME_REQUIRED, 1: STORAGE_KEY_REQUIRED });
   });

@@ -4,16 +4,19 @@ import type { ExtractionData } from "../molecules/ExtractionRow";
 import {
   buildExtractions,
   buildFormExtraction,
+  buildFormTrigger,
   checkNameAndTarget,
   configurationUpdate,
   declaredVariableNames,
   extractionVariableNames,
+  formatValidationIssue,
   hostnameForNewForm,
   newConfiguration,
   rowsFromExtractions,
   storedPredicateProblem,
   storedVariableName,
   targetFieldsOf,
+  validateEditorConfiguration,
   type ConfigurationFormResult,
 } from "./configuration-form";
 
@@ -27,39 +30,72 @@ describe("storedVariableName", () => {
 });
 
 describe("buildFormExtraction", () => {
-  it("builds a domain extraction with the normalised source variable", () => {
-    expect(buildFormExtraction(row({ sourceVariable: "TLD", targetVariable: "$SITE" }))).toEqual({
+  it("maps Domain dropdown choices to canonical v1 domain, subdomain, and url.hostname objects", () => {
+    expect(buildFormExtraction(row({ domainLevel: "TLD", targetVariable: "$SITE" }))).toEqual({
       type: "domain",
-      sourceVariable: "TLD",
+      part: "tld",
       targetVariable: "SITE",
-      defaultValue: undefined,
+    });
+    expect(buildFormExtraction(row({ domainLevel: "DOMAIN", targetVariable: "D" }))).toEqual({
+      type: "domain",
+      part: "domain",
+      targetVariable: "D",
+    });
+    expect(buildFormExtraction(row({ domainLevel: "HOSTNAME", targetVariable: "H" }))).toEqual({
+      type: "url",
+      part: "hostname",
+      targetVariable: "H",
+    });
+    expect(buildFormExtraction(row({ domainLevel: "SUBDOMAIN_2", targetVariable: "S2" }))).toEqual({
+      type: "subdomain",
+      index: 2,
+      targetVariable: "S2",
+    });
+    expect(buildFormExtraction(row({ domainLevel: "SUBDOMAIN_N", subdomainIndex: 4, targetVariable: "S4" }))).toEqual({
+      type: "subdomain",
+      index: 4,
+      targetVariable: "S4",
     });
   });
 
-  it("defaults the domain source to HOSTNAME and the subdomain index to 1", () => {
-    expect(buildFormExtraction(row({}))).toMatchObject({ sourceVariable: "HOSTNAME" });
-    expect(buildFormExtraction(row({ sourceVariable: "SUBDOMAIN_N" }))).toMatchObject({ subdomainIndex: 1 });
-    expect(buildFormExtraction(row({ sourceVariable: "TLD" }))).not.toHaveProperty("subdomainIndex");
+  it("defaults the domain level to HOSTNAME (url.hostname) and subdomain index to 1", () => {
+    expect(buildFormExtraction(row({}))).toEqual({ type: "url", part: "hostname", targetVariable: "X" });
+    expect(buildFormExtraction(row({ domainLevel: "SUBDOMAIN_N" }))).toEqual({
+      type: "subdomain",
+      index: 1,
+      targetVariable: "X",
+    });
   });
 
-  it("builds path, query and hash extractions", () => {
+  it("builds canonical v1 path, query and hash extractions", () => {
     expect(buildFormExtraction(row({ source: "path", defaultValue: "d" }))).toEqual({
-      type: "path",
+      type: "url",
+      part: "pathname",
       targetVariable: "X",
       defaultValue: "d",
     });
-    expect(buildFormExtraction(row({ source: "query", queryKey: "env" }))).toMatchObject({
-      type: "query_parameter",
-      paramKey: "env",
+    expect(buildFormExtraction(row({ source: "query", queryKey: "env" }))).toEqual({
+      type: "query",
+      key: "env",
+      targetVariable: "X",
     });
-    expect(buildFormExtraction(row({ source: "query" }))).toMatchObject({ paramKey: "param" });
-    expect(buildFormExtraction(row({ source: "hash" }))).toMatchObject({ type: "url", key: "hash" });
+    expect(buildFormExtraction(row({ source: "query" }))).toMatchObject({ type: "query", key: "param" });
+    expect(buildFormExtraction(row({ source: "hash" }))).toEqual({
+      type: "url",
+      part: "hash",
+      targetVariable: "X",
+    });
   });
 });
 
 describe("buildExtractions and rowsFromExtractions", () => {
   it("drops editable rows without a target variable and keeps preserved rows unchanged", () => {
-    const capture = { type: "url", key: "href", pattern: "/t/(\\w+)", targetVariable: "TENANT" } as Extraction;
+    const capture: Extraction = {
+      type: "url",
+      part: "href",
+      capture: { pattern: "/t/(\\w+)" },
+      targetVariable: "TENANT",
+    };
     const rows: ExtractionData[] = [
       row({ targetVariable: "  " }),
       row({ targetVariable: "", preserved: capture }),
@@ -68,21 +104,33 @@ describe("buildExtractions and rowsFromExtractions", () => {
     const built = buildExtractions(rows);
     expect(built).toHaveLength(2);
     expect(built[0]).toBe(capture);
-    expect(built[1]).toMatchObject({ type: "path", targetVariable: "P" });
+    expect(built[1]).toEqual({ type: "url", part: "pathname", targetVariable: "P" });
   });
 
-  it("round-trips editable extractions and keeps stored-only fields", () => {
+  it("round-trips editable canonical v1 extractions and keeps stored-only fields", () => {
     const stored: Extraction[] = [
-      { id: "e1", type: "query_parameter", paramKey: "env", targetVariable: "ENV", defaultValue: "dev" },
-      { id: "e2", type: "path", targetVariable: "P" },
+      { id: "e1", type: "query", key: "env", targetVariable: "ENV", defaultValue: "dev" },
+      { id: "e2", type: "url", part: "pathname", targetVariable: "P" },
+      { id: "e3", type: "url", part: "hostname", targetVariable: "H" },
+      { id: "e4", type: "domain", part: "tld", targetVariable: "T" },
+      { id: "e5", type: "subdomain", index: 2, targetVariable: "S2" },
+      { id: "e6", type: "subdomain", index: 5, targetVariable: "S5" },
     ];
     const rows = rowsFromExtractions(stored);
     expect(rows[0]).toMatchObject({ id: "e1", source: "query", queryKey: "env", targetVariable: "ENV" });
+    expect(rows[2]).toMatchObject({ id: "e3", source: "domain", domainLevel: "HOSTNAME" });
+    expect(rows[4]).toMatchObject({ id: "e5", source: "domain", domainLevel: "SUBDOMAIN_2" });
+    expect(rows[5]).toMatchObject({ id: "e6", source: "domain", domainLevel: "SUBDOMAIN_N", subdomainIndex: 5 });
     expect(buildExtractions(rows)).toEqual(stored);
   });
 
   it("makes read-only rows for extractions the editor cannot edit", () => {
-    const capture = { type: "url", key: "href", pattern: "/t/(\\w+)", targetVariable: "$TENANT" } as Extraction;
+    const capture: Extraction = {
+      type: "url",
+      part: "href",
+      capture: { pattern: "/t/(\\w+)" },
+      targetVariable: "TENANT",
+    };
     const [r] = rowsFromExtractions([capture], 42);
     expect(r).toEqual({ id: "ext-0-42", source: "domain", type: "url", targetVariable: "TENANT", preserved: capture });
   });
@@ -94,9 +142,9 @@ describe("variable names", () => {
     expect(vars).toEqual(["A"]);
     expect(
       declaredVariableNames(vars, [
-        { id: "s1", type: "uppercase", sourceVariable: "A" },
-        { id: "s2", type: "uppercase", sourceVariable: "A", targetVariable: "B" },
-      ] as never)
+        { id: "s1", operation: "to-upper", sourceVariable: "A" },
+        { id: "s2", operation: "to-upper", sourceVariable: "A", targetVariable: "B" },
+      ])
     ).toEqual(["A", "B"]);
   });
 });
@@ -114,14 +162,41 @@ describe("hostnameForNewForm", () => {
   });
 });
 
-describe("targetFieldsOf", () => {
-  it("reads the first trigger", () => {
-    const c = { id: "c", name: "n", triggers: [{ type: "domain", pattern: "a.com", matchType: "regex" }] } as Configuration;
-    expect(targetFieldsOf(c)).toEqual({ domain: "a.com", matchType: "regex" });
+describe("targetFieldsOf and buildFormTrigger", () => {
+  it("reads host and regex triggers", () => {
+    const regexCfg = {
+      id: "c",
+      name: "n",
+      triggers: [{ type: "regex", pattern: "^https://a\\.com" }],
+    } satisfies Configuration;
+    expect(targetFieldsOf(regexCfg)).toEqual({ domain: "^https://a\\.com", matchType: "regex" });
+
+    const hostCfg = {
+      id: "c",
+      name: "n",
+      triggers: [{ type: "host", pattern: "a.com" }],
+    } satisfies Configuration;
+    expect(targetFieldsOf(hostCfg)).toEqual({ domain: "a.com", matchType: "exact" });
   });
 
-  it("gives an empty exact target when there is no trigger", () => {
-    expect(targetFieldsOf({ id: "c", name: "n" } as Configuration)).toEqual({ domain: "", matchType: "exact" });
+  it("preserves includeSubdomains on host triggers and target/caseSensitive on regex triggers", () => {
+    expect(buildFormTrigger("b.com", "exact", { type: "host", pattern: "a.com", includeSubdomains: true })).toEqual({
+      type: "host",
+      pattern: "b.com",
+      includeSubdomains: true,
+    });
+    expect(
+      buildFormTrigger("^/admin", "regex", { type: "regex", pattern: "^/old", target: "path", caseSensitive: true })
+    ).toEqual({
+      type: "regex",
+      pattern: "^/admin",
+      target: "path",
+      caseSensitive: true,
+    });
+    expect(buildFormTrigger("b.com", "exact", { type: "regex", pattern: "a", target: "path" })).toEqual({
+      type: "host",
+      pattern: "b.com",
+    });
   });
 });
 
@@ -146,10 +221,10 @@ describe("checkNameAndTarget", () => {
     if (!r.ok) expect(r.error.message).toStartWith("Invalid regular expression:");
   });
 
-  it("keeps a valid regex unchanged, also in slash form", () => {
-    expect(checkNameAndTarget(" n ", "/^a\\.com$/i", "regex")).toEqual({
+  it("keeps a valid regex unchanged", () => {
+    expect(checkNameAndTarget(" n ", "^a\\.com$", "regex")).toEqual({
       ok: true,
-      value: { name: "n", pattern: "/^a\\.com$/i" },
+      value: { name: "n", pattern: "^a\\.com$" },
     });
   });
 
@@ -165,10 +240,10 @@ describe("checkNameAndTarget", () => {
 });
 
 describe("storedPredicateProblem", () => {
-  const actions = [
-    { type: "page_border", predicate: "$NOPE == 'x'" },
-    { type: "page_border", predicate: "$A == 'x'" },
-  ] as Action[];
+  const actions: Action[] = [
+    { type: "page-border", predicate: "$NOPE == 'x'" },
+    { type: "page-border", predicate: "$A == 'x'" },
+  ];
 
   it("reports the first invalid predicate with its 1-based number", () => {
     expect(storedPredicateProblem(actions, new Set(["A"]), null)).toStartWith("Action #1 predicate:");
@@ -179,10 +254,60 @@ describe("storedPredicateProblem", () => {
   });
 });
 
+describe("validateEditorConfiguration", () => {
+  const base: Configuration = {
+    id: "c1",
+    name: "Prod",
+    triggers: [{ type: "host", pattern: "prod.example.com" }],
+    extractions: [{ id: "e1", type: "domain", part: "domain", targetVariable: "ENV" }],
+    transformations: [],
+    actions: [{ id: "a1", type: "banner", text: "{{$ENV}}" }],
+  };
+
+  it("passes a clean configuration", () => {
+    expect(validateEditorConfiguration(base)).toEqual({ ok: true, blocking: [], warnings: [] });
+  });
+
+  it("blocks on Layer 2 errors (duplicate extraction targetVariable, undeclared template token)", () => {
+    const dupVar = validateEditorConfiguration({
+      ...base,
+      extractions: [
+        { id: "e1", type: "domain", part: "domain", targetVariable: "ENV" },
+        { id: "e2", type: "domain", part: "tld", targetVariable: "ENV" },
+      ],
+    });
+    expect(dupVar.ok).toBe(false);
+    expect(formatValidationIssue(dupVar.blocking[0])).toStartWith("Extraction #2:");
+
+    const badTpl = validateEditorConfiguration({
+      ...base,
+      actions: [{ id: "a1", type: "banner", text: "{{$MISSING}}" }],
+    });
+    expect(badTpl.ok).toBe(false);
+    expect(formatValidationIssue(badTpl.blocking[0])).toStartWith("Action #1:");
+  });
+
+  it("blocks on predicate warnings in the editor, while keeping other warnings non-blocking", () => {
+    const badPred = validateEditorConfiguration({
+      ...base,
+      actions: [{ id: "a1", type: "banner", text: "{{$ENV}}", predicate: "$NOPE == 'x'" }],
+    });
+    expect(badPred.ok).toBe(false);
+    expect(formatValidationIssue(badPred.blocking[0])).toStartWith("Action #1 predicate:");
+
+    const bareVar = validateEditorConfiguration({
+      ...base,
+      actions: [{ id: "a1", type: "banner", text: "Env: $ENV" }],
+    });
+    expect(bareVar.ok).toBe(true);
+    expect(bareVar.warnings).toHaveLength(1);
+  });
+});
+
 describe("configurationUpdate and newConfiguration", () => {
   const form: ConfigurationFormResult = {
     name: "N",
-    trigger: { type: "domain", pattern: "a.com", matchType: "exact" },
+    trigger: { type: "host", pattern: "a.com" },
     extractions: [],
     transformations: [],
     actions: [],
@@ -193,22 +318,23 @@ describe("configurationUpdate and newConfiguration", () => {
       id: "c",
       name: "old",
       triggers: [
-        { type: "domain", pattern: "old.com" },
-        { type: "domain", pattern: "keep.com" },
+        { type: "host", pattern: "old.com" },
+        { type: "host", pattern: "keep.com" },
       ],
-    } as Configuration;
-    expect(configurationUpdate(existing, form).triggers).toEqual([form.trigger, existing.triggers![1]]);
+    } satisfies Configuration;
+    expect(configurationUpdate(existing, form).triggers).toEqual([form.trigger, existing.triggers[1]]);
   });
 
-  it("makes an active configuration with one trigger", () => {
-    expect(newConfiguration(form, "id-1")).toEqual({
+  it("makes a new enabled configuration omitting default enabled: true", () => {
+    const created = newConfiguration(form, "id-1");
+    expect(created).toEqual({
       id: "id-1",
       name: "N",
-      isActive: true,
       triggers: [form.trigger],
       extractions: [],
       transformations: [],
       actions: [],
     });
+    expect("enabled" in created).toBe(false);
   });
 });

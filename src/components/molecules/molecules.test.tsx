@@ -69,7 +69,7 @@ describe('Molecules', () => {
   describe('ExtractionRow', () => {
     const baseData: ExtractionData = {
       source: 'domain',
-      subdomainLevel: 'subdomain1',
+      domainLevel: 'SUBDOMAIN_1',
       targetVariable: '$ENV',
       defaultValue: 'production',
     };
@@ -92,7 +92,7 @@ describe('Molecules', () => {
 
     it('places every field on its own line (no side-by-side grid)', () => {
       const variants: ExtractionData[] = [
-        { source: 'domain', sourceVariable: 'SUBDOMAIN_N', subdomainIndex: 2, targetVariable: 'ENV' },
+        { source: 'domain', domainLevel: 'SUBDOMAIN_N', subdomainIndex: 2, targetVariable: 'ENV' },
         { source: 'path', pathSegment: 1, targetVariable: 'ENV' },
         { source: 'query', queryKey: 'tenant', targetVariable: 'ENV' },
         { source: 'hash', hashKey: 'section', targetVariable: 'ENV' },
@@ -118,15 +118,16 @@ describe('Molecules', () => {
     });
 
     it.each([
-      ['subdomain1', 'SUBDOMAIN_1'],
-      ['subdomain2', 'SUBDOMAIN_2'],
-      ['domain', 'HOSTNAME'],
       ['SUBDOMAIN_1', 'SUBDOMAIN_1'],
-    ])('selects the spec option for legacy stored value %s', (legacy, expected) => {
+      ['SUBDOMAIN_2', 'SUBDOMAIN_2'],
+      ['DOMAIN', 'DOMAIN'],
+      ['TLD', 'TLD'],
+      ['HOSTNAME', 'HOSTNAME'],
+    ] as const)('selects the domain level option %s', (level, expected) => {
       const html = renderToStaticMarkup(
         <ExtractionRow
           index={0}
-          data={{ source: 'domain', subdomainLevel: legacy, targetVariable: 'ENV' }}
+          data={{ source: 'domain', domainLevel: level, targetVariable: 'ENV' }}
           onChange={mock()}
           onRemove={mock()}
         />
@@ -141,25 +142,12 @@ describe('Molecules', () => {
       expect(html).toContain('<option value="HOSTNAME" selected="">');
     });
 
-    it('renders subdomainIndex input for legacy stored value subdomain_n', () => {
-      const html = renderToStaticMarkup(
-        <ExtractionRow
-          index={0}
-          data={{ source: 'domain', subdomainLevel: 'subdomain_n', subdomainIndex: 3, targetVariable: 'ENV' }}
-          onChange={mock()}
-          onRemove={mock()}
-        />
-      );
-      expect(html).toContain('Subdomain Index (N');
-      expect(html).toContain('value="3"');
-    });
-
     it('renders subdomainIndex input when SUBDOMAIN_N is selected', () => {
       const onChange = mock();
       const onRemove = mock();
       const domainNData: ExtractionData = {
         source: 'domain',
-        sourceVariable: 'SUBDOMAIN_N',
+        domainLevel: 'SUBDOMAIN_N',
         subdomainIndex: 4,
         targetVariable: 'SHARD_ID',
         defaultValue: 'shard-0',
@@ -481,9 +469,9 @@ describe('Molecules', () => {
       const html = renderToStaticMarkup(
         <ActionListItem
           action={{
-            type: 'page_border',
+            type: 'page-border',
             color: '#D32F2F',
-            width: '4px',
+            width: 4,
             style: 'solid',
             pulse: true,
             pulseDuration: 3,
@@ -497,7 +485,7 @@ describe('Molecules', () => {
       // No index badge: the list order and the grip label give the position.
       expect(html).not.toContain('action-index-');
       expect(html).toContain('data-testid="action-thumbnail-0"');
-      expect(html).toContain('action-thumbnail-page_border');
+      expect(html).toContain('action-thumbnail-page-border');
       expect(html).toMatch(/data-testid="action-type-badge-0"[^>]*>Page Border</);
       expect(html).toMatch(/data-testid="action-swatch-0"[^>]*>#D32F2F</);
       expect(html).toContain('data-testid="action-summary-0"');
@@ -515,7 +503,7 @@ describe('Molecules', () => {
     it('marks a switched-off action as disabled', () => {
       const html = renderToStaticMarkup(
         <ActionListItem
-          action={{ type: 'banner', content: 'OFF', isActive: false }}
+          action={{ type: 'banner', text: 'OFF', enabled: false }}
           index={2}
           onEdit={() => {}}
           onDelete={() => {}}
@@ -532,7 +520,7 @@ describe('Molecules', () => {
           options={
             findMenu(
               ActionListItem({
-                action: { type: 'banner', content: 'X' },
+                action: { type: 'banner', text: 'X' },
                 index: 0,
                 onEdit: () => {},
                 onClone: () => {},
@@ -559,7 +547,7 @@ describe('Molecules', () => {
           action={{
             type: 'banner',
             position: 'top',
-            content: 'CRITICAL',
+            text: 'CRITICAL',
           }}
           index={1}
           onEdit={() => {}}
@@ -579,7 +567,7 @@ describe('Molecules', () => {
     it('names the menu trigger by the shown position when one is given', () => {
       const html = renderToStaticMarkup(
         <ActionListItem
-          action={{ type: 'banner', content: 'MOVED' }}
+          action={{ type: 'banner', text: 'MOVED' }}
           index={0}
           position={2}
           onEdit={() => {}}
@@ -595,10 +583,10 @@ describe('Molecules', () => {
       const onClone = mock();
       const onToggleActive = mock();
       const onDelete = mock();
-      const render = (isActive?: boolean) =>
+      const render = (enabled?: boolean) =>
         findMenu(
           ActionListItem({
-            action: { type: 'tab_title', text: '[PROD] ', mode: 'prefix', ...(isActive === undefined ? {} : { isActive }) },
+            action: { type: 'browser-tab', text: '[PROD] ', mode: 'prefix', ...(enabled === undefined ? {} : { enabled }) },
             index: 1,
             onEdit,
             onClone,
@@ -628,7 +616,7 @@ describe('Molecules', () => {
 
     it('hides Clone and Disable when their handlers are missing', () => {
       const menu = findMenu(
-        ActionListItem({ action: { type: 'banner' }, index: 0, onEdit: () => {}, onDelete: () => {} })
+        ActionListItem({ action: { type: 'banner', text: 'X' }, index: 0, onEdit: () => {}, onDelete: () => {} })
       );
       expect(menu.props.options.map((o: any) => o.label)).toEqual(['Edit', 'Delete']);
     });
@@ -636,7 +624,7 @@ describe('Molecules', () => {
     it('renders expanded tile view with children when isExpanded is true', () => {
       const html = renderToStaticMarkup(
         <ActionListItem
-          action={{ type: 'banner', content: 'TEST' }}
+          action={{ type: 'banner', text: 'TEST' }}
           index={0}
           isExpanded={true}
           onEdit={() => {}}
@@ -655,7 +643,7 @@ describe('Molecules', () => {
     it('renders condition line as plain sentence when visual model recognizes it', () => {
       const html = renderToStaticMarkup(
         <ActionListItem
-          action={{ type: 'banner', content: 'TEST', predicate: "($ENV == 'prod' or $ENV == 'staging') and $ROLE != 'admin'" }}
+          action={{ type: 'banner', text: 'TEST', predicate: "($ENV == 'prod' or $ENV == 'staging') and $ROLE != 'admin'" }}
           index={0}
           onEdit={() => {}}
           onDelete={() => {}}
@@ -671,14 +659,14 @@ describe('Molecules', () => {
     it('renders status tags correctly when tab context is ready', () => {
       const config = {
         name: 'Test',
-        extractions: [{ type: 'localStorage' as const, key: 'role', targetVariable: 'ROLE' }],
+        extractions: [{ type: 'local-storage' as const, key: 'role', targetVariable: 'ROLE' }],
         transformations: [],
       };
 
       // Shows here
       const showsHtml = renderToStaticMarkup(
         <ActionListItem
-          action={{ type: 'banner', content: 'TEST', predicate: "$ROLE == 'viewer'" }}
+          action={{ type: 'banner', text: 'TEST', predicate: "$ROLE == 'viewer'" }}
           index={0}
           onEdit={() => {}}
           onDelete={() => {}}
@@ -694,7 +682,7 @@ describe('Molecules', () => {
       // Hidden here
       const hiddenHtml = renderToStaticMarkup(
         <ActionListItem
-          action={{ type: 'banner', content: 'TEST', predicate: "$ROLE == 'admin'" }}
+          action={{ type: 'banner', text: 'TEST', predicate: "$ROLE == 'admin'" }}
           index={1}
           onEdit={() => {}}
           onDelete={() => {}}
@@ -711,7 +699,7 @@ describe('Molecules', () => {
       // Disabled action -> no status tag, only Disabled tag
       const disabledHtml = renderToStaticMarkup(
         <ActionListItem
-          action={{ type: 'banner', content: 'TEST', predicate: "$ROLE == 'viewer'", isActive: false }}
+          action={{ type: 'banner', text: 'TEST', predicate: "$ROLE == 'viewer'", enabled: false }}
           index={2}
           onEdit={() => {}}
           onDelete={() => {}}
@@ -726,7 +714,7 @@ describe('Molecules', () => {
       // Tab context loading -> no status tag
       const loadingHtml = renderToStaticMarkup(
         <ActionListItem
-          action={{ type: 'banner', content: 'TEST', predicate: "$ROLE == 'viewer'" }}
+          action={{ type: 'banner', text: 'TEST', predicate: "$ROLE == 'viewer'" }}
           index={3}
           onEdit={() => {}}
           onDelete={() => {}}
@@ -741,7 +729,7 @@ describe('Molecules', () => {
     it('renders danger border, error line and Never shows for invalid predicate', () => {
       const html = renderToStaticMarkup(
         <ActionListItem
-          action={{ type: 'banner', content: 'TEST', predicate: "$EVN == 'dev'" }}
+          action={{ type: 'banner', text: 'TEST', predicate: "$EVN == 'dev'" }}
           index={0}
           onEdit={() => {}}
           onDelete={() => {}}

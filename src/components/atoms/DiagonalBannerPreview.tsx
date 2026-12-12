@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 import { computeDiagonalLayout } from '../../engine/actions/diagonal-geometry';
-import type { BadgeCorner } from '../../schema/labeler-rules';
+import { ACTION_DEFAULTS, type BadgeCorner } from '../../schema/values';
 
 export interface DiagonalBannerPreviewProps {
   corner: BadgeCorner;
@@ -47,11 +47,12 @@ export const DiagonalBannerPreview: React.FC<DiagonalBannerPreviewProps> = ({
 }) => {
   const clipId = `diagonal-clip-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const safe = (n: number, fallback: number) => (Number.isFinite(n) ? n : fallback);
-  const thickness = safe(height, 32) > 0 ? safe(height, 32) : 32;
+  const defaults = ACTION_DEFAULTS['diagonal-banner'];
+  const thickness = safe(height, defaults.height) > 0 ? safe(height, defaults.height) : defaults.height;
   const layout = computeDiagonalLayout({
     corner,
-    angle: clamp(safe(angle, 45), 0, 90),
-    distance: Math.max(0, safe(distance, 48)),
+    angle: clamp(safe(angle, defaults.angle), 0, 90),
+    distance: Math.max(0, safe(distance, defaults.distanceFromCorner)),
     thickness,
     width: pageWidth,
     height: pageHeight,
@@ -78,7 +79,7 @@ export const DiagonalBannerPreview: React.FC<DiagonalBannerPreviewProps> = ({
           <clipPath id={clipId}>
             <polygon points={points} />
           </clipPath>
-          <polygon points={points} fill={color || '#dc2626'} data-testid={`${testId}-strip`} />
+          <polygon points={points} fill={color || defaults.color} data-testid={`${testId}-strip`} />
           {layout.text && (
             // The clip sits on a wrapper without a transform. On the <text> itself, the clip
             // would be rotated with the text and cut off both ends of the word.
@@ -86,9 +87,9 @@ export const DiagonalBannerPreview: React.FC<DiagonalBannerPreviewProps> = ({
               <text
                 x={layout.text.x}
                 y={layout.text.y}
-                fill={textColor || '#ffffff'}
-                fontFamily={font || 'sans-serif'}
-                fontSize={safe(textSize, 14)}
+                fill={textColor || defaults.textColor}
+                fontFamily={font || defaults.textFont}
+                fontSize={safe(textSize, defaults.textSize)}
                 fontWeight={700}
                 textAnchor="middle"
                 dominantBaseline="central"

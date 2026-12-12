@@ -3,7 +3,7 @@ import { requestTabContext, type TabQueryApi } from "./tab-context";
 import type { TabContextDraft } from "../engine/tab-context";
 
 const DRAFT: TabContextDraft = {
-  triggers: [{ type: "domain", pattern: "app.labeler.test", matchType: "exact" }],
+  triggers: [{ type: "host", pattern: "app.labeler.test" }],
   extractions: [],
   transformations: [],
 };

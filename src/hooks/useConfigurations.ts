@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Configuration } from "../schema";
+import { isEnabled, type Configuration } from "../schema";
 import {
   addConfiguration,
   appendSharedConfiguration,
@@ -42,7 +42,7 @@ export function useConfigurations() {
   const toggleActive = async (id: string) => {
     const target = configs.find((c) => c.id === id);
     if (!target) return;
-    await updateConfiguration(id, { isActive: target.isActive === false });
+    await updateConfiguration(id, { enabled: !isEnabled(target) });
     await reload();
   };
 
@@ -52,7 +52,7 @@ export function useConfigurations() {
     await reload();
   };
 
-  // A drop saves the new evaluation order at once, in one write to both keys (reordering spec §1.3).
+  // A drop saves the new evaluation order at once, in one write to "library" (reordering spec §1.3).
   // The list shows the new order at once; chrome.storage.onChanged then confirms it.
   const reorder = async (orderedIds: string[]) => {
     setConfigs((prev) => orderByIds(prev, orderedIds));
@@ -77,7 +77,7 @@ export function useConfigurations() {
 
   /**
    * Replaces every stored item, valid and invalid, with `configurations` in one write
-   * to both storage keys, only if storage still holds `expectedStoredCount` raw items (import `overwrite`, specs/05-configuration/import-export/spec.md §1.4).
+   * to "library", only if storage still holds `expectedStoredCount` raw items (import `overwrite`, specs/05-configuration/import-export/spec.md §1.4).
    */
   const replaceAll = async (configurations: Configuration[], expectedStoredCount?: number) => {
     await replaceConfigurations(configurations, expectedStoredCount);
@@ -88,8 +88,8 @@ export function useConfigurations() {
    * Adds a pasted configuration at the end with a new id (share-configuration spec rule 13).
    * Returns the saved configuration and its position after the write.
    */
-  const addShared = async (configuration: Configuration, isActive: boolean) => {
-    const result = await appendSharedConfiguration(configuration, isActive);
+  const addShared = async (configuration: Configuration, enabled: boolean) => {
+    const result = await appendSharedConfiguration(configuration, enabled);
     await reload();
     return result;
   };

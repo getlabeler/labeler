@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
+import { VALIDATED_COPY_VERSION } from "../schema/values";
 
 /**
  * The background worker can run `content.js` again in a tab where the manifest already injected it.
@@ -291,8 +292,8 @@ describe("content script entry: the validated copy", () => {
   const config = {
     id: "c1",
     name: "C1",
-    isActive: true,
-    triggers: [{ type: "domain", pattern: "example.test", matchType: "exact" }],
+    enabled: true,
+    triggers: [{ type: "host", pattern: "example.test" }],
     extractions: [],
     transformations: [],
     actions: [],
@@ -320,7 +321,7 @@ describe("content script entry: the validated copy", () => {
   it("does not ask when a current copy exists, and re-evaluates only on a new copy", async () => {
     // Put the real globals back first: installFakePage() saves whatever is installed now.
     restoreGlobals();
-    storedData = { configurations_validated: { version: 1, configurations: [config] } };
+    storedData = { configurations_validated: { version: VALIDATED_COPY_VERSION, configurations: [config] } };
     sentMessages = [];
     storageListeners = [];
     installFakePage();
@@ -330,11 +331,14 @@ describe("content script entry: the validated copy", () => {
 
     const listener = storageListeners[0] as (changes: Record<string, unknown>, area: string) => void;
     const before = storageGetCalls;
-    listener({ configurations: { newValue: [config] } }, "local");
+    listener({ library: { newValue: { schemaVersion: 1, configurations: [config] } } }, "local");
     await new Promise((r) => setTimeout(r, 10));
     expect(storageGetCalls - before).toBe(0);
 
-    listener({ configurations_validated: { newValue: { version: 1, configurations: [config] } } }, "local");
+    listener(
+      { configurations_validated: { newValue: { version: VALIDATED_COPY_VERSION, configurations: [config] } } },
+      "local"
+    );
     await new Promise((r) => setTimeout(r, 10));
     expect(storageGetCalls - before).toBe(1);
   });
@@ -346,12 +350,12 @@ describe("content script entry: teardown on extension update / reload", () => {
   const titleAndBannerConfig = {
     id: "c-reload",
     name: "Reload Test",
-    isActive: true,
-    triggers: [{ type: "domain", pattern: "app.labeler.test", matchType: "exact" }],
+    enabled: true,
+    triggers: [{ type: "host", pattern: "app.labeler.test" }],
     extractions: [],
     transformations: [],
     actions: [
-      { type: "tab_title", mode: "prefix", text: "[PROD]" },
+      { type: "browser-tab", mode: "prefix", text: "[PROD]" },
     ],
   };
 
@@ -366,7 +370,7 @@ describe("content script entry: teardown on extension update / reload", () => {
 
   it("ignores teardown events while extension context is valid, and tears down when invalidated", async () => {
     restoreGlobals();
-    storedData = { configurations_validated: { version: 1, configurations: [titleAndBannerConfig] } };
+    storedData = { configurations_validated: { version: VALIDATED_COPY_VERSION, configurations: [titleAndBannerConfig] } };
     storageListeners = [];
     windowListeners = [];
     navigationListeners = [];

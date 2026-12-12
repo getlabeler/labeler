@@ -24,9 +24,9 @@ type Story = StoryObj<typeof meta>;
 export const PageBorderAction: Story = {
   args: {
     action: {
-      type: 'page_border',
+      type: 'page-border',
       color: '#D32F2F',
-      width: '4px',
+      width: 4,
       style: 'solid',
       pulse: true,
       pulseDuration: 3,
@@ -42,13 +42,13 @@ export const BannerAction: Story = {
       position: 'top',
       color: '#D32F2F',
       textColor: '#FFFFFF',
-      content: 'CRITICAL: PRODUCTION DATABASE ACCESS',
+      text: 'CRITICAL: PRODUCTION DATABASE ACCESS',
     },
     index: 1,
   },
 };
 
-/** An action with a predicate shows a "⚡ if <expression>" line under its summary. */
+/** An action with a predicate shows an "Only when <condition>" line under its summary. */
 export const ConditionalAction: Story = {
   args: {
     action: {
@@ -56,7 +56,7 @@ export const ConditionalAction: Story = {
       position: 'top',
       color: '#D32F2F',
       textColor: '#FFFFFF',
-      content: 'CRITICAL: PRODUCTION DATABASE ACCESS FOR ADMINISTRATORS ONLY',
+      text: 'CRITICAL: PRODUCTION DATABASE ACCESS FOR ADMINISTRATORS ONLY',
       predicate: "$ROLE == 'admin' and $ENV != 'dev'",
     },
     index: 1,
@@ -66,7 +66,7 @@ export const ConditionalAction: Story = {
 export const TabTitleAction: Story = {
   args: {
     action: {
-      type: 'tab_title',
+      type: 'browser-tab',
       mode: 'prefix',
       text: '[PROD] ',
       color: '#06b6d4',
@@ -78,10 +78,10 @@ export const TabTitleAction: Story = {
 export const CornerBadgeAction: Story = {
   args: {
     action: {
-      type: 'corner_badge',
+      type: 'corner-badge',
       corner: 'top-right',
       text: 'LIVE DB',
-      color: '#B71C1C',
+      color: '#2e7d32',
     },
     index: 3,
   },
@@ -94,7 +94,7 @@ export const ExpandedAction: Story = {
       position: 'top',
       color: '#D32F2F',
       textColor: '#FFFFFF',
-      content: 'CRITICAL: PRODUCTION DATABASE ACCESS',
+      text: 'CRITICAL: PRODUCTION DATABASE ACCESS',
     },
     index: 1,
     isExpanded: true,
@@ -112,7 +112,7 @@ export const ExpandedAction: Story = {
 /** Hovering the edit icon opens the menu: Edit, Clone, Disable, Delete. The trash can is only in the menu. */
 export const MenuOpensOnHover: Story = {
   args: {
-    action: { type: 'page_border', color: '#D32F2F', width: '4px', style: 'solid' },
+    action: { type: 'page-border', color: '#D32F2F', width: 4, style: 'solid' },
     index: 0,
   },
   play: async ({ canvasElement, args }) => {
@@ -131,7 +131,7 @@ export const MenuOpensOnHover: Story = {
 /** A click on the edit icon also opens the menu. Delete runs onDelete. */
 export const MenuOpensOnClick: Story = {
   args: {
-    action: { type: 'banner', position: 'top', color: '#D32F2F', content: 'PROD' },
+    action: { type: 'banner', position: 'top', color: '#D32F2F', text: 'PROD' },
     index: 0,
   },
   play: async ({ canvasElement, args }) => {
@@ -143,10 +143,10 @@ export const MenuOpensOnClick: Story = {
   },
 };
 
-/** A switched-off action (`isActive: false`): dashed border, a "Disabled" tag, and "Enable" in the menu. */
+/** A switched-off action (`enabled: false`): dashed border, a "Disabled" tag, and "Enable" in the menu. */
 export const DisabledAction: Story = {
   args: {
-    action: { type: 'banner', position: 'top', color: '#D32F2F', content: 'PROD', isActive: false },
+    action: { type: 'banner', position: 'top', color: '#D32F2F', text: 'PROD', enabled: false },
     index: 0,
   },
   play: async ({ canvasElement }) => {
@@ -161,7 +161,7 @@ export const DisabledAction: Story = {
 export const PreviewPosition: Story = {
   args: {
     action: {
-      type: 'tab_title',
+      type: 'browser-tab',
       mode: 'prefix',
       text: '[PROD] ',
       color: '#06b6d4',
@@ -173,19 +173,19 @@ export const PreviewPosition: Story = {
 
 /** A bottom banner: the thumbnail draws the bar at the bottom of the page. */
 export const BottomBannerAction: Story = {
-  args: { action: { type: 'banner', position: 'bottom', content: 'STAGING', color: '#2563eb' } },
+  args: { action: { type: 'banner', position: 'bottom', text: 'STAGING', color: '#2563eb' } },
 };
 
 /** A color stored as rgb() shows as a short hex value; the tooltip keeps the stored value. */
 export const RgbColor: Story = {
-  args: { action: { type: 'page_border', color: 'rgb(16, 185, 129)', width: '6px', style: 'solid' } },
+  args: { action: { type: 'page-border', color: 'rgb(16, 185, 129)', width: 6, style: 'solid' } },
 };
 
 /** The narrowest side panel: a long summary wraps to 2 lines and the predicate is cut with an ellipsis. */
 export const NarrowSidePanel: Story = {
   args: {
     action: {
-      type: 'corner_badge',
+      type: 'corner-badge',
       corner: 'bottom-left',
       text: '{{$TENANT}}-eu-west-1-a-very-long-cluster-name-for-production',
       predicate: "$ENV == 'prod' and $REGION != 'us-east-1' and $ROLE == 'admin'",
@@ -200,7 +200,7 @@ export const ShowsHereStatus: Story = {
       type: 'banner',
       position: 'top',
       color: '#059669',
-      content: 'PRODUCTION ACCESS',
+      text: 'PRODUCTION ACCESS',
       predicate: "$ENV == 'prod'",
     },
     index: 0,
@@ -210,7 +210,7 @@ export const ShowsHereStatus: Story = {
       variablesMap: { ENV: 'prod' },
     },
     config: {
-      extractions: [{ type: 'localStorage', key: 'env', targetVariable: 'ENV' }],
+      extractions: [{ type: 'local-storage', key: 'env', targetVariable: 'ENV' }],
       transformations: [],
       name: 'Prod Rules',
     },
@@ -223,7 +223,7 @@ export const HiddenHereStatus: Story = {
       type: 'banner',
       position: 'top',
       color: '#dc2626',
-      content: 'ADMIN ONLY',
+      text: 'ADMIN ONLY',
       predicate: "$ROLE == 'admin'",
     },
     index: 1,
@@ -233,7 +233,7 @@ export const HiddenHereStatus: Story = {
       variablesMap: { ROLE: 'viewer' },
     },
     config: {
-      extractions: [{ type: 'localStorage', key: 'role', targetVariable: 'ROLE' }],
+      extractions: [{ type: 'local-storage', key: 'role', targetVariable: 'ROLE' }],
       transformations: [],
       name: 'Admin Rules',
     },
@@ -246,7 +246,7 @@ export const InvalidPredicateError: Story = {
       type: 'banner',
       position: 'top',
       color: '#dc2626',
-      content: 'BROKEN ACTION',
+      text: 'BROKEN ACTION',
       predicate: "$UNDECLARED == 'x'",
     },
     index: 2,
@@ -256,7 +256,7 @@ export const InvalidPredicateError: Story = {
       variablesMap: { ENV: 'prod' },
     },
     config: {
-      extractions: [{ type: 'localStorage', key: 'env', targetVariable: 'ENV' }],
+      extractions: [{ type: 'local-storage', key: 'env', targetVariable: 'ENV' }],
       transformations: [],
       name: 'Config',
     },

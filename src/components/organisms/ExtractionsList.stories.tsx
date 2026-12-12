@@ -22,8 +22,8 @@ export const Empty: Story = {};
 export const TwoExtractions: Story = {
   args: {
     extractions: [
-      { id: 'e1', source: 'domain', type: 'domain', sourceVariable: 'SUBDOMAIN_1', targetVariable: 'ENV' },
-      { id: 'e2', source: 'query', type: 'query_parameter', queryKey: 'tenant', targetVariable: 'TENANT' },
+      { id: 'e1', source: 'domain', type: 'subdomain', domainLevel: 'SUBDOMAIN_1', targetVariable: 'ENV' },
+      { id: 'e2', source: 'query', type: 'query', queryKey: 'tenant', targetVariable: 'TENANT' },
     ],
   },
 };
@@ -35,7 +35,7 @@ export const ReadOnlyRow: Story = {
         id: 'c1',
         source: 'domain',
         targetVariable: 'TENANT',
-        preserved: { type: 'url', key: 'href', pattern: '/tenants/(\\w+)', targetVariable: 'TENANT' },
+        preserved: { type: 'url', part: 'href', capture: { pattern: '/tenants/(\\w+)' }, targetVariable: 'TENANT' },
       },
     ],
   },

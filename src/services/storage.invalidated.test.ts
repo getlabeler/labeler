@@ -1,11 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, mock } from "bun:test";
-import { addConfiguration, getConfigurations, getStoredItemCount, onStorageChange } from "./storage";
-
-/**
- * After an extension reload, a content script that is still running has `chrome.storage`
- * but an empty `chrome.runtime.id`. The storage service must not fall back to the host
- * page's own `localStorage` in that state (CLAUDE.md rule 5: fail gracefully on the host page).
- */
+import { addConfiguration, getConfigurations, getStoredItemCount, LIBRARY_KEY, onStorageChange } from "./storage";
+import { SCHEMA_VERSION } from "../schema/values";
 
 const g = globalThis as unknown as Record<string, unknown>;
 
@@ -34,8 +29,11 @@ describe("storage after extension context invalidation", () => {
     origWindow = g.window;
     globalThis.localStorage = pageLocalStorage as unknown as Storage;
     pageLocalStorage.clear();
-    // The host page owns a "configurations" key of its own.
-    pageStorage.configurations = JSON.stringify([{ id: "page-owned", name: "Page data" }]);
+    // The host page owns a "library" key of its own.
+    pageStorage[LIBRARY_KEY] = JSON.stringify({
+      schemaVersion: SCHEMA_VERSION,
+      configurations: [{ id: "page-owned", name: "Page data", triggers: [{ type: "host", pattern: "page.test" }] }],
+    });
     g.chrome = {
       runtime: { id: undefined },
       storage: {
@@ -60,9 +58,13 @@ describe("storage after extension context invalidation", () => {
   });
 
   it("does not write to the host page's localStorage", async () => {
-    await addConfiguration({ id: "new", name: "New" } as never).catch(() => {});
-    expect(JSON.parse(pageStorage.configurations)).toEqual([{ id: "page-owned", name: "Page data" }]);
-    expect(pageStorage.labeler_rules).toBeUndefined();
+    await addConfiguration({
+      id: "new",
+      name: "New",
+      triggers: [{ type: "host", pattern: "new.test" }],
+    }).catch(() => {});
+    expect(JSON.parse(pageStorage[LIBRARY_KEY]).configurations).toHaveLength(1);
+    expect(JSON.parse(pageStorage[LIBRARY_KEY]).configurations[0].id).toBe("page-owned");
   });
 
   it("does not subscribe to the host page's storage events", () => {

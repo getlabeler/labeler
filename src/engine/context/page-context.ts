@@ -1,4 +1,10 @@
-import type { DataSource } from "../../schema/labeler-rules";
+export type DataSource =
+  | "hostname"
+  | "path"
+  | "query"
+  | "cookie"
+  | "localStorage"
+  | "sessionStorage";
 
 /**
  * Reads one cookie, web storage value or meta element on demand (specs/02-extract/spec.md

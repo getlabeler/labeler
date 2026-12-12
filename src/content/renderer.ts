@@ -1,8 +1,8 @@
 import overlayStyles from "./overlay.css?inline";
-import type { ResolvedBanner } from "../engine/evaluator";
+import { ACTION_DEFAULTS } from "../schema/values";
+import type { BadgeCorner, ResolvedBanner } from "../engine/actions/resolved-indicator";
 import { PageShift } from "./page-shift";
 import { computeDiagonalLayout } from "../engine/actions/diagonal-geometry";
-import type { BadgeCorner } from "../schema/labeler-rules";
 
 const CONTAINER_ID = "__labeler_indicator_host__";
 
@@ -204,10 +204,12 @@ export class IndicatorRenderer {
           el.appendChild(textEl);
           break;
         }
-        case "page_border":
+        case "page_border": {
+          const borderColor = banner.color || ACTION_DEFAULTS["page-border"].color;
           el.className = "labeler-page-border";
           el.style.backgroundColor = "transparent";
-          el.style.borderColor = banner.color || "red";
+          el.style.borderColor = borderColor;
+          el.style.borderStyle = banner.borderStyle || ACTION_DEFAULTS["page-border"].style;
           if (banner.bannerSize) {
             el.style.borderWidth = banner.bannerSize.endsWith("px")
               ? banner.bannerSize
@@ -217,7 +219,7 @@ export class IndicatorRenderer {
           el.setAttribute("data-testid", "indicator-border");
 
           el.style.setProperty("--labeler-base-opacity", String(banner.opacity));
-          el.style.setProperty("--labeler-border-color", banner.color || "red");
+          el.style.setProperty("--labeler-border-color", borderColor);
           el.style.setProperty("--labeler-pulse-duration", `${banner.pulseDuration || 3}s`);
 
           if (banner.pulse) {
@@ -279,6 +281,7 @@ export class IndicatorRenderer {
             }
           }
           break;
+        }
         case "browser_tab":
           // Tab title updates handled separately
           break;

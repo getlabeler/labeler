@@ -8,7 +8,7 @@ const meta = {
   component: DiagonalBannerOptions,
   tags: ['autodocs'],
   args: {
-    draft: createActionDraft('diagonal_banner'),
+    draft: createActionDraft('diagonal-banner'),
     onDraftChange: fn(),
     onClearActionError: fn(),
   },
@@ -21,7 +21,7 @@ export const Defaults: Story = {};
 export const Filled: Story = {
   args: {
     draft: {
-      ...createActionDraft('diagonal_banner'),
+      ...createActionDraft('diagonal-banner'),
       diagonalCorner: 'bottom-left',
       diagonalText: 'UAT',
       diagonalColor: '#1565c0',

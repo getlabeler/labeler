@@ -26,7 +26,7 @@ export const DomainSource: Story = {
     index: 0,
     data: {
       source: 'domain',
-      subdomainLevel: 'subdomain1',
+      domainLevel: 'SUBDOMAIN_1',
       targetVariable: '$ENV',
       defaultValue: 'production',
     },
@@ -39,7 +39,7 @@ export const DomainTLDExtraction: Story = {
     data: {
       type: 'domain',
       source: 'domain',
-      sourceVariable: 'TLD',
+      domainLevel: 'TLD',
       targetVariable: 'SITE_TLD',
     },
   },
@@ -51,7 +51,7 @@ export const DomainPrimaryExtraction: Story = {
     data: {
       type: 'domain',
       source: 'domain',
-      sourceVariable: 'DOMAIN',
+      domainLevel: 'DOMAIN',
       targetVariable: 'COMPANY_DOMAIN',
     },
   },
@@ -61,9 +61,9 @@ export const DomainSubdomainNExtraction: Story = {
   args: {
     index: 2,
     data: {
-      type: 'domain',
+      type: 'subdomain',
       source: 'domain',
-      sourceVariable: 'SUBDOMAIN_N',
+      domainLevel: 'SUBDOMAIN_N',
       subdomainIndex: 4,
       targetVariable: 'SHARD_ID',
       defaultValue: 'shard-0',
@@ -125,7 +125,7 @@ export const RemoveInteraction: Story = {
     index: 0,
     data: {
       source: 'domain',
-      subdomainLevel: 'subdomain1',
+      domainLevel: 'SUBDOMAIN_1',
       targetVariable: '$SUB',
     },
   },
@@ -144,7 +144,7 @@ export const PreservedUrlRegexExtraction: Story = {
     data: {
       source: 'domain',
       targetVariable: 'TENANT',
-      preserved: { type: 'url', key: 'href', pattern: '/tenants/(\\w+)', targetVariable: 'TENANT' },
+      preserved: { type: 'url', part: 'href', capture: { pattern: '/tenants/(\\w+)' }, targetVariable: 'TENANT' },
     },
   },
 };
@@ -153,8 +153,8 @@ export const LocalStorageSource: Story = {
   args: {
     data: {
       id: 'ext-local',
-      source: 'localStorage',
-      type: 'localStorage',
+      source: 'local-storage',
+      type: 'local-storage',
       storageKey: 'active_workspace',
       targetVariable: 'WS',
       defaultValue: 'none',
@@ -166,8 +166,8 @@ export const SessionStorageSource: Story = {
   args: {
     data: {
       id: 'ext-session',
-      source: 'sessionStorage',
-      type: 'sessionStorage',
+      source: 'session-storage',
+      type: 'session-storage',
       storageKey: 'active_role',
       targetVariable: 'ROLE',
     },
@@ -178,8 +178,8 @@ export const StorageWithJsonPath: Story = {
   args: {
     data: {
       id: 'ext-json',
-      source: 'localStorage',
-      type: 'localStorage',
+      source: 'local-storage',
+      type: 'local-storage',
       storageKey: 'user_session',
       jsonPath: 'user.organization.tier',
       targetVariable: 'TIER',
@@ -192,8 +192,8 @@ export const StorageKeyRequired: Story = {
   args: {
     data: {
       id: 'ext-empty',
-      source: 'localStorage',
-      type: 'localStorage',
+      source: 'local-storage',
+      type: 'local-storage',
       storageKey: '',
       targetVariable: 'WS',
     },
@@ -205,8 +205,8 @@ export const StorageWithPattern: Story = {
   args: {
     data: {
       id: 'ext-pattern',
-      source: 'sessionStorage',
-      type: 'sessionStorage',
+      source: 'session-storage',
+      type: 'session-storage',
       storageKey: 'active_role',
       pattern: '^role-(\\w+)$',
       targetVariable: 'ROLE',
@@ -309,7 +309,7 @@ export const MetaTagProperty: Story = {
       source: 'meta',
       type: 'meta',
       metaName: 'og:site_name',
-      metaAttribute: 'property',
+      attribute: 'property',
       targetVariable: 'SITE',
     },
   },

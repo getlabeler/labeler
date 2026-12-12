@@ -5,7 +5,7 @@ import { urlContextFromUrl } from "./pipeline-evaluator";
 import { recordPageData } from "../context/page-context";
 
 /** Extraction types that read only the URL, so the side panel can preview them. */
-const URL_EXTRACTION_TYPES = new Set(["domain", "path", "query", "query_parameter", "url"]);
+const URL_EXTRACTION_TYPES = new Set<Extraction["type"]>(["domain", "subdomain", "url", "query"]);
 
 export interface PreviewInput {
   name: string;
@@ -18,12 +18,10 @@ export type PreviewResult =
   | { ok: true; inputs: PreviewInput[]; steps: StepTrace[] }
   | { ok: false; error: string };
 
-const bare = (name: string) => (name.startsWith("$") ? name.slice(1) : name);
-
 /**
  * The live transformation debugger (specs/03-transform/spec.md §1.7): runs the URL-based
  * extractions on `url`, then the steps with the pipeline's own step code, and reports each
- * step's result. Cookie and storage extractions are never read here (the side panel has
+ * step's result. Cookie, storage, and meta extractions are never read here (the side panel has
  * its own cookies and storage): they count as undefined with a reason. Pure; never throws.
  */
 export function previewTransformations(
@@ -36,20 +34,16 @@ export function previewTransformations(
   try {
     // A context with an empty reader, so nothing outside the URL is read.
     const urlCtx = { ...ctx, data: recordPageData() };
-    // Run the extractions one by one in their declared order, as the pipeline does, so a
-    // later extraction of the same name wins. Each name appears once in `inputs`.
     const byName = new Map<string, PreviewInput>();
     for (const ext of extractions) {
-      const raw = ext.targetVariable || (ext as { variable?: string }).variable;
-      if (!raw) continue;
-      const name = bare(raw);
-      const type = String(ext.type || (ext as { source?: string }).source || "").toLowerCase();
+      const name = ext.targetVariable;
+      if (!name) continue;
       byName.delete(name);
-      if (URL_EXTRACTION_TYPES.has(type)) {
+      if (URL_EXTRACTION_TYPES.has(ext.type)) {
         const extracted = executeExtractions([ext], urlCtx);
-        byName.set(name, { name, value: extracted[raw] });
+        byName.set(name, { name, value: extracted[name] });
       } else {
-        byName.set(name, { name, value: undefined, reason: `Not available in preview (${type || "unknown"})` });
+        byName.set(name, { name, value: undefined, reason: `Not available in preview (${ext.type || "unknown"})` });
       }
     }
     const inputs = [...byName.values()];

@@ -208,7 +208,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             id="input-import-json"
             className={`form-text-input io-json-input${error ? ' is-invalid' : ''}`}
             spellCheck={false}
-            placeholder='{ "configurations": [ … ] }'
+            placeholder='{ "schemaVersion": 1, "configurations": [ … ] }'
             value={text}
             onChange={(e) => {
               setText(e.target.value);

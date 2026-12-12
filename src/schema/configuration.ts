@@ -1,229 +1,129 @@
 import { z } from "./z";
-import { DOMAIN_SOURCE_VARIABLES, normaliseDomainSourceVariable, type DomainSourceVariable } from "./values";
-import { bannerPositionModeSchema, ruleSchema, uiLabelsSchema } from "./labeler-rules";
+import {
+  BADGE_CORNERS,
+  BANNER_POSITIONS,
+  BANNER_POSITION_MODES,
+  BORDER_STYLES,
+  DOMAIN_PARTS,
+  META_ATTRIBUTES,
+  REGEX_TARGETS,
+  SPLIT_SIDES,
+  TAB_MODES,
+  URL_PARTS,
+} from "./values";
 
-// --- Trigger ---
-export const triggerSchema = z.object({
-  type: z.enum(["domain", "regex", "wildcard"]).default("domain"),
-  pattern: z.string().optional(),
-  match: z.string().optional(),
-  matchType: z.enum(["exact", "subdomain", "regex"]).optional(),
-  caseSensitive: z.boolean().optional(),
-  /** Wildcard patterns only: `*.example.com` also matches `example.com` (subdomains spec, Apex Domain Policy). Default false. */
-  includeApex: z.boolean().optional(),
-});
-export type Trigger = z.infer<typeof triggerSchema>;
+/** Non-blank string validated without mutating whitespace (`pattern: "\\S"` in JSON Schema). */
+const nonBlankString = (message: string) => z.string().regex(/\S/, message);
 
-// --- Action ---
-export const actionSchema = z.object({
-  type: z.enum([
-    "banner",
-    "page_border",
-    "border",
-    "tab",
-    "tab_title",
-    "corner_badge",
-    "badge",
-    "ribbon",
-    "diagonal_banner",
-  ]),
-  position: z.enum(["top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right"]).optional(),
-  color: z.string().optional(),
-  textColor: z.string().optional(),
-  font: z.string().optional(),
-  textFont: z.string().optional(),
-  /** px length. A bare number (or number string) means px; diagonal banners accept a number. */
-  height: z.union([z.string(), z.number()]).optional(),
-  text: z.string().optional(),
-  content: z.string().optional(),
-  width: z.string().optional(),
-  style: z.string().optional(),
-  corner: z.string().optional(),
-  opacity: z.number().min(0).max(1).optional(),
-  mode: z.enum(["prefix", "suffix", "replace"]).optional(),
-  groupTab: z.boolean().optional(),
-  predicate: z.string().optional(),
-  /** `false` switches this one action off. Missing means on (multiple-actions spec §3, Disabling Actions). */
-  isActive: z.boolean().optional(),
-  pulse: z.boolean().optional(),
-  pulseDuration: z.number().positive().optional(),
-  flash: z.boolean().optional(),
-  /**
-   * Top banners only: "push-content" shifts the whole page down by the banner height,
-   * "fixed-overlay" floats the banner over the page. Missing means "push-content"
-   * (top-banner spec §2).
-   */
-  positionMode: bannerPositionModeSchema.optional(),
-  /** Diagonal banners: text size as a px length. Default "14px". */
-  textSize: z.string().optional(),
-  /**
-   * Diagonal banners: degrees between the strip and the horizontal edge at the corner. Default 45.
-   * Values outside 0–90 are kept as stored and clamped at render time (diagonal-banner spec §2).
-   */
-  angle: z.number().optional(),
-  /** Diagonal banners: px from the corner to the near edge of the strip. Default "48px". */
-  distanceFromCorner: z.union([z.string(), z.number()]).optional(),
-  /** Deprecated alias for `positionMode`, read only when `positionMode` is absent. */
-  pushContent: z.boolean().optional(),
-});
-export type Action = z.infer<typeof actionSchema>;
-
-// --- Extraction ---
-export const domainSourceVariableEnum = z.enum(DOMAIN_SOURCE_VARIABLES);
-export type { DomainSourceVariable };
-export { normaliseDomainSourceVariable };
-
-export const domainExtractionSchema = z
-  .object({
-    type: z.literal("domain"),
-    sourceVariable: domainSourceVariableEnum,
-    subdomainIndex: z.number().int().min(1).optional(),
-    targetVariable: z
-      .string()
-      .regex(/^[a-zA-Z][a-zA-Z0-9_]*$/, "targetVariable must match ^[a-zA-Z][a-zA-Z0-9_]*$"),
-    defaultValue: z.string().optional(),
-    id: z.string().optional(),
-    source: z.string().optional(),
-    variable: z.string().optional(),
-    paramKey: z.string().optional(),
-    key: z.string().optional(),
-    subdomainLevel: z.string().optional(),
-  })
-  .refine(
-    (data) => {
-      if (data.sourceVariable === "SUBDOMAIN_N") {
-        return typeof data.subdomainIndex === "number" && data.subdomainIndex >= 1;
-      }
-      return true;
-    },
-    {
-      message: "subdomainIndex is required and must be an integer >= 1 when sourceVariable is SUBDOMAIN_N",
-      path: ["subdomainIndex"],
-    }
-  );
-export type DomainExtraction = z.infer<typeof domainExtractionSchema>;
-
-/**
- * Named capture group selector matching RE2 named-group syntax (`(?<name>...)` / `(?P<name>...)`).
- */
-const captureNameSchema = z
-  .string()
-  .regex(/^[A-Za-z0-9_]+$/, "Capture group name must contain only letters, digits, and underscores.");
-
-/**
- * Shared regex capture selection fields for all pattern-bearing extractions
- * (specs/02-extract/spec.md rule 7, specs/02-extract/url/regex-capture/spec.md).
- */
-const patternCaptureFields = {
-  /** Positional capture group: 0 = whole match, 1+ = numbered group. */
-  captureIndex: z.number().int().min(0).optional(),
-  /** Named capture group (`(?<name>...)` or `(?P<name>...)`). Takes precedence over `captureIndex`. */
-  captureName: captureNameSchema.optional(),
-};
-
-export const genericExtractionSchema = z.object({
-  type: z.string().optional(),
-  sourceVariable: z.string().optional(),
-  subdomainIndex: z.number().int().min(1).optional(),
-  targetVariable: z.string().optional(),
-  variable: z.string().optional(),
-  source: z.string().optional(),
-  paramKey: z.string().optional(),
-  key: z.string().optional(),
-  pattern: z.string().optional(),
-  ...patternCaptureFields,
-  jsonPath: z.string().optional(),
-  /**
-   * Meta extraction attribute (specs/02-extract/meta-tag). Kept as any string so that a stored
-   * configuration never fails to load; the engine treats anything but "property" as "name".
-   */
-  metaAttribute: z.string().optional(),
-  defaultValue: z.string().optional(),
-  id: z.string().optional(),
-  subdomainLevel: z.string().optional(),
-});
-
-/**
- * A stored Pattern: kept as typed (spaces can be part of a regex), but never empty or only
- * whitespace, because the editor removes such a pattern (specs/06-user-interface/spec.md, Stage 2).
- */
-const storedPatternSchema = z.string().refine((p) => p.trim() !== "", "Pattern must not be empty.");
-
-/**
- * The standard stored form of a web storage extraction (specs/02-extract/spec.md §2), as the
- * side panel saves it. Stored configurations may still use the legacy `source` field or another
- * casing of `type`; those parse through `genericExtractionSchema`.
- */
-export const storageExtractionSchema = z.object({
-  type: z.enum(["localStorage", "sessionStorage"]),
-  key: z.string().trim().min(1, "Storage key is required."),
-  jsonPath: z.string().min(1).optional(),
-  pattern: storedPatternSchema.optional(),
-  ...patternCaptureFields,
-  defaultValue: z.string().optional(),
-  targetVariable: z.string(),
-  id: z.string().optional(),
-});
-export type StorageExtraction = z.infer<typeof storageExtractionSchema>;
-
-/**
- * The standard stored form of a cookie extraction (specs/02-extract/cookies/spec.md), as the
- * side panel saves it. `pattern` is applied after `jsonPath`. Stored configurations may still use
- * the legacy `source: "cookie"` field or another casing of `type`; those parse through
- * `genericExtractionSchema`.
- */
-export const cookieExtractionSchema = z.object({
-  type: z.literal("cookie"),
-  key: z.string().trim().min(1, "Cookie name is required."),
-  jsonPath: z.string().min(1).optional(),
-  pattern: storedPatternSchema.optional(),
-  ...patternCaptureFields,
-  defaultValue: z.string().optional(),
-  targetVariable: z.string(),
-  id: z.string().optional(),
-});
-export type CookieExtraction = z.infer<typeof cookieExtractionSchema>;
-
-/**
- * The standard stored form of a meta tag extraction (specs/02-extract/meta-tag/spec.md), as the
- * side panel saves it. `metaAttribute` is omitted for the default "name".
- */
-export const metaExtractionSchema = z.object({
-  type: z.literal("meta"),
-  key: z.string().trim().min(1, "Meta name is required."),
-  metaAttribute: z.enum(["name", "property"]).optional(),
-  pattern: storedPatternSchema.optional(),
-  ...patternCaptureFields,
-  defaultValue: z.string().optional(),
-  targetVariable: z.string(),
-  id: z.string().optional(),
-});
-export type MetaExtraction = z.infer<typeof metaExtractionSchema>;
-
-export const extractionSchema = z.union([domainExtractionSchema, genericExtractionSchema]);
-export type Extraction = z.infer<typeof extractionSchema>;
-
-// --- Transformation (specs/03-transform/spec.md §2) ---
 /** A bare variable name, stored without the `$` prefix. */
 export const variableNameSchema = z
   .string()
   .regex(/^[a-zA-Z][a-zA-Z0-9_]*$/, "Variable names must match ^[a-zA-Z][a-zA-Z0-9_]*$ (no $ prefix)");
 
+/** Named capture group selector matching RE2 named-group syntax (`(?<name>...)` / `(?P<name>...)`). */
+const captureNameSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_]+$/, "Capture group name must contain only letters, digits, and underscores.");
+
+/** Positional capture group (`0` = whole match, `1+` = numbered group) or named group. */
+export const captureGroupSchema = z.union([z.number().int().min(0), captureNameSchema]);
+export type CaptureGroup = z.infer<typeof captureGroupSchema>;
+
+/** Optional RE2 regex capture applied after reading (and after `jsonPath` if set). */
+export const regexCaptureSchema = z.strictObject({
+  pattern: nonBlankString("Capture pattern must not be blank"),
+  group: captureGroupSchema.optional(),
+});
+export type RegexCapture = z.infer<typeof regexCaptureSchema>;
+
+// --- Stage 1: Triggers ---
+
+export const triggerSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("host"),
+    pattern: nonBlankString("Trigger pattern must not be blank"),
+    includeSubdomains: z.boolean().optional(),
+  }),
+  z.strictObject({
+    type: z.literal("regex"),
+    pattern: nonBlankString("Trigger pattern must not be blank"),
+    target: z.enum(REGEX_TARGETS).optional(),
+    caseSensitive: z.boolean().optional(),
+  }),
+]);
+export type Trigger = z.infer<typeof triggerSchema>;
+
+// --- Stage 2: Extractions ---
+
+const extractionBase = {
+  id: nonBlankString("Extraction id must not be blank").optional(),
+  targetVariable: variableNameSchema,
+  defaultValue: z.string().optional(),
+  capture: regexCaptureSchema.optional(),
+};
+
+export const extractionSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    ...extractionBase,
+    type: z.literal("domain"),
+    part: z.enum(DOMAIN_PARTS),
+  }),
+  z.strictObject({
+    ...extractionBase,
+    type: z.literal("subdomain"),
+    index: z.number().int().min(1).optional(),
+  }),
+  z.strictObject({
+    ...extractionBase,
+    type: z.literal("url"),
+    part: z.enum(URL_PARTS),
+  }),
+  z.strictObject({
+    ...extractionBase,
+    type: z.literal("query"),
+    key: nonBlankString("Query parameter key must not be blank"),
+  }),
+  z.strictObject({
+    ...extractionBase,
+    type: z.literal("cookie"),
+    key: nonBlankString("Cookie name must not be blank"),
+    jsonPath: nonBlankString("JSON path must not be blank").optional(),
+  }),
+  z.strictObject({
+    ...extractionBase,
+    type: z.literal("local-storage"),
+    key: nonBlankString("Storage key must not be blank"),
+    jsonPath: nonBlankString("JSON path must not be blank").optional(),
+  }),
+  z.strictObject({
+    ...extractionBase,
+    type: z.literal("session-storage"),
+    key: nonBlankString("Storage key must not be blank"),
+    jsonPath: nonBlankString("JSON path must not be blank").optional(),
+  }),
+  z.strictObject({
+    ...extractionBase,
+    type: z.literal("meta"),
+    key: nonBlankString("Meta key must not be blank"),
+    attribute: z.enum(META_ATTRIBUTES).optional(),
+    jsonPath: nonBlankString("JSON path must not be blank").optional(),
+  }),
+]);
+export type Extraction = z.infer<typeof extractionSchema>;
+
+// --- Stage 3: Transformations ---
+
 const stepBase = {
-  id: z.string().min(1, "Step id is required"),
+  id: nonBlankString("Step id must not be blank"),
   sourceVariable: variableNameSchema,
   targetVariable: variableNameSchema.optional(),
 };
 
-const regexFlagsSchema = z
-  .string()
-  .regex(/^[gimsu]*$/, "Regex flags may only contain g, i, m, s and u")
-  .refine((f) => new Set(f).size === f.length, "Each regex flag may appear only once");
+const regexFlagsSchema = z.string().regex(/^[gimsu]*$/, "Regex flags may only contain g, i, m, s and u");
 
 /**
  * One transformation step: exactly one operation, discriminated by `operation`.
- * Each member is strict, so a step that carries a parameter of another operation
- * fails validation. Parameter defaults are applied by the engine, not stored.
+ * Each member is strict; duplicate step IDs and duplicate regex flags are checked in Layer 2 (`validate.ts`).
  */
 export const transformationSchema = z.discriminatedUnion("operation", [
   z.strictObject({ ...stepBase, operation: z.literal("to-upper") }),
@@ -234,7 +134,7 @@ export const transformationSchema = z.discriminatedUnion("operation", [
     ...stepBase,
     operation: z.literal("split-take"),
     delimiter: z.string().min(1).optional(),
-    side: z.enum(["left", "right"]).optional(),
+    side: z.enum(SPLIT_SIDES).optional(),
     count: z.number().int().min(1).optional(),
   }),
   z.strictObject({
@@ -249,8 +149,18 @@ export const transformationSchema = z.discriminatedUnion("operation", [
     length: z.number().int().min(1).optional(),
     suffix: z.string().optional(),
   }),
-  z.strictObject({ ...stepBase, operation: z.literal("replace"), search: z.string(), replacement: z.string().optional() }),
-  z.strictObject({ ...stepBase, operation: z.literal("replace-all"), search: z.string(), replacement: z.string().optional() }),
+  z.strictObject({
+    ...stepBase,
+    operation: z.literal("replace"),
+    search: z.string(),
+    replacement: z.string().optional(),
+  }),
+  z.strictObject({
+    ...stepBase,
+    operation: z.literal("replace-all"),
+    search: z.string(),
+    replacement: z.string().optional(),
+  }),
   z.strictObject({
     ...stepBase,
     operation: z.literal("regex-replace"),
@@ -258,7 +168,11 @@ export const transformationSchema = z.discriminatedUnion("operation", [
     replacement: z.string().optional(),
     flags: regexFlagsSchema.optional(),
   }),
-  z.strictObject({ ...stepBase, operation: z.literal("url-decode"), plusAsSpace: z.boolean().optional() }),
+  z.strictObject({
+    ...stepBase,
+    operation: z.literal("url-decode"),
+    plusAsSpace: z.boolean().optional(),
+  }),
   z.strictObject({ ...stepBase, operation: z.literal("base64-decode") }),
   z.strictObject({
     ...stepBase,
@@ -267,34 +181,92 @@ export const transformationSchema = z.discriminatedUnion("operation", [
     default: z.string().optional(),
     caseSensitive: z.boolean().optional(),
   }),
+  z.strictObject({
+    ...stepBase,
+    operation: z.literal("coalesce"),
+    others: z.array(variableNameSchema).min(1, "At least one fallback variable is required"),
+    skipEmpty: z.boolean().optional(),
+  }),
 ]);
 export type Transformation = z.infer<typeof transformationSchema>;
 export type TransformationOperation = Transformation["operation"];
 
-/** The transformations list: step ids must be unique within one configuration. */
-export const transformationsSchema = z.array(transformationSchema).superRefine((steps, ctx) => {
-  const seen = new Set<string>();
-  steps.forEach((step, index) => {
-    if (seen.has(step.id)) {
-      ctx.addIssue({ code: "custom", path: [index, "id"], message: `Duplicate step id "${step.id}"` });
-    }
-    seen.add(step.id);
-  });
-});
+export const transformationsSchema = z.array(transformationSchema);
+
+// --- Stage 4: Actions ---
+
+const actionBase = {
+  id: nonBlankString("Action id must not be blank").optional(),
+  enabled: z.boolean().optional(),
+  predicate: z.string().optional(),
+};
+
+const textActionProps = {
+  text: nonBlankString("Action text must not be blank"),
+  color: z.string().optional(),
+  textColor: z.string().optional(),
+  opacity: z.number().min(0).max(1).optional(),
+  textFont: z.string().optional(),
+  textSize: z.number().positive().optional(),
+};
+
+export const actionSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    ...actionBase,
+    ...textActionProps,
+    type: z.literal("banner"),
+    position: z.enum(BANNER_POSITIONS).optional(),
+    positionMode: z.enum(BANNER_POSITION_MODES).optional(),
+    height: z.number().positive().optional(),
+  }),
+  z.strictObject({
+    ...actionBase,
+    ...textActionProps,
+    type: z.literal("diagonal-banner"),
+    corner: z.enum(BADGE_CORNERS).optional(),
+    height: z.number().positive().optional(),
+    angle: z.number().min(0).max(90).optional(),
+    distanceFromCorner: z.number().min(0).optional(),
+  }),
+  z.strictObject({
+    ...actionBase,
+    ...textActionProps,
+    type: z.literal("corner-badge"),
+    corner: z.enum(BADGE_CORNERS).optional(),
+  }),
+  z.strictObject({
+    ...actionBase,
+    type: z.literal("page-border"),
+    color: z.string().optional(),
+    width: z.number().positive().optional(),
+    style: z.enum(BORDER_STYLES).optional(),
+    opacity: z.number().min(0).max(1).optional(),
+    pulse: z.boolean().optional(),
+    pulseDuration: z.number().positive().optional(),
+    flash: z.boolean().optional(),
+  }),
+  z.strictObject({
+    ...actionBase,
+    type: z.literal("browser-tab"),
+    text: nonBlankString("Action text must not be blank"),
+    mode: z.enum(TAB_MODES).optional(),
+    color: z.string().optional(),
+    groupTab: z.boolean().optional(),
+  }),
+]);
+export type Action = z.infer<typeof actionSchema>;
 
 // --- Configuration ---
-export const configurationSchema = z.object({
-  id: z.string(),
-  name: z.string().min(1, "Configuration name is required"),
-  isActive: z.boolean().optional().default(true),
+
+export const configurationSchema = z.strictObject({
+  id: nonBlankString("Configuration id must not be blank"),
+  name: nonBlankString("Configuration name must not be blank"),
+  description: z.string().optional(),
   enabled: z.boolean().optional(),
-  triggers: z.array(triggerSchema).optional().default([]),
-  extractions: z.array(extractionSchema).optional().default([]),
-  transformations: transformationsSchema.optional().default([]),
-  actions: z.array(actionSchema).optional().default([]),
-  // Backwards compatibility with legacy Label
-  rules: z.array(ruleSchema).optional(),
-  uiLabels: uiLabelsSchema.optional(),
+  triggers: z.array(triggerSchema).min(1, "At least one trigger is required"),
+  extractions: z.array(extractionSchema).optional(),
+  transformations: transformationsSchema.optional(),
+  actions: z.array(actionSchema).optional(),
 });
 export type Configuration = z.infer<typeof configurationSchema>;
 

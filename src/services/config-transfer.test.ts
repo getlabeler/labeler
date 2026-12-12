@@ -7,88 +7,97 @@ import {
   serializeConfigurationFile,
   MAX_IMPORT_SIZE_BYTES,
 } from "./config-transfer";
-import { configurationFileSchema, CONFIGURATION_FILE_VERSION } from "../schema/configuration-file";
+import { configurationFileSchema } from "../schema/configuration-file";
 import type { Configuration } from "../schema/configuration";
+import { NEWER_SCHEMA_VERSION_ERROR } from "../schema/parse";
+import { SCHEMA_VERSION } from "../schema/values";
 
-const config = (id: string, name = id): Configuration => ({
+const config = (id: string, name = id, extra: Partial<Configuration> = {}): Configuration => ({
   id,
   name,
-  isActive: true,
-  triggers: [{ type: "domain", pattern: `${id}.example.com`, matchType: "exact" }],
-  extractions: [],
-  transformations: [],
-  actions: [{ type: "page_border", color: "#FF0000", width: "4px" }],
-} as Configuration);
+  enabled: true,
+  triggers: [{ type: "host", pattern: `${id}.example.com` }],
+  actions: [{ type: "page-border", color: "#FF0000", width: 4 }],
+  ...extra,
+});
 
-const NOW = new Date("2026-11-24T10:00:00.000Z");
+const wrap = (configurations: unknown[], extra: Record<string, unknown> = {}) =>
+  JSON.stringify({ schemaVersion: SCHEMA_VERSION, configurations, ...extra });
+
+const NOW = new Date("2026-12-12T10:00:00.000Z");
 
 describe("export", () => {
-  it("builds the envelope with version, metadata and the configurations in order", () => {
+  it("builds the canonical v1 envelope with schemaVersion, metadata, and configurations in order", () => {
     const file = buildConfigurationFile([config("a"), config("b")], NOW);
-    expect(file.version).toBe(CONFIGURATION_FILE_VERSION);
+    expect(file.schemaVersion).toBe(1);
     expect(file.$schema).toContain("config.schema.json");
-    expect(file.metadata).toEqual({ name: "Exported Labeler Rules", updatedAt: "2026-11-24T10:00:00.000Z" });
+    expect(file.metadata).toEqual({ name: "Exported Labeler Rules", updatedAt: "2026-12-12T10:00:00.000Z" });
     expect(file.configurations.map((c) => c.id)).toEqual(["a", "b"]);
   });
 
   it("serializes formatted JSON that matches the file schema and re-imports unchanged", () => {
     const configs = [config("a"), config("b")];
     const text = serializeConfigurationFile(configs, NOW);
-    expect(text).toContain('\n  "version": "1.0.0"');
+    expect(text).toContain('\n  "schemaVersion": 1');
     expect(text.endsWith("\n")).toBe(true);
     expect(configurationFileSchema.safeParse(JSON.parse(text)).success).toBe(true);
 
     const result = parseConfigurationImport(text);
-    expect(result).toEqual({ ok: true, configurations: configs });
+    expect(result).toEqual({ ok: true, configurations: configs, warnings: [] });
   });
 
   it("serializes an empty list", () => {
     const parsed = JSON.parse(serializeConfigurationFile([], NOW));
+    expect(parsed.schemaVersion).toBe(1);
     expect(parsed.configurations).toEqual([]);
   });
 });
 
 describe("parseConfigurationImport", () => {
-  it("accepts the envelope", () => {
-    const result = parseConfigurationImport(JSON.stringify({ version: "1.0.0", configurations: [config("a")] }));
+  it("accepts a canonical v1 envelope", () => {
+    const result = parseConfigurationImport(wrap([config("a")]));
     expect(result.ok && result.configurations.map((c) => c.id)).toEqual(["a"]);
   });
 
-  it("accepts a bare array", () => {
-    const result = parseConfigurationImport(JSON.stringify([config("a"), config("b")]));
-    expect(result.ok && result.configurations.length).toBe(2);
+  it("accepts an empty configuration list", () => {
+    expect(parseConfigurationImport(wrap([]))).toEqual({ ok: true, configurations: [], warnings: [] });
   });
 
-  it('accepts a legacy "labels" key', () => {
-    const result = parseConfigurationImport(JSON.stringify({ labels: [config("legacy")] }));
-    expect(result.ok && result.configurations[0].id).toBe("legacy");
+  it("rejects schemaVersion > 1 with the upgrade message", () => {
+    const result = parseConfigurationImport(JSON.stringify({ schemaVersion: 2, configurations: [] }));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toBe(NEWER_SCHEMA_VERSION_ERROR);
   });
 
-  it('prefers "configurations" when both keys are present', () => {
-    const result = parseConfigurationImport(
-      JSON.stringify({ configurations: [config("new")], labels: [config("old")] })
-    );
-    expect(result.ok && result.configurations.map((c) => c.id)).toEqual(["new"]);
+  it("rejects bare arrays, legacy labels, missing schemaVersion, and unknown properties", () => {
+    for (const text of [
+      JSON.stringify([config("a")]),
+      JSON.stringify({ labels: [config("a")] }),
+      JSON.stringify({ version: "1.0.0", configurations: [config("a")] }),
+      wrap([config("a")], { sync: { url: "https://example.com" } }),
+      wrap([{ ...config("a"), futureField: true }]),
+    ]) {
+      expect(parseConfigurationImport(text).ok).toBe(false);
+    }
   });
 
-  it("accepts an empty list", () => {
-    expect(parseConfigurationImport('{"configurations": []}')).toEqual({ ok: true, configurations: [] });
-  });
-
-  it("ignores unknown properties", () => {
-    const result = parseConfigurationImport(
-      JSON.stringify({ extra: 1, configurations: [{ ...config("a"), futureField: true }] })
-    );
+  it("does not mutate optional fields when parsing", () => {
+    const minimal: Configuration = {
+      id: "min",
+      name: "Minimal",
+      triggers: [{ type: "host", pattern: "min.test" }],
+    };
+    const result = parseConfigurationImport(wrap([minimal]));
     expect(result.ok).toBe(true);
-  });
-
-  it("applies schema defaults to optional fields", () => {
-    const result = parseConfigurationImport(JSON.stringify([{ id: "min", name: "Minimal" }]));
-    expect(result.ok && result.configurations[0]).toMatchObject({ id: "min", isActive: true, triggers: [], actions: [] });
+    if (result.ok) {
+      expect(result.configurations[0]).toEqual(minimal);
+      expect("enabled" in result.configurations[0]).toBe(false);
+      expect("actions" in result.configurations[0]).toBe(false);
+    }
   });
 
   it("rejects text that exceeds the maximum size limit", () => {
-    const largeText = '{"a":"' + 'x'.repeat(MAX_IMPORT_SIZE_BYTES) + '"}';
+    const largeText = '{"a":"' + "x".repeat(MAX_IMPORT_SIZE_BYTES) + '"}';
     const result = parseConfigurationImport(largeText);
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -96,27 +105,21 @@ describe("parseConfigurationImport", () => {
     }
   });
 
-  it("rejects empty text", () => {
-    const result = parseConfigurationImport("   ");
-    expect(result.ok).toBe(false);
+  it("rejects empty text and corrupted JSON", () => {
+    expect(parseConfigurationImport("   ").ok).toBe(false);
+    const badJson = parseConfigurationImport('{"configurations": [unclosed');
+    expect(badJson.ok).toBe(false);
+    if (!badJson.ok) expect(badJson.error).toStartWith("The JSON is not valid:");
   });
 
-  it("rejects corrupted JSON with a syntax error message", () => {
-    const result = parseConfigurationImport('{"configurations": [unclosed');
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toStartWith("The JSON is not valid:");
-  });
-
-  it("rejects JSON without a configuration list", () => {
-    for (const text of ['{"foo": []}', '"text"', "42", "null", '{"configurations": {}}']) {
-      const result = parseConfigurationImport(text);
-      expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.error).toContain("No configuration list found");
-    }
-  });
-
-  it("rejects the whole import when one item is invalid and names the item", () => {
-    const result = parseConfigurationImport(JSON.stringify([config("good"), { name: "No id" }, { id: "x", name: "" }]));
+  it("rejects the whole import when items fail Layer 1 and names each item", () => {
+    const result = parseConfigurationImport(
+      wrap([
+        config("good"),
+        { name: "No id", triggers: [{ type: "host", pattern: "x.test" }] },
+        { id: "x", name: "   ", triggers: [{ type: "host", pattern: "x.test" }] },
+      ])
+    );
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toBe("2 items are not valid. Nothing was imported.");
@@ -126,18 +129,37 @@ describe("parseConfigurationImport", () => {
   });
 
   it("uses the singular for one invalid item", () => {
-    const result = parseConfigurationImport(JSON.stringify([config("good"), 42]));
+    const result = parseConfigurationImport(wrap([config("good"), 42]));
     expect(!result.ok && result.error).toBe("1 item is not valid. Nothing was imported.");
   });
 
-  it("rejects duplicate IDs and names each one once", () => {
-    const result = parseConfigurationImport(
-      JSON.stringify([config("config-1"), config("config-1", "Two"), config("config-1", "Three"), config("b")])
+  it("blocks on Layer 2 errors (duplicate IDs, undeclared template, invalid regex)", () => {
+    const dup = parseConfigurationImport(wrap([config("config-1"), config("config-1", "Two")]));
+    expect(dup.ok).toBe(false);
+    if (!dup.ok) {
+      expect(dup.error).toContain("Duplicate configuration IDs");
+      expect(dup.details[0]).toContain('"config-1"');
+    }
+
+    const badTemplate = parseConfigurationImport(
+      wrap([config("bad-tpl", "Bad", { actions: [{ type: "banner", text: "{{$MISSING}}" }] })])
     );
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error).toContain("Duplicate configuration IDs");
-    expect(result.details).toEqual(['"config-1" is used more than once.']);
+    expect(badTemplate.ok).toBe(false);
+  });
+
+  it("allows Layer 2 warnings (such as an invalid predicate) and returns them", () => {
+    const result = parseConfigurationImport(
+      wrap([
+        config("warn-pred", "Warn", {
+          actions: [{ type: "banner", text: "PROD", predicate: "$UNDECLARED == 'prod'" }],
+        }),
+      ])
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.configurations).toHaveLength(1);
+      expect(result.warnings).toHaveLength(1);
+    }
   });
 });
 

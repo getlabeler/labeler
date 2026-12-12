@@ -7,16 +7,16 @@ import type { PageEvaluationContext } from "../context/page-context";
 const config = configurationSchema.parse({
   id: "c",
   name: "C",
-  triggers: [{ type: "domain", pattern: "*" }],
+  triggers: [{ type: "host", pattern: "*" }],
   extractions: [
-    { type: "domain", sourceVariable: "SUBDOMAIN_1", targetVariable: "ENV" },
-    { type: "query", targetVariable: "MISSING", paramKey: "nope" },
-    { type: "query", targetVariable: "EMPTY", paramKey: "empty" },
-    { type: "path", targetVariable: "P" },
+    { type: "subdomain", index: 1, targetVariable: "ENV" },
+    { type: "query", targetVariable: "MISSING", key: "nope" },
+    { type: "query", targetVariable: "EMPTY", key: "empty" },
+    { type: "url", part: "pathname", targetVariable: "P" },
   ],
   actions: [
-    { type: "banner", position: "top", color: "#000", content: "{{ENV}}|{{MISSING}}|{{P}}" },
-    { type: "tab_title", mode: "prefix", text: "{{ENV}}|{{MISSING}}|{{P}}" },
+    { type: "banner", position: "top", color: "#000", text: "{{$ENV}}|{{$MISSING}}|{{$P}}" },
+    { type: "browser-tab", mode: "prefix", text: "{{$ENV}}|{{$MISSING}}|{{$P}}" },
   ],
 });
 
@@ -49,7 +49,7 @@ describe("resolveVariables", () => {
     const c = configurationSchema.parse({
       ...config,
       extractions: [{ type: "cookie", targetVariable: "y", key: "none" }],
-      actions: [{ type: "tab_title", mode: "prefix", text: "[{{y}}]" }],
+      actions: [{ type: "browser-tab", mode: "prefix", text: "[{{$y}}]" }],
     });
     const ctx = urlContextFromUrl("https://app.example.com/?y=1") as PageEvaluationContext;
     expect(resolveTabActions(c, ctx)[0].text).toBe("[]");

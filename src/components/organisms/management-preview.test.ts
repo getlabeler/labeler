@@ -2,8 +2,14 @@ import { describe, it, expect } from "bun:test";
 import { makePreview, shownOrder } from "./management-preview";
 import type { Configuration } from "../../schema";
 
-const conf = (id: string, name = id): Configuration =>
-  ({ id, name, isActive: true, triggers: [], extractions: [], transformations: [], actions: [] }) as unknown as Configuration;
+const conf = (id: string, name = id): Configuration => ({
+  id,
+  name,
+  triggers: [{ type: "host", pattern: `${id}.example.com` }],
+  extractions: [],
+  transformations: [],
+  actions: [],
+});
 
 const a = conf("a");
 const b = conf("b");

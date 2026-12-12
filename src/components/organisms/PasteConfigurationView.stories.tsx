@@ -7,26 +7,24 @@ const stored = [
   {
     id: 'cfg-prod',
     name: 'Production Console Guard',
-    isActive: true,
-    triggers: [{ type: 'domain', pattern: '*.prod.acme.example', matchType: 'exact' }],
+    triggers: [{ type: 'host', pattern: '*.prod.acme.example' }],
     extractions: [],
     transformations: [],
-    actions: [{ type: 'page_border', color: '#dc2626', width: '4px' }],
+    actions: [{ id: 'a1', type: 'page-border', color: '#dc2626', width: 4 }],
   },
-] as unknown as Configuration[];
+] satisfies Configuration[];
 
 const billing = {
   id: 'cfg-billing',
   name: 'Billing admin',
-  isActive: true,
-  triggers: [{ type: 'domain', pattern: 'billing.acme.example', matchType: 'exact' }],
+  triggers: [{ type: 'host', pattern: 'billing.acme.example' }],
   extractions: [{ id: 'x1', type: 'cookie', key: 'tenant', targetVariable: 'TENANT' }],
   transformations: [],
   actions: [
-    { type: 'banner', text: 'BILLING · {{$TENANT}}', position: 'top' },
-    { type: 'tab_title', text: '[{{$TENANT}}]' },
+    { id: 'a1', type: 'banner', text: 'BILLING · {{$TENANT}}', position: 'top' },
+    { id: 'a2', type: 'browser-tab', text: '[{{$TENANT}}]' },
   ],
-};
+} satisfies Configuration;
 
 const meta = {
   title: 'Organisms/PasteConfigurationView',
@@ -62,7 +60,10 @@ export const SameId: Story = {
 };
 
 export const ErrorMany: Story = {
-  args: { initialText: JSON.stringify([billing, stored[0]]), reviewOnOpen: true },
+  args: {
+    initialText: JSON.stringify({ schemaVersion: 1, configurations: [billing, stored[0]] }),
+    reviewOnOpen: true,
+  },
 };
 
 export const AddInteraction: Story = {

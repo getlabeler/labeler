@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import type { Action } from '../../schema/configuration';
 import { actionTypeMeta, buildActionFromDraft, createActionDraft, draftFromAction } from './action-draft';
 
 /** specs/04-action/diagonal-banner/spec.md §1.10 and §2: the editor fields and the saved JSON. */
 describe('action-draft: diagonal banner', () => {
   it('a new diagonal draft has the spec defaults', () => {
-    const d = createActionDraft('diagonal_banner');
+    const d = createActionDraft('diagonal-banner');
     expect(d).toMatchObject({
       diagonalCorner: 'top-right',
       diagonalText: '',
@@ -21,18 +20,19 @@ describe('action-draft: diagonal banner', () => {
   });
 
   it('empty text blocks the save', () => {
-    const r = buildActionFromDraft(createActionDraft('diagonal_banner'));
+    const r = buildActionFromDraft(createActionDraft('diagonal-banner'));
     expect(r).toEqual({ ok: false, error: 'Banner text is required' });
   });
 
   it('whitespace-only text blocks the save', () => {
-    const r = buildActionFromDraft({ ...createActionDraft('diagonal_banner'), diagonalText: '   ' });
+    const r = buildActionFromDraft({ ...createActionDraft('diagonal-banner'), diagonalText: '   ' });
     expect(r).toEqual({ ok: false, error: 'Banner text is required' });
   });
 
-  it('a save writes the canonical JSON', () => {
+  it('a save writes the canonical v1 JSON with numeric px fields', () => {
     const r = buildActionFromDraft({
-      ...createActionDraft('diagonal_banner'),
+      ...createActionDraft('diagonal-banner'),
+      id: 'act-diag-1',
       diagonalCorner: 'bottom-left',
       diagonalText: ' UAT ',
       diagonalAngle: '30',
@@ -43,50 +43,58 @@ describe('action-draft: diagonal banner', () => {
     expect(r).toEqual({
       ok: true,
       action: {
-        type: 'diagonal_banner',
+        id: 'act-diag-1',
+        type: 'diagonal-banner',
         corner: 'bottom-left',
-        content: 'UAT',
+        text: 'UAT',
         color: '#1565c0',
         textColor: '#ffffff',
         opacity: 1,
         textFont: 'sans-serif',
-        textSize: '14px',
-        height: '40px',
+        textSize: 14,
+        height: 40,
         angle: 30,
-        distanceFromCorner: '0px',
+        distanceFromCorner: 0,
       },
     });
   });
 
   it('decimal angles are kept', () => {
-    const r = buildActionFromDraft({ ...createActionDraft('diagonal_banner'), diagonalText: 'X', diagonalAngle: '22.5' });
-    expect(r.ok && r.action.angle).toBe(22.5);
+    const r = buildActionFromDraft({
+      ...createActionDraft('diagonal-banner'),
+      diagonalText: 'X',
+      diagonalAngle: '22.5',
+    });
+    expect(r.ok && r.action.type === 'diagonal-banner' && r.action.angle).toBe(22.5);
   });
 
   it('an angle outside 0–90 or a negative distance typed by the user blocks the save', () => {
-    const base = { ...createActionDraft('diagonal_banner'), diagonalText: 'X' };
+    const base = { ...createActionDraft('diagonal-banner'), diagonalText: 'X' };
     expect(buildActionFromDraft({ ...base, diagonalAngle: '91' }).ok).toBe(false);
     expect(buildActionFromDraft({ ...base, diagonalAngle: '-1' }).ok).toBe(false);
     expect(buildActionFromDraft({ ...base, diagonalDistance: '-5' }).ok).toBe(false);
+    expect(buildActionFromDraft({ ...base, diagonalHeight: '0' }).ok).toBe(false);
   });
 
   it('editing loads every stored value', () => {
     const d = draftFromAction({
-      type: 'diagonal_banner',
+      id: 'act-diag-2',
+      type: 'diagonal-banner',
       corner: 'bottom-left',
-      content: 'UAT',
+      text: 'UAT',
       color: '#1565c0',
       textColor: '#000000',
       opacity: 0.8,
       textFont: 'monospace',
-      textSize: '16px',
-      height: '40px',
+      textSize: 16,
+      height: 40,
       angle: 30,
-      distanceFromCorner: '0px',
+      distanceFromCorner: 0,
       predicate: "$ENV == 'uat'",
     });
     expect(d).toMatchObject({
-      actionType: 'diagonal_banner',
+      id: 'act-diag-2',
+      actionType: 'diagonal-banner',
       actionPredicate: "$ENV == 'uat'",
       diagonalCorner: 'bottom-left',
       diagonalText: 'UAT',
@@ -102,16 +110,7 @@ describe('action-draft: diagonal banner', () => {
     });
   });
 
-  it('a stored out-of-range angle and a numeric height survive a save without changes', () => {
-    const stored: Action = { type: 'diagonal_banner', content: 'X', angle: 120, height: 32 };
-    const r = buildActionFromDraft(draftFromAction(stored));
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.action.angle).toBe(120);
-    expect(r.action.height).toBe(32);
-  });
-
   it('the header badge reads Diagonal Banner', () => {
-    expect(actionTypeMeta({ actionType: 'diagonal_banner', bannerPosition: 'top' }).label).toBe('Diagonal Banner');
+    expect(actionTypeMeta({ actionType: 'diagonal-banner', bannerPosition: 'top' }).label).toBe('Diagonal Banner');
   });
 });

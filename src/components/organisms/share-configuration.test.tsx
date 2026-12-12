@@ -66,7 +66,7 @@ describe('ShareDialog: no share code (code review finding 5)', () => {
 });
 
 describe('PasteConfigurationView', () => {
-  const stored = [{ id: 'a', name: 'A', isActive: true, triggers: [], actions: [] }] as unknown as Configuration[];
+  const stored: Configuration[] = [{ id: 'a', name: 'A', triggers: [{ type: 'host', pattern: 'a.example.com' }], actions: [] }];
   const render = (props: Partial<React.ComponentProps<typeof PasteConfigurationView>> = {}) =>
     renderToStaticMarkup(
       <PasteConfigurationView configurations={stored} storedItemCount={1} url={null} onBack={noop} onAdd={noop} {...props} />,

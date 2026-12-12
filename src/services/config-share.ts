@@ -1,11 +1,12 @@
 import type { Configuration } from "../schema/configuration";
-import { CONFIGURATION_FILE_SCHEMA_URL, CONFIGURATION_FILE_VERSION, type ConfigurationFile } from "../schema/configuration-file";
+import { CONFIGURATION_FILE_SCHEMA_URL, type ConfigurationFile } from "../schema/configuration-file";
+import { isSingleConfigurationObject, parseSingleConfiguration } from "../schema/parse";
+import type { ValidationIssue } from "../schema/validate";
+import { isEnabled, SCHEMA_VERSION } from "../schema/values";
 import { getConfigurationStatuses } from "../engine/pipeline/configuration-status";
-import { referencedKeys } from "../engine/pipeline/watched-keys";
 import { getActionTypeLabel } from "../components/molecules/action-type-label";
 import { triggerPattern } from "../components/organisms/trigger-pattern";
 import { MAX_IMPORT_SIZE_BYTES, MAX_IMPORT_SIZE_LABEL } from "./config-transfer";
-import { findItems, validateItems } from "./storage";
 
 /**
  * Share one configuration and paste one back (specs/05-configuration/share-configuration/spec.md).
@@ -37,11 +38,11 @@ export const manyConfigurationsError = (count: number) =>
 // Share
 // ---------------------------------------------------------------------------
 
-/** The envelope with exactly one configuration (spec rule 3). `now` sets `metadata.updatedAt`. */
+/** The canonical v1 envelope with exactly one configuration (spec rule 3). `now` sets `metadata.updatedAt`. */
 export function buildShareFile(configuration: Configuration, now: Date = new Date()): ConfigurationFile {
   return {
     $schema: CONFIGURATION_FILE_SCHEMA_URL,
-    version: CONFIGURATION_FILE_VERSION,
+    schemaVersion: SCHEMA_VERSION,
     metadata: { name: configuration.name, updatedAt: now.toISOString() },
     configurations: [configuration],
   };
@@ -111,7 +112,7 @@ class SizeLimitError extends Error {}
 async function pipeBytes(
   bytes: Uint8Array,
   transform: CompressionStream | DecompressionStream,
-  limit = Number.POSITIVE_INFINITY,
+  limit = Number.POSITIVE_INFINITY
 ): Promise<Uint8Array> {
   const reader = new Blob([bytes as BlobPart]).stream().pipeThrough(transform).getReader();
   const chunks: Uint8Array[] = [];
@@ -163,7 +164,7 @@ function fromBase64Url(text: string): Uint8Array | null {
 // ---------------------------------------------------------------------------
 
 export type SharedParseResult =
-  | { ok: true; configuration: Configuration }
+  | { ok: true; configuration: Configuration; warnings: ValidationIssue[] }
   | { ok: false; error: string; details: string[] };
 
 const fail = (error: string, details: string[] = []): SharedParseResult => ({ ok: false, error, details });
@@ -173,31 +174,15 @@ const byteLength = (text: string) => (typeof Blob !== "undefined" ? new Blob([te
 /** True for a share code of any version (`labeler<N>:`). */
 const isShareCode = (text: string) => /^labeler\d+:/i.test(text.trim());
 
-/**
- * An object that is one configuration on its own (spec rule 9): it has `id`, `name` and
- * `triggers`, or the legacy `rules` of a Label.
- */
-function isSingleConfigurationObject(raw: unknown): boolean {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
-  return "id" in raw && "name" in raw && ("triggers" in raw || "rules" in raw);
-}
-
-/** The raw items of pasted JSON: an import form, or one configuration object. Null when there are none. */
-function sharedItems(raw: unknown): unknown[] | null {
-  const items = findItems(raw);
-  if (items) return items;
-  return isSingleConfigurationObject(raw) ? [raw] : null;
-}
-
-/** An item of a configuration list: an object with an `id` and a `name` (`triggers` is optional). */
+/** An item of a configuration list: an object with an `id` and a `name`. */
 function isConfigurationLike(item: unknown): boolean {
   return !!item && typeof item === "object" && !Array.isArray(item) && "id" in item && "name" in item;
 }
 
 /**
- * Parses pasted text (spec rules 9 and 10): a share code, or JSON in any form the full
- * import accepts, or one configuration object. It is valid only with exactly one
- * configuration that passes the schema.
+ * Parses pasted text (spec rules 9 and 10): a share code, a v1 `ConfigurationFile` envelope,
+ * or one bare `Configuration` object. Valid only with exactly one configuration passing Layer 1
+ * and Layer 2 validation (non-blocking warnings are allowed).
  */
 export async function parseSharedConfiguration(text: string): Promise<SharedParseResult> {
   if (text.trim() === "") return fail(PASTE_ERRORS.noConfiguration);
@@ -217,27 +202,36 @@ export async function parseSharedConfiguration(text: string): Promise<SharedPars
     return fail(jsonError(err instanceof Error ? err.message : String(err)));
   }
 
-  const items = sharedItems(raw);
-  if (!items || items.length === 0) return fail(PASTE_ERRORS.noConfiguration);
-  if (items.length > 1) return fail(manyConfigurationsError(items.length));
+  const parsed = parseSingleConfiguration(raw);
+  if (!parsed.ok) {
+    return fail(parsed.error, parsed.details);
+  }
 
-  const { configs, rejected } = validateItems(items);
-  if (rejected.length > 0) return fail(PASTE_ERRORS.invalid, rejected.map((r) => r.error));
-  return { ok: true, configuration: configs[0] };
+  return {
+    ok: true,
+    configuration: parsed.configuration,
+    warnings: parsed.warnings,
+  };
 }
 
 /**
- * Paste anywhere (spec rule 7): true when the pasted text is a `labeler1:` share code, or
- * JSON that holds a configuration. Other text is ignored.
+ * Paste anywhere (spec rule 7): true when the pasted text is a `labeler1:` share code, a v1
+ * `ConfigurationFile` envelope with at least one configuration, or a single bare configuration
+ * object. Other text is ignored.
  */
 export function looksLikeSharedConfiguration(text: string): boolean {
   const trimmed = text.trim();
   if (trimmed.toLowerCase().startsWith(SHARE_CODE_PREFIX)) return true;
-  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return false;
+  if (!trimmed.startsWith("{")) return false;
   if (byteLength(trimmed) > MAX_IMPORT_SIZE_BYTES) return false;
   try {
-    const items = sharedItems(JSON.parse(trimmed));
-    return items !== null && items.some(isConfigurationLike);
+    const raw: unknown = JSON.parse(trimmed);
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+    const obj = raw as Record<string, unknown>;
+    if ("configurations" in obj && Array.isArray(obj.configurations)) {
+      return obj.schemaVersion === SCHEMA_VERSION && obj.configurations.some(isConfigurationLike);
+    }
+    return isSingleConfigurationObject(obj);
   } catch {
     return false;
   }
@@ -251,7 +245,7 @@ export interface SharedReview {
   name: string;
   /** Every trigger pattern. */
   triggers: string[];
-  /** Cookie and web storage reads, as `<source>: <key>` (with the JSON path). */
+  /** Cookie, web storage, and meta reads, as `<type>: <key>` (with optional JSON path). */
   reads: string[];
   /** The action type label of each action, in order. */
   actions: string[];
@@ -259,38 +253,27 @@ export interface SharedReview {
   tab: string;
   /** The same-id note, or null when no stored configuration has the id. */
   sameId: string | null;
-  /** True when the configuration reads cookies or web storage. */
+  /** True when the configuration reads cookies, web storage, or meta tags. */
   readsPageData: boolean;
   /** The default of `Enable it now` (spec rule 12). */
   enableByDefault: boolean;
 }
 
-const PAGE_DATA_SOURCES: Record<string, string> = {
-  cookie: "cookie",
-  localstorage: "localStorage",
-  sessionstorage: "sessionStorage",
-};
-
 /**
- * The page data reads of a configuration, as `<source>: <key>` (spec rule 11): its cookie
- * and web storage extractions (with the JSON path), then every other key that the engine
- * reads (legacy rules, legacy banner content), from `referencedKeys`.
+ * The page data reads of a configuration, as `<type>: <key>` (with optional JSON path)
+ * for `cookie`, `local-storage`, `session-storage`, and `meta` extractions (spec rule 11).
  */
 export function pageDataReads(configuration: Configuration): string[] {
   const reads: string[] = [];
   const seen = new Set<string>();
   for (const extraction of configuration.extractions ?? []) {
-    const e = extraction as { type?: string; source?: string; key?: string; paramKey?: string; jsonPath?: string };
-    const source = PAGE_DATA_SOURCES[String(e.type || e.source || "").toLowerCase()];
-    if (!source) continue;
-    const key = e.key || e.paramKey || "";
-    seen.add(`${source}: ${key}`);
-    reads.push(`${source}: ${key}${e.jsonPath ? ` (${e.jsonPath})` : ""}`);
-  }
-  const keys = referencedKeys(configuration);
-  for (const source of ["cookie", "localStorage", "sessionStorage"] as const) {
-    for (const key of keys[source]) {
-      const read = `${source}: ${key}`;
+    if (
+      extraction.type === "cookie" ||
+      extraction.type === "local-storage" ||
+      extraction.type === "session-storage" ||
+      extraction.type === "meta"
+    ) {
+      const read = `${extraction.type}: ${extraction.key}${extraction.jsonPath ? ` (${extraction.jsonPath})` : ""}`;
       if (!seen.has(read)) {
         seen.add(read);
         reads.push(read);
@@ -315,12 +298,12 @@ function unusedId(stored: readonly Configuration[]): string {
 export function reviewSharedConfiguration(
   configuration: Configuration,
   stored: readonly Configuration[],
-  url: string | null,
+  url: string | null
 ): SharedReview {
   const reads = pageDataReads(configuration);
 
   // The configuration as added at the end, enabled: does it apply on this tab?
-  const candidate = { ...withoutLegacyEnabled(configuration), id: unusedId(stored), isActive: true } as Configuration;
+  const candidate: Configuration = { ...configuration, id: unusedId(stored), enabled: true };
   const statuses = getConfigurationStatuses([...stored, candidate], url);
   const last = statuses[statuses.length - 1];
   const tab =
@@ -338,7 +321,7 @@ export function reviewSharedConfiguration(
 
   return {
     name: configuration.name,
-    triggers: (configuration.triggers ?? []).map(triggerPattern).filter(Boolean),
+    triggers: configuration.triggers.map(triggerPattern).filter(Boolean),
     reads,
     actions: (configuration.actions ?? []).map(getActionTypeLabel),
     tab,
@@ -348,19 +331,7 @@ export function reviewSharedConfiguration(
   };
 }
 
-/** True unless `isActive` or the legacy `enabled` is false (the engine reads both). */
-function isEnabled(configuration: Configuration): boolean {
-  return configuration.isActive !== false && configuration.enabled !== false;
-}
-
-/** The configuration without the legacy `enabled` flag, so `isActive` alone decides. */
-export function withoutLegacyEnabled(configuration: Configuration): Configuration {
-  const copy = { ...configuration };
-  delete copy.enabled;
-  return copy;
-}
-
 /** `Added "<name>" as #N`, with ` (disabled)` when it was added disabled (spec rule 14). */
-export function pasteSuccessMessage(name: string, position: number, isActive: boolean): string {
-  return `Added "${name}" as #${position}${isActive ? "" : " (disabled)"}`;
+export function pasteSuccessMessage(name: string, position: number, enabled: boolean): string {
+  return `Added "${name}" as #${position}${enabled ? "" : " (disabled)"}`;
 }

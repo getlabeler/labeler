@@ -1,6 +1,6 @@
 /**
  * Pure logic of the Add/Edit configuration form: conversion between the form fields and the
- * stored schema, and the checks that run on Save. No React and no `chrome.*`, so it is unit-tested.
+ * canonical v1 stored schema, and the checks that run on Save. No React and no `chrome.*`.
  */
 import type { ExtractionData } from "../molecules/ExtractionRow";
 import {
@@ -9,27 +9,26 @@ import {
   PATTERN_INVALID,
   STORAGE_KEY_REQUIRED,
   editorSourceOf,
+  isDomainLevel,
   isKeyedValueSource,
-  ownsJsonPath,
+  type DomainLevel,
 } from "../molecules/extraction-source-types";
 import { mergeStoredExtraction } from "../molecules/extraction-merge";
 import { bareName } from "../molecules/transformation-editing";
-import { compilePattern, parseSlashPattern } from "../../engine/regex";
+import { compilePattern } from "../../engine/regex";
 import { validatePredicate } from "../../engine/predicates";
-import { normaliseDomainSourceVariable } from "../../schema";
-import type {
-  Action,
-  Configuration,
-  CookieExtraction,
-  DomainSourceVariable,
-  Extraction,
-  MetaExtraction,
-  StorageExtraction,
-  Transformation,
-  Trigger,
+import {
+  EXTRACTION_DEFAULTS,
+  newConfigurationId,
+  validateConfiguration,
+  type Action,
+  type Configuration,
+  type Extraction,
+  type Transformation,
+  type Trigger,
+  type ValidationIssue,
 } from "../../schema";
 import { triggerPattern } from "./trigger-pattern";
-import { newConfigurationId } from "../../schema/configuration";
 
 export type TargetMatchType = "exact" | "regex";
 
@@ -49,72 +48,88 @@ function storedPattern(pattern: string | undefined): string | undefined {
   return pattern && pattern.trim() ? pattern : undefined;
 }
 
-/** The extraction that the form fields of one editable row describe (without stored-only fields). */
+/** The canonical v1 extraction that the form fields of one editable row describe (without stored-only fields). */
 export function buildFormExtraction(e: ExtractionData): Extraction {
+  const id = e.id?.trim() || undefined;
   const targetVariable = storedVariableName(e.targetVariable);
   const defaultValue = e.defaultValue || undefined;
-  // `source` is the row's discriminator; a stale `type` must never turn a row into a domain row.
+  const base = {
+    ...(id ? { id } : {}),
+    targetVariable,
+    ...(defaultValue !== undefined ? { defaultValue } : {}),
+  };
+
   if (e.source === "domain") {
-    // Same normaliser and default as ExtractionRow, so the saved value matches the option the user sees.
-    const sourceVariable: DomainSourceVariable =
-      normaliseDomainSourceVariable(e.sourceVariable) ??
-      normaliseDomainSourceVariable(e.subdomainLevel) ??
-      "HOSTNAME";
-    return {
-      type: "domain",
-      sourceVariable,
-      targetVariable,
-      defaultValue,
-      ...(sourceVariable === "SUBDOMAIN_N" ? { subdomainIndex: e.subdomainIndex ?? 1 } : {}),
-    };
+    const level: DomainLevel = isDomainLevel(e.domainLevel) ? e.domainLevel : "HOSTNAME";
+    switch (level) {
+      case "HOSTNAME":
+        return { ...base, type: "url", part: "hostname" };
+      case "TLD":
+        return { ...base, type: "domain", part: "tld" };
+      case "DOMAIN":
+        return { ...base, type: "domain", part: "domain" };
+      case "SUBDOMAIN_1":
+        return { ...base, type: "subdomain", index: 1 };
+      case "SUBDOMAIN_2":
+        return { ...base, type: "subdomain", index: 2 };
+      case "SUBDOMAIN_3":
+        return { ...base, type: "subdomain", index: 3 };
+      case "SUBDOMAIN_N":
+        return {
+          ...base,
+          type: "subdomain",
+          index: Math.max(1, e.subdomainIndex ?? EXTRACTION_DEFAULTS.subdomainIndex),
+        };
+    }
   }
   if (e.source === "path") {
-    return { type: "path", targetVariable, defaultValue };
+    return { ...base, type: "url", part: "pathname" };
   }
   if (e.source === "query") {
-    return { type: "query_parameter", paramKey: e.queryKey || "param", targetVariable, defaultValue };
+    return { ...base, type: "query", key: (e.queryKey ?? "").trim() || "param" };
   }
-  if (e.source === "localStorage" || e.source === "sessionStorage") {
-    // Standard stored form (specs/02-extract/spec.md §2). Empty optional fields are left out.
-    const storage: StorageExtraction = {
+  if (e.source === "local-storage" || e.source === "session-storage") {
+    const jsonPath = e.jsonPath?.trim() || undefined;
+    const pattern = storedPattern(e.pattern);
+    return {
+      ...base,
       type: e.source,
       key: (e.storageKey ?? "").trim(),
-      jsonPath: e.jsonPath?.trim() || undefined,
-      pattern: storedPattern(e.pattern),
-      targetVariable,
-      defaultValue,
+      ...(jsonPath ? { jsonPath } : {}),
+      ...(pattern !== undefined ? { capture: { pattern } } : {}),
     };
-    return storage;
   }
   if (e.source === "cookie") {
-    // Standard stored form (specs/02-extract/cookies/spec.md §2). Empty optional fields are left out.
-    const cookie: CookieExtraction = {
+    const jsonPath = e.jsonPath?.trim() || undefined;
+    const pattern = storedPattern(e.pattern);
+    return {
+      ...base,
       type: "cookie",
       key: (e.cookieName ?? "").trim(),
-      jsonPath: e.jsonPath?.trim() || undefined,
-      pattern: storedPattern(e.pattern),
-      targetVariable,
-      defaultValue,
+      ...(jsonPath ? { jsonPath } : {}),
+      ...(pattern !== undefined ? { capture: { pattern } } : {}),
     };
-    return cookie;
   }
   if (e.source === "meta") {
-    // Standard stored form (specs/02-extract/meta-tag/spec.md §2). "name" is the default, so the
-    // editor leaves it out, unless the stored extraction already said "name" (an unchanged save keeps it).
-    const storedAttribute = (e.stored as { metaAttribute?: unknown } | undefined)?.metaAttribute;
-    const meta: MetaExtraction = {
+    // "name" is the default, so the editor leaves it out unless the stored extraction already had "name".
+    const storedAttribute = e.stored?.type === "meta" ? e.stored.attribute : undefined;
+    const attribute =
+      e.attribute === "property"
+        ? "property"
+        : e.attribute === "name" && storedAttribute === "name"
+          ? "name"
+          : undefined;
+    const pattern = storedPattern(e.pattern);
+    return {
+      ...base,
       type: "meta",
       key: (e.metaName ?? "").trim(),
-      metaAttribute:
-        e.metaAttribute === "property" ? "property" : e.metaAttribute === "name" && storedAttribute === "name" ? "name" : undefined,
-      pattern: storedPattern(e.pattern),
-      targetVariable,
-      defaultValue,
+      ...(attribute ? { attribute } : {}),
+      ...(pattern !== undefined ? { capture: { pattern } } : {}),
     };
-    return meta;
   }
   // Hash: the URL fragment, read as a URL component (specs/02-extract/url/spec.md).
-  return { type: "url", key: "hash", targetVariable, defaultValue };
+  return { ...base, type: "url", part: "hash" };
 }
 
 /** Builds the stored extractions from the editor rows. Shared by Save and the live preview. */
@@ -124,7 +139,20 @@ export function buildExtractions(rows: ExtractionData[]): Extraction[] {
     .map((e) => (e.preserved ? e.preserved : mergeStoredExtraction(e.stored, buildFormExtraction(e))));
 }
 
-/** The editor rows for stored extractions. Extractions the editor cannot edit become read-only rows. */
+function domainLevelOf(e: Extraction): { domainLevel?: DomainLevel; subdomainIndex?: number } {
+  if (e.type === "url" && e.part === "hostname") return { domainLevel: "HOSTNAME" };
+  if (e.type === "domain") return { domainLevel: e.part === "tld" ? "TLD" : "DOMAIN" };
+  if (e.type === "subdomain") {
+    const index = e.index ?? EXTRACTION_DEFAULTS.subdomainIndex;
+    if (index === 1) return { domainLevel: "SUBDOMAIN_1", subdomainIndex: 1 };
+    if (index === 2) return { domainLevel: "SUBDOMAIN_2", subdomainIndex: 2 };
+    if (index === 3) return { domainLevel: "SUBDOMAIN_3", subdomainIndex: 3 };
+    return { domainLevel: "SUBDOMAIN_N", subdomainIndex: index };
+  }
+  return {};
+}
+
+/** The editor rows for stored canonical v1 extractions. Uneditable extractions become read-only rows. */
 export function rowsFromExtractions(extractions: Extraction[], now: number = Date.now()): ExtractionData[] {
   return extractions.map((e, i) => {
     const id = e.id || `ext-${i}-${now}`;
@@ -134,7 +162,7 @@ export function rowsFromExtractions(extractions: Extraction[], now: number = Dat
         id,
         source: "domain",
         type: e.type,
-        targetVariable: (e.targetVariable || e.variable || "").replace(/^\$/, ""),
+        targetVariable: e.targetVariable,
         preserved: e,
       };
     }
@@ -142,22 +170,16 @@ export function rowsFromExtractions(extractions: Extraction[], now: number = Dat
       id,
       source,
       type: e.type,
-      sourceVariable: e.sourceVariable,
-      subdomainLevel: e.sourceVariable || e.subdomainLevel,
-      subdomainIndex: e.subdomainIndex,
-      queryKey: source === "query" ? e.paramKey || e.key : undefined,
-      ...(source === "localStorage" || source === "sessionStorage" ? { storageKey: e.key ?? "" } : {}),
-      ...(source === "cookie" ? { cookieName: e.key ?? "" } : {}),
-      ...(source === "meta"
-        ? {
-            metaName: e.key ?? "",
-            // editorSourceOf only lets "name", "property" or no value through.
-            metaAttribute: (e as { metaAttribute?: "name" | "property" }).metaAttribute,
-          }
+      ...domainLevelOf(e),
+      ...(e.type === "query" ? { queryKey: e.key } : {}),
+      ...(e.type === "local-storage" || e.type === "session-storage" ? { storageKey: e.key } : {}),
+      ...(e.type === "cookie" ? { cookieName: e.key } : {}),
+      ...(e.type === "meta" ? { metaName: e.key, attribute: e.attribute } : {}),
+      ...(e.type === "cookie" || e.type === "local-storage" || e.type === "session-storage"
+        ? { jsonPath: e.jsonPath }
         : {}),
-      ...(ownsJsonPath(source) ? { jsonPath: (e as { jsonPath?: string }).jsonPath } : {}),
-      ...(isKeyedValueSource(source) ? { pattern: (e as { pattern?: string }).pattern } : {}),
-      targetVariable: e.targetVariable || e.variable || "",
+      ...(isKeyedValueSource(source) ? { pattern: e.capture?.pattern } : {}),
+      targetVariable: e.targetVariable,
       defaultValue: e.defaultValue,
       stored: e,
     };
@@ -207,7 +229,7 @@ export function newExtractionRow(): ExtractionData {
     id: `ext-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
     source: "domain",
     type: "domain",
-    sourceVariable: "TLD",
+    domainLevel: "TLD",
     targetVariable: "SITE_TLD",
   };
 }
@@ -240,8 +262,30 @@ export function targetFieldsOf(configuration: Configuration): { domain: string; 
   const first = configuration.triggers?.[0];
   return {
     domain: triggerPattern(first),
-    matchType: first?.matchType === "regex" || first?.type === "regex" ? "regex" : "exact",
+    matchType: first?.type === "regex" ? "regex" : "exact",
   };
+}
+
+/**
+ * Builds the canonical v1 trigger from the Stage 1 form fields, preserving optional fields
+ * (`includeSubdomains` on `host`, `target` / `caseSensitive` on `regex`) when the trigger type
+ * matches the existing first trigger.
+ */
+export function buildFormTrigger(
+  pattern: string,
+  matchType: TargetMatchType,
+  existingFirst?: Trigger
+): Trigger {
+  if (matchType === "regex") {
+    if (existingFirst?.type === "regex") {
+      return { ...existingFirst, type: "regex", pattern };
+    }
+    return { type: "regex", pattern };
+  }
+  if (existingFirst?.type === "host") {
+    return { ...existingFirst, type: "host", pattern };
+  }
+  return { type: "host", pattern };
 }
 
 export type CheckResult<T> = { ok: true; value: T } | { ok: false; error: FormFieldError };
@@ -263,14 +307,13 @@ export function checkNameAndTarget(
       : { ok: false, error: { field: "target", message: "Target domain is required" } };
   }
   if (matchType === "regex") {
-    const slash = parseSlashPattern(trimmedDomain);
-    const compiled = slash ? compilePattern(slash.pattern, slash.flags) : compilePattern(trimmedDomain);
+    const compiled = compilePattern(trimmedDomain);
     if (!compiled.ok) {
       return { ok: false, error: { field: "regex", message: `Invalid regular expression: ${compiled.reason}` } };
     }
     return { ok: true, value: { name: trimmedName, pattern: trimmedDomain } };
   }
-  // Exact match: strip the protocol, the path and the port.
+  // Host match: strip protocol, path, and port.
   const pattern = trimmedDomain
     .toLowerCase()
     .replace(/^https?:\/\//i, "")
@@ -297,6 +340,46 @@ export function storedPredicateProblem(
   return null;
 }
 
+const isPredicateIssue = (issue: ValidationIssue): boolean =>
+  issue.path[0] === "actions" && issue.path[2] === "predicate";
+
+export interface EditorValidationResult {
+  ok: boolean;
+  /** Layer 2 errors plus predicate warnings, all of which block saving in the side panel editor. */
+  blocking: ValidationIssue[];
+  /** Non-blocking Layer 2 warnings shown to the user without blocking save. */
+  warnings: ValidationIssue[];
+}
+
+/**
+ * Runs Layer 2 semantic validation for the side panel editor (`01-target-schema.md` §8):
+ * blocks on all Layer 2 errors AND on invalid/undeclared action predicate warnings, while
+ * returning other warnings as non-blocking.
+ */
+export function validateEditorConfiguration(config: Configuration): EditorValidationResult {
+  const result = validateConfiguration(config);
+  const predicateWarnings = result.warnings.filter(isPredicateIssue);
+  const warnings = result.warnings.filter((w) => !isPredicateIssue(w));
+  const blocking = [...result.errors, ...predicateWarnings];
+  return { ok: blocking.length === 0, blocking, warnings };
+}
+
+/** Formats a Layer 2 `ValidationIssue` for the editor's general error or warning banner. */
+export function formatValidationIssue(issue: ValidationIssue): string {
+  const [section, index, field] = issue.path;
+  if (section === "actions" && typeof index === "number") {
+    if (field === "predicate") return `Action #${index + 1} predicate: ${issue.message}`;
+    return `Action #${index + 1}: ${issue.message}`;
+  }
+  if (section === "extractions" && typeof index === "number") {
+    return `Extraction #${index + 1}: ${issue.message}`;
+  }
+  if (section === "transformations" && typeof index === "number") {
+    return `Step #${index + 1}: ${issue.message}`;
+  }
+  return issue.message;
+}
+
 /** The fields of a configuration that the form owns. */
 export interface ConfigurationFormResult {
   name: string;
@@ -319,12 +402,11 @@ export function configurationUpdate(existing: Configuration, form: Configuration
 
 export { newConfigurationId };
 
-/** A new, active configuration. */
+/** A new, enabled configuration (omits default `enabled: true`). */
 export function newConfiguration(form: ConfigurationFormResult, id: string = newConfigurationId()): Configuration {
   return {
     id,
     name: form.name,
-    isActive: true,
     triggers: [form.trigger],
     extractions: form.extractions,
     transformations: form.transformations,

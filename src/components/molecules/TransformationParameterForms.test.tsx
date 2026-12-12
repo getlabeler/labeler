@@ -66,6 +66,55 @@ describe('parameter forms', () => {
     expect(html).toContain('data-testid="checkbox-lookup-case-sensitive-l" checked=""');
     expect(html).not.toContain('error-lookup-l');
   });
+
+  it('coalesce shows fallback variable rows and skipEmpty checkbox', () => {
+    const html = renderToStaticMarkup(
+      <TransformationRow
+        step={{
+          id: 'c',
+          operation: 'coalesce',
+          sourceVariable: 'PRIMARY',
+          others: ['SECONDARY', 'TERTIARY'],
+          targetVariable: 'RESULT',
+          skipEmpty: true,
+        }}
+        position={1}
+        availableVariables={['PRIMARY', 'SECONDARY', 'TERTIARY']}
+        onChange={mock()}
+        onDelete={mock()}
+      />
+    );
+    expect(html).toContain('data-testid="coalesce-others-c"');
+    expect(html).toContain('data-testid="select-coalesce-other-c-0"');
+    expect(html).toContain('data-testid="select-coalesce-other-c-1"');
+    expect(html).toContain('data-testid="btn-add-coalesce-other-c"');
+    expect(html).toContain('data-testid="checkbox-coalesce-skip-empty-c" checked=""');
+  });
+});
+
+describe('coalesce validation and changeOperation', () => {
+  it('validates fallback variables in coalesce steps', () => {
+    expect(
+      validateSteps(['PRIMARY', 'SECONDARY'], [
+        { id: 'c1', operation: 'coalesce', sourceVariable: 'PRIMARY', others: ['SECONDARY'], targetVariable: 'OUT' },
+      ])
+    ).toEqual({});
+    expect(
+      validateSteps(['PRIMARY'], [
+        { id: 'c2', operation: 'coalesce', sourceVariable: 'PRIMARY', others: ['MISSING'] },
+      ]).c2
+    ).toContain('$MISSING does not exist');
+    expect(
+      validateSteps(['PRIMARY'], [
+        { id: 'c3', operation: 'coalesce', sourceVariable: 'PRIMARY', others: [''] },
+      ]).c3
+    ).toContain('fallback variable');
+  });
+
+  it('seeds coalesce with one fallback row on changeOperation', () => {
+    const next = changeOperation({ id: 't', operation: 'to-upper', sourceVariable: 'ENV' }, 'coalesce');
+    expect(next).toEqual({ id: 't', operation: 'coalesce', sourceVariable: 'ENV', others: [''] });
+  });
 });
 
 describe('regex-replace form and validation', () => {

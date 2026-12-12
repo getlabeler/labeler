@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { Configuration } from '../../schema/configuration';
+import type { Configuration, ValidationIssue } from '../../schema';
 import { MAX_IMPORT_SIZE_BYTES, MAX_IMPORT_SIZE_LABEL } from '../../services/config-transfer';
 import { parseSharedConfiguration, reviewSharedConfiguration } from '../../services/config-share';
 import { Button } from '../Button';
@@ -18,10 +18,10 @@ export interface PasteConfigurationViewProps {
   /** `← Back` and Escape. Nothing is stored. */
   onBack: () => void;
   /**
-   * Adds the configuration with the chosen `isActive`. A rejected promise keeps the
+   * Adds the configuration with the chosen `enabled`. A rejected promise keeps the
    * view open with the review and shows the error.
    */
-  onAdd: (configuration: Configuration, isActive: boolean) => Promise<void> | void;
+  onAdd: (configuration: Configuration, enabled: boolean) => Promise<void> | void;
 }
 
 interface PasteError {
@@ -45,6 +45,7 @@ export const PasteConfigurationView: React.FC<PasteConfigurationViewProps> = ({
   const [text, setText] = useState(initialText);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState<PasteError | null>(null);
+  const [warnings, setWarnings] = useState<ValidationIssue[]>([]);
   const [parsed, setParsed] = useState<Configuration | null>(null);
   const [enable, setEnable] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -64,10 +65,12 @@ export const PasteConfigurationView: React.FC<PasteConfigurationViewProps> = ({
     if (!mounted.current || run !== reviewRun.current) return;
     if (!result.ok) {
       setParsed(null);
+      setWarnings([]);
       setError({ message: result.error, details: result.details });
       return;
     }
     setError(null);
+    setWarnings(result.warnings);
     setParsed(result.configuration);
     setEnable(reviewSharedConfiguration(result.configuration, configurations, url).enableByDefault);
   };
@@ -93,6 +96,7 @@ export const PasteConfigurationView: React.FC<PasteConfigurationViewProps> = ({
     reviewRun.current++;
     setText(next);
     setParsed(null);
+    setWarnings([]);
     setError(null);
   };
 
@@ -258,6 +262,13 @@ export const PasteConfigurationView: React.FC<PasteConfigurationViewProps> = ({
             <p className="io-note" data-testid="paste-review-same-id">
               {review.sameId}
             </p>
+          )}
+          {warnings.length > 0 && (
+            <div className="io-note" data-testid="paste-review-warnings">
+              {warnings.map((w, i) => (
+                <div key={i}>{w.message}</div>
+              ))}
+            </div>
           )}
           <label className="paste-enable-row">
             <input
