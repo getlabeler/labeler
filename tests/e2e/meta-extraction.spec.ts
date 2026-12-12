@@ -117,15 +117,18 @@ test.describe('Meta tag extraction', () => {
   });
 
   test('pattern keeps part of the value; an invalid pattern applies the default', async ({ page, seedConfigurations }) => {
-    await seedConfigurations([
-      configuration(
-        [
-          { type: 'meta', key: 'workspace', capture: { pattern: '/(.+)$' }, targetVariable: 'ENV' },
-          { type: 'meta', key: 'workspace', capture: { pattern: '(' }, defaultValue: 'unknown', targetVariable: 'BAD' },
-        ],
-        '{{$ENV}} / {{$BAD}}'
-      ),
-    ]);
+    await seedConfigurations(
+      [
+        configuration(
+          [
+            { type: 'meta', key: 'workspace', capture: { pattern: '/(.+)$' }, targetVariable: 'ENV' },
+            { type: 'meta', key: 'workspace', capture: { pattern: '(' }, defaultValue: 'unknown', targetVariable: 'BAD' },
+          ],
+          '{{$ENV}} / {{$BAD}}'
+        ),
+      ],
+      { allowSemanticErrors: true }
+    );
     await page.goto(stateUrl([['meta.workspace', 'acme/prod-eu']]));
     await expect(page.getByTestId('indicator-banner-top')).toHaveText('prod-eu / unknown');
   });
@@ -162,15 +165,18 @@ test.describe('Meta tag extraction', () => {
   test('key-scoped: no log message contains a meta value', async ({ page, seedConfigurations }) => {
     const messages: string[] = [];
     page.on('console', (m) => messages.push(m.text()));
-    await seedConfigurations([
-      configuration(
-        [
-          { type: 'meta', key: 'csrf-token', capture: { pattern: '(' }, defaultValue: 'x', targetVariable: 'T' },
-          USER,
-        ],
-        'user: {{$user_name}}'
-      ),
-    ]);
+    await seedConfigurations(
+      [
+        configuration(
+          [
+            { type: 'meta', key: 'csrf-token', capture: { pattern: '(' }, defaultValue: 'x', targetVariable: 'T' },
+            USER,
+          ],
+          'user: {{$user_name}}'
+        ),
+      ],
+      { allowSemanticErrors: true }
+    );
     await page.goto(stateUrl([['meta.csrf-token', 'S3CR3T-CSRF-VALUE'], ['meta.user-login', 'octocat']]));
     await expect(page.getByTestId('indicator-banner-top')).toHaveText('user: octocat');
     // The listener must see the content script's own warning, or the next check proves nothing.

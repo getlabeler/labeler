@@ -123,9 +123,10 @@ test.describe('Cookie extraction on a cloud console', () => {
   });
 
   test('an invalid pattern gives the fallback and does not break the page', async ({ page, seedConfigurations }) => {
-    await seedConfigurations([
-      configuration([{ ...ACCOUNT_ID, capture: { pattern: '(' } }], 'Account {{$ACCOUNT_ID}}'),
-    ]);
+    await seedConfigurations(
+      [configuration([{ ...ACCOUNT_ID, capture: { pattern: '(' } }], 'Account {{$ACCOUNT_ID}}')],
+      { allowSemanticErrors: true }
+    );
     await page.goto(`${CONSOLE}/?account=999988887777`);
     await expect(page.getByTestId('indicator-banner-top')).toHaveText('Account unknown');
     // The page still works.
