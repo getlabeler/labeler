@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="bingbot" content="noarchive">
+  <meta name="application-title" content="Facebook">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#FFFFFF">
+  <title>(2) Facebook</title>
+  <!--
+    Facebook fixture: workspace tasks/site-data/facebook.md, tests/e2e/site-facebook.spec.ts.
+    Cookies (set by the server, facebookPageHeaders in tests/server/site-fixtures.ts):
+      c_user    the signed-in numeric user ID, readable, 365 days
+      presence  chat presence state (decoy), wd  window size (decoy)
+      xs        HttpOnly session: neither the page nor the extension can read it
+    ?as=<id> signs in as that ID, ?signout=1 signs out. Placeholder IDs only.
+    Title: "(<notification count>) Facebook".
+  -->
+  <style>
+    body { margin: 0; font-family: Helvetica, Arial, sans-serif; background: #f0f2f5; }
+    header { position: fixed; top: 0; left: 0; right: 0; height: 56px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.2); display: flex; align-items: center; padding: 0 16px; gap: 16px; z-index: 3; }
+    main { padding: 72px 16px 16px; }
+    pre { white-space: pre-wrap; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <header data-testid="fb-header"><strong style="color:#1877F2">facebook</strong> <span data-testid="fb-user">-</span></header>
+  <main>
+    <button data-testid="btn-switch-account-1000000001" onclick="switchAccount('1000000001')">Account 1000000001</button>
+    <button data-testid="btn-switch-account-1000000002" onclick="switchAccount('1000000002')">Account 1000000002</button>
+    <button data-testid="btn-notifications-0" onclick="setCount(0)">Read all notifications</button>
+    <pre data-testid="cookie-dump"></pre>
+  </main>
+  <script>
+    var count = 2;
+    function readCookie(name) {
+      var m = new RegExp('(?:^|; )' + name + '=([^;]*)').exec(document.cookie);
+      return m ? m[1] : null;
+    }
+    function render() {
+      document.title = (count > 0 ? '(' + count + ') ' : '') + 'Facebook';
+      document.querySelector('[data-testid="fb-user"]').textContent = readCookie('c_user') || 'Log in';
+      document.querySelector('[data-testid="cookie-dump"]').textContent = document.cookie;
+    }
+    function setCount(n) { count = n; render(); }
+    /** Profile switch without a reload: a new c_user. */
+    function switchAccount(id) {
+      document.cookie = 'c_user=' + id + '; path=/; max-age=31536000; SameSite=Lax';
+      render();
+    }
+    render();
+  </script>
+</body>
+</html>
