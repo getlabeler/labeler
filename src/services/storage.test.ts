@@ -5,6 +5,7 @@ import {
   cloneConfiguration,
   deleteConfiguration,
   getConfigurations,
+  getLibraryState,
   getStoredItemCount,
   LIBRARY_KEY,
   LibraryVersionError,
@@ -256,6 +257,29 @@ describe("Storage validation (resilient per-item Layer 1 loading)", () => {
     const dmgErr = await addConfiguration(makeConfig("valid-3", "Third")).catch((e) => e);
     expect(dmgErr).toBeInstanceOf(LibraryVersionError);
     expect(localStorage.getItem(LIBRARY_KEY)).toBe(damagedPayload);
+  });
+
+  it("getLibraryState reports version/envelope errors for newer or damaged libraries and clears once valid", async () => {
+    const v2Payload = JSON.stringify({ schemaVersion: 2, configurations: [makeConfig("v2", "V2")] });
+    localStorage.setItem(LIBRARY_KEY, v2Payload);
+    const v2State = await getLibraryState();
+    expect(v2State.configs).toEqual([]);
+    expect(v2State.error).toContain("newer Labeler");
+
+    const extraKeyPayload = JSON.stringify({
+      schemaVersion: 1,
+      configurations: [makeConfig("extra", "Extra")],
+      extra: true,
+    });
+    localStorage.setItem(LIBRARY_KEY, extraKeyPayload);
+    const extraState = await getLibraryState();
+    expect(extraState.configs).toEqual([]);
+    expect(extraState.error).toBeTruthy();
+
+    seedLibrary([makeConfig("ok", "OK")]);
+    const okState = await getLibraryState();
+    expect(okState.configs.map((c) => c.id)).toEqual(["ok"]);
+    expect(okState.error).toBeNull();
   });
 });
 

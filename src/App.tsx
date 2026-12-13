@@ -97,7 +97,7 @@ export function App() {
 
   const currentTabUrl = useCurrentTabUrl();
   const hostAccess = useHostAccess();
-  const { configs, clone, toggleActive, remove, reorder, save, replaceAll, addShared } = useConfigurations();
+  const { configs, storageError, clone, toggleActive, remove, reorder, save, replaceAll, addShared } = useConfigurations();
   // Raw stored items, invalid included: the import confirmation counts them (import-export spec §1.5).
   // null while it is read: the view keeps Import disabled until the count is known.
   const [storedItemCount, setStoredItemCount] = useState<number | null>(null);
@@ -304,6 +304,12 @@ export function App() {
       />
 
       {hostAccess.missing && <HostAccessBanner onGrantAccess={hostAccess.grant} />}
+
+      {storageError && (
+        <div className="host-access-banner" role="alert" data-testid="banner-storage-error">
+          <p className="host-access-banner__text">{storageError}</p>
+        </div>
+      )}
 
       <main className="labeler-main-content">
         {view === "current-tab" && (

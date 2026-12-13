@@ -222,7 +222,12 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
       return;
     }
 
-    await onSave(formResult);
+    try {
+      await onSave(formResult);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      setFormError(`Could not save configuration: ${reason}`);
+    }
   };
 
   const nameInvalid = fieldError !== null && !name.trim();

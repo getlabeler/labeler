@@ -115,19 +115,45 @@ export async function readConfigurationsOrThrow(): Promise<Configuration[]> {
 }
 
 /**
+ * The current library state read from storage: valid configurations plus any
+ * incompatible/damaged envelope error that blocks writes.
+ */
+export interface LibraryState {
+  configs: Configuration[];
+  error: string | null;
+}
+
+/**
+ * Reads the library state from storage, returning both valid configurations and any
+ * envelope/version error (such as a newer `schemaVersion` or extra top-level keys) so
+ * the side panel can warn the user instead of silently showing an empty list.
+ */
+export async function getLibraryState(): Promise<LibraryState> {
+  try {
+    const parsed = parseStoredLibrary(await readRawLibrary());
+    if (parsed.versionError) {
+      console.warn(`[Labeler] Ignoring invalid "${LIBRARY_KEY}" storage payload: ${parsed.versionError}`);
+      return { configs: [], error: parsed.versionError };
+    }
+    warnRejected("storage", parsed.rejected);
+    return { configs: parsed.configs, error: null };
+  } catch (err) {
+    if (isExtensionContextInvalidated(err)) {
+      return { configs: [], error: null };
+    }
+    console.warn("[Labeler] Failed to read configurations from storage:", err);
+    const reason = err instanceof Error ? err.message : String(err);
+    return { configs: [], error: `Could not read stored configurations: ${reason}` };
+  }
+}
+
+/**
  * Reads all valid configurations from `chrome.storage.local` (or `localStorage` in dev/Storybook)
  * under the single `"library"` key (`{ schemaVersion: 1, configurations }`).
  * Invalid items are excluded and logged; storage is not modified.
  */
 export async function getConfigurations(): Promise<Configuration[]> {
-  try {
-    return await readConfigurationsOrThrow();
-  } catch (err) {
-    if (!isExtensionContextInvalidated(err)) {
-      console.warn("[Labeler] Failed to read configurations from storage:", err);
-    }
-  }
-  return [];
+  return (await getLibraryState()).configs;
 }
 
 /**
@@ -348,8 +374,8 @@ export async function cloneConfiguration(id: string): Promise<Configuration | nu
   });
 }
 
-/** Subscribes to `"library"` storage change events. */
-export function onStorageChange(callback: (configs: Configuration[]) => void): () => void {
+/** Subscribes to `"library"` storage change events, delivering both valid configs and any envelope error. */
+export function onLibraryStateChange(callback: (state: LibraryState) => void): () => void {
   if (isChromeStorageAvailable()) {
     let readSequence = 0;
     const listener = (
@@ -363,9 +389,9 @@ export function onStorageChange(callback: (configs: Configuration[]) => void): (
         // Re-read storage so the side panel and the background's validated copy always agree,
         // including after `storage.local.clear()`.
         const read = ++readSequence;
-        void getConfigurations().then((configs) => {
+        void getLibraryState().then((state) => {
           // Only the newest read reports: an older one finishing later has older data.
-          if (read === readSequence && !isExtensionContextInvalidated()) callback(configs);
+          if (read === readSequence && !isExtensionContextInvalidated()) callback(state);
         });
       }
     };
@@ -389,20 +415,21 @@ export function onStorageChange(callback: (configs: Configuration[]) => void): (
     const storageListener = (e: StorageEvent) => {
       if (e.key !== LIBRARY_KEY) return;
       if (!e.newValue) {
-        callback([]);
+        callback({ configs: [], error: null });
         return;
       }
       try {
         const parsed = parseStoredLibrary(JSON.parse(e.newValue));
         if (parsed.versionError) {
           console.warn(`[Labeler] Ignoring invalid "${LIBRARY_KEY}" storage change: ${parsed.versionError}`);
-          callback([]);
+          callback({ configs: [], error: parsed.versionError });
           return;
         }
         warnRejected("storage change", parsed.rejected);
-        callback(parsed.configs);
-      } catch {
-        // ignore parsing error
+        callback({ configs: parsed.configs, error: null });
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        callback({ configs: [], error: `Could not read stored configurations: ${reason}` });
       }
     };
     window.addEventListener("storage", storageListener);
@@ -410,4 +437,9 @@ export function onStorageChange(callback: (configs: Configuration[]) => void): (
   }
 
   return () => {};
+}
+
+/** Subscribes to `"library"` storage change events. */
+export function onStorageChange(callback: (configs: Configuration[]) => void): () => void {
+  return onLibraryStateChange((state) => callback(state.configs));
 }
