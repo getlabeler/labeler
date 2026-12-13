@@ -38,6 +38,7 @@ const FIREFOX_LOCAL_DOMAINS = [
   'state.labeler.test',
   'stress.labeler.test',
   'console.labeler.test',
+  'x.labeler.test',
 ];
 
 export type ExtensionPageDriver = {
