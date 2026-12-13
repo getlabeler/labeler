@@ -1,5 +1,6 @@
 export {
   executeTransformations,
+  findLookupKey,
   traceTransformations,
   StepError,
   type StepTrace,

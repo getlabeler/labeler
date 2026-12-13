@@ -1,3 +1,4 @@
+export { currentStepInputs, type StepInputsSnapshot } from "./current-step-inputs";
 export {
   evaluateTabContext,
   type TabContextDraft,

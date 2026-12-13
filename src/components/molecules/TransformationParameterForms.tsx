@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import type { Transformation } from '../../schema/configuration';
 import { TRANSFORMATION_DEFAULTS } from '../../schema/values';
 import { findLookupRow, rowsToMap, type LookupRow } from './transformation-editing';
@@ -305,13 +305,14 @@ export const LookupForm: React.FC<ParameterFormProps> = ({ step, onChange, curre
   const focusRow = (uid: number) => {
     const input = valueInputs.current.get(uid);
     input?.scrollIntoView?.({ block: 'nearest' });
-    input?.focus();
+    input?.focus({ preventScroll: true });
   };
-  useEffect(() => {
+  // Before paint, so a key typed at once goes into the new row.
+  useLayoutEffect(() => {
     if (pendingFocus.current === null) return;
     focusRow(pendingFocus.current);
     pendingFocus.current = null;
-  });
+  }, [rows]);
 
   const update = (next: EditorRow[]) => {
     setRows(next);
@@ -352,7 +353,7 @@ export const LookupForm: React.FC<ParameterFormProps> = ({ step, onChange, curre
                 else valueInputs.current.delete(row.uid);
               }}
               className="form-text-input"
-              aria-label={`Value ${i + 1}`}
+              aria-label={row.key ? `Value for key ${row.key}` : `Value ${i + 1}`}
               value={row.value}
               placeholder="value"
               onChange={(e) => update(rows.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)))}

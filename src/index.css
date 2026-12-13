@@ -514,14 +514,15 @@ body {
 }
 .btn-add-current-to-lookup:hover {
   border-color: var(--orange-accent);
-  color: var(--orange-accent);
 }
 .btn-add-current-to-lookup:focus-visible {
   outline: 2px solid var(--orange-accent);
   outline-offset: 2px;
 }
+/* pre-wrap keeps leading, trailing and repeated spaces visible: keys are not trimmed. */
 .lookup-current-value {
   font-family: var(--font-mono);
+  white-space: pre-wrap;
 }
 
 /* One key/value row of a lookup table: key | value | remove. */

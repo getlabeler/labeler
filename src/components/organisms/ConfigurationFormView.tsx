@@ -1,4 +1,5 @@
 import React, { useMemo, useReducer, useState } from "react";
+import { currentStepInputs } from "../../engine/tab-context";
 import type { Configuration, Transformation, Trigger } from "../../schema";
 import type { ExtractionData } from "../molecules/ExtractionRow";
 import { PreviewControls, type PreviewSource } from "../molecules/PreviewControls";
@@ -132,15 +133,17 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
     transformations,
   });
 
-  // Step inputs on the active tab, for "Add current value" (tab-context spec rule 11).
-  const currentInputs = useMemo(() => {
-    const inputs: Record<string, string> = {};
-    if (tabContext.state !== "ready") return inputs;
-    for (const step of tabContext.steps ?? []) {
-      if (step.input === "value" && step.value) inputs[step.id] = step.value;
-    }
-    return inputs;
-  }, [tabContext.state, tabContext.steps]);
+  // Step inputs on the active tab that still apply to the draft, for "Add current value"
+  // (tab-context spec rule 11). Index-aligned with the steps.
+  const currentInputs = useMemo(
+    () =>
+      currentStepInputs(
+        { triggers: draftTriggers, extractions: builtExtractions, transformations },
+        tabContext.snapshot,
+        tabContext.tabUrl
+      ),
+    [draftTriggers, builtExtractions, transformations, tabContext.snapshot, tabContext.tabUrl]
+  );
 
   const preview = useMemo(
     () => previewTransformations(builtExtractions, transformations, previewUrl),

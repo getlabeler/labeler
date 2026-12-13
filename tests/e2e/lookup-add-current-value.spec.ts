@@ -244,8 +244,9 @@ test.describe('Add the current value to a lookup', () => {
     const { panel } = await openEditorOn(currentTab, `${STATE}/?clear=1`);
 
     await expect(panel.getByTestId('lookup-table-handle')).toBeVisible();
-    // The request completes within 1000 ms (rule 4); wait past it, then check.
-    await panel.waitForTimeout(1500);
+    // Wait until the Tab Context has read the tab, then check.
+    await openFirstAction(panel);
+    await expect(panel.getByTestId('tab-context-status')).toHaveAttribute('data-state', 'ready', { timeout: 5000 });
     await expect(panel.getByTestId('btn-add-current-to-lookup-handle')).toHaveCount(0);
     await panel.close();
   });
@@ -256,7 +257,9 @@ test.describe('Add the current value to a lookup', () => {
     const { panel } = await openEditorOn(currentTab, `${STATE}/?clear=1&cookie.twid=u%3D`);
 
     await expect(panel.getByTestId('lookup-table-handle')).toBeVisible();
-    await panel.waitForTimeout(1500);
+    // Wait until the Tab Context has read the tab, then check.
+    await openFirstAction(panel);
+    await expect(panel.getByTestId('tab-context-status')).toHaveAttribute('data-state', 'ready', { timeout: 5000 });
     await expect(panel.getByTestId('btn-add-current-to-lookup-handle')).toHaveCount(0);
     await panel.close();
   });
@@ -310,4 +313,29 @@ test.describe('Add the current value to a lookup', () => {
     await expect(panel.getByTestId('preview-banner')).toHaveText('Role Administrator', { timeout: 5000 });
     await panel.close();
   });
+
+  // Review finding 2: the last response belongs to the old source until the 300 ms refresh.
+  test('after the source changes, the button never offers the value of the old source', async ({
+    currentTab,
+    seedConfigurations,
+  }) => {
+    const config = handleConfiguration();
+    (config.extractions as unknown[]).push({ type: 'local-storage', key: 'env', targetVariable: 'ENV' });
+    await seedConfigurations([config], { allowSemanticErrors: true });
+    const { panel } = await openEditorOn(currentTab, `${TWID_PAGE}&local.env=staging`);
+
+    const button = panel.getByTestId('btn-add-current-to-lookup-handle');
+    await expect(button).toHaveText('Add current value (123)', { timeout: 5000 });
+
+    await panel.getByTestId('select-transformation-source-handle').selectOption('ENV');
+    // Read the DOM at once, inside the 300 ms debounce.
+    const textNow = await panel.evaluate(
+      () => document.querySelector('[data-testid="btn-add-current-to-lookup-handle"]')?.textContent ?? null,
+    );
+    expect(textNow ?? '').not.toContain('123');
+
+    await expect(button).toHaveText('Add current value (staging)', { timeout: 5000 });
+    await panel.close();
+  });
 });
+

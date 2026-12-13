@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   TabContextDraft,
   TabContextState,
-  TabContextStepInput,
   TabContextVariable,
+  StepInputsSnapshot,
 } from "../engine/tab-context";
 import { useCurrentTabUrl } from "./useCurrentTabUrl";
 import { getActiveTabInfo, requestTabContext } from "../services/tab-context";
@@ -12,8 +12,13 @@ export interface TabContextHookResult {
   state: TabContextState;
   variables: TabContextVariable[];
   variablesMap: Record<string, string | undefined>;
-  /** The input of each transformation step (spec rule 3). Empty unless the state is `ready`. */
-  steps?: TabContextStepInput[];
+  /**
+   * The latest response with the draft and tab URL of its request. It stays while a
+   * refresh loads; use `currentStepInputs` to read only the step inputs that still apply.
+   */
+  snapshot?: StepInputsSnapshot;
+  /** The URL of the active tab now, from the tab watcher. Compare it with `snapshot.url`. */
+  tabUrl?: string | null;
   url?: string;
   reason?: string;
   refresh: () => void;
@@ -29,7 +34,13 @@ export function useTabContext(draft: TabContextDraft, isFormOpen = true): TabCon
   const currentTabUrl = useCurrentTabUrl();
   const [state, setState] = useState<TabContextState>("loading");
   const [variables, setVariables] = useState<TabContextVariable[]>([]);
-  const [steps, setSteps] = useState<TabContextStepInput[]>([]);
+  const [snapshot, setSnapshot] = useState<StepInputsSnapshot | undefined>(undefined);
+  // The request reads the draft from a ref, so a new draft object with the same content
+  // (an unrelated re-render) does not restart the debounce (spec rule 5).
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+  });
   const [reason, setReason] = useState<string | undefined>(undefined);
   const [responseUrl, setResponseUrl] = useState<string | undefined>(undefined);
 
@@ -38,6 +49,7 @@ export function useTabContext(draft: TabContextDraft, isFormOpen = true): TabCon
 
   const performFetch = useCallback(async () => {
     if (!isFormOpen) return;
+    const requestDraft = draftRef.current;
     const seq = ++requestSeq.current;
     setState("loading");
 
@@ -48,19 +60,19 @@ export function useTabContext(draft: TabContextDraft, isFormOpen = true): TabCon
       setState("unavailable");
       setReason("Labeler cannot read this tab.");
       setVariables([]);
-      setSteps([]);
+      setSnapshot(undefined);
       return;
     }
 
-    const response = await requestTabContext(tab.id, seq, draft, tab.url);
+    const response = await requestTabContext(tab.id, seq, requestDraft, tab.url);
     if (seq !== requestSeq.current) return;
 
     setState(response.state);
     setResponseUrl(response.url || tab.url);
     setVariables(response.variables || []);
-    setSteps(response.steps || []);
+    setSnapshot({ state: response.state, steps: response.steps, draft: requestDraft, url: tab.url });
     setReason(response.reason);
-  }, [draft, isFormOpen]);
+  }, [isFormOpen]);
 
   const triggersKey = JSON.stringify(draft.triggers);
   const extractionsKey = JSON.stringify(draft.extractions);
@@ -119,7 +131,8 @@ export function useTabContext(draft: TabContextDraft, isFormOpen = true): TabCon
     state: isFormOpen ? state : "loading",
     variables: isFormOpen ? variables : [],
     variablesMap: isFormOpen ? variablesMap : {},
-    steps: isFormOpen ? steps : [],
+    snapshot: isFormOpen ? snapshot : undefined,
+    tabUrl: isFormOpen ? currentTabUrl : undefined,
     url: isFormOpen ? responseUrl || currentTabUrl || undefined : undefined,
     reason: isFormOpen ? reason : undefined,
     refresh,

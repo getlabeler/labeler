@@ -112,15 +112,20 @@ function regexReplace(input: string, step: StepOf<"regex-replace">): string {
 function lookup(input: string, step: StepOf<"lookup">): string {
   const map = step.map ?? {};
   const caseSensitive = step.caseSensitive ?? TRANSFORMATION_DEFAULTS.lookup.caseSensitive;
-  if (caseSensitive) {
-    if (Object.prototype.hasOwnProperty.call(map, input)) return map[input];
-  } else {
-    const wanted = input.toLowerCase();
-    for (const [key, value] of Object.entries(map)) {
-      if (key.toLowerCase() === wanted) return value;
-    }
-  }
-  return step.default ?? input;
+  const keys = Object.keys(map);
+  const index = findLookupKey(keys, input, caseSensitive);
+  return index >= 0 ? map[keys[index]] : (step.default ?? input);
+}
+
+/**
+ * The index of the key that a lookup uses for `input` (lookup spec rule 2): the first key
+ * in order that is equal, case-insensitively unless `caseSensitive`. No trimming. -1 when
+ * none matches. The editor uses the same rule for "Add current value".
+ */
+export function findLookupKey(keys: readonly string[], input: string, caseSensitive: boolean): number {
+  if (caseSensitive) return keys.indexOf(input);
+  const wanted = input.toLowerCase();
+  return keys.findIndex((key) => key.toLowerCase() === wanted);
 }
 
 /**
@@ -191,6 +196,9 @@ export interface StepTrace {
 /** Runs one step on `vars` (changed in place) and reports what it did. Never throws. */
 function runStep(step: Transformation, vars: Variables): StepTrace {
   const target = step.targetVariable || step.sourceVariable;
+  // What the step receives. A draft step without a source receives nothing (never vars[""]).
+  const received = step.sourceVariable ? readVariable(vars, step.sourceVariable) : undefined;
+  const withInput = (trace: StepTrace): StepTrace => (received === undefined ? trace : { ...trace, input: received });
 
   // coalesce (specs/03-transform/fallbacks/spec.md): checks [sourceVariable, ...others] in order,
   // handling undefined sourceVariable without short-circuiting.
@@ -206,14 +214,16 @@ function runStep(step: Transformation, vars: Variables): StepTrace {
       }
     }
     vars[target] = value;
-    return value === undefined
-      ? {
-          id: step.id,
-          target,
-          value: undefined,
-          reason: skipEmpty ? "All candidate variables undefined or empty" : "All candidate variables undefined",
-        }
-      : { id: step.id, target, value };
+    return withInput(
+      value === undefined
+        ? {
+            id: step.id,
+            target,
+            value: undefined,
+            reason: skipEmpty ? "All candidate variables undefined or empty" : "All candidate variables undefined",
+          }
+        : { id: step.id, target, value }
+    );
   }
 
   const operation = OPERATIONS[step.operation];
@@ -225,7 +235,7 @@ function runStep(step: Transformation, vars: Variables): StepTrace {
     return { id: step.id, target, value: readVariable(vars, target), skipped: true, reason: "Operation not supported" };
   }
 
-  const input = readVariable(vars, step.sourceVariable);
+  const input = received;
   if (input === undefined) {
     // A lookup with a default gives the default for a missing input (lookup spec rule 4).
     const value = step.operation === "lookup" ? step.default : undefined;
@@ -237,12 +247,12 @@ function runStep(step: Transformation, vars: Variables): StepTrace {
   try {
     const value = operation(input, step);
     vars[target] = value;
-    return { id: step.id, target, value };
+    return withInput({ id: step.id, target, value });
   } catch (err) {
     console.warn(`${LOG_PREFIX} step "${step.id}" (${step.operation}) failed`, err);
     vars[target] = undefined;
     const reason = err instanceof StepError ? err.message : "The operation failed";
-    return { id: step.id, target, value: undefined, reason };
+    return withInput({ id: step.id, target, value: undefined, reason });
   }
 }
 
@@ -273,10 +283,6 @@ export function traceTransformations(
 ): { variables: Variables; trace: StepTrace[] } {
   const vars = withBareNames(variables);
   const trace: StepTrace[] = [];
-  for (const step of steps ?? []) {
-    const input = readVariable(vars, step.sourceVariable);
-    const result = runStep(step, vars);
-    trace.push(input === undefined ? result : { ...result, input });
-  }
+  for (const step of steps ?? []) trace.push(runStep(step, vars));
   return { variables: vars, trace };
 }

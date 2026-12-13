@@ -79,11 +79,13 @@ The side panel can read the URL of the active tab, but only the page can read it
 11. **Add the current value to a lookup**:
     - Purpose: many sites show only a numeric account ID (for example the X `twid` cookie). The user can name such an ID only with a `lookup` map (`specs/03-transform/lookup-table/spec.md`). This rule lets the user put the ID of the current tab into the map with one click, so they do not have to find it in the developer tools.
     - **When it shows**: the parameter form of a `lookup` step shows the button `btn-add-current-to-lookup-<id>` only when all of these are true:
-      - The Tab Context state is `ready`.
-      - The response has an entry for this step in `steps`, and its input is `value` (a non-empty string).
+      - The latest response has the state `ready`.
+      - That response still applies to this step: it was read from the tab URL that is active now, and the draft triggers, the draft extractions, every earlier step and the source of this step are the same as in its request. The step's own parameters (its map, default and case setting) do not change its input, so editing them does not hide the button.
+      - The step `id` occurs only once in the request and once in the draft, and the response has an entry for it in `steps` with the input `value` (a non-empty string).
       - The form is editable (not read-only and not disabled).
-    - In all other cases the button is not in the DOM. This includes the states `loading`, `no-match` and `unavailable`, and a step input that is `empty` or `missing`.
-    - **What it shows**: the button shows the full input value. It never shortens the value. A long value wraps. The value uses the monospace font.
+    - In all other cases the button is not in the DOM. This includes the states `no-match` and `unavailable`, a step input that is `empty` or `missing`, and a response for an older draft or another tab: a value is never offered for a step that it does not belong to, also not during the 300 ms wait before a refresh.
+    - While a refresh is `loading`, the button stays when the latest response still applies to the step.
+    - **What it shows**: the button shows the full input value. It never shortens the value. A long value wraps. Leading, trailing and repeated spaces stay visible. The value uses the monospace font.
     - **Two modes** (`data-state` on the button):
       - `add`: no row of the map matches the value. The text is `Add current value (<value>)`.
       - `exists`: a row matches the value. The text is `Go to current value (<value>)`.
@@ -92,7 +94,8 @@ The side panel can read the URL of the active tab, but only the page can read it
     - **Click in the mode `add`**: the editor adds a row at the end of the map, with the value as its key and an empty value. Then it moves the focus to the value input of the new row (`input-lookup-value-<id>-<n>`), so the user can type the label at once. The button then changes to the mode `exists`.
     - **Click in the mode `exists`**: the editor adds no row. It scrolls the first matching row into view and moves the focus to its value input.
     - **No silent writes**: the click changes only the draft. Nothing is written to extension storage until the user saves the configuration. Cancel discards the new row, the same as any other unsaved edit.
-    - **Refresh**: the new row changes the draft transformations, so a new request is sent after 300 ms (rule 5). The input of a lookup step does not depend on its own map, so the step input stays the same.
+    - **Refresh**: the new row changes the draft transformations, so a new request is sent after 300 ms (rule 5). The input of a lookup step does not depend on its own map, so the step input stays the same and the button stays while the refresh loads.
+    - **Accessible name**: the value input of a row with a key is named `Value for key <key>`, so a screen reader says which key the focused label belongs to.
 
 ---
 
