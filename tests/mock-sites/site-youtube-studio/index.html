@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Channel dashboard - YouTube Studio</title>
+  <!--
+    YouTube Studio fixture (URL only): workspace tasks/site-data/youtube.md,
+    tests/e2e/site-youtube.spec.ts. No head meta, as on the real Studio.
+    - / redirects (client-side) to /channel/<UC + 22 chars> of the default channel.
+    - Every page is under /channel/<id>/… (/videos, /analytics).
+    - The channel switcher and the tabs navigate with history.pushState.
+    - /help is outside a channel.
+    Placeholder channel IDs only.
+  -->
+  <style>
+    body { margin: 0; font-family: Roboto, Arial, sans-serif; }
+    header { position: fixed; top: 0; left: 0; right: 0; height: 64px; background: #282828; color: #fff; display: flex; align-items: center; gap: 16px; padding: 0 24px; z-index: 3; }
+    main { padding: 80px 24px 24px; }
+  </style>
+</head>
+<body>
+  <header><strong>Studio</strong> <span data-testid="yt-channel">-</span></header>
+  <main>
+    <h1 data-testid="yt-page">-</h1>
+    <button data-testid="nav-dashboard" onclick="goTab('')">Dashboard</button>
+    <button data-testid="nav-videos" onclick="goTab('/videos')">Content</button>
+    <button data-testid="nav-analytics" onclick="goTab('/analytics')">Analytics</button>
+    <h3>Switch channel</h3>
+    <button data-testid="btn-channel-brand" onclick="switchChannel('UCaaaaaaaaaaaaaaaaaaaaaa')">Brand channel</button>
+    <button data-testid="btn-channel-personal" onclick="switchChannel('UCbbbbbbbbbbbbbbbbbbbbbb')">Personal</button>
+    <button data-testid="btn-channel-other" onclick="switchChannel('UCcccccccccccccccccccccc')">Other channel</button>
+    <button data-testid="nav-help" onclick="go('/help')">Help</button>
+  </main>
+  <script>
+    var DEFAULT_CHANNEL = 'UCaaaaaaaaaaaaaaaaaaaaaa';
+    var TITLES = { '': 'Channel dashboard', '/videos': 'Channel content', '/analytics': 'Channel analytics' };
+    function parts() {
+      var m = /^\/channel\/(UC[A-Za-z0-9_-]{22})(\/[^/]*)?/.exec(location.pathname);
+      return m ? { channel: m[1], tab: m[2] || '' } : null;
+    }
+    function render() {
+      var p = parts();
+      var page = p ? (TITLES[p.tab] || 'Channel dashboard') : 'Help';
+      document.title = page + ' - YouTube Studio';
+      document.querySelector('[data-testid="yt-page"]').textContent = page;
+      document.querySelector('[data-testid="yt-channel"]').textContent = p ? p.channel : '-';
+    }
+    function go(path) { history.pushState({}, '', path); render(); }
+    function goTab(tab) { var p = parts(); go('/channel/' + (p ? p.channel : DEFAULT_CHANNEL) + tab); }
+    function switchChannel(id) { var p = parts(); go('/channel/' + id + (p ? p.tab : '')); }
+    window.addEventListener('popstate', render);
+    if (location.pathname === '/') history.replaceState({}, '', '/channel/' + DEFAULT_CHANNEL);
+    render();
+  </script>
+</body>
+</html>

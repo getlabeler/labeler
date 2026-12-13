@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" style="overflow-y: scroll;">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home / X</title>
+  <!--
+    X (x.com) fixture: workspace tasks/site-data/x.md, tests/e2e/site-x.spec.ts.
+    Cookies (set by the server, tests/server/site-fixtures.ts):
+      twid      u%3D<19 digits>  the signed-in user ID, URL-encoded exactly like X
+      auth_token                 HttpOnly session (not in document.cookie)
+      ct0, gt, guest_id*, personalization_id, lang   decoys (ct0 is X's CSRF token shape)
+    Query parameters: as=<id> signs in as that ID, signout=1 signs out.
+    Layout: a fixed 275px left navigation, a sticky 54px timeline header, a fixed 53px search
+    bar over a sticky right sidebar. Navigation uses history.pushState, and the app rewrites the
+    title "<Page> / X" (with an optional "(N) " unread prefix) on every navigation.
+    All values are placeholders.
+  -->
+  <meta property="og:site_name" content="X (formerly Twitter)">
+  <meta property="og:title" content="Home / X">
+  <meta property="fb:app_id" content="0000000000">
+  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #000; color: #e7e9ea; }
+    #left-nav { position: fixed; top: 0; left: 0; bottom: 0; width: 275px; border-right: 1px solid #2f3336; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+    #left-nav .logo { font-size: 28px; font-weight: 800; padding: 6px 12px; }
+    #left-nav button { background: none; border: none; color: inherit; font-size: 18px; text-align: left; padding: 10px 12px; border-radius: 999px; cursor: pointer; }
+    #left-nav button.primary { background: #1d9bf0; color: #fff; text-align: center; font-weight: 700; }
+    #column { margin-left: 275px; width: 600px; min-height: 2400px; border-right: 1px solid #2f3336; }
+    #timeline-header { position: sticky; top: 0; height: 54px; background: rgba(0,0,0,0.85); border-bottom: 1px solid #2f3336; display: flex; align-items: center; padding: 0 16px; font-weight: 700; font-size: 20px; z-index: 2; }
+    #sidebar { position: absolute; top: 0; left: 905px; width: 350px; }
+    #sidebar .sticky { position: sticky; top: 0; padding-top: 60px; }
+    #search { position: fixed; top: 0; left: 905px; width: 350px; height: 53px; background: #000; padding: 6px 0; z-index: 3; }
+    #search input { width: 100%; height: 40px; border-radius: 999px; border: 1px solid #2f3336; background: #202327; color: inherit; padding: 0 16px; }
+    .panel { border: 1px solid #2f3336; border-radius: 16px; padding: 12px 16px; margin: 12px 0; }
+    #composer { display: none; position: fixed; inset: 0; background: rgba(91,112,131,0.4); z-index: 5; }
+    #composer .dialog { margin: 60px auto; width: 600px; background: #000; border-radius: 16px; padding: 16px; }
+    pre { white-space: pre-wrap; word-break: break-all; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <nav id="left-nav" data-testid="x-left-nav">
+    <span class="logo" data-testid="x-logo">X</span>
+    <button data-testid="nav-home" onclick="go('/home')">Home</button>
+    <button data-testid="nav-notifications" onclick="go('/notifications')">Notifications</button>
+    <button data-testid="nav-profile" onclick="go('/BrandAccount')">Profile</button>
+    <button class="primary" data-testid="nav-post" onclick="go('/compose/post')">Post</button>
+  </nav>
+  <main id="column">
+    <div id="timeline-header" data-testid="x-timeline-header"><span data-testid="x-page">Home</span></div>
+    <div style="padding: 16px;">
+      <div class="panel">
+        <h3>Test controls</h3>
+        <button data-testid="btn-switch-account-1234567890123456789" onclick="switchAccount('1234567890123456789')">Account 1234567890123456789</button>
+        <button data-testid="btn-switch-account-9876543210987654321" onclick="switchAccount('9876543210987654321')">Account 9876543210987654321</button>
+        <button data-testid="btn-unread-3" onclick="setUnread(3)">3 unread</button>
+        <button data-testid="btn-unread-0" onclick="setUnread(0)">0 unread</button>
+        <p>Route: <span data-testid="x-route"></span></p>
+        <pre data-testid="cookie-dump"></pre>
+      </div>
+    </div>
+  </main>
+  <aside id="sidebar"><div class="sticky"><div class="panel">What's happening</div></div></aside>
+  <div id="search" data-testid="x-search"><input placeholder="Search" aria-label="Search query"></div>
+  <div id="composer" data-testid="x-composer"><div class="dialog">Compose a post<br><textarea rows="4" style="width:100%"></textarea></div></div>
+  <script>
+    var PAGES = { '/home': 'Home', '/notifications': 'Notifications', '/compose/post': 'Home', '/BrandAccount': 'Brand Account (@BrandAccount)' };
+    var unread = 0;
+
+    function pageName() {
+      return PAGES[location.pathname] || 'Home';
+    }
+
+    /** X rewrites the whole title on every navigation and unread count change. */
+    function render() {
+      var name = pageName();
+      document.title = (unread > 0 ? '(' + unread + ') ' : '') + name + ' / X';
+      document.querySelector('[data-testid="x-page"]').textContent = name;
+      document.querySelector('[data-testid="x-route"]').textContent = location.pathname;
+      document.querySelector('[data-testid="x-composer"]').style.display = location.pathname === '/compose/post' ? 'block' : 'none';
+      document.querySelector('[data-testid="cookie-dump"]').textContent = document.cookie;
+    }
+
+    function go(path) {
+      history.pushState({}, '', path);
+      render();
+    }
+
+    function setUnread(n) {
+      unread = n;
+      render();
+    }
+
+    /** X's account switcher: a new twid without a reload. */
+    function switchAccount(id) {
+      document.cookie = 'twid=u%3D' + id + '; path=/; max-age=31536000; SameSite=Lax';
+      render();
+    }
+
+    // Escape closes the composer modal and goes back, as on X.
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && location.pathname === '/compose/post') history.back();
+    });
+    window.addEventListener('popstate', render);
+    if (location.pathname === '/') history.replaceState({}, '', '/home' + location.search);
+    render();
+  </script>
+</body>
+</html>

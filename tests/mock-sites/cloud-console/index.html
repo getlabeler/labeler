@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Cloud Console (mock)</title>
+  <title><!--SSR:TITLE--></title>
+  <!--SSR:HEAD-->
   <!--
     Generic cloud console mock for cookie extraction tests (tests/e2e/cookie-extraction*.spec.ts).
     The server (tests/server/mock-server.ts) sets on each page response:
@@ -10,6 +11,14 @@
       console-userInfo  readable, URL-encoded JSON {"arn","alias","username","signinType"}
     Query parameters: account=<12 digits>, role=user|assumed-role, arn=<raw>, signout=1.
     The buttons below rewrite console-userInfo through document.cookie without a reload.
+
+    AWS shapes (tests/e2e/site-aws.spec.ts, workspace tasks/site-data/aws.md): the server renders
+    the head meta of the real console with placeholder values (see awsRender in
+    tests/server/site-fixtures.ts): awsc-session-data (compact JSON, real key order, ?pretty=1 for
+    whitespace), awsc-mezz-region, awsc-mezz-service, decoys tb-data and tbt-data, and the title
+    "<Page> | <Service> | <region>" ("Global" for IAM). Paths /ec2/home and /iam/home choose the
+    service; the region comes from a <region>.console.labeler.test host or ?region=.
+    The region buttons switch region client-side (meta and title) without a reload.
   -->
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; background: #f2f3f3; color: #16191f; }
@@ -37,6 +46,12 @@
       <button data-testid="btn-switch-account-999988887777" onclick="switchAccount('999988887777', 'user')">Account 999988887777 (IAM user)</button>
       <button data-testid="btn-switch-role-210987654321" onclick="switchAccount('210987654321', 'assumed-role')">Assume role in 210987654321</button>
       <button data-testid="btn-sign-out" onclick="signOut()">Sign out</button>
+    </div>
+    <div class="panel">
+      <h3>Switch region (no reload)</h3>
+      <button data-testid="btn-switch-region-eu-west-1" onclick="switchRegion('eu-west-1')">eu-west-1</button>
+      <button data-testid="btn-switch-region-us-east-1" onclick="switchRegion('us-east-1')">us-east-1</button>
+      <span>Region: <span data-testid="region">-</span></span>
     </div>
     <div class="panel">
       <h3>Signed-in identity (console-userInfo, decoded)</h3>
@@ -89,7 +104,38 @@
       render();
     }
 
+    /** "<Page> | <Service> | <region>" as the server rendered it. */
+    var TITLE_PARTS = document.title.split(' | ');
+
+    function metaContent(name) {
+      var el = document.head.querySelector('meta[name="' + name + '"]');
+      return el ? el.getAttribute('content') : null;
+    }
+
+    function setMeta(name, value) {
+      var el = document.head.querySelector('meta[name="' + name + '"]');
+      if (el) el.setAttribute('content', value);
+    }
+
+    /** The console's region menu: meta and title follow the new region. */
+    function switchRegion(region) {
+      setMeta('awsc-mezz-region', region);
+      var raw = metaContent('awsc-session-data');
+      if (raw) {
+        var data = JSON.parse(raw);
+        data.infrastructureRegion = region;
+        setMeta('awsc-session-data', JSON.stringify(data));
+      }
+      // The app builds the title from its own state, never from document.title.
+      if (TITLE_PARTS.length === 3 && TITLE_PARTS[2] !== 'Global') {
+        TITLE_PARTS[2] = region;
+        document.title = TITLE_PARTS.join(' | ');
+      }
+      document.querySelector('[data-testid="region"]').textContent = region;
+    }
+
     render();
+    document.querySelector('[data-testid="region"]').textContent = metaContent('awsc-mezz-region') || '-';
   </script>
 </body>
 </html>

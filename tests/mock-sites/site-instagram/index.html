@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="bingbot" content="noarchive">
+  <meta name="robots" content="noimageindex, noarchive">
+  <meta name="application-title" content="Instagram">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>(1) Instagram</title>
+  <!--
+    Instagram fixture: workspace tasks/site-data/instagram.md, tests/e2e/site-instagram.spec.ts.
+    Cookies (set by the server, instagramPageHeaders in tests/server/site-fixtures.ts):
+      ds_user_id  the signed-in numeric user ID, readable, 90 days
+      csrftoken   CSRF token (decoy: never use), wd  window size (decoy)
+      sessionid   HttpOnly session
+    ?as=<id> signs in as that ID, ?signout=1 signs out. Placeholder IDs only.
+    The account switcher changes ds_user_id without a reload.
+  -->
+  <style>
+    body { margin: 0; font-family: -apple-system, "Segoe UI", sans-serif; }
+    nav { position: fixed; top: 0; left: 0; bottom: 0; width: 244px; border-right: 1px solid #dbdbdb; padding: 16px; }
+    main { margin-left: 260px; padding: 16px; }
+    pre { white-space: pre-wrap; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <nav data-testid="ig-nav"><strong>Instagram</strong></nav>
+  <main>
+    <p>Signed in: <span data-testid="ig-user">-</span></p>
+    <button data-testid="btn-switch-account-10000001" onclick="switchAccount('10000001')">Account 10000001</button>
+    <button data-testid="btn-switch-account-10000002" onclick="switchAccount('10000002')">Account 10000002</button>
+    <pre data-testid="cookie-dump"></pre>
+  </main>
+  <script>
+    function readCookie(name) {
+      var m = new RegExp('(?:^|; )' + name + '=([^;]*)').exec(document.cookie);
+      return m ? m[1] : null;
+    }
+    function render() {
+      document.querySelector('[data-testid="ig-user"]').textContent = readCookie('ds_user_id') || 'Log in';
+      document.querySelector('[data-testid="cookie-dump"]').textContent = document.cookie;
+    }
+    function switchAccount(id) {
+      document.cookie = 'ds_user_id=' + id + '; path=/; max-age=7776000; SameSite=Lax';
+      render();
+    }
+    render();
+  </script>
+</body>
+</html>

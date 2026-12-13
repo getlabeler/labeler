@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="og-profile-acct" content="dev@example.com">
+  <meta name="referrer" content="origin">
+  <meta name="description" content="">
+  <meta name="robots" content="">
+  <title>Google Cloud console</title>
+  <!--
+    Google Cloud console fixture: workspace tasks/site-data/gcp.md, tests/e2e/site-gcp.spec.ts.
+    - <meta name="og-profile-acct"> holds the signed-in email (placeholder dev@example.com).
+    - ?project=<id> on project pages; the console adds it back when a project page opens
+      without it (/home/dashboard, /iam-admin/iam). /billing is not project-scoped.
+    - Title: "<Page> – <Project name> – Google Cloud console" (en dashes).
+    - The project picker switches project with history.pushState (no reload).
+  -->
+  <style>
+    body { margin: 0; font-family: Roboto, Arial, sans-serif; background: #f8f9fa; color: #202124; }
+    header { position: fixed; top: 0; left: 0; right: 0; height: 48px; background: #1a73e8; color: #fff; display: flex; align-items: center; gap: 16px; padding: 0 16px; z-index: 10; }
+    main { padding: 64px 24px 24px; }
+    button { margin: 4px; }
+  </style>
+</head>
+<body>
+  <header data-testid="gcp-header">
+    <strong>Google Cloud</strong>
+    <span>Project: <span data-testid="gcp-project">-</span></span>
+  </header>
+  <main>
+    <h1 data-testid="gcp-page">-</h1>
+    <div>
+      <h3>Project picker</h3>
+      <button data-testid="btn-project-acme-payments-prod" onclick="pickProject('acme-payments-prod')">Payments Prod</button>
+      <button data-testid="btn-project-acme-payments-staging" onclick="pickProject('acme-payments-staging')">Payments Staging</button>
+      <button data-testid="btn-project-sandbox-project-123456" onclick="pickProject('sandbox-project-123456')">Sandbox Project</button>
+    </div>
+    <div>
+      <h3>Navigation</h3>
+      <button data-testid="nav-dashboard" onclick="go('/home/dashboard')">Dashboard</button>
+      <button data-testid="nav-iam" onclick="go('/iam-admin/iam')">IAM &amp; Admin</button>
+      <button data-testid="nav-billing" onclick="go('/billing')">Billing</button>
+    </div>
+  </main>
+  <script>
+    var PROJECTS = {
+      'acme-payments-prod': 'Payments Prod',
+      'acme-payments-staging': 'Payments Staging',
+      'sandbox-project-123456': 'Sandbox Project',
+    };
+    var PAGES = { '/home/dashboard': 'Dashboard', '/iam-admin/iam': 'IAM & Admin', '/billing': 'Billing' };
+    var DEFAULT_PROJECT = 'acme-payments-prod';
+    var lastProject = new URLSearchParams(location.search).get('project') || DEFAULT_PROJECT;
+
+    function projectScoped(path) {
+      return path !== '/billing';
+    }
+
+    function render() {
+      var params = new URLSearchParams(location.search);
+      var project = params.get('project');
+      var page = PAGES[location.pathname] || 'Dashboard';
+      // "<Page> – <Project name> – Google Cloud console" on project pages.
+      document.title = project ? page + ' – ' + (PROJECTS[project] || project) + ' – Google Cloud console' : page + ' – Google Cloud console';
+      document.querySelector('[data-testid="gcp-page"]').textContent = page;
+      document.querySelector('[data-testid="gcp-project"]').textContent = project || '-';
+    }
+
+    function urlFor(path, project) {
+      return projectScoped(path) ? path + '?project=' + encodeURIComponent(project) : path;
+    }
+
+    function go(path) {
+      history.pushState({}, '', urlFor(path, lastProject));
+      render();
+    }
+
+    function pickProject(project) {
+      lastProject = project;
+      history.pushState({}, '', urlFor(location.pathname, project));
+      render();
+    }
+
+    window.addEventListener('popstate', render);
+    if (location.pathname === '/') history.replaceState({}, '', '/home/dashboard' + location.search);
+    // The console adds ?project= back on project pages.
+    if (projectScoped(location.pathname) && !new URLSearchParams(location.search).get('project')) {
+      history.replaceState({}, '', urlFor(location.pathname, lastProject));
+    }
+    render();
+  </script>
+</body>
+</html>

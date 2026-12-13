@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta property="og:site_name" content="Reddit">
+  <meta name="theme-color" content="#000000">
+  <title>Reddit - The heart of the internet</title>
+  <!--
+    Reddit fixture: workspace tasks/site-data/reddit.md, tests/e2e/site-reddit.spec.ts.
+    localStorage (set by the app, placeholder values):
+      loggedInUserId     "t2_<base-36 id>": the signed-in account
+      loggedInState      "true"
+      chat:access-token  decoy JSON with a fake token (never use)
+      login-time         a date string
+    Cookies (server): csrf_token (readable decoy), loid, edgebucket, reddit_session (HttpOnly).
+    ?as=t2_<id> signs in as that account, ?signout=1 removes the keys. Without them the keys
+    are kept (a new visit without keys signs in t2_abc12).
+  -->
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; }
+    header { position: fixed; top: 0; left: 0; right: 0; height: 56px; background: #fff; border-bottom: 1px solid #ddd; display: flex; align-items: center; gap: 16px; padding: 0 16px; z-index: 3; }
+    main { padding: 72px 16px 16px; }
+  </style>
+</head>
+<body>
+  <header><strong style="color:#FF4500">reddit</strong> <span data-testid="reddit-user">-</span></header>
+  <main>
+    <button data-testid="btn-switch-account-t2_abc12" onclick="signIn('t2_abc12')">u/BrandAccount (t2_abc12)</button>
+    <button data-testid="btn-switch-account-t2_xyz98" onclick="signIn('t2_xyz98')">u/personal (t2_xyz98)</button>
+    <button data-testid="btn-sign-out" onclick="signOut()">Log out</button>
+  </main>
+  <script>
+    function render() {
+      document.querySelector('[data-testid="reddit-user"]').textContent = localStorage.getItem('loggedInUserId') || 'Log in';
+    }
+    /** The account switcher: new keys in this tab, no reload. */
+    function signIn(id) {
+      localStorage.setItem('loggedInUserId', id);
+      localStorage.setItem('loggedInState', 'true');
+      localStorage.setItem('login-time', new Date(0).toISOString());
+      localStorage.setItem('chat:access-token', JSON.stringify({ token: 'PLACEHOLDER-CHAT-TOKEN', expires: 0 }));
+      render();
+    }
+    function signOut() {
+      ['loggedInUserId', 'loggedInState', 'login-time', 'chat:access-token'].forEach(function (k) { localStorage.removeItem(k); });
+      render();
+    }
+    var params = new URLSearchParams(location.search);
+    if (params.get('signout') === '1') signOut();
+    else if (params.get('as')) signIn(params.get('as'));
+    else if (!localStorage.getItem('loggedInUserId')) signIn('t2_abc12');
+    render();
+  </script>
+</body>
+</html>
