@@ -13,6 +13,7 @@
      *   metaprop.<prop>=<value> <meta property="<prop>" content="<value>"> in the head
      *   metanocontent.<name>=1 <meta name="<name>"> without a content attribute, in the head
      *   bodymeta.<name>=<value> <meta name="<name>" content="<value>"> in the body (not the head)
+     *   title=<value>          document.title at load (never delayed; tests change it later with page.evaluate)
      *   clear=1                clear localStorage and sessionStorage first
      *   delay=<ms>             apply the values after <ms> instead of at load
      * #seed-status shows "pending" before the values are applied and "applied" after.
@@ -23,6 +24,7 @@
         localStorage.clear();
         sessionStorage.clear();
       }
+      if (params.has('title')) document.title = params.get('title');
       var writes = [];
       var bodyWrites = [];
       function headMeta(attr, key, value) {
