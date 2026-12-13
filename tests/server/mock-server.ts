@@ -2,6 +2,19 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  awsRegion,
+  awsRender,
+  facebookPageHeaders,
+  githubPageHeaders,
+  githubRender,
+  googleRender,
+  instagramPageHeaders,
+  redditPageHeaders,
+  stripePageHeaders,
+  xPageHeaders,
+  type AwsIdentity,
+} from './site-fixtures';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,6 +28,8 @@ interface SiteConfig {
   spaFallback?: boolean;
   /** Extra response headers for a page (HTML) response, e.g. Set-Cookie. */
   pageHeaders?: (req: http.IncomingMessage, url: URL) => Record<string, string | string[]>;
+  /** Rewrites an HTML page before it is sent (server-rendered head meta and title). */
+  render?: (html: string, req: http.IncomingMessage, url: URL) => string;
 }
 
 const BASE_PORT = Number(process.env.MOCK_BASE_PORT || 4100);
@@ -44,21 +59,45 @@ export function consoleUserInfo(account: string, role: string, rawArn?: string |
   return { arn, alias: CONSOLE_ALIASES[account] ?? `acct-${account}`, username, signinType: 'PUBLIC' };
 }
 
-function consolePageHeaders(req: http.IncomingMessage, url: URL): Record<string, string | string[]> {
-  const cookies = [`console-session=${crypto.randomUUID().replace(/-/g, '')}; Path=/; HttpOnly; SameSite=Lax`];
+/**
+ * The identity that a console page response signs in, or null when signed out. Without
+ * account, role or arn an existing console-userInfo cookie is kept.
+ */
+function consoleIdentity(req: http.IncomingMessage, url: URL): { info: AwsIdentity | null; setCookie: boolean } {
   const params = url.searchParams;
-  const hasUserInfo = /(?:^|;\s*)console-userInfo=/.test(req.headers.cookie ?? '');
-  if (params.get('signout') === '1') {
-    cookies.push('console-userInfo=; Path=/; Max-Age=0; SameSite=Lax');
-  } else if (params.has('account') || params.has('role') || params.has('arn') || !hasUserInfo) {
+  if (params.get('signout') === '1') return { info: null, setCookie: true };
+  const existing = /(?:^|;\s*)console-userInfo=([^;]*)/.exec(req.headers.cookie ?? '')?.[1];
+  if (params.has('account') || params.has('role') || params.has('arn') || existing === undefined) {
     const info = consoleUserInfo(
       params.get('account') || CONSOLE_DEFAULT_ACCOUNT,
       params.get('role') || 'user',
       params.get('arn'),
     );
-    cookies.push(`console-userInfo=${encodeURIComponent(JSON.stringify(info))}; Path=/; SameSite=Lax`);
+    return { info, setCookie: true };
+  }
+  try {
+    return { info: existing ? (JSON.parse(decodeURIComponent(existing)) as AwsIdentity) : null, setCookie: false };
+  } catch {
+    return { info: null, setCookie: false };
+  }
+}
+
+function consolePageHeaders(req: http.IncomingMessage, url: URL): Record<string, string | string[]> {
+  const cookies = [`console-session=${crypto.randomUUID().replace(/-/g, '')}; Path=/; HttpOnly; SameSite=Lax`];
+  const { info, setCookie } = consoleIdentity(req, url);
+  if (setCookie) {
+    cookies.push(
+      info
+        ? `console-userInfo=${encodeURIComponent(JSON.stringify(info))}; Path=/; SameSite=Lax`
+        : 'console-userInfo=; Path=/; Max-Age=0; SameSite=Lax',
+    );
   }
   return { 'Set-Cookie': cookies, 'Cache-Control': 'no-store' };
+}
+
+/** AWS-shaped head meta and title for the cloud console (tests/e2e/site-aws.spec.ts). */
+function consoleRender(html: string, req: http.IncomingMessage, url: URL): string {
+  return awsRender(html, url, awsRegion(req, url), consoleIdentity(req, url).info);
 }
 
 const SITES: SiteConfig[] = [
@@ -106,7 +145,96 @@ const SITES: SiteConfig[] = [
     port: BASE_PORT + 5,
     dir: path.join(MOCK_ROOT, 'cloud-console'),
     domains: ['console.labeler.test'],
+    // AWS paths such as /ec2/home serve the same page.
+    spaFallback: true,
     pageHeaders: consolePageHeaders,
+    render: consoleRender,
+  },
+  // Realistic site fixtures, one per site in the workspace `tasks/site-data/` survey
+  // (tests/e2e/site-*.spec.ts). Server parts are in ./site-fixtures.ts.
+  {
+    name: 'X (site fixture)',
+    port: BASE_PORT + 6,
+    dir: path.join(MOCK_ROOT, 'site-x'),
+    domains: ['x.labeler.test'],
+    spaFallback: true,
+    pageHeaders: xPageHeaders,
+  },
+  {
+    name: 'Google Cloud console (site fixture)',
+    port: BASE_PORT + 7,
+    dir: path.join(MOCK_ROOT, 'site-gcp'),
+    domains: ['gcp.labeler.test'],
+    spaFallback: true,
+  },
+  {
+    name: 'Google apps (site fixture)',
+    port: BASE_PORT + 8,
+    dir: path.join(MOCK_ROOT, 'site-google'),
+    domains: ['google.labeler.test', 'mail.google.labeler.test', 'drive.google.labeler.test', 'docs.google.labeler.test'],
+    spaFallback: true,
+    render: googleRender,
+  },
+  {
+    name: 'Cloudflare dashboard (site fixture)',
+    port: BASE_PORT + 9,
+    dir: path.join(MOCK_ROOT, 'site-cloudflare'),
+    domains: ['dash.labeler.test'],
+    spaFallback: true,
+  },
+  {
+    name: 'GitHub (site fixture)',
+    port: BASE_PORT + 10,
+    dir: path.join(MOCK_ROOT, 'site-github'),
+    domains: ['github.labeler.test'],
+    spaFallback: true,
+    pageHeaders: githubPageHeaders,
+    render: githubRender,
+  },
+  {
+    name: 'Facebook (site fixture)',
+    port: BASE_PORT + 11,
+    dir: path.join(MOCK_ROOT, 'site-facebook'),
+    domains: ['facebook.labeler.test', 'www.facebook.labeler.test'],
+    spaFallback: true,
+    pageHeaders: facebookPageHeaders,
+  },
+  {
+    name: 'Instagram (site fixture)',
+    port: BASE_PORT + 12,
+    dir: path.join(MOCK_ROOT, 'site-instagram'),
+    domains: ['instagram.labeler.test', 'www.instagram.labeler.test'],
+    spaFallback: true,
+    pageHeaders: instagramPageHeaders,
+  },
+  {
+    name: 'YouTube Studio (site fixture)',
+    port: BASE_PORT + 13,
+    dir: path.join(MOCK_ROOT, 'site-youtube-studio'),
+    domains: ['studio.labeler.test'],
+    spaFallback: true,
+  },
+  {
+    name: 'Reddit (site fixture)',
+    port: BASE_PORT + 14,
+    dir: path.join(MOCK_ROOT, 'site-reddit'),
+    domains: ['reddit.labeler.test', 'www.reddit.labeler.test', 'old.reddit.labeler.test'],
+    spaFallback: true,
+    pageHeaders: redditPageHeaders,
+  },
+  {
+    name: 'Azure portal (site fixture)',
+    port: BASE_PORT + 15,
+    dir: path.join(MOCK_ROOT, 'site-azure'),
+    domains: ['azure.labeler.test'],
+  },
+  {
+    name: 'Stripe dashboard (site fixture)',
+    port: BASE_PORT + 16,
+    dir: path.join(MOCK_ROOT, 'site-stripe'),
+    domains: ['stripe.labeler.test'],
+    spaFallback: true,
+    pageHeaders: stripePageHeaders,
   },
 ];
 
@@ -132,8 +260,13 @@ function serveStaticFile(req: http.IncomingMessage, res: http.ServerResponse, si
 
   let filePath = path.join(site.dir, reqPath);
 
-  // SPA fallback
-  if (site.spaFallback && (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory())) {
+  // SPA fallback, for routes only: a missing asset such as /favicon.ico stays a 404, so it
+  // never runs a page's Set-Cookie logic (that would undo `?signout=1`).
+  if (
+    site.spaFallback &&
+    path.extname(reqPath) === '' &&
+    (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory())
+  ) {
     filePath = path.join(site.dir, 'index.html');
   }
 
@@ -145,6 +278,10 @@ function serveStaticFile(req: http.IncomingMessage, res: http.ServerResponse, si
       'X-Served-By': site.name,
       ...(mimeType === 'text/html' && site.pageHeaders ? site.pageHeaders(req, url) : {}),
     });
+    if (mimeType === 'text/html' && site.render) {
+      res.end(site.render(fs.readFileSync(filePath, 'utf8'), req, url));
+      return;
+    }
     fs.createReadStream(filePath).pipe(res);
   } else {
     res.writeHead(404, { 'Content-Type': 'text/plain' });
@@ -196,6 +333,10 @@ function startVHostServer(port = BASE_PORT): Promise<http.Server> {
       console.log(`  -> stress.labeler.test  => CSS Stress Lab (direct: :${BASE_PORT + 4})`);
       console.log(`  -> console.labeler.test => Cloud Console (direct: :${BASE_PORT + 5})`);
       console.log(`     sign in: ?account=<12 digits>&role=user|assumed-role&arn=<raw>&signout=1`);
+      console.log(`     AWS shapes: /ec2/home, /iam/home, <region>.console.labeler.test, ?region=, ?pretty=1`);
+      for (const site of SITES.slice(5)) {
+        console.log(`  -> ${site.domains.join(', ')} => ${site.name} (direct: :${site.port})`);
+      }
       resolve(server);
     });
   });
