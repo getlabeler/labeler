@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="application-name" content="Google">
+  <meta name="theme-color" content="#ffffff">
+  <!--SSR:HEAD-->
+  <title><!--SSR:TITLE--></title>
+  <!--
+    Google apps fixture: workspace tasks/site-data/google-accounts.md,
+    tests/e2e/site-google-accounts.spec.ts. One page for four hosts (googleRender in
+    tests/server/site-fixtures.ts):
+      mail.google.labeler.test   Gmail: /mail/u/0/#inbox, title "Inbox (3) - <email> - Gmail"
+      drive.google.labeler.test  Drive: /drive/u/0/my-drive, title "My Drive - Google Drive"
+      docs.google.labeler.test   Docs: /document/u/0/, title "Google Docs"
+      google.labeler.test        public search page: no og-profile-acct
+    <meta name="og-profile-acct"> holds the signed-in email. ?as=<email> chooses it, ?as=none
+    leaves it out. Placeholder addresses only.
+  -->
+  <style>
+    body { margin: 0; font-family: Roboto, Arial, sans-serif; }
+    header { height: 64px; display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid #ddd; gap: 16px; }
+    main { padding: 16px; }
+  </style>
+</head>
+<body data-app="<!--SSR:APP-->">
+  <header><strong data-testid="google-app"><!--SSR:APP--></strong> <span data-testid="google-account">-</span></header>
+  <main>
+    <p>Route: <span data-testid="google-route"></span></p>
+    <div data-testid="gmail-controls">
+      <button data-testid="btn-unread-5" onclick="setUnread(5)">5 unread</button>
+      <button data-testid="btn-label-work" onclick="location.hash = '#label/work'">Label: work</button>
+      <button data-testid="btn-switch-account-personal" onclick="switchAccount('personal.placeholder@gmail.com')">Switch to personal.placeholder@gmail.com</button>
+      <button data-testid="btn-switch-account-work" onclick="switchAccount('dev@acme.com')">Switch to dev@acme.com</button>
+      <button data-testid="btn-sign-out" onclick="signOut()">Sign out (remove the tag)</button>
+    </div>
+  </main>
+  <script>
+    var app = document.body.getAttribute('data-app');
+    var unread = 3;
+
+    function account() {
+      var el = document.head.querySelector('meta[name="og-profile-acct"]');
+      return el ? el.getAttribute('content') : null;
+    }
+
+    /** Gmail rewrites "<Folder> (<unread>) - <email> - Gmail" on folder and count changes. */
+    function render() {
+      var who = account();
+      if (app === 'gmail') {
+        var folder = location.hash.indexOf('#label/') === 0 ? decodeURIComponent(location.hash.slice(7)) : 'Inbox';
+        document.title = folder + (unread > 0 ? ' (' + unread + ')' : '') + (who ? ' - ' + who : '') + ' - Gmail';
+      }
+      document.querySelector('[data-testid="google-account"]').textContent = who || 'signed out';
+      document.querySelector('[data-testid="google-route"]').textContent = location.pathname + location.hash;
+    }
+
+    function setUnread(n) {
+      unread = n;
+      render();
+    }
+
+    /** The avatar menu account switch, simulated: the tag changes without a reload. */
+    function switchAccount(email) {
+      var el = document.head.querySelector('meta[name="og-profile-acct"]');
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute('name', 'og-profile-acct');
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', email);
+      render();
+    }
+
+    function signOut() {
+      var el = document.head.querySelector('meta[name="og-profile-acct"]');
+      if (el) el.remove();
+      render();
+    }
+
+    if (app !== 'gmail') document.querySelector('[data-testid="gmail-controls"]').style.display = 'none';
+    var home = { gmail: '/mail/u/0/', drive: '/drive/u/0/my-drive', docs: '/document/u/0/' }[app];
+    if (home && location.pathname === '/') history.replaceState({}, '', home + location.search + (app === 'gmail' ? '#inbox' : ''));
+    window.addEventListener('hashchange', render);
+    render();
+  </script>
+</body>
+</html>

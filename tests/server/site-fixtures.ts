@@ -271,7 +271,8 @@ export function googleRender(html: string, req: http.IncomingMessage, url: URL):
   return html
     .replace('<!--SSR:HEAD-->', head.join('\n  '))
     .replace('<!--SSR:TITLE-->', escapeHtml(titles[app]))
-    .replace('<!--SSR:APP-->', app);
+    .split('<!--SSR:APP-->')
+    .join(app);
 }
 
 // --- AWS console (extends the cloud console mock) -------------------------------------------
