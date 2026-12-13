@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="application-name" content="Microsoft Azure">
+  <meta name="color-scheme" content="light dark">
+  <title>Home - Microsoft Azure</title>
+  <!--
+    Azure portal fixture: workspace tasks/site-data/azure.md, tests/e2e/site-azure.spec.ts.
+    - The path is always /. The portal navigates by the URL hash only (no pushState):
+        #home
+        #view/Microsoft_Azure_Billing/SubscriptionsBladeV2
+        #@<tenant>.onmicrosoft.com/resource/subscriptions/<GUID>/overview
+    - A fixed blue top bar (search, account button) on every page.
+    - Title: "<Blade or resource name> - Microsoft Azure".
+    Placeholder tenants (contoso, fabrikam) and GUIDs only.
+  -->
+  <style>
+    body { margin: 0; font-family: "Segoe UI", sans-serif; background: #faf9f8; }
+    #topbar { position: fixed; top: 0; left: 0; right: 0; height: 40px; background: #0078d4; color: #fff; display: flex; align-items: center; gap: 16px; padding: 0 12px; z-index: 10; }
+    #topbar input { flex: 0 0 360px; height: 26px; border: none; border-radius: 2px; padding: 0 8px; }
+    #topbar .account { margin-left: auto; font-size: 12px; }
+    main { padding: 56px 16px 16px; }
+    a { display: block; margin: 6px 0; }
+  </style>
+</head>
+<body>
+  <div id="topbar" data-testid="azure-topbar">
+    <strong>Microsoft Azure</strong>
+    <input data-testid="azure-search" placeholder="Search resources, services, and docs">
+    <span class="account" data-testid="azure-account">dev@example.com<br>DEFAULT DIRECTORY</span>
+  </div>
+  <main>
+    <div data-testid="azure-breadcrumb">-</div>
+    <h1 data-testid="azure-blade">-</h1>
+    <a href="#home" data-testid="link-home">Home</a>
+    <a href="#view/Microsoft_Azure_Billing/SubscriptionsBladeV2" data-testid="link-subscriptions">Subscriptions</a>
+    <a href="#@contoso.onmicrosoft.com/resource/subscriptions/00000000-0000-0000-0000-000000000001/overview" data-testid="link-sub-production">Contoso Production (overview)</a>
+    <a href="#@contoso.onmicrosoft.com/resource/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-payments/overview" data-testid="link-rg-production">rg-payments (resource group)</a>
+    <a href="#@fabrikam.onmicrosoft.com/resource/subscriptions/00000000-0000-0000-0000-000000000002/overview" data-testid="link-sub-staging">Fabrikam Staging (overview)</a>
+  </main>
+  <script>
+    var SUBSCRIPTIONS = {
+      '00000000-0000-0000-0000-000000000001': 'Contoso Production',
+      '00000000-0000-0000-0000-000000000002': 'Fabrikam Staging',
+    };
+    function render() {
+      var h = location.hash || '#home';
+      var blade;
+      var sub = /\/subscriptions\/([0-9a-fA-F-]{36})/.exec(h);
+      var rg = /\/resourceGroups\/([^/]+)/.exec(h);
+      if (rg) blade = rg[1];
+      else if (sub) blade = SUBSCRIPTIONS[sub[1].toLowerCase()] || 'Azure subscription 1';
+      else if (h.indexOf('SubscriptionsBladeV2') !== -1) blade = 'Subscriptions';
+      else blade = 'Home';
+      document.title = blade + ' - Microsoft Azure';
+      document.querySelector('[data-testid="azure-blade"]').textContent = blade;
+      document.querySelector('[data-testid="azure-breadcrumb"]').textContent = 'Home > ' + blade;
+    }
+    window.addEventListener('hashchange', render);
+    if (!location.hash) history.replaceState(null, '', '#home');
+    render();
+  </script>
+</body>
+</html>
