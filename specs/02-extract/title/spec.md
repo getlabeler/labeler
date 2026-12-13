@@ -13,6 +13,8 @@
    - The value never contains text from a `browser-tab` action (`specs/04-action/tab-title/spec.md`). With a `prefix`, `suffix` or `replace` action applied to the tab, the extraction gives the title that the page had before Labeler changed it.
    - When the page changes its title after Labeler applied a `browser-tab` action (for example with client-side navigation), the value is the page's new title, without the label.
    - So a rule can never read its own output. An extraction that feeds a `browser-tab` action of the same configuration does not cause a loop, and the label does not stack.
+   - When the page clears its title under a label, the page's title is missing. A later evaluation never brings back a title that the page removed.
+   - **Known limit:** when the page builds its new title from the labelled title (for example `"(3) " + document.title`), Labeler cannot tell its label from the page's text, and the label becomes part of the page's title. A capture pattern that matches only the page's part of the title avoids this.
 3. **Missing and Empty Title**: When the page has no title, or its title is empty after whitespace is collapsed, the value is **missing** and `defaultValue` applies.
    - This differs from the empty-string rule of `specs/02-extract/spec.md` rule 5 on purpose. A browser shows the URL when the title is empty, so an empty title holds no name. A `<title>` element that Labeler created for a `browser-tab` action is never read as the page's title.
 4. **Capture**: The optional `capture: { pattern, group? }` (`specs/02-extract/spec.md` rule 7) is applied to the title. It is the normal way to use a `title` extraction, because a title holds more than the name. No match, a missing or unmatched group, or an invalid pattern makes the value missing, so `defaultValue` applies.
@@ -165,6 +167,16 @@ Feature: Page Title Extraction
     And 3 s pass
     Then the tab title should be "[Payments Prod] Dashboard – Payments Prod – Google Cloud console"
     And the page should have been evaluated once
+
+  @tab-title @live-values
+  Scenario: The page clears its title under a label
+    Given a configuration with a title extraction into "PROJECT" with capture pattern "– (.+?) – Google Cloud console$" and defaultValue "unknown"
+    And a browser-tab action with mode "prefix" and text "[{{$PROJECT}}]"
+    And the tab title is "[Payments Prod] Dashboard – Payments Prod – Google Cloud console"
+    When the page sets its title to ""
+    Then the variable "PROJECT" should equal "unknown" within 3 s
+    And the tab title should be "[unknown]"
+    And the tab title should not contain "Payments Prod" after 3 s
 
   @tab-title @live-values
   Scenario: Page title change under a label

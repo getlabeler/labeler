@@ -56,6 +56,9 @@ export class TabIndicatorManager {
   private pageTitleListener: (() => void) | null = null;
   /** The page title last reported to the listener, so Labeler's own writes report nothing. */
   private lastReportedPageTitle: string | null = null;
+  /** The `<title>` element and head that the observer watches now. */
+  private observedTitle: Element | null = null;
+  private observedHead: Element | null = null;
 
   constructor() {
     if (typeof document !== "undefined") {
@@ -77,11 +80,16 @@ export class TabIndicatorManager {
         this.titleObserver = null;
         return;
       }
-      // A new or replaced <title> element (or a new head): observe the current one.
-      if (records.some((r) => r.type === "childList" && (r.target === document.head || r.target === document.documentElement))) {
-        this.observeTitleTargets();
+      // A head child or <html> child changed: observe the current <title> and head when they
+      // are new elements. Other head changes (styles, scripts, Labeler's favicon) end here.
+      const titleRecord = records.length === 0 || records.some((r) => r.target !== this.observedHead && r.target !== document.documentElement);
+      const moved = this.observeTitleTargets();
+      if (!titleRecord && !moved) return;
+      try {
+        this.labelPageTitleChange();
+      } catch (err) {
+        console.warn("[Labeler] Could not label the page title:", err);
       }
-      this.labelPageTitleChange();
       this.reportPageTitleChange();
     });
     this.observeTitleTargets();
@@ -89,17 +97,24 @@ export class TabIndicatorManager {
 
   /**
    * Observes the `<title>` element (text changes) and its parents (a `<title>` element or
-   * head that the page adds or replaces). A MutationObserver cannot stop one target, so it
-   * is disconnected and set up again; records already queued are not lost by this.
+   * head that the page adds or replaces). Does nothing when the `<title>` element and the head
+   * are the ones already observed. A MutationObserver cannot stop one target, so on a change it
+   * is disconnected and set up again. This runs only at the start of the callback, after the
+   * records were delivered, so no record is lost. Returns true when the targets changed.
    */
-  private observeTitleTargets(): void {
+  private observeTitleTargets(): boolean {
     const observer = this.titleObserver;
-    if (!observer || typeof document === "undefined") return;
-    observer.disconnect();
+    if (!observer || typeof document === "undefined") return false;
     const titleEl = document.querySelector("title");
+    const head = document.head ?? null;
+    if (this.observedTitle === titleEl && this.observedHead === head && (titleEl || head)) return false;
+    observer.disconnect();
     if (titleEl) observer.observe(titleEl, { childList: true, subtree: true, characterData: true });
-    if (document.head) observer.observe(document.head, { childList: true });
+    if (head) observer.observe(head, { childList: true });
     if (document.documentElement) observer.observe(document.documentElement, { childList: true });
+    this.observedTitle = titleEl;
+    this.observedHead = head;
+    return true;
   }
 
   /** Applies the tab label again when the page changed its title (spec 04-action/tab-title rule 2). */
@@ -109,7 +124,11 @@ export class TabIndicatorManager {
     const current = document.title;
     if (!current) return;
 
-    if (this.isOwnTitle(current)) return;
+    const own = this.ownTitle(current);
+    if (own !== null) {
+      this.currentAppliedTitle = own;
+      return;
+    }
 
     // The page changed its title: use it as the base and apply the label to it again.
     if (!this.allowReapply()) return;
@@ -118,20 +137,14 @@ export class TabIndicatorManager {
   }
 
   /**
-   * True when `current` is a title that Labeler wrote: the one it applied, or the one its
-   * configs give for the page's title (which it then records as applied).
+   * The title Labeler wrote when `current` is one: the one it applied, or the one its configs
+   * give for the page's title. Null when `current` is the page's own title. Pure.
    */
-  private isOwnTitle(current: string): boolean {
-    if (this.activeConfigs.length === 0) return false;
-    if (this.isAppliedTitle(current)) return true;
-    if (this.originalTitle) {
-      const expected = computeSequentialTitle(this.originalTitle, this.activeConfigs);
-      if (normalizeTitle(current) === normalizeTitle(expected)) {
-        this.currentAppliedTitle = expected;
-        return true;
-      }
-    }
-    return false;
+  private ownTitle(current: string): string | null {
+    if (this.activeConfigs.length === 0 || this.currentAppliedTitle === null) return null;
+    if (this.isAppliedTitle(current)) return this.currentAppliedTitle;
+    const expected = computeSequentialTitle(this.originalTitle, this.activeConfigs);
+    return normalizeTitle(current) === normalizeTitle(expected) ? expected : null;
   }
 
   /** Tells the listener when the page's own title changed. Labeler's own writes report nothing. */
@@ -165,7 +178,7 @@ export class TabIndicatorManager {
     const current = document.title;
     // Labeler shows its label: the page's title is the base under it. A <title> element that
     // Labeler created for a page without a title gives an empty base, so null.
-    if (this.currentAppliedTitle !== null && (this.isAppliedTitle(current) || this.isOwnTitle(current))) {
+    if (this.ownTitle(current) !== null) {
       return titleValue(this.originalTitle);
     }
     return titleValue(current);
@@ -224,8 +237,9 @@ export class TabIndicatorManager {
     }
 
     // A title other than the one Labeler applied is the page's own title (for example set by
-    // SPA routing, possibly while the observer ignored mutations). Use it as the base.
-    if (document.title && !this.isAppliedTitle(document.title)) {
+    // SPA routing, possibly while the observer ignored mutations). Use it as the base, also
+    // when it is empty: an older base would bring back a title that the page removed.
+    if (this.currentAppliedTitle === null || !this.isAppliedTitle(document.title)) {
       this.originalTitle = document.title;
     }
 
@@ -356,7 +370,7 @@ export class TabIndicatorManager {
 
     // Restore title. When the page changed the title after Labeler applied it (SPA routing),
     // keep the page's title instead of restoring an older one.
-    if (this.currentAppliedTitle !== null && document.title && !this.isAppliedTitle(document.title)) {
+    if (this.currentAppliedTitle !== null && !this.isAppliedTitle(document.title)) {
       this.originalTitle = document.title;
     }
     if (this.currentAppliedTitle !== null) {

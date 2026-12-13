@@ -138,6 +138,8 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
   const variableError = error === VARIABLE_NAME_INVALID;
   const patternError = patternRow && error === PATTERN_INVALID;
   const keyError = keyedRow && Boolean(error) && !patternError && !variableError;
+  // Any other error belongs to Assign Variable, so no error is ever hidden.
+  const targetError = Boolean(error) && !patternError && !keyError;
   const errorMessage = error ? (
     <span className="form-error-msg" data-testid={`${testId}-error-${index}`}>
       {error}
@@ -454,14 +456,14 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
           <input
             id={`ext-target-${index}`}
             type="text"
-            className={`form-text-input form-text-input-mono ${variableError || (error && !patternRow) ? 'is-invalid' : ''}`.trim()}
+            className={`form-text-input form-text-input-mono ${targetError ? 'is-invalid' : ''}`.trim()}
             placeholder="$VAR"
             value={data.targetVariable}
             onChange={(e) => handleFieldChange('targetVariable', e.target.value)}
             disabled={disabled}
             data-testid={`${testId}-targetVariable-${index}`}
           />
-          {(variableError || !patternRow) && errorMessage}
+          {targetError && errorMessage}
         </div>
 
         <div className="form-group-block">

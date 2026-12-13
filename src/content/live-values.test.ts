@@ -360,4 +360,53 @@ describe("live value watcher: page title", () => {
     h.storageEvent(null);
     expect(h.createReader).not.toHaveBeenCalled();
   });
+
+  // Code review (Gemini 2 and 6, Sonnet 3 and 7): subscribe only while watched; one read.
+  it("subscribes to title changes only while the title is watched, and not after stop()", () => {
+    let subscribed = 0;
+    let unsubscribed = 0;
+    let listener: (() => void) | null = null;
+    const watcher = createLiveValueWatcher({
+      createReader: () => recordPageData({ title: "Prod" }),
+      onChange: () => {},
+      doc: { visibilityState: "visible", addEventListener() {}, removeEventListener() {} } as unknown as Document,
+      win: { addEventListener() {}, removeEventListener() {} } as unknown as Window,
+      timers: { setInterval: () => 1, clearInterval: () => {} },
+      subscribeTitle: (fn) => {
+        subscribed++;
+        listener = fn;
+        return () => {
+          unsubscribed++;
+          listener = null;
+        };
+      },
+    });
+    watcher.update(keys({ localStorage: ["ws"] }));
+    expect(subscribed).toBe(0);
+    watcher.update(keys({ title: [TITLE] }));
+    watcher.update(keys({ title: [TITLE] }));
+    expect(subscribed).toBe(1);
+    expect(listener).not.toBeNull();
+    watcher.update(keys({ localStorage: ["ws"] }));
+    expect(unsubscribed).toBe(1);
+    watcher.update(keys({ title: [TITLE] }));
+    watcher.stop();
+    expect(subscribed).toBe(2);
+    expect(unsubscribed).toBe(2);
+    expect(listener).toBeNull();
+  });
+
+  it("a title change on a hidden tab reads only the title, not other watched keys", async () => {
+    const h = harness({ cookies: { env: "a" }, title: "Prod" });
+    h.watcher.update(keys({ cookie: ["env"], title: [TITLE] }));
+    h.setVisibility("hidden");
+    h.state.cookies.env = "b"; // a cookie change while hidden waits for the visible check
+    h.watcher.titleChanged();
+    await h.flush();
+    expect(h.onChange).not.toHaveBeenCalled();
+    h.state.title = "Dev";
+    h.watcher.titleChanged();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+  });
 });

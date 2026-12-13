@@ -125,9 +125,14 @@ export function initContentScript(): boolean {
   liveValues = createLiveValueWatcher({
     createReader: () => createPageDataReader(pageSources),
     onChange: () => evaluateAndRender("live"),
+    // The title observer of the tab manager reports the page's own title changes, only while a
+    // title extraction is watched (title spec rule 6).
+    subscribeTitle: (onTitleChange) => {
+      const manager = getTabIndicatorManager();
+      manager.onPageTitleChange(onTitleChange);
+      return () => manager.onPageTitleChange(null);
+    },
   });
-  // The title observer of the tab manager reports the page's own title changes (title spec rule 6).
-  getTabIndicatorManager().onPageTitleChange(() => liveValues?.titleChanged());
 
   // Initial evaluation on script injection
   let onDomContentLoaded: (() => void) | null = null;

@@ -143,6 +143,24 @@ test.describe('Page title extraction', () => {
     expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true);
   });
 
+  // Code review (Gemini, finding 1): an older base brought back the title the page removed.
+  test('the page clears its title under a label', async ({ page, seedConfigurations }) => {
+    await seedConfigurations([
+      configuration([{ ...PROJECT, defaultValue: 'unknown' }], [tab('[{{$PROJECT}}]'), banner('project: {{$PROJECT}}')]),
+    ]);
+    await page.goto(titleUrl(GCP_PROD));
+    await expect(page).toHaveTitle(`[Payments Prod] ${GCP_PROD}`);
+
+    await page.evaluate(() => {
+      document.title = '';
+    });
+    await expect(page.getByTestId('indicator-banner-top')).toHaveText('project: unknown', LIVE);
+    await expect(page).toHaveTitle('[unknown]', LIVE);
+    await page.waitForTimeout(3000);
+    expect(await page.title()).toBe('[unknown]');
+    await expect(page.getByTestId('indicator-banner-top')).toHaveText('project: unknown');
+  });
+
   test('<title> text change updates the banner', async ({ page, seedConfigurations }) => {
     await seedConfigurations([configuration([PROJECT], [banner('project: {{$PROJECT}}')])]);
     const top = page.getByTestId('indicator-banner-top');

@@ -443,6 +443,32 @@ describe("TabIndicatorManager title observer", () => {
       expect(calls).toBe(0);
     });
 
+    // Code review (Gemini, finding 1): the page clears its title under a label. The next
+    // evaluation used the stale base, so the old page title came back and the title
+    // extraction flipped between the default and the old value.
+    it("is null after the page clears its title under a label, also after the next evaluation", async () => {
+      const m = new TabIndicatorManager();
+      m.apply(prefix);
+      await flush();
+      doc().title = "";
+      await flush();
+      expect(m.getPageTitle()).toBeNull();
+      m.apply([{ text: "[unknown]", mode: "prefix" }]); // the live evaluation with the default value
+      await flush();
+      expect(doc().title).toBe("[unknown]");
+      expect(m.getPageTitle()).toBeNull();
+    });
+
+    it("clear() after the page cleared its title does not bring the old title back", async () => {
+      const m = new TabIndicatorManager();
+      m.apply(prefix);
+      await flush();
+      doc().title = "";
+      await flush();
+      m.clear();
+      expect(doc().title).toBe("");
+    });
+
     it("a listener that throws never reaches the page", async () => {
       const m = new TabIndicatorManager();
       const warn = console.warn;
