@@ -106,6 +106,56 @@ export const LookupDuplicateKey: Story = {
   },
 };
 
+/** The Tab Context is ready and the step input is "123": a click adds it as a key and focuses its label. */
+export const LookupAddCurrentValue: Story = {
+  args: {
+    step: { id: 's7', operation: 'lookup', sourceVariable: 'X_ID', targetVariable: 'HANDLE', map: { '999': '@other' } },
+    currentInput: '123',
+  },
+  render: (args) => <LookupForm {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const button = canvas.getByTestId('btn-add-current-to-lookup-s7');
+    await expect(button).toHaveAttribute('data-state', 'add');
+    await expect(button).toHaveTextContent('Add current value (123)');
+    await userEvent.click(button);
+    await expect(canvas.getByTestId('input-lookup-key-s7-1')).toHaveValue('123');
+    await expect(canvas.getByTestId('input-lookup-value-s7-1')).toHaveFocus();
+    await expect(button).toHaveAttribute('data-state', 'exists');
+    await expect(args.onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ map: { '999': '@other', '123': '' } })
+    );
+  },
+};
+
+/** The step input is already a key (case-insensitive): a click focuses that row and adds nothing. */
+export const LookupCurrentValueExists: Story = {
+  args: {
+    step: { id: 's8', operation: 'lookup', sourceVariable: 'ENV', map: { dev: 'DEV', prod: 'PROD' } },
+    currentInput: 'Prod',
+  },
+  render: (args) => <LookupForm {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const button = canvas.getByTestId('btn-add-current-to-lookup-s8');
+    await expect(button).toHaveAttribute('data-state', 'exists');
+    await expect(button).toHaveTextContent('Go to current value (Prod)');
+    await userEvent.click(button);
+    await expect(canvas.getByTestId('input-lookup-value-s8-1')).toHaveFocus();
+    await expect(canvas.queryByTestId('lookup-row-s8-2')).toBeNull();
+    await expect(args.onChange).not.toHaveBeenCalled();
+  },
+};
+
+/** A long ID is shown in full and wraps. */
+export const LookupLongCurrentValue: Story = {
+  args: {
+    step: { id: 's9', operation: 'lookup', sourceVariable: 'ACCOUNT', map: {} },
+    currentInput: 'acct_1Nq8ZPLkdIwHu7ixAbCdEfGhIjKlMnOpQrStUvWxYz0123456789',
+  },
+  render: (args) => <LookupForm {...args} />,
+};
+
 export const Coalesce: Story = {
   args: {
     step: {

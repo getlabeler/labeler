@@ -2,7 +2,8 @@ import { describe, expect, it, mock } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Transformation } from '../../schema/configuration';
 import { TransformationRow } from './TransformationRow';
-import { changeOperation, rowsToMap, validateSteps } from './transformation-editing';
+import { changeOperation, findLookupRow, rowsToMap, validateSteps } from './transformation-editing';
+import { LookupForm } from './TransformationParameterForms';
 
 const render = (step: Transformation) =>
   renderToStaticMarkup(
@@ -191,3 +192,76 @@ describe('changeOperation seeds required parameters', () => {
     expect(changeOperation(base, 'lookup')).toEqual({ id: 't', operation: 'lookup', sourceVariable: 'ENV', map: {} });
   });
 });
+
+describe('findLookupRow (lookup key rules)', () => {
+  const rows = [
+    { key: '999', value: '@other' },
+    { key: 'Prod', value: 'Production' },
+    { key: 'prod', value: 'second' },
+  ];
+
+  it('finds the first row that matches case-insensitively by default', () => {
+    expect(findLookupRow(rows, 'PROD', false)).toBe(1);
+  });
+
+  it('matches only the exact case when caseSensitive is true', () => {
+    expect(findLookupRow(rows, 'prod', true)).toBe(2);
+    expect(findLookupRow(rows, 'PROD', true)).toBe(-1);
+  });
+
+  it('does not trim the key or the value', () => {
+    expect(findLookupRow([{ key: ' 123', value: '' }], '123', false)).toBe(-1);
+  });
+});
+
+describe('LookupForm "Add current value" (tab-context spec rule 11)', () => {
+  const step = (map: Record<string, string>, extra: Partial<Transformation> = {}) =>
+    ({ id: 'handle', operation: 'lookup', sourceVariable: 'X_ID', map, ...extra }) as Transformation;
+  const render = (props: Partial<React.ComponentProps<typeof LookupForm>> & { step: Transformation }) =>
+    renderToStaticMarkup(<LookupForm onChange={() => {}} {...props} />);
+
+  it('shows the full value in the mode add when no row matches', () => {
+    const value = '1234567890123456789012345678901234567890';
+    const html = render({ step: step({ '999': '@other' }), currentInput: value });
+    expect(html).toContain('data-testid="btn-add-current-to-lookup-handle"');
+    expect(html).toContain('data-state="add"');
+    expect(html).toContain(`Add current value (<span class="lookup-current-value">${value}</span>)`);
+  });
+
+  it('is in the mode exists when a row matches with the lookup key rules', () => {
+    const html = render({ step: step({ Prod: 'Production' }), currentInput: 'PROD' });
+    expect(html).toContain('data-state="exists"');
+    expect(html).toContain('Go to current value (');
+  });
+
+  it('is in the mode add when caseSensitive is true and only the case differs', () => {
+    const html = render({ step: step({ Prod: 'Production' }, { caseSensitive: true }), currentInput: 'PROD' });
+    expect(html).toContain('data-state="add"');
+  });
+
+  it('is not rendered without a current value', () => {
+    expect(render({ step: step({}) })).not.toContain('btn-add-current-to-lookup');
+    expect(render({ step: step({}), currentInput: '' })).not.toContain('btn-add-current-to-lookup');
+  });
+
+  it('is not rendered when the form is disabled', () => {
+    expect(render({ step: step({}), currentInput: '123', disabled: true })).not.toContain(
+      'btn-add-current-to-lookup'
+    );
+  });
+
+  it('reaches the lookup form through TransformationRow', () => {
+    const html = renderToStaticMarkup(
+      <TransformationRow
+        step={step({})}
+        position={1}
+        availableVariables={['X_ID']}
+        currentInput="123"
+        onChange={() => {}}
+        onDelete={() => {}}
+      />
+    );
+    expect(html).toContain('data-testid="btn-add-current-to-lookup-handle"');
+  });
+});
+
