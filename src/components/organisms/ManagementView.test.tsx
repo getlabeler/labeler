@@ -3,19 +3,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ManagementView } from "./ManagementView";
 import type { Configuration } from "../../schema";
 
-const conf = (id: string, name: string, pattern: string, extra: Partial<Configuration> = {}): Configuration =>
-  ({
-    id,
-    name,
-    isActive: true,
-    triggers: pattern.startsWith("*.")
-      ? [{ type: "domain", pattern: pattern.slice(2), matchType: "subdomain" }]
-      : [{ type: "domain", pattern, matchType: "exact" }],
-    extractions: [],
-    transformations: [],
-    actions: [],
-    ...extra,
-  }) as unknown as Configuration;
+const conf = (id: string, name: string, pattern: string, extra: Partial<Configuration> = {}): Configuration => ({
+  id,
+  name,
+  triggers: pattern.startsWith("*.")
+    ? [{ type: "host", pattern: pattern.slice(2), includeSubdomains: true }]
+    : [{ type: "host", pattern }],
+  extractions: [],
+  transformations: [],
+  actions: [],
+  ...extra,
+});
 
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 const card = (html: string, id: string) =>
@@ -39,7 +37,7 @@ describe("ManagementView", () => {
 
   it("shows Disabled for a disabled configuration and lets the next one apply", () => {
     const html = renderToStaticMarkup(
-      <ManagementView configurations={[{ ...prod, isActive: false }, allProd]} url={URL} searchQuery="" />
+      <ManagementView configurations={[{ ...prod, enabled: false }, allProd]} url={URL} searchQuery="" />
     );
     expect(status(html, "config-prod-console")).toBe("disabled");
     expect(status(html, "config-all-prod")).toBe("applied");

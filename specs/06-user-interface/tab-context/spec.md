@@ -14,7 +14,7 @@ The side panel can read the URL of the active tab, but only the page can read it
 2. **Match gate (privacy)**:
    - The content script first evaluates the draft triggers against the page URL with the trigger contract (`specs/01-trigger/`).
    - When no trigger matches, the response state is `no-match`. The content script reads no cookie and no storage key for this request.
-   - The draft `isActive` flag has no effect on the match gate. A user who edits a disabled configuration can still see its values on a matching page.
+   - The draft `enabled` flag has no effect on the match gate. A user who edits a disabled configuration can still see its values on a matching page.
    - The match gate does not use evaluation order. A draft that would be shadowed on this page still gets its values.
 
 3. **Values**:
@@ -64,8 +64,8 @@ The side panel can read the URL of the active tab, but only the page can read it
 
 10. **Action previews**:
     - When the state is `ready`, the previews in the action editor (`preview-banner`, `preview-diagonal-banner`, `preview-corner-badge`, `preview-tab-title`) show the text with the Tab Context values filled in, the same way the page does.
-    - A token `{{$NAME}}` or `{{NAME}}` is filled in when `NAME` is a declared variable with the state `value` or `empty`. Spaces inside the braces are allowed (`{{ $NAME }}`).
-    - A token for a `missing` variable, and any other token (for example a query parameter or `{{hostname}}`), stays as typed. The preview does not read the page for it.
+    - A token `{{$NAME}}` is filled in when `NAME` is a declared variable with the state `value` or `empty`. Spaces inside the braces are allowed (`{{ $NAME }}`).
+    - A token for a `missing` variable, and any undeclared token, stays as typed in the preview. The preview does not read the page for it.
     - In every other state (`loading`, `no-match`, `unavailable`) the previews show the text as typed.
     - The preview only changes what is shown. The stored action text keeps its tokens.
 
@@ -82,10 +82,10 @@ The message contract, for reference (field names are normative, transport detail
   "type": "labeler/tab-context-request",
   "requestId": 42,
   "draft": {
-    "triggers": [{ "type": "domain", "pattern": "*.prod.acme.internal", "matchType": "subdomain" }],
+    "triggers": [{ "type": "host", "pattern": "*.prod.acme.internal" }],
     "extractions": [
-      { "type": "domain", "sourceVariable": "SUBDOMAIN_1", "targetVariable": "ROLE_HOST" },
-      { "type": "localStorage", "key": "debug", "targetVariable": "DEBUG" }
+      { "type": "subdomain", "index": 1, "targetVariable": "ROLE_HOST" },
+      { "type": "local-storage", "key": "debug", "targetVariable": "DEBUG" }
     ],
     "transformations": [
       { "id": "t1", "operation": "to-upper", "sourceVariable": "ROLE_HOST", "targetVariable": "ROLE" }

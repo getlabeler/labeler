@@ -1,6 +1,7 @@
 export {
   evaluateTrigger,
-  matchDomainTrigger,
-  matchWildcardTrigger,
+  matchHostTrigger,
   matchRegexTrigger,
+  isIpLiteral,
+  parseHostPort,
 } from "./trigger-evaluator";

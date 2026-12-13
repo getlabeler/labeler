@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { executeTransformations } from "./transform-evaluator";
+import { executeTransformations, traceTransformations } from "./transform-evaluator";
 import type { Transformation } from "../../schema/configuration";
 import { configurationSchema } from "../../schema/configuration";
 import { resolveVariables } from "../pipeline/variable-resolution";
@@ -183,22 +183,140 @@ describe("fallbacks spec: Optional Variable Semantics and Error Resilience", () 
   });
 });
 
+describe("coalesce operation (operation #14, specs/03-transform/fallbacks/spec.md)", () => {
+  test("returns sourceVariable when it is defined", () => {
+    const out = executeTransformations(
+      [{ id: "c1", operation: "coalesce", sourceVariable: "SESSION", others: ["LOCAL", "FALLBACK"], targetVariable: "EMAIL" }],
+      { SESSION: "s@example.com", LOCAL: "l@example.com" }
+    );
+    expect(out.EMAIL).toBe("s@example.com");
+  });
+
+  test("selects first defined variable from others when sourceVariable is undefined", () => {
+    const out = executeTransformations(
+      [{ id: "c1", operation: "coalesce", sourceVariable: "SESSION", others: ["LOCAL", "FALLBACK"], targetVariable: "EMAIL" }],
+      { SESSION: undefined, LOCAL: "ops@example.com", FALLBACK: "fallback@example.com" }
+    );
+    expect(out.EMAIL).toBe("ops@example.com");
+  });
+
+  test("falls through multiple undefined variables to later fallback", () => {
+    const out = executeTransformations(
+      [{ id: "c1", operation: "coalesce", sourceVariable: "A", others: ["B", "C"], targetVariable: "OUT" }],
+      { A: undefined, C: "third" }
+    );
+    expect(out.OUT).toBe("third");
+  });
+
+  test("preserves empty string by default (skipEmpty omitted or false)", () => {
+    const outDefault = executeTransformations(
+      [{ id: "c1", operation: "coalesce", sourceVariable: "PRIMARY", others: ["SECONDARY"], targetVariable: "RESULT" }],
+      { PRIMARY: "", SECONDARY: "fallback" }
+    );
+    expect(outDefault.RESULT).toBe("");
+    expect(outDefault.RESULT).toBeDefined();
+
+    const outFalse = executeTransformations(
+      [
+        {
+          id: "c1",
+          operation: "coalesce",
+          sourceVariable: "PRIMARY",
+          others: ["SECONDARY"],
+          targetVariable: "RESULT",
+          skipEmpty: false,
+        },
+      ],
+      { PRIMARY: "", SECONDARY: "fallback" }
+    );
+    expect(outFalse.RESULT).toBe("");
+  });
+
+  test("skips empty strings when skipEmpty is true", () => {
+    const out = executeTransformations(
+      [
+        {
+          id: "c1",
+          operation: "coalesce",
+          sourceVariable: "PRIMARY",
+          others: ["SECONDARY", "TERTIARY"],
+          targetVariable: "RESULT",
+          skipEmpty: true,
+        },
+      ],
+      { PRIMARY: "", SECONDARY: "", TERTIARY: "real-value" }
+    );
+    expect(out.RESULT).toBe("real-value");
+  });
+
+  test("outputs undefined (and overwrites existing target) when no candidate satisfies condition", () => {
+    const { variables, trace } = traceTransformations(
+      [
+        {
+          id: "c1",
+          operation: "coalesce",
+          sourceVariable: "PRIMARY",
+          others: ["SECONDARY"],
+          targetVariable: "RESULT",
+        },
+      ],
+      { PRIMARY: undefined, SECONDARY: undefined, RESULT: "stale" }
+    );
+    expect("RESULT" in variables).toBe(true);
+    expect(variables.RESULT).toBeUndefined();
+    expect(trace[0].value).toBeUndefined();
+    expect(trace[0].reason).toBeDefined();
+
+    const skipRes = traceTransformations(
+      [
+        {
+          id: "c2",
+          operation: "coalesce",
+          sourceVariable: "PRIMARY",
+          others: ["SECONDARY"],
+          targetVariable: "RESULT",
+          skipEmpty: true,
+        },
+      ],
+      { PRIMARY: "", SECONDARY: "" }
+    );
+    expect(skipRes.variables.RESULT).toBeUndefined();
+    expect(skipRes.trace[0].reason).toContain("empty");
+  });
+
+  test("updates sourceVariable in place when targetVariable is omitted", () => {
+    const out = executeTransformations(
+      [{ id: "c1", operation: "coalesce", sourceVariable: "EMAIL", others: ["BACKUP_EMAIL"] }],
+      { EMAIL: undefined, BACKUP_EMAIL: "backup@example.com" }
+    );
+    expect(out.EMAIL).toBe("backup@example.com");
+  });
+
+  test("does not read Object.prototype properties for candidate names", () => {
+    const out = executeTransformations(
+      [{ id: "c1", operation: "coalesce", sourceVariable: "toString", others: ["constructor"], targetVariable: "OUT" }],
+      {}
+    );
+    expect(out.OUT).toBeUndefined();
+  });
+});
+
 describe("pipeline: transformations run after extraction for every indicator path", () => {
   const config = configurationSchema.parse({
     id: "c",
     name: "C",
-    triggers: [{ type: "domain", pattern: "*" }],
+    triggers: [{ type: "host", pattern: "*" }],
     extractions: [
-      { type: "domain", sourceVariable: "SUBDOMAIN_1", targetVariable: "ENV" },
-      { type: "query", targetVariable: "$TEAM", paramKey: "team" },
+      { type: "subdomain", index: 1, targetVariable: "ENV" },
+      { type: "query", key: "team", targetVariable: "TEAM" },
     ],
     transformations: [
       { id: "t1", operation: "to-upper", sourceVariable: "ENV" },
       { id: "t2", operation: "capitalize", sourceVariable: "TEAM", targetVariable: "TEAM_NAME" },
     ],
     actions: [
-      { type: "banner", position: "top", color: "#000", content: "{{$ENV}} / {{$TEAM_NAME}}" },
-      { type: "tab_title", mode: "prefix", text: "[{{$ENV}}] " },
+      { type: "banner", position: "top", color: "#000", text: "{{$ENV}} / {{$TEAM_NAME}}" },
+      { type: "browser-tab", mode: "prefix", text: "[{{$ENV}}] " },
     ],
   });
 
@@ -216,14 +334,6 @@ describe("pipeline: transformations run after extraction for every indicator pat
       expect(resolveTabActions(config, ctx)[0].text).toBe(tab);
     });
   }
-
-  test("an extraction target written as $NAME is read by a step that uses the bare name", () => {
-    const ctx = urlContextFromUrl("https://dev.example.com/?team=billing") as PageEvaluationContext;
-    const vars = resolveVariables(config, ctx);
-    expect(vars.TEAM).toBe("billing");
-    expect(vars.TEAM_NAME).toBe("Billing");
-    expect("$TEAM" in vars).toBe(false);
-  });
 
   for (const url of ["http://10.0.0.5:3000/", "http://10.0.0.5/", "https://example.com/", "https://example.com:8443/"]) {
     test(`missing values stay undefined, never "", after the Transform stage on ${url}`, () => {

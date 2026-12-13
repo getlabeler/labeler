@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Action, Configuration } from '../../schema/configuration';
+import { isEnabled } from '../../schema/values';
 import { ActionThumbnail } from '../atoms/ActionThumbnail';
 import { EditIcon, TrashIcon } from '../atoms/Icons';
 import { EllipsisMenu } from '../EllipsisMenu';
@@ -126,7 +127,7 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
 
   const rawPredicate = action.predicate;
   const predicate = typeof rawPredicate === 'string' ? rawPredicate.trim() : '';
-  const isActive = action.isActive !== false;
+  const enabled = isEnabled(action);
   const n = position + 1;
 
   // Validate predicate if present
@@ -148,9 +149,9 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
     }
   }
 
-  // Compute status tag if action is active and tab context is ready
+  // Compute status tag if action is enabled and tab context is ready
   let statusTag: React.ReactNode = null;
-  if (isActive && tabContext && tabContext.state === 'ready') {
+  if (enabled && tabContext && tabContext.state === 'ready') {
     const outcomeResult = computeActionOutcome(
       action,
       config ?? { extractions: [], transformations: [], name: 'Action' },
@@ -195,7 +196,7 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
 
   return (
     <div
-      className={`action-list-item-card action-card-thumb${isActive ? '' : ' is-disabled'}${problem ? ' has-condition-error' : ''}`}
+      className={`action-list-item-card action-card-thumb${enabled ? '' : ' is-disabled'}${problem ? ' has-condition-error' : ''}`}
       data-testid={`action-item-${index}`}
     >
       {/* Line 1: what the indicator looks like, its type and color, and the controls. */}
@@ -207,7 +208,7 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
             {displayColor(color)}
           </span>
         </div>
-        {!isActive && (
+        {!enabled && (
           <span className="action-disabled-tag" data-testid={`action-disabled-${index}`}>
             Disabled
           </span>
@@ -232,7 +233,7 @@ export const ActionListItem: React.FC<ActionListItemProps> = ({
               ...(onToggleActive
                 ? [
                     {
-                      label: isActive ? 'Disable' : 'Enable',
+                      label: enabled ? 'Disable' : 'Enable',
                       onClick: () => onToggleActive(index),
                       testId: `btn-toggle-action-${index}`,
                     },

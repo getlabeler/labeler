@@ -2,6 +2,7 @@ import type React from 'react';
 import type { TransformationOperation } from '../../schema/configuration';
 import {
   Base64DecodeNote,
+  CoalesceForm,
   LookupForm,
   RegexReplaceForm,
   ReplaceForm,
@@ -30,4 +31,5 @@ export const PARAMETER_FORMS: Partial<Record<TransformationOperation, React.FC<P
   'url-decode': UrlDecodeForm,
   'base64-decode': Base64DecodeNote,
   lookup: LookupForm,
+  coalesce: CoalesceForm,
 };

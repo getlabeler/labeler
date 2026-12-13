@@ -1,20 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { fn, within, userEvent, expect } from '@storybook/test';
+import type { Configuration } from '../../schema';
 import { ImportExportView } from './ImportExportView';
 
-const config = (id: string, name: string) => ({
+const config = (id: string, name: string): Configuration => ({
   id,
   name,
-  isActive: true,
-  triggers: [{ type: 'domain', pattern: `${id}.example.com`, matchType: 'exact' }],
+  triggers: [{ type: 'host', pattern: `${id}.example.com` }],
   extractions: [],
   transformations: [],
-  actions: [{ type: 'page_border', color: '#FF0000', width: '4px' }],
+  actions: [{ id: `act-${id}`, type: 'page-border', color: '#dc2626', width: 4 }],
 });
 
 const VALID_FILE = JSON.stringify(
   {
-    version: '1.0.0',
+    schemaVersion: 1,
     metadata: { name: 'Exported Labeler Rules', updatedAt: '2026-11-24T10:00:00Z' },
     configurations: [config('cfg-dev', 'Dev banner'), config('cfg-qa', 'QA border')],
   },
@@ -85,7 +85,11 @@ export const InvalidJsonError: Story = {
 
 export const InvalidItemError: Story = {
   args: {
-    initialText: JSON.stringify([config('cfg-ok', 'Fine'), { name: 'No id' }], null, 2),
+    initialText: JSON.stringify(
+      { schemaVersion: 1, configurations: [config('cfg-ok', 'Fine'), { name: 'No id' }] },
+      null,
+      2,
+    ),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

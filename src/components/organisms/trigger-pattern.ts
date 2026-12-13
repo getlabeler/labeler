@@ -1,9 +1,8 @@
-import type { Configuration } from "../../schema";
+import type { Configuration, Trigger } from "../../schema";
 
-/** Pattern text of one trigger (`pattern`, or the legacy `match`), or "" when it has none. */
-export function triggerPattern(trigger: unknown): string {
-  const t = trigger as { pattern?: string; match?: string } | undefined;
-  return t?.pattern || t?.match || "";
+/** Pattern text of one canonical v1 trigger, or "" when missing. */
+export function triggerPattern(trigger: Pick<Trigger, "pattern"> | undefined): string {
+  return trigger?.pattern ?? "";
 }
 
 /** Pattern of the first trigger, shown on configuration cards and rows. */

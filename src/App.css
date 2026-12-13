@@ -724,7 +724,7 @@
   flex-shrink: 0;
 }
 
-/* A switched-off action (isActive: false) looks like a disabled configuration card. */
+/* A switched-off action (enabled: false) looks like a disabled configuration card. */
 .action-list-item-card.action-card-thumb.is-disabled {
   border-style: dashed;
 }

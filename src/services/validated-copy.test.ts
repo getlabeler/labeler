@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import {
   PUBLISH_CONFIGURATIONS_MESSAGE,
   VALIDATED_COPY_KEY,
+  VALIDATED_COPY_VERSION,
   hasConfigurationShape,
   onValidatedCopyChange,
   readCopyValue,
@@ -9,6 +10,7 @@ import {
   requestValidatedCopy,
 } from "./validated-copy";
 import type { Configuration } from "../schema/configuration";
+import { LIBRARY_KEY } from "../schema/values";
 
 type ChangeListener = (changes: Record<string, { newValue?: unknown }>, area: string) => void;
 
@@ -58,12 +60,20 @@ afterEach(() => {
   else g.chrome = savedChrome;
 });
 
-const valid: Configuration = { id: "a", name: "A", isActive: true, triggers: [], extractions: [], transformations: [], actions: [] };
+const valid: Configuration = {
+  id: "a",
+  name: "A",
+  enabled: true,
+  triggers: [{ type: "host", pattern: "a.test" }],
+  extractions: [],
+  transformations: [],
+  actions: [],
+};
 
 describe("hasConfigurationShape", () => {
   it("accepts an object with a string id and array fields", () => {
     expect(hasConfigurationShape(valid)).toBe(true);
-    expect(hasConfigurationShape({ id: "legacy" })).toBe(true); // array fields are optional
+    expect(hasConfigurationShape({ id: "minimal" })).toBe(true);
   });
 
   it.each([
@@ -80,15 +90,19 @@ describe("hasConfigurationShape", () => {
 });
 
 describe("readCopyValue", () => {
+  it("uses VALIDATED_COPY_VERSION = 2", () => {
+    expect(VALIDATED_COPY_VERSION).toBe(2);
+  });
+
   it("returns the configurations of a current copy", () => {
-    expect(readCopyValue({ version: 1, configurations: [valid] })).toEqual([valid]);
+    expect(readCopyValue({ version: VALIDATED_COPY_VERSION, configurations: [valid] })).toEqual([valid]);
   });
 
   it.each([
     ["missing", undefined],
-    ["another version", { version: 0, configurations: [valid] }],
-    ["a newer version", { version: 2, configurations: [valid] }],
-    ["no configurations array", { version: 1, configurations: "x" }],
+    ["older v1 copy", { version: 1, configurations: [valid] }],
+    ["a newer version", { version: 3, configurations: [valid] }],
+    ["no configurations array", { version: VALIDATED_COPY_VERSION, configurations: "x" }],
     ["a string", "copy"],
   ])("returns null for %s", (_label, value) => {
     expect(readCopyValue(value)).toBeNull();
@@ -96,7 +110,9 @@ describe("readCopyValue", () => {
 
   it("skips and logs malformed items, keeps the rest in order", () => {
     const second: Configuration = { ...valid, id: "b" };
-    expect(readCopyValue({ version: 1, configurations: [valid, 42, { id: "bad", triggers: 1 }, second] })).toEqual([valid, second]);
+    expect(
+      readCopyValue({ version: VALIDATED_COPY_VERSION, configurations: [valid, 42, { id: "bad", triggers: 1 }, second] })
+    ).toEqual([valid, second]);
     expect(warn).toHaveBeenCalledTimes(2);
     expect(String(warn.mock.calls[0][0])).toContain("index 1");
   });
@@ -104,7 +120,7 @@ describe("readCopyValue", () => {
 
 describe("readValidatedCopy", () => {
   it("reads the copy from chrome.storage.local", async () => {
-    stored[VALIDATED_COPY_KEY] = { version: 1, configurations: [valid] };
+    stored[VALIDATED_COPY_KEY] = { version: VALIDATED_COPY_VERSION, configurations: [valid] };
     expect(await readValidatedCopy()).toEqual([valid]);
   });
 
@@ -132,7 +148,7 @@ describe("requestValidatedCopy", () => {
   it("does not throw when the background cannot answer", async () => {
     sendResult = () => Promise.reject(new Error("Could not establish connection"));
     expect(() => requestValidatedCopy([])).not.toThrow();
-    await new Promise((r) => setTimeout(r, 0)); // an unhandled rejection would fail the test run
+    await new Promise((r) => setTimeout(r, 0));
   });
 
   it("does not throw when sendMessage itself throws", () => {
@@ -147,26 +163,30 @@ describe("onValidatedCopyChange", () => {
   it("calls back with the new configurations of a current copy", () => {
     const calls: unknown[] = [];
     onValidatedCopyChange((c) => calls.push(c));
-    listeners[0]({ [VALIDATED_COPY_KEY]: { newValue: { version: 1, configurations: [valid] } } }, "local");
+    listeners[0](
+      { [VALIDATED_COPY_KEY]: { newValue: { version: VALIDATED_COPY_VERSION, configurations: [valid] } } },
+      "local"
+    );
     expect(calls).toEqual([[valid]]);
   });
 
   it("ignores other keys and other storage areas", () => {
     const calls: unknown[] = [];
     onValidatedCopyChange((c) => calls.push(c));
-    listeners[0]({ configurations: { newValue: [valid] } }, "local");
-    listeners[0]({ [VALIDATED_COPY_KEY]: { newValue: { version: 1, configurations: [valid] } } }, "sync");
+    listeners[0]({ [LIBRARY_KEY]: { newValue: { schemaVersion: 1, configurations: [valid] } } }, "local");
+    listeners[0](
+      { [VALIDATED_COPY_KEY]: { newValue: { version: VALIDATED_COPY_VERSION, configurations: [valid] } } },
+      "sync"
+    );
     expect(calls).toEqual([]);
     expect(sent).toEqual([]);
   });
 
   it("renders nothing and asks for a new copy when the copy is removed or has another version", () => {
-    // Review finding: without the [] callback, a page kept its old indicators when the copy was
-    // removed and the background could not publish a new one.
     const calls: unknown[] = [];
     onValidatedCopyChange((c) => calls.push(c));
     listeners[0]({ [VALIDATED_COPY_KEY]: { newValue: undefined } }, "local");
-    listeners[0]({ [VALIDATED_COPY_KEY]: { newValue: { version: 0, configurations: [] } } }, "local");
+    listeners[0]({ [VALIDATED_COPY_KEY]: { newValue: { version: 1, configurations: [] } } }, "local");
     expect(calls).toEqual([[], []]);
     expect(sent).toHaveLength(2);
   });
@@ -198,7 +218,7 @@ describe("review finding: a lost publish request", () => {
     };
     requestValidatedCopy([1, 1]);
     await new Promise((r) => setTimeout(r, 30));
-    expect(attempts).toBe(3); // the first try and 2 retries
+    expect(attempts).toBe(3);
   });
 
   it("does not try again after an answer", async () => {

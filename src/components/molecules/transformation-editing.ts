@@ -1,5 +1,6 @@
 import type { Transformation, TransformationOperation } from '../../schema/configuration';
 import { transformationSchema } from '../../schema/configuration';
+import { findDuplicateRegexFlag, TRANSFORMATION_DEFAULTS, VARIABLE_NAME_RE } from '../../schema/values';
 import { compilePattern } from '../../engine/regex';
 
 /**
@@ -34,6 +35,7 @@ export const EDITABLE_OPERATIONS: readonly OperationOption[] = [
   { value: 'url-decode', label: 'URL decode' },
   { value: 'base64-decode', label: 'Base64 decode (also JWT parts)' },
   { value: 'lookup', label: 'Lookup table' },
+  { value: 'coalesce', label: 'Coalesce (fallback variables)' },
 ];
 
 export function isEditableOperation(operation: string): boolean {
@@ -43,8 +45,6 @@ export function isEditableOperation(operation: string): boolean {
 export function operationLabel(operation: string): string {
   return EDITABLE_OPERATIONS.find((o) => o.value === operation)?.label ?? operation;
 }
-
-const NAME_RE = /^[a-zA-Z][a-zA-Z0-9_]*$/;
 
 /** Removes one leading `$`. Variable names are stored bare. */
 export const bareName = (name: string): string => (name.startsWith('$') ? name.slice(1) : name);
@@ -69,7 +69,7 @@ export function availableVariables(
   const names: string[] = [];
   const add = (name: string | undefined) => {
     const bare = name ? bareName(name.trim()) : '';
-    if (bare && NAME_RE.test(bare) && !names.includes(bare)) names.push(bare);
+    if (bare && VARIABLE_NAME_RE.test(bare) && !names.includes(bare)) names.push(bare);
   };
   extractionVariables.forEach(add);
   steps.slice(0, Math.max(0, index)).forEach((s) => add(s.targetVariable));
@@ -92,6 +92,7 @@ const REQUIRED_PARAMS: Partial<Record<TransformationOperation, Record<string, un
   'replace-all': { search: '' },
   'regex-replace': { pattern: '' },
   lookup: { map: {} },
+  coalesce: { others: [''] },
 };
 
 /** Changes the operation, drops every parameter of the old operation and seeds required ones. */
@@ -131,13 +132,25 @@ export function validateSteps(
       errors[step.id] = 'Select a source variable.';
       return;
     }
-    if (!availableVariables(extractionVariables, steps, index).includes(step.sourceVariable)) {
+    const available = availableVariables(extractionVariables, steps, index);
+    if (!available.includes(step.sourceVariable)) {
       errors[step.id] = `$${step.sourceVariable} does not exist at this position.`;
       return;
     }
-    if (step.targetVariable !== undefined && !NAME_RE.test(step.targetVariable)) {
+    if (step.targetVariable !== undefined && !VARIABLE_NAME_RE.test(step.targetVariable)) {
       errors[step.id] = 'The target name must start with a letter and use only letters, digits and _.';
       return;
+    }
+    if (step.operation === 'coalesce') {
+      if (!step.others || step.others.length === 0 || step.others.some((v) => !v)) {
+        errors[step.id] = 'Select at least one fallback variable.';
+        return;
+      }
+      const missing = step.others.find((v) => !available.includes(v));
+      if (missing) {
+        errors[step.id] = `$${missing} does not exist at this position.`;
+        return;
+      }
     }
     const parsed = transformationSchema.safeParse(step);
     if (!parsed.success) {
@@ -145,7 +158,13 @@ export function validateSteps(
       return;
     }
     if (step.operation === 'regex-replace') {
-      const compiled = compilePattern(step.pattern, step.flags ?? 'g');
+      const flags = step.flags ?? TRANSFORMATION_DEFAULTS.regexReplace.flags;
+      const duplicateFlag = findDuplicateRegexFlag(flags);
+      if (duplicateFlag !== undefined) {
+        errors[step.id] = `Duplicate regex flag "${duplicateFlag}" in flags "${flags}".`;
+        return;
+      }
+      const compiled = compilePattern(step.pattern, flags);
       if (!compiled.ok) errors[step.id] = `Invalid regular expression: ${compiled.reason}`;
     }
   });

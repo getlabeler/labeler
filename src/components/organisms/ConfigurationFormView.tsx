@@ -1,5 +1,5 @@
 import React, { useMemo, useReducer, useState } from "react";
-import type { Configuration, Transformation } from "../../schema";
+import type { Configuration, Transformation, Trigger } from "../../schema";
 import type { ExtractionData } from "../molecules/ExtractionRow";
 import { PreviewControls, type PreviewSource } from "../molecules/PreviewControls";
 import { validateSteps } from "../molecules/transformation-editing";
@@ -20,14 +20,19 @@ import {
 } from "./action-list-editor";
 import {
   buildExtractions,
+  buildFormTrigger,
   checkNameAndTarget,
+  configurationUpdate,
   declaredVariableNames,
   extractionRowErrors,
   extractionVariableNames,
+  formatValidationIssue,
+  newConfiguration,
   newExtractionRow,
   rowsFromExtractions,
   storedPredicateProblem,
   targetFieldsOf,
+  validateEditorConfiguration,
   type ConfigurationFormResult,
   type FormFieldError,
   type TargetMatchType,
@@ -99,12 +104,27 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
   const previewUrl = previewSource === "tab" ? currentTabUrl : previewSampleUrl;
   const builtExtractions = useMemo(() => buildExtractions(extractions), [extractions]);
 
-  const draftTriggers = useMemo(() => {
-    if (domain.trim()) {
-      return [{ type: "domain" as const, pattern: domain.trim(), matchType }];
+  const draftTriggers = useMemo<Trigger[]>(() => {
+    const trimmed = domain.trim();
+    if (trimmed) {
+      return [buildFormTrigger(trimmed, matchType, configuration?.triggers[0])];
     }
     return configuration?.triggers ?? [];
   }, [domain, matchType, configuration]);
+
+  // Surface non-blocking Layer 2 warnings cleanly without blocking Save.
+  const nonBlockingWarnings = useMemo(() => {
+    if (draftTriggers.length === 0) return [];
+    const candidate: Configuration = {
+      id: configuration?.id ?? "draft",
+      name: name.trim() || "draft",
+      triggers: [draftTriggers[0], ...(configuration?.triggers.slice(1) ?? [])],
+      extractions: builtExtractions,
+      transformations,
+      actions: actionEditor.actions,
+    };
+    return validateEditorConfiguration(candidate).warnings;
+  }, [configuration, name, draftTriggers, builtExtractions, transformations, actionEditor.actions]);
 
   const tabContext = useTabContext({
     triggers: draftTriggers,
@@ -144,7 +164,7 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
     e.preventDefault();
     setFormError(null);
 
-    const checked = checkNameAndTarget(name, domain, matchType);
+    const checked = checkNameAndTarget(name, domain, matchType, configuration?.triggers[0]);
     if (!checked.ok) {
       setFieldError(checked.error);
       return;
@@ -182,13 +202,32 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
       finalActions = placeAction(actions, editingIndex, pending.action);
     }
 
-    await onSave({
+    const trigger = buildFormTrigger(checked.value.pattern, matchType, configuration?.triggers[0]);
+    const finalExtractions = buildExtractions(extractions);
+    const formResult: ConfigurationFormResult = {
       name: checked.value.name,
-      trigger: { type: "domain", pattern: checked.value.pattern, matchType },
-      extractions: buildExtractions(extractions),
+      trigger,
+      extractions: finalExtractions,
       transformations,
       actions: finalActions,
-    });
+    };
+
+    // Layer 2 semantic validation (blocks on errors AND predicate warnings; allows other warnings).
+    const candidate: Configuration = configuration
+      ? { ...configuration, ...configurationUpdate(configuration, formResult) }
+      : newConfiguration(formResult, "draft");
+    const validation = validateEditorConfiguration(candidate);
+    if (!validation.ok) {
+      setFormError(formatValidationIssue(validation.blocking[0]));
+      return;
+    }
+
+    try {
+      await onSave(formResult);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      setFormError(`Could not save configuration: ${reason}`);
+    }
   };
 
   const nameInvalid = fieldError !== null && !name.trim();
@@ -231,6 +270,7 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
           domain={domain}
           matchType={matchType}
           showRequiredError={fieldError !== null}
+          targetError={fieldError?.field === "target" ? fieldError.message : undefined}
           regexError={fieldError?.field === "regex" ? fieldError.message : undefined}
           onDomainChange={(value) => {
             setDomain(value);
@@ -307,6 +347,14 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
           onToggleActionActive={(index) => dispatch({ type: "toggle-active", index })}
           onReorderActions={(from, to) => dispatch({ type: "reorder", from, to })}
         />
+
+        {nonBlockingWarnings.length > 0 && (
+          <div className="io-note" role="status" data-testid="warning-config-general">
+            {nonBlockingWarnings.map((w, idx) => (
+              <div key={idx}>{formatValidationIssue(w)}</div>
+            ))}
+          </div>
+        )}
 
         {formError && (
           <div className="form-error-msg" role="alert" data-testid="error-config-general">

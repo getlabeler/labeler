@@ -8,6 +8,8 @@ export interface TargetStageProps {
   matchType: DomainMatchType;
   /** True when the user tried to save with an empty domain. */
   showRequiredError?: boolean;
+  /** The message when the host target domain is invalid/empty after normalization. */
+  targetError?: string;
   /** The message when the regular expression is not valid. */
   regexError?: string;
   onDomainChange: (domain: string) => void;
@@ -22,12 +24,13 @@ export const TargetStage: React.FC<TargetStageProps> = ({
   domain,
   matchType,
   showRequiredError = false,
+  targetError,
   regexError,
   onDomainChange,
   onMatchTypeChange,
 }) => {
   const isRegex = matchType === 'regex';
-  const requiredError = showRequiredError && !domain.trim();
+  const requiredError = (showRequiredError && !domain.trim()) || (!isRegex && Boolean(targetError));
   const invalid = requiredError || (!!regexError && !!domain.trim());
 
   return (
@@ -79,7 +82,7 @@ export const TargetStage: React.FC<TargetStageProps> = ({
         />
         {requiredError && (
           <span className="form-field-error" data-testid="error-config-domain">
-            {isRegex ? 'Regular expression is required' : 'Target domain is required'}
+            {targetError || (isRegex ? 'Regular expression is required' : 'Target domain is required')}
           </span>
         )}
         {regexError && domain.trim() && (

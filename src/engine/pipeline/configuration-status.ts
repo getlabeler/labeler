@@ -1,5 +1,4 @@
 import type { Configuration } from "../../schema/configuration";
-import type { Label } from "../../schema/labeler-rules";
 import { classifyConfiguration, isConfigurationDisabled, urlContextFromUrl } from "./pipeline-evaluator";
 
 /** Status of one configuration for a page (specs/06-user-interface/current-tab-view/spec.md §1.3). */
@@ -21,7 +20,7 @@ export interface ConfigurationStatusEntry {
  * content script and the background worker pick. Never throws.
  */
 export function getConfigurationStatuses(
-  configs: readonly (Configuration | Label)[],
+  configs: readonly Configuration[],
   url: string | null | undefined
 ): ConfigurationStatusEntry[] {
   const ctx = url ? urlContextFromUrl(url) : null;

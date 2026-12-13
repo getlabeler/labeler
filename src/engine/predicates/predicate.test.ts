@@ -20,11 +20,11 @@ describe("predicates spec: Action Predicate Evaluation", () => {
     const conf = configurationSchema.parse({
       id: "scenario-1",
       name: "Scenario 1",
-      triggers: [{ type: "domain", pattern: "*" }],
-      extractions: [{ type: "query", targetVariable: "ROLE", paramKey: "role" }],
+      triggers: [{ type: "host", pattern: "*" }],
+      extractions: [{ type: "query", targetVariable: "ROLE", key: "role" }],
       actions: [
-        { type: "tab_title", mode: "prefix", text: "[STAGING]" },
-        { type: "page_border", color: "#f00", width: "4px", predicate: "$ROLE == 'admin'" },
+        { type: "browser-tab", mode: "prefix", text: "[STAGING]" },
+        { type: "page-border", color: "#f00", width: 4, predicate: "$ROLE == 'admin'" },
       ],
     });
     const ctx = urlContextFromUrl("https://example.com/?role=viewer") as PageEvaluationContext;
@@ -160,10 +160,10 @@ describe("action gate", () => {
   const config = configurationSchema.parse({
     id: "c",
     name: "Gate",
-    triggers: [{ type: "domain", pattern: "*" }],
+    triggers: [{ type: "host", pattern: "*" }],
     extractions: [
-      { type: "domain", sourceVariable: "SUBDOMAIN_1", targetVariable: "ENV_CODE" },
-      { type: "query", targetVariable: "$ROLE", paramKey: "role" },
+      { type: "subdomain", index: 1, targetVariable: "ENV_CODE" },
+      { type: "query", targetVariable: "ROLE", key: "role" },
     ],
     transformations: [{ id: "t1", operation: "to-upper", sourceVariable: "ENV_CODE", targetVariable: "ENV" }],
     actions: [],
@@ -202,8 +202,8 @@ describe("action gate", () => {
     const protoConfig = configurationSchema.parse({
       ...config,
       extractions: [
-        { type: "query", targetVariable: "toString", paramKey: "a" },
-        { type: "query", targetVariable: "constructor", paramKey: "b" },
+        { type: "query", targetVariable: "toString", key: "a" },
+        { type: "query", targetVariable: "constructor", key: "b" },
       ],
     });
     expect(actionPredicatePasses("defined $toString", protoConfig, {})).toBe(false);
@@ -220,14 +220,14 @@ describe("pipeline: predicates gate banners, borders, badges and tab titles", ()
   const config = configurationSchema.parse({
     id: "gated",
     name: "Gated",
-    triggers: [{ type: "domain", pattern: "*" }],
-    extractions: [{ type: "query", targetVariable: "ROLE", paramKey: "role" }],
+    triggers: [{ type: "host", pattern: "*" }],
+    extractions: [{ type: "query", targetVariable: "ROLE", key: "role" }],
     actions: [
-      { type: "tab_title", mode: "prefix", text: "[ALWAYS] " },
-      { type: "tab_title", mode: "prefix", text: "[ADMIN] ", predicate: "$ROLE == 'admin'" },
-      { type: "banner", position: "top", color: "#000", content: "not admin", predicate: "$ROLE != 'admin'" },
-      { type: "page_border", color: "#f00", width: "4px", predicate: "$ROLE == 'admin'" },
-      { type: "corner_badge", position: "top-right", color: "#f00", content: "BAD", predicate: "$EVN == 'x'" },
+      { type: "browser-tab", mode: "prefix", text: "[ALWAYS] " },
+      { type: "browser-tab", mode: "prefix", text: "[ADMIN] ", predicate: "$ROLE == 'admin'" },
+      { type: "banner", position: "top", color: "#000", text: "not admin", predicate: "$ROLE != 'admin'" },
+      { type: "page-border", color: "#f00", width: 4, predicate: "$ROLE == 'admin'" },
+      { type: "corner-badge", corner: "top-right", color: "#f00", text: "BAD", predicate: "$EVN == 'x'" },
     ],
   });
 
@@ -251,13 +251,13 @@ describe("pipeline: predicates gate banners, borders, badges and tab titles", ()
     const subdomain = configurationSchema.parse({
       id: "sub",
       name: "Subdomain",
-      triggers: [{ type: "domain", pattern: "*" }],
-      extractions: [{ type: "domain", sourceVariable: "SUBDOMAIN_1", targetVariable: "ENV_CODE" }],
+      triggers: [{ type: "host", pattern: "*" }],
+      extractions: [{ type: "subdomain", index: 1, targetVariable: "ENV_CODE" }],
       actions: [
-        { type: "tab_title", mode: "prefix", text: "[NOT DEV] ", predicate: "$ENV_CODE != 'dev'" },
-        { type: "tab_title", mode: "prefix", text: "[EMPTY] ", predicate: "$ENV_CODE == ''" },
-        { type: "tab_title", mode: "prefix", text: "[DEFINED] ", predicate: "defined $ENV_CODE" },
-        { type: "tab_title", mode: "prefix", text: "[MISSING] ", predicate: "not defined $ENV_CODE" },
+        { type: "browser-tab", mode: "prefix", text: "[NOT DEV] ", predicate: "$ENV_CODE != 'dev'" },
+        { type: "browser-tab", mode: "prefix", text: "[EMPTY] ", predicate: "$ENV_CODE == ''" },
+        { type: "browser-tab", mode: "prefix", text: "[DEFINED] ", predicate: "defined $ENV_CODE" },
+        { type: "browser-tab", mode: "prefix", text: "[MISSING] ", predicate: "not defined $ENV_CODE" },
       ],
     });
     for (const url of ["https://example.com", "https://example.com:8443", "http://10.0.0.5:3000", "http://10.0.0.5"]) {
@@ -276,7 +276,7 @@ describe("pipeline: predicates gate banners, borders, badges and tab titles", ()
   });
 
   test("gated-off actions do not change configuration status", () => {
-    const allOff = configurationSchema.parse({ ...config, id: "off", actions: [config.actions[1]] });
+    const allOff = configurationSchema.parse({ ...config, id: "off", actions: [config.actions![1]] });
     const ctx = urlContextFromUrl("https://app.example.com/") as PageEvaluationContext;
     expect(getActiveBanners([allOff], ctx)).toEqual([]);
     const statuses = getConfigurationStatuses([allOff], "https://app.example.com/");

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Configuration } from '../../schema/configuration';
 import { CONFIGURATION_FILE_NAME } from '../../schema/configuration-file';
+import type { ValidationIssue } from '../../schema/validate';
 import {
   countLabel,
   parseConfigurationImport,
@@ -45,6 +46,7 @@ interface ImportError {
 /** A validated import waiting for confirmation, with the stored count the dialog showed. */
 interface PendingImport {
   configurations: Configuration[];
+  warnings: ValidationIssue[];
   storedItemCount: number;
   /** The import text, for `Add it instead`. */
   text: string;
@@ -59,6 +61,12 @@ export const STORAGE_CHANGED_MESSAGE =
  * parseConfigurationImport, asks for confirmation when stored items would be
  * replaced, and hands the validated configurations to `onImport`.
  */
+const warningsOf = (raw: string): ValidationIssue[] => {
+  if (raw.trim() === '') return [];
+  const parsed = parseConfigurationImport(raw);
+  return parsed.ok ? parsed.warnings : [];
+};
+
 export const ImportExportView: React.FC<ImportExportViewProps> = ({
   exportableCount,
   storedItemCount,
@@ -71,6 +79,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
   const [text, setText] = useState(initialText);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState<ImportError | null>(null);
+  const [warnings, setWarnings] = useState<ValidationIssue[]>(() => warningsOf(initialText));
   const [pending, setPending] = useState<PendingImport | null>(null);
   const [busy, setBusy] = useState(false);
   // A successful import makes the consumer leave this view; no state is set after that.
@@ -111,11 +120,16 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
     const result = parseConfigurationImport(text);
     if (!result.ok) {
       setError({ message: result.error, details: result.details });
+      setWarnings([]);
       return;
     }
     setError(null);
-    if (storedItemCount > 0) setPending({ configurations: result.configurations, storedItemCount, text });
-    else void commit(result.configurations, 0);
+    setWarnings(result.warnings);
+    if (storedItemCount > 0) {
+      setPending({ configurations: result.configurations, warnings: result.warnings, storedItemCount, text });
+    } else {
+      void commit(result.configurations, 0);
+    }
   };
 
   const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -129,15 +143,19 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
         message: `The file exceeds the maximum size limit of ${MAX_IMPORT_SIZE_LABEL}.`,
         details: [],
       });
+      setWarnings([]);
       return;
     }
     try {
-      setText(await file.text());
+      const content = await file.text();
+      setText(content);
       setFileName(file.name);
       setError(null);
+      setWarnings(warningsOf(content));
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       setError({ message: `The file could not be read: ${reason}`, details: [] });
+      setWarnings([]);
     }
   };
 
@@ -208,13 +226,14 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             id="input-import-json"
             className={`form-text-input io-json-input${error ? ' is-invalid' : ''}`}
             spellCheck={false}
-            placeholder='{ "configurations": [ … ] }'
+            placeholder='{ "schemaVersion": 1, "configurations": [ … ] }'
             value={text}
             onChange={(e) => {
               setText(e.target.value);
               // The text is no longer the chosen file's content.
               setFileName('');
               setError(null);
+              setWarnings([]);
             }}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? 'import-error' : undefined}
@@ -231,6 +250,13 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
                 ))}
               </ul>
             )}
+          </div>
+        )}
+        {!error && !pending && warnings.length > 0 && (
+          <div className="io-note" role="status" data-testid="import-warnings">
+            {warnings.map((w, index) => (
+              <div key={index}>{w.message}</div>
+            ))}
           </div>
         )}
         <div className="form-actions-row io-import-actions">
@@ -252,6 +278,13 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
             You have <strong>{countLabel(pending?.storedItemCount ?? 0, 'configuration')}</strong>. This import
             deletes all of them and adds <strong>{countLabel(pending?.configurations.length ?? 0, 'configuration')}</strong>{' '}
             from the file. You cannot undo this. To keep a backup, export your configurations first.
+            {pending && pending.warnings.length > 0 && (
+              <div className="io-note" role="status" data-testid="import-warnings">
+                {pending.warnings.map((w, index) => (
+                  <div key={index}>{w.message}</div>
+                ))}
+              </div>
+            )}
           </>
         }
         confirmLabel="Proceed"

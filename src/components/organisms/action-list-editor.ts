@@ -3,8 +3,15 @@
  * All changes here touch only the unsaved form; storage changes on Save Configuration
  * (specs/06-user-interface/multiple-actions/spec.md).
  */
-import type { Action } from "../../schema";
-import { createActionDraft, draftFromAction, withActiveState, type ActionDraft } from "./action-draft";
+import type { Action } from "../../schema/configuration";
+import { isEnabled } from "../../schema/values";
+import {
+  createActionDraft,
+  draftFromAction,
+  newActionId,
+  withEnabledState,
+  type ActionDraft,
+} from "./action-draft";
 import { moveItem, movedIndex } from "./reorderable-list-machine";
 
 export interface ActionListEditorState {
@@ -30,7 +37,7 @@ export type ActionListEditorEvent =
 
 /** The state of a new configuration: no actions, and the editor open on a new page border. */
 export function newActionListState(): ActionListEditorState {
-  return { actions: [], editingIndex: null, isEditorOpen: true, draft: createActionDraft("page_border"), error: null };
+  return { actions: [], editingIndex: null, isEditorOpen: true, draft: createActionDraft("page-border"), error: null };
 }
 
 /** The state of an edited configuration. A single action opens in the editor at once. */
@@ -38,17 +45,17 @@ export function actionListStateFor(actions: Action[]): ActionListEditorState {
   if (actions.length === 1) {
     return { actions: [...actions], editingIndex: 0, isEditorOpen: true, draft: draftFromAction(actions[0]), error: null };
   }
-  return { actions: [...actions], editingIndex: null, isEditorOpen: false, draft: createActionDraft("page_border"), error: null };
+  return { actions: [...actions], editingIndex: null, isEditorOpen: false, draft: createActionDraft("page-border"), error: null };
 }
 
 /**
- * Puts a built action into the list: it replaces the edited action (and keeps its on/off
+ * Puts a built action into the list: it replaces the edited action (and keeps its enabled
  * state, because the editor has no on/off field), or it goes at the end.
  */
 export function placeAction(actions: Action[], editingIndex: number | null, action: Action): Action[] {
   if (editingIndex !== null && editingIndex < actions.length) {
     const next = [...actions];
-    next[editingIndex] = withActiveState(action, actions[editingIndex].isActive !== false);
+    next[editingIndex] = withEnabledState(action, isEnabled(actions[editingIndex]));
     return next;
   }
   return [...actions, action];
@@ -62,7 +69,7 @@ export function actionListEditorReducer(
 ): ActionListEditorState {
   switch (event.type) {
     case "add":
-      return { ...state, editingIndex: null, isEditorOpen: true, draft: createActionDraft("page_border"), error: null };
+      return { ...state, editingIndex: null, isEditorOpen: true, draft: createActionDraft("page-border"), error: null };
 
     case "edit": {
       const action = state.actions[event.index];
@@ -87,7 +94,8 @@ export function actionListEditorReducer(
     case "clone": {
       const { index } = event;
       if (index < 0 || index >= state.actions.length) return state;
-      const actions = [...state.actions.slice(0, index + 1), { ...state.actions[index] }, ...state.actions.slice(index + 1)];
+      const cloned: Action = { ...state.actions[index], id: newActionId() };
+      const actions = [...state.actions.slice(0, index + 1), cloned, ...state.actions.slice(index + 1)];
       // The copy goes in after the original, so an open editor below it moves down one place.
       const editingIndex =
         state.editingIndex !== null && state.editingIndex > index ? state.editingIndex + 1 : state.editingIndex;
@@ -98,7 +106,7 @@ export function actionListEditorReducer(
       return {
         ...state,
         actions: state.actions.map((action, i) =>
-          i === event.index ? withActiveState(action, action.isActive === false) : action
+          i === event.index ? withEnabledState(action, !isEnabled(action)) : action
         ),
       };
 

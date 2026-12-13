@@ -32,8 +32,8 @@ test.describe('Tab groups: one group per label', () => {
         id: 'prod-group',
         name: 'Prod',
         enabled: true,
-        triggers: [{ type: 'domain', match: 'app.labeler.test' }],
-        actions: [{ type: 'tab', text: 'PROD', mode: 'prefix', color: '#ef4444', groupTab: true }],
+        triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
+        actions: [{ type: 'browser-tab', text: 'PROD', mode: 'prefix', color: '#ef4444', groupTab: true }],
       },
     ]);
 
@@ -74,7 +74,7 @@ test.describe('Action previews use Tab Context values', () => {
     await panel.fill($('input-config-name'), 'Role banner');
     await panel.fill($('input-config-domain'), 'state.labeler.test');
     await panel.click($('btn-add-extraction'));
-    await panel.locator($('extraction-row-source-0')).selectOption('localStorage');
+    await panel.locator($('extraction-row-source-0')).selectOption('local-storage');
     await panel.fill($('extraction-row-storageKey-0'), 'role');
     await panel.fill($('extraction-row-targetVariable-0'), 'ROLE');
 
@@ -130,7 +130,7 @@ test.describe('Diagonal banner preview', () => {
     await panel.click($('btn-header-manage'));
     await panel.click($('btn-header-add'));
     await panel.click($('btn-add-action'));
-    await panel.selectOption($('select-action-type'), 'diagonal_banner');
+    await panel.selectOption($('select-action-type'), 'diagonal-banner');
 
     for (const text of ['STAGING', 'PROD', 'UAT']) {
       await panel.fill($('input-diagonal-text'), text);
@@ -165,8 +165,8 @@ const SHELL_CONFIG = {
   id: 'shell-banner',
   name: 'Shell banner',
   enabled: true,
-  triggers: [{ type: 'domain', match: 'shell.labeler.test' }],
-  actions: [{ type: 'banner', position: 'top', content: 'PRODUCTION', color: '#dc2626', bannerSize: '28px' }],
+  triggers: [{ type: 'host', pattern: 'shell.labeler.test' }],
+  actions: [{ type: 'banner', position: 'top', text: 'PRODUCTION', color: '#dc2626', height: 28 }],
 };
 
 async function scrollOverflow(page: Page): Promise<number> {

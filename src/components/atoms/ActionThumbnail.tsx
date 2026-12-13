@@ -1,7 +1,7 @@
 import React from 'react';
 import { computeDiagonalLayout } from '../../engine/actions/diagonal-geometry';
 
-export type ThumbnailKind = 'page_border' | 'banner' | 'tab_title' | 'corner_badge' | 'diagonal_banner';
+export type ThumbnailKind = 'page-border' | 'banner' | 'browser-tab' | 'corner-badge' | 'diagonal-banner';
 export type ThumbnailCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
 export interface ActionThumbnailProps {
@@ -42,10 +42,10 @@ export const ActionThumbnail: React.FC<ActionThumbnailProps> = ({
 }) => {
   const bannerAtBottom = kind === 'banner' && position === 'bottom';
   // Move the text lines down when a top bar covers the top of the page.
-  const linesTop = kind === 'banner' && !bannerAtBottom ? 14 : kind === 'tab_title' ? 14 : 9;
+  const linesTop = kind === 'banner' && !bannerAtBottom ? 14 : kind === 'browser-tab' ? 14 : 9;
 
   let indicator: React.ReactNode = null;
-  if (kind === 'page_border') {
+  if (kind === 'page-border') {
     indicator = <rect x="2.5" y="2.5" width={W - 5} height={H - 5} rx="2" fill="none" stroke={color} strokeWidth="3" />;
   } else if (kind === 'banner') {
     indicator = bannerAtBottom ? (
@@ -59,7 +59,7 @@ export const ActionThumbnail: React.FC<ActionThumbnailProps> = ({
         <rect className="action-thumbnail-on-color" x="14" y="4.5" width="20" height="2" rx="1" />
       </>
     );
-  } else if (kind === 'tab_title') {
+  } else if (kind === 'browser-tab') {
     indicator = (
       <>
         <path className="action-thumbnail-tab" d="M1 10V4a3 3 0 0 1 3-3h20l3 9z" />
@@ -67,7 +67,7 @@ export const ActionThumbnail: React.FC<ActionThumbnailProps> = ({
         <rect className="action-thumbnail-line-dark" x="14" y="4.5" width="8" height="2.5" rx="1" />
       </>
     );
-  } else if (kind === 'diagonal_banner') {
+  } else if (kind === 'diagonal-banner') {
     // A fixed small strip in the drawing; only the corner and the angle follow the action.
     const { polygon } = computeDiagonalLayout({ corner, angle, distance: 5, thickness: 7, width: W, height: H });
     indicator = <polygon points={polygon.map(([px, py]) => `${px.toFixed(2)},${py.toFixed(2)}`).join(' ')} fill={color} />;

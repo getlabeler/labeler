@@ -18,14 +18,17 @@ const bare = (name: string) => (name.startsWith("$") ? name.slice(1) : name);
  * The variables a configuration declares: the target of every extraction and every
  * transformation step (specs/04-action/predicates/spec.md rule 7). Names are bare.
  */
-export function declaredVariables(config: Pick<Configuration, "extractions" | "transformations">): Set<string> {
+export function declaredVariables(config: {
+  extractions?: ReadonlyArray<{ targetVariable?: string }>;
+  transformations?: ReadonlyArray<{ sourceVariable: string; targetVariable?: string }>;
+}): Set<string> {
   const names = new Set<string>();
   for (const ext of config.extractions ?? []) {
-    const name = (ext as { targetVariable?: string; variable?: string }).targetVariable ?? (ext as { variable?: string }).variable;
-    if (name) names.add(bare(name));
+    if (ext.targetVariable) names.add(bare(ext.targetVariable));
   }
   for (const step of config.transformations ?? []) {
-    names.add(bare(step.targetVariable || step.sourceVariable));
+    const output = step.targetVariable || step.sourceVariable;
+    if (output) names.add(bare(output));
   }
   return names;
 }
@@ -47,7 +50,7 @@ export function actionPredicatePasses(
   }
   if (predicate.trim() === "") return true;
   try {
-    const res = computeActionOutcome({ isActive: true, predicate }, config, variables);
+    const res = computeActionOutcome({ enabled: true, predicate }, config, variables);
     if (res.outcome === "skipped-invalid") {
       if (res.problem?.kind === "undeclared") {
         warnOnce(

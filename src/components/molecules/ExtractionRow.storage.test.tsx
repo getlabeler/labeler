@@ -7,7 +7,7 @@ describe('ExtractionRow with a storage source', () => {
     const html = renderToStaticMarkup(
       <ExtractionRow
         index={1}
-        data={{ source: 'sessionStorage', storageKey: 'active_role', jsonPath: 'user.roles[0]', targetVariable: 'ROLE' }}
+        data={{ source: 'session-storage', storageKey: 'active_role', jsonPath: 'user.roles[0]', targetVariable: 'ROLE' }}
         onChange={mock()}
         onRemove={mock()}
       />
@@ -16,8 +16,8 @@ describe('ExtractionRow with a storage source', () => {
     expect(html).toContain('value="active_role"');
     expect(html).toContain('data-testid="extraction-row-jsonPath-1"');
     expect(html).toContain('placeholder="e.g. user.organization.tier"');
-    expect(html).toContain('<option value="localStorage">Local Storage</option>');
-    expect(html).toContain('<option value="sessionStorage" selected="">Session Storage</option>');
+    expect(html).toContain('<option value="local-storage">Local Storage</option>');
+    expect(html).toContain('<option value="session-storage" selected="">Session Storage</option>');
     for (const hidden of ['subdomain-1', 'path-1', 'queryKey-1', 'hashKey-1']) {
       expect(html).not.toContain(`extraction-row-${hidden}`);
     }
@@ -27,7 +27,7 @@ describe('ExtractionRow with a storage source', () => {
     const html = renderToStaticMarkup(
       <ExtractionRow
         index={0}
-        data={{ source: 'localStorage', storageKey: '', targetVariable: 'WS' }}
+        data={{ source: 'local-storage', storageKey: '', targetVariable: 'WS' }}
         error="Storage key is required."
         onChange={mock()}
         onRemove={mock()}

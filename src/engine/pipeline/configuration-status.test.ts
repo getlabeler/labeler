@@ -1,19 +1,17 @@
 import { describe, it, expect } from "bun:test";
 import { getConfigurationStatuses } from "./configuration-status";
 import { findWinningConfiguration, urlContextFromUrl } from "./pipeline-evaluator";
-import type { Configuration } from "../../schema/configuration";
+import type { Configuration, Trigger } from "../../schema/configuration";
 
-const conf = (id: string, triggers: unknown[], extra: Record<string, unknown> = {}) =>
-  ({ id, name: id, triggers, actions: [], ...extra }) as unknown as Configuration;
+const conf = (id: string, triggers: Trigger[], extra: Partial<Configuration> = {}): Configuration =>
+  ({ id, name: id, triggers, actions: [], ...extra }) as Configuration;
 
-const domain = (pattern: string, matchType?: string) => ({ type: "domain", pattern, matchType });
+const host = (pattern: string, includeSubdomains?: boolean): Trigger =>
+  includeSubdomains === undefined ? { type: "host", pattern } : { type: "host", pattern, includeSubdomains };
 
 describe("getConfigurationStatuses", () => {
   it("marks the first matching configuration Applied and the rest No match", () => {
-    const configs = [
-      conf("a", [domain("other.test")]),
-      conf("b", [domain("app.labeler.test")]),
-    ];
+    const configs = [conf("a", [host("other.test")]), conf("b", [host("app.labeler.test")])];
     expect(getConfigurationStatuses(configs, "http://app.labeler.test/")).toEqual([
       { id: "a", position: 1, status: "no-match" },
       { id: "b", position: 2, status: "applied" },
@@ -24,9 +22,9 @@ describe("getConfigurationStatuses", () => {
 describe("getConfigurationStatuses: shadowing and enabled state", () => {
   it("marks later matches Shadowed with the applied configuration's id, position and name", () => {
     const configs = [
-      conf("x", [domain("other.test")]),
-      conf("a", [domain("app.labeler.test")]),
-      conf("b", [domain("labeler.test", "subdomain")]),
+      conf("x", [host("other.test")]),
+      conf("a", [host("app.labeler.test")]),
+      conf("b", [host("labeler.test", true)]),
       conf("c", [{ type: "regex", pattern: "labeler\\.test" }]),
     ];
     expect(getConfigurationStatuses(configs, "https://app.labeler.test/x")).toEqual([
@@ -37,10 +35,10 @@ describe("getConfigurationStatuses: shadowing and enabled state", () => {
     ]);
   });
 
-  it("marks isActive: false Disabled even when its triggers match, and the next match is Applied", () => {
+  it("marks enabled: false Disabled even when its triggers match, and the next match is Applied", () => {
     const configs = [
-      conf("off", [domain("app.labeler.test")], { isActive: false }),
-      conf("on", [domain("app.labeler.test")]),
+      conf("off", [host("app.labeler.test")], { enabled: false }),
+      conf("on", [host("app.labeler.test")]),
     ];
     expect(getConfigurationStatuses(configs, "http://app.labeler.test/")).toEqual([
       { id: "off", position: 1, status: "disabled" },
@@ -48,14 +46,13 @@ describe("getConfigurationStatuses: shadowing and enabled state", () => {
     ]);
   });
 
-  it("treats an absent isActive as enabled", () => {
-    const c = conf("a", [domain("app.labeler.test")]);
-    delete (c as Partial<Configuration>).isActive;
+  it("treats an absent enabled as enabled", () => {
+    const c = conf("a", [host("app.labeler.test")]);
     expect(getConfigurationStatuses([c], "http://app.labeler.test/")[0].status).toBe("applied");
   });
 
   it("ignores actions and predicates: zero actions or gated-off actions still apply or shadow", () => {
-    const gated = conf("gated", [domain("app.labeler.test")], {
+    const gated = conf("gated", [host("app.labeler.test")], {
       actions: [
         {
           type: "banner",
@@ -64,7 +61,7 @@ describe("getConfigurationStatuses: shadowing and enabled state", () => {
         },
       ],
     });
-    const empty = conf("empty", [domain("app.labeler.test")]);
+    const empty = conf("empty", [host("app.labeler.test")]);
     expect(getConfigurationStatuses([gated, empty], "http://app.labeler.test/").map((s) => s.status)).toEqual([
       "applied",
       "shadowed",
@@ -72,13 +69,13 @@ describe("getConfigurationStatuses: shadowing and enabled state", () => {
   });
 
   it("marks a configuration with no triggers No match", () => {
-    expect(getConfigurationStatuses([conf("a", [])], "http://app.labeler.test/")).toEqual([
+    expect(getConfigurationStatuses([conf("a", [] as unknown as Trigger[])], "http://app.labeler.test/")).toEqual([
       { id: "a", position: 1, status: "no-match" },
     ]);
   });
 
   it("matches with any trigger (OR)", () => {
-    const c = conf("a", [domain("other.test"), domain("app.labeler.test")]);
+    const c = conf("a", [host("other.test"), host("app.labeler.test")]);
     expect(getConfigurationStatuses([c], "http://app.labeler.test/")[0].status).toBe("applied");
   });
 });
@@ -86,9 +83,9 @@ describe("getConfigurationStatuses: shadowing and enabled state", () => {
 describe("getConfigurationStatuses: non-web URLs", () => {
   const configs = [
     conf("catch-all", [{ type: "regex", pattern: ".*" }]),
-    conf("newtab", [domain("newtab")]),
-    conf("extensions", [domain("extensions")]),
-    conf("off", [domain("newtab")], { isActive: false }),
+    conf("newtab", [host("newtab")]),
+    conf("extensions", [host("extensions")]),
+    conf("off", [host("newtab")], { enabled: false }),
   ];
   for (const url of [
     "chrome://newtab/",
@@ -111,14 +108,14 @@ describe("getConfigurationStatuses: non-web URLs", () => {
 
 describe("getConfigurationStatuses: trigger kinds, IP-only hosts and ports", () => {
   const configs = [
-    conf("ip-port", [domain("127.0.0.1:4100")]),
-    conf("ip", [domain("127.0.0.1")]),
-    conf("localhost-3000", [domain("localhost:3000")]),
-    conf("wildcard", [domain("*.labeler.test")]),
-    conf("regex-admin", [{ type: "regex", pattern: "/admin" }]),
-    conf("exact", [domain("labeler.test")]),
-    conf("ipv6", [domain("[::1]:8080")]),
-    conf("off-ip", [domain("10.0.0.5")], { isActive: false }),
+    conf("ip-port", [host("127.0.0.1:4100")]),
+    conf("ip", [host("127.0.0.1")]),
+    conf("localhost-3000", [host("localhost:3000")]),
+    conf("wildcard", [host("*.labeler.test")]),
+    conf("regex-admin", [{ type: "regex", target: "path", pattern: "^/admin" }]),
+    conf("exact", [host("labeler.test")]),
+    conf("ipv6", [host("[::1]:8080")]),
+    conf("off-ip", [host("10.0.0.5")], { enabled: false }),
   ];
   const cases: Array<[string, string | null, string[]]> = [
     ["http://127.0.0.1:4100/", "ip-port", ["ip"]],
@@ -145,7 +142,6 @@ describe("getConfigurationStatuses: trigger kinds, IP-only hosts and ports", () 
   it("agrees with the content script and background worker winner for every URL", () => {
     for (const [url] of cases) {
       const u = new URL(url);
-      // The content script builds its context from window.location (getCurrentPageContext).
       const contentCtx = {
         hostname: u.hostname,
         port: u.port,
@@ -154,7 +150,6 @@ describe("getConfigurationStatuses: trigger kinds, IP-only hosts and ports", () 
         href: u.href,
       };
       const contentWinner = findWinningConfiguration(configs, contentCtx)?.id ?? null;
-      // The background worker builds its context from the tab URL.
       const backgroundCtx = urlContextFromUrl(url);
       const backgroundWinner = backgroundCtx ? (findWinningConfiguration(configs, backgroundCtx)?.id ?? null) : null;
       const applied = getConfigurationStatuses(configs, url).find((s) => s.status === "applied")?.id ?? null;

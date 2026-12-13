@@ -98,15 +98,15 @@ Feature: Lookup Table Dictionary Mapping
 
   # Worked example: lower environments use a subdomain, production uses the apex domain.
   Scenario Outline: Apex and unknown subdomains receive the production cue
-    Given a configuration with a trigger "*.example.com" that includes the apex domain
-    And an extraction of "SUBDOMAIN_1" into "ENV_CODE" without defaultValue
+    Given a configuration with a host trigger "example.com" with includeSubdomains true
+    And a subdomain extraction at index 1 into "ENV_CODE" without defaultValue
     And a lookup step from "ENV_CODE" to "ENV" with default "PROD" and map:
       | Key     | Value   |
       | dev     | DEV     |
       | qa      | QA      |
       | staging | STAGING |
-    And an action "banner" with content "{{$ENV}} environment" and predicate "$ENV != 'PROD'"
-    And an action "page_border" with color "#B71C1C" and predicate "$ENV == 'PROD'"
+    And an action "banner" with text "{{$ENV}} environment" and predicate "$ENV != 'PROD'"
+    And an action "page-border" with color "#B71C1C" and predicate "$ENV == 'PROD'"
     When the user opens "<url>"
     Then variable "$ENV" should equal "<env>"
     And the active indicator should be "<indicator>"
@@ -114,7 +114,7 @@ Feature: Lookup Table Dictionary Mapping
     Examples:
       | url                       | env  | indicator   |
       | https://dev.example.com   | DEV  | banner      |
-      | https://example.com       | PROD | page_border |
-      | https://www.example.com   | PROD | page_border |
-      | https://admin.example.com | PROD | page_border |
+      | https://example.com       | PROD | page-border |
+      | https://www.example.com   | PROD | page-border |
+      | https://admin.example.com | PROD | page-border |
 ```

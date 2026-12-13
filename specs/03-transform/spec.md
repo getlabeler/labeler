@@ -21,9 +21,10 @@
    - **Find & Replace**: `replace`, `replace-all`, `regex-replace` (`find-replace/spec.md`).
    - **Decoding**: `url-decode`, `base64-decode` (`decoding/spec.md`).
    - **Dictionary**: `lookup` (`lookup-table/spec.md`).
+   - **Fallback / Coalesce**: `coalesce` (`fallbacks/spec.md`).
 6. **Internal Optional Storage Semantics (`undefined` vs. Empty `""`)**:
    - All user-defined variables are stored internally as optional (a string, or `undefined`).
-   - If an operation fails or operates on an `undefined` input, the step's output is **cleared** (`undefined`). The only exception is a `lookup` step with a `default`, which outputs its `default` for an `undefined` input.
+   - If an operation fails or operates on an `undefined` input, the step's output is **cleared** (`undefined`). The exceptions are `lookup` with a `default` (which outputs its `default` for an `undefined` input) and `coalesce` (which falls through to `others`).
    - An empty string input is a valid value. Unless an operation spec says otherwise, an operation on `""` produces `""`.
    - Legitimate empty string outputs (e.g. `trim` of `"   "`, or replacing all characters) produce `""` (defined empty string), distinct from `undefined` (cleared optional).
 7. **In-Editor Live Transformation Debugger**:
@@ -72,6 +73,14 @@
       "operation": "base64-decode",
       "sourceVariable": "AUTH_TOKEN",
       "targetVariable": "DECODED_TOKEN"
+    },
+    {
+      "id": "t5",
+      "operation": "coalesce",
+      "sourceVariable": "SESSION_EMAIL",
+      "others": ["LOCAL_EMAIL"],
+      "targetVariable": "EMAIL",
+      "skipEmpty": false
     }
   ]
 }
@@ -79,10 +88,10 @@
 
 ### JSON Compatibility Contract
 - `transformations` is optional and defaults to `[]`.
-- Each step is an object discriminated by `operation`. Every step contains:
-  - `id` (string, required): Unique within the configuration. Stable key for reordering and for the debugger.
-  - `operation` (string, required): One of `"to-upper"`, `"to-lower"`, `"capitalize"`, `"trim"`, `"split-take"`, `"slice"`, `"truncate"`, `"replace"`, `"replace-all"`, `"regex-replace"`, `"url-decode"`, `"base64-decode"`, `"lookup"`.
-  - `sourceVariable` (string, required): Bare variable name, `^[a-zA-Z][a-zA-Z0-9_]*$`.
+- Each step is a strict object discriminated by `operation`. Every step contains:
+  - `id` (non-blank string `/\S/`, required): Unique within the configuration (Layer 2 error on duplicates). Stable key for reordering and for the debugger.
+  - `operation` (string, required): One of `"to-upper"`, `"to-lower"`, `"capitalize"`, `"trim"`, `"split-take"`, `"slice"`, `"truncate"`, `"replace"`, `"replace-all"`, `"regex-replace"`, `"url-decode"`, `"base64-decode"`, `"lookup"`, `"coalesce"`.
+  - `sourceVariable` (string, required): Bare variable name, `^[a-zA-Z][a-zA-Z0-9_]*$`. Referencing an undeclared `sourceVariable` emits a Layer 2 warning.
   - `targetVariable` (string, optional): Bare variable name, `^[a-zA-Z][a-zA-Z0-9_]*$`. If omitted, `sourceVariable` is updated in-place. An empty string is not valid.
 - Operation-specific parameters (a step may only contain the parameters of its own operation):
 
@@ -93,10 +102,11 @@
 | `slice` | `start` (integer, default `0`), `end` (integer, optional) |
 | `truncate` | `length` (integer $\ge 1$, default `20`), `suffix` (string, default `"..."`) |
 | `replace`, `replace-all` | `search` (string, required), `replacement` (string, default `""`) |
-| `regex-replace` | `pattern` (string, required), `replacement` (string, default `""`), `flags` (letters `g`, `i`, `m`, `s`, `u`, each at most once, default `"g"`) |
+| `regex-replace` | `pattern` (string, required, RE2-validated in Layer 2), `replacement` (string, default `""`), `flags` (`/^[gimsu]*$/`, default `"g"`; duplicate flags rejected in Layer 2) |
 | `url-decode` | `plusAsSpace` (boolean, default `false`) |
 | `base64-decode` | none |
 | `lookup` | `map` (object of string keys to string values, required), `default` (string, optional), `caseSensitive` (boolean, default `false`) |
+| `coalesce` | `others` (non-empty array of `VariableName`, `minItems: 1`, required), `skipEmpty` (boolean, default `false`) |
 
 - A step with an unknown `operation`, a missing required field, a parameter of another operation, or a value outside the stated range fails schema validation.
 

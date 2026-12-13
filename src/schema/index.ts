@@ -1,72 +1,110 @@
 export {
-  labelerRulesSchema,
-  labelSchema,
-  ruleSchema,
-  uiLabelsSchema,
-  bannerSchema,
-  bannerContentSchema,
-  staticContentSchema,
-  accessorContentSchema,
-  javascriptContentSchema,
-  dataSourceSchema,
-  operatorSchema,
-  combinatorSchema,
-  bannerTypeSchema,
-} from "./labeler-rules";
+  SCHEMA_VERSION,
+  LIBRARY_KEY,
+  VALIDATED_COPY_KEY,
+  VALIDATED_COPY_VERSION,
+  BADGE_CORNERS,
+  isBadgeCorner,
+  BANNER_POSITIONS,
+  BANNER_POSITION_MODES,
+  BORDER_STYLES,
+  TAB_MODES,
+  REGEX_TARGETS,
+  DOMAIN_PARTS,
+  URL_PARTS,
+  META_ATTRIBUTES,
+  SPLIT_SIDES,
+  VARIABLE_NAME_RE,
+  TEMPLATE_TOKEN_RE,
+  findDuplicateRegexFlag,
+  isEnabled,
+  TRIGGER_DEFAULTS,
+  EXTRACTION_DEFAULTS,
+  TRANSFORMATION_DEFAULTS,
+  ACTION_DEFAULTS,
+} from "./values";
 
 export type {
-  LabelerRules,
-  Label,
-  Rule,
-  UILabels,
-  Banner,
-  BannerContent,
-  StaticContent,
-  AccessorContent,
-  JavascriptContent,
-  DataSource,
-  Operator,
-  Combinator,
-  BannerType,
-} from "./labeler-rules";
+  BadgeCorner,
+  BannerPosition,
+  BannerPositionMode,
+  BorderStyle,
+  TabMode,
+  RegexTarget,
+  DomainPart,
+  UrlPart,
+  MetaAttribute,
+  SplitSide,
+} from "./values";
 
 export {
   configurationSchema,
   triggerSchema,
-  actionSchema,
   extractionSchema,
-  domainSourceVariableEnum,
-  normaliseDomainSourceVariable,
-  domainExtractionSchema,
-  storageExtractionSchema,
-  cookieExtractionSchema,
-  metaExtractionSchema,
+  regexCaptureSchema,
+  captureGroupSchema,
   transformationSchema,
   transformationsSchema,
+  actionSchema,
   variableNameSchema,
+  newConfigurationId,
 } from "./configuration";
 
 export type {
   Configuration,
   Trigger,
-  Action,
   Extraction,
-  DomainSourceVariable,
-  DomainExtraction,
-  StorageExtraction,
-  CookieExtraction,
-  MetaExtraction,
+  RegexCapture,
+  CaptureGroup,
   Transformation,
   TransformationOperation,
+  Action,
 } from "./configuration";
 
 export {
   configurationFileSchema,
   configurationFileMetadataSchema,
-  CONFIGURATION_FILE_VERSION,
+  libraryDocumentSchema,
   CONFIGURATION_FILE_SCHEMA_URL,
   CONFIGURATION_FILE_NAME,
   CONFIGURATION_FILE_TITLE,
 } from "./configuration-file";
 
-export type { ConfigurationFile, ConfigurationFileMetadata } from "./configuration-file";
+export type {
+  ConfigurationFile,
+  ConfigurationFileMetadata,
+  LibraryDocument,
+} from "./configuration-file";
+
+export {
+  validateConfiguration,
+  validateBundle,
+  validateConfigurationFile,
+} from "./validate";
+
+export type {
+  ValidationSeverity,
+  ValidationIssue,
+  ValidationResult,
+} from "./validate";
+
+export {
+  NEWER_SCHEMA_VERSION_ERROR,
+  rawItemId,
+  checkSchemaVersion,
+  parseConfigurationItem,
+  validateItems,
+  parseStoredLibrary,
+  parseConfigurationFile,
+  isSingleConfigurationObject,
+  parseSingleConfiguration,
+} from "./parse";
+
+export type {
+  RejectedConfiguration,
+  ParseItemResult,
+  StoredLibraryEntry,
+  StoredLibraryParseResult,
+  ParseConfigurationFileResult,
+  ParseSingleConfigurationResult,
+} from "./parse";

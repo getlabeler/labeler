@@ -12,12 +12,12 @@ const CONFIG = {
   id: 'smoke-prod',
   name: 'Smoke Prod',
   enabled: true,
-  triggers: [{ type: 'domain', match: 'app.labeler.test' }],
-  extractions: [{ type: 'query', targetVariable: 'ENV', paramKey: 'env' }],
+  triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
+  extractions: [{ type: 'query', targetVariable: 'ENV', key: 'env' }],
   actions: [
-    { type: 'banner', position: 'top', color: '#b91c1c', content: 'ENV: {{$ENV}}' },
-    { type: 'corner_badge', text: 'SMOKE', color: '#F57C00', textColor: '#FFFFFF', corner: 'top-right' },
-    { type: 'tab', text: '[SMOKE]', mode: 'prefix', color: 'red' },
+    { type: 'banner', position: 'top', color: '#b91c1c', text: 'ENV: {{$ENV}}' },
+    { type: 'corner-badge', text: 'SMOKE', color: '#F57C00', textColor: '#FFFFFF', corner: 'top-right' },
+    { type: 'browser-tab', text: '[SMOKE]', mode: 'prefix', color: 'red' },
   ],
 };
 

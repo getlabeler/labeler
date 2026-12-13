@@ -1,18 +1,40 @@
-import type { Extraction } from '../../schema';
+import type { Extraction } from '../../schema/configuration';
 import type { ExtractionSource } from './ExtractionRow';
 
+export type DomainLevel =
+  | 'HOSTNAME'
+  | 'TLD'
+  | 'DOMAIN'
+  | 'SUBDOMAIN_1'
+  | 'SUBDOMAIN_2'
+  | 'SUBDOMAIN_3'
+  | 'SUBDOMAIN_N';
+
+export const DOMAIN_LEVELS: readonly DomainLevel[] = [
+  'HOSTNAME',
+  'TLD',
+  'DOMAIN',
+  'SUBDOMAIN_1',
+  'SUBDOMAIN_2',
+  'SUBDOMAIN_3',
+  'SUBDOMAIN_N',
+];
+
+export function isDomainLevel(value: unknown): value is DomainLevel {
+  return typeof value === 'string' && (DOMAIN_LEVELS as readonly string[]).includes(value);
+}
+
 /**
- * The stored extraction `type` for each source in the editor.
- * Hash is a URL component read (specs/02-extract/url/spec.md: `type: "url"`, `key: "hash"`);
- * the engine has no `hash` type.
+ * The canonical v1 extraction `type` for each source in the editor.
+ * Path and Hash are URL component reads (`{ type: "url", part: "pathname" | "hash" }`).
  */
-export const SOURCE_TYPES: Record<ExtractionSource, string> = {
+export const SOURCE_TYPES: Record<ExtractionSource, Extraction['type']> = {
   domain: 'domain',
-  path: 'path',
-  query: 'query_parameter',
+  path: 'url',
+  query: 'query',
   hash: 'url',
-  localStorage: 'localStorage',
-  sessionStorage: 'sessionStorage',
+  'local-storage': 'local-storage',
+  'session-storage': 'session-storage',
   cookie: 'cookie',
   meta: 'meta',
 };
@@ -22,10 +44,12 @@ export const STORAGE_KEY_REQUIRED = 'Storage key is required.';
 export const COOKIE_NAME_REQUIRED = 'Cookie name is required.';
 export const META_NAME_REQUIRED = 'Meta name is required.';
 export const PATTERN_INVALID = 'Pattern is not a valid regular expression.';
+export const VARIABLE_NAME_INVALID =
+  'Variable name must start with a letter and use only letters, digits, and _.';
 
 /** True for the web storage sources (Local Storage, Session Storage). */
-export function isStorageSource(source: ExtractionSource): source is 'localStorage' | 'sessionStorage' {
-  return source === 'localStorage' || source === 'sessionStorage';
+export function isStorageSource(source: ExtractionSource): source is 'local-storage' | 'session-storage' {
+  return source === 'local-storage' || source === 'session-storage';
 }
 
 /**
@@ -34,52 +58,43 @@ export function isStorageSource(source: ExtractionSource): source is 'localStora
  */
 export function isKeyedValueSource(
   source: ExtractionSource
-): source is 'localStorage' | 'sessionStorage' | 'cookie' | 'meta' {
+): source is 'local-storage' | 'session-storage' | 'cookie' | 'meta' {
   return isStorageSource(source) || source === 'cookie' || source === 'meta';
 }
 
 /** True for the sources that also own the JSON Path field (cookie and storage, not meta tag). */
-export function ownsJsonPath(source: ExtractionSource): source is 'localStorage' | 'sessionStorage' | 'cookie' {
+export function ownsJsonPath(source: ExtractionSource): source is 'local-storage' | 'session-storage' | 'cookie' {
   return isStorageSource(source) || source === 'cookie';
 }
 
 /**
- * The editor source for a stored extraction, or undefined when the Stage 2 editor
- * cannot edit it (URL regex capture, other URL components...).
- * Reads `type` before `source`, as the engine does. A legacy `type: "hash"` (saved
- * by older editor builds) maps to Hash, so the next save stores the spec form.
+ * The editor source for a stored canonical v1 extraction, or undefined when the Stage 2 editor
+ * cannot edit it (e.g. URL `href`/`port`, or URL extraction with custom `capture`).
  */
 export function editorSourceOf(e: Extraction): ExtractionSource | undefined {
-  const kind = String(e.type || e.source || '').toLowerCase();
-  switch (kind) {
-    case '':
+  switch (e.type) {
     case 'domain':
+    case 'subdomain':
       return 'domain';
-    case 'path':
-      return 'path';
     case 'query':
-    case 'query_parameter':
       return 'query';
-    case 'hash':
-      return 'hash';
-    case 'localstorage':
-      return 'localStorage';
-    case 'sessionstorage':
-      return 'sessionStorage';
+    case 'local-storage':
+      return 'local-storage';
+    case 'session-storage':
+      return 'session-storage';
     case 'cookie':
       return 'cookie';
     case 'meta': {
-      // A metaAttribute that this version does not know (from a newer version) stays a
-      // read-only row, so a save can never change which attribute the extraction reads.
-      const { metaAttribute } = e as { metaAttribute?: unknown };
-      return metaAttribute === undefined || metaAttribute === 'name' || metaAttribute === 'property'
-        ? 'meta'
-        : undefined;
+      // An attribute that this version does not know stays read-only so save cannot overwrite it.
+      const attr: unknown = e.attribute;
+      return attr === undefined || attr === 'name' || attr === 'property' ? 'meta' : undefined;
     }
     case 'url': {
-      const { key, pattern } = e as { key?: string; pattern?: string };
-      // Exact match, as in the engine: any other spelling stays a read-only row.
-      return key === 'hash' && !pattern ? 'hash' : undefined;
+      if (e.capture) return undefined;
+      if (e.part === 'hostname') return 'domain';
+      if (e.part === 'pathname') return 'path';
+      if (e.part === 'hash') return 'hash';
+      return undefined;
     }
     default:
       return undefined;

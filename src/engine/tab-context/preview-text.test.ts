@@ -8,8 +8,8 @@ describe("fillPreviewText (tab-context spec rule 10)", () => {
     expect(fillPreviewText("Signed in as {{$ROLE}} on staging", "ready", vars)).toBe("Signed in as admin on staging");
   });
 
-  test("accepts {{NAME}} without $ and spaces inside the braces", () => {
-    expect(fillPreviewText("{{ROLE}} / {{ $ROLE }}", "ready", vars)).toBe("admin / admin");
+  test("supports spaces inside {{ $ROLE }} and leaves bare {{ROLE}} literal", () => {
+    expect(fillPreviewText("{{ROLE}} / {{ $ROLE }}", "ready", vars)).toBe("{{ROLE}} / admin");
   });
 
   test("fills an empty value with an empty string", () => {

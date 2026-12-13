@@ -39,15 +39,15 @@ test.describe('Shared matching: background follows First-Match-Wins', () => {
         id: 'first-banner-only',
         name: 'First: banner only',
         enabled: true,
-        triggers: [{ type: 'domain', match: 'app.labeler.test' }],
+        triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
         actions: [{ type: 'banner', position: 'top', text: 'FIRST MATCH', color: '#10b981' }],
       },
       {
         id: 'second-tab-group',
         name: 'Second: tab group',
         enabled: true,
-        triggers: [{ type: 'domain', match: 'app.labeler.test' }],
-        actions: [{ type: 'tab', text: 'WRONG', mode: 'prefix', color: '#ef4444', groupTab: true }],
+        triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
+        actions: [{ type: 'browser-tab', text: 'WRONG', mode: 'prefix', color: '#ef4444', groupTab: true }],
       },
     ]);
 

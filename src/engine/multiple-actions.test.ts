@@ -14,6 +14,7 @@ const mockContext: PageEvaluationContext = {
   hostname: "staging.app.net",
   pathname: "/dashboard",
   search: "",
+  href: "https://staging.app.net/dashboard",
 };
 
 describe("Multiple Actions Configuration & Ordering Engine", () => {
@@ -30,31 +31,29 @@ describe("Multiple Actions Configuration & Ordering Engine", () => {
   });
 
   it("validates configuration schema with 0, 1, or multiple actions", () => {
-    // 0 actions permitted
     const zeroActionConfig = {
       id: "config-zero",
       name: "Zero Actions Draft",
-      isActive: true,
-      triggers: [{ type: "domain", pattern: "staging.app.net", matchType: "exact" }],
+      enabled: true,
+      triggers: [{ type: "host", pattern: "staging.app.net" }],
       extractions: [],
       transformations: [],
       actions: [],
     };
     expect(() => configurationSchema.parse(zeroActionConfig)).not.toThrow();
 
-    // Multiple actions
     const multiActionConfig = {
       id: "config-multi",
       name: "Production Database Admin",
-      isActive: true,
-      triggers: [{ type: "domain", pattern: "staging.app.net", matchType: "exact" }],
+      enabled: true,
+      triggers: [{ type: "host", pattern: "staging.app.net" }],
       extractions: [],
       transformations: [],
       actions: [
         {
-          type: "page_border",
+          type: "page-border",
           color: "#D32F2F",
-          width: "4px",
+          width: 4,
           style: "solid",
           pulse: true,
           pulseDuration: 3,
@@ -64,15 +63,15 @@ describe("Multiple Actions Configuration & Ordering Engine", () => {
           position: "top",
           color: "#D32F2F",
           textColor: "#FFFFFF",
-          content: "CRITICAL: PRODUCTION DATABASE ACCESS",
+          text: "CRITICAL: PRODUCTION DATABASE ACCESS",
         },
         {
-          type: "tab_title",
+          type: "browser-tab",
           mode: "prefix",
           text: "[PROD] ",
         },
         {
-          type: "corner_badge",
+          type: "corner-badge",
           corner: "top-right",
           text: "LIVE DB",
           color: "#B71C1C",
@@ -80,25 +79,23 @@ describe("Multiple Actions Configuration & Ordering Engine", () => {
       ],
     };
     const parsed = configurationSchema.parse(multiActionConfig);
-    expect(parsed.actions.length).toBe(4);
+    expect(parsed.actions?.length).toBe(4);
   });
 
   it("evaluates active configuration with 0 actions without error", () => {
     const config: Configuration = {
       id: "config-empty",
       name: "Draft Config",
-      isActive: true,
-      triggers: [{ type: "domain", pattern: "staging.app.net", matchType: "exact" }],
+      enabled: true,
+      triggers: [{ type: "host", pattern: "staging.app.net" }],
       extractions: [],
       transformations: [],
       actions: [],
     };
 
     expect(evaluateConfiguration(config, mockContext)).toBe(true);
-    const banners = getActiveBanners([config], mockContext);
-    expect(banners).toEqual([]);
-    const tabs = getActiveTabActions([config], mockContext);
-    expect(tabs).toEqual([]);
+    expect(getActiveBanners([config], mockContext)).toEqual([]);
+    expect(getActiveTabActions([config], mockContext)).toEqual([]);
     expect(getActiveTabAction([config], mockContext)).toBeNull();
   });
 
@@ -106,15 +103,16 @@ describe("Multiple Actions Configuration & Ordering Engine", () => {
     const config: Configuration = {
       id: "config-multi-dom",
       name: "Staging Guard",
-      isActive: true,
-      triggers: [{ type: "domain", pattern: "staging.app.net", matchType: "exact" }],
+      enabled: true,
+      triggers: [{ type: "host", pattern: "staging.app.net" }],
       extractions: [],
       transformations: [],
       actions: [
         {
-          type: "page_border",
+          type: "page-border",
           color: "#D32F2F",
-          width: "4px",
+          width: 4,
+          style: "dashed",
           pulse: true,
           pulseDuration: 3,
         },
@@ -123,11 +121,12 @@ describe("Multiple Actions Configuration & Ordering Engine", () => {
           position: "top",
           color: "#D32F2F",
           textColor: "#FFFFFF",
-          content: "PRODUCTION LIVE",
+          text: "PRODUCTION LIVE",
+          textSize: 16,
         },
         {
-          type: "corner_badge",
-          position: "top-right",
+          type: "corner-badge",
+          corner: "top-right",
           text: "LIVE DB",
           color: "#B71C1C",
         },
@@ -136,34 +135,34 @@ describe("Multiple Actions Configuration & Ordering Engine", () => {
 
     const banners = getActiveBanners([config], mockContext);
     expect(banners.length).toBe(3);
-    // Index 0: page_border
     expect(banners[0].banner.type).toBe("page_border");
     expect(banners[0].banner.color).toBe("#D32F2F");
     expect(banners[0].banner.bannerSize).toBe("4px");
-    // Index 1: top_banner
+    expect(banners[0].banner.borderStyle).toBe("dashed");
+
     expect(banners[1].banner.type).toBe("top_banner");
     expect(banners[1].text).toBe("PRODUCTION LIVE");
-    // Index 2: corner_banner
+    expect(banners[1].banner.textSize).toBe("16px");
+
     expect(banners[2].banner.type).toBe("corner_banner");
     expect(banners[2].text).toBe("LIVE DB");
   });
 
-  it("resolves tab title actions in configured sequential order", () => {
+  it("resolves browser-tab actions in configured sequential order and defaults mode to prefix", () => {
     const config: Configuration = {
       id: "config-tabs",
       name: "Tab Mutations",
-      isActive: true,
-      triggers: [{ type: "domain", pattern: "staging.app.net", matchType: "exact" }],
+      enabled: true,
+      triggers: [{ type: "host", pattern: "staging.app.net" }],
       extractions: [],
       transformations: [],
       actions: [
         {
-          type: "tab_title",
-          mode: "prefix",
+          type: "browser-tab",
           text: "[PROD]",
         },
         {
-          type: "tab_title",
+          type: "browser-tab",
           mode: "suffix",
           text: " - CLUSTER",
         },
@@ -177,31 +176,25 @@ describe("Multiple Actions Configuration & Ordering Engine", () => {
     expect(tabActions[1].mode).toBe("suffix");
     expect(tabActions[1].text).toBe(" - CLUSTER");
 
-    // Test sequential title computation
     const originalTitle = "Dashboard";
     const resultTitle = computeSequentialTitle(originalTitle, tabActions);
     expect(resultTitle).toBe("[PROD] Dashboard - CLUSTER");
   });
 
   it("reordering actions shifts execution and serialization order", () => {
-    const originalActions = [
-      { type: "page_border" as const, color: "#FF0000" },
-      { type: "banner" as const, position: "top" as const, content: "BANNER" },
-      { type: "tab_title" as const, mode: "prefix" as const, text: "[PROD] " },
+    const originalActions: Configuration["actions"] = [
+      { type: "page-border", color: "#FF0000" },
+      { type: "banner", position: "top", text: "BANNER" },
+      { type: "browser-tab", mode: "prefix", text: "[PROD] " },
     ];
 
-    // Swap index 0 and 1
-    const reorderedActions = [
-      originalActions[1],
-      originalActions[0],
-      originalActions[2],
-    ];
+    const reorderedActions = [originalActions[1], originalActions[0], originalActions[2]];
 
     const config: Configuration = {
       id: "config-reordered",
       name: "Reordered Config",
-      isActive: true,
-      triggers: [{ type: "domain", pattern: "staging.app.net", matchType: "exact" }],
+      enabled: true,
+      triggers: [{ type: "host", pattern: "staging.app.net" }],
       extractions: [],
       transformations: [],
       actions: reorderedActions,

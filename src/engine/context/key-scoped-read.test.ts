@@ -1,11 +1,10 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { Configuration } from "../../schema/configuration";
-import type { Label } from "../../schema/labeler-rules";
 import { getActiveBanners, getActiveTabActions } from "../pipeline/pipeline-evaluator";
 import { createPageDataReader, findCookie, getCurrentPageContext, recordPageData, type PageDataSources } from "./page-context";
 
 /**
- * Key-scoped access (specs/02-extract/spec.md rule 6, ticket 03). Spies stand in for
+ * Key-scoped access (specs/02-extract/spec.md rule 6). Spies stand in for
  * `getItem` and the `document.cookie` getter, so the tests see each read.
  */
 function spySources(
@@ -25,35 +24,32 @@ function spySources(
 }
 
 /** One evaluation, as the content script runs it: banners and tab actions share one context. */
-function evaluate(configs: (Configuration | Label)[], sources: PageDataSources, href = "https://app.example.com/") {
+function evaluate(configs: Configuration[], sources: PageDataSources, href = "https://app.example.com/") {
   const ctx = getCurrentPageContext(sources);
   const u = new URL(href);
   Object.assign(ctx, { href: u.href, hostname: u.hostname, pathname: u.pathname, search: u.search, port: u.port });
   return { banners: getActiveBanners(configs, ctx), tabs: getActiveTabActions(configs, ctx) };
 }
 
-const trigger = (value = "app.example.com") => [{ type: "domain" as const, pattern: value, matchType: "exact" as const }];
+const trigger = (value = "app.example.com") => [{ type: "host" as const, pattern: value }];
 
 function config(partial: Partial<Configuration>): Configuration {
   return {
     id: "c1",
     name: "C1",
-    isActive: true,
+    enabled: true,
     triggers: trigger(),
     extractions: [],
     transformations: [],
     actions: [],
     ...partial,
-  } as Configuration;
+  };
 }
 
 describe("key-scoped reads", () => {
   it("reads no cookie and no storage when no configuration uses them", () => {
     const { sources, localGet, sessionGet, cookieGet } = spySources({ tenant: "acme" }, { r: "x" }, "a=1");
-    const out = evaluate(
-      [config({ actions: [{ type: "banner", text: "Hello" } as Configuration["actions"][number]] })],
-      sources
-    );
+    const out = evaluate([config({ actions: [{ type: "banner", text: "Hello" }] })], sources);
     expect(out.banners[0].text).toBe("Hello");
     expect(localGet).not.toHaveBeenCalled();
     expect(sessionGet).not.toHaveBeenCalled();
@@ -63,11 +59,11 @@ describe("key-scoped reads", () => {
   it("calls getItem only for the referenced key, once per evaluation", () => {
     const { sources, localGet, sessionGet, cookieGet } = spySources({ tenant: "acme", auth_token: "secret" });
     const c = config({
-      extractions: [{ type: "localStorage", key: "tenant", targetVariable: "T" } as Configuration["extractions"][number]],
+      extractions: [{ type: "local-storage", key: "tenant", targetVariable: "T" }],
       actions: [
         { type: "banner", text: "T {{$T}}" },
-        { type: "tab_title", text: "{{$T}}" },
-      ] as Configuration["actions"],
+        { type: "browser-tab", text: "{{$T}}" },
+      ],
     });
     const out = evaluate([c], sources);
     expect(out.banners[0].text).toBe("T acme");
@@ -84,56 +80,13 @@ describe("key-scoped reads", () => {
       triggers: trigger("other.example.com"),
       extractions: [
         { type: "cookie", key: "env", targetVariable: "E" },
-        { type: "localStorage", key: "tenant", targetVariable: "T" },
-      ] as Configuration["extractions"],
-      actions: [{ type: "banner", text: "{{$E}}" }] as Configuration["actions"],
+        { type: "local-storage", key: "tenant", targetVariable: "T" },
+      ],
+      actions: [{ type: "banner", text: "{{$E}}" }],
     });
     expect(evaluate([c], sources).banners).toEqual([]);
     expect(localGet).not.toHaveBeenCalled();
     expect(cookieGet).not.toHaveBeenCalled();
-  });
-
-  it("reads legacy rule keys to decide the match (the one exception)", () => {
-    const { sources, cookieGet } = spySources({}, {}, "env=prod; other=1");
-    const label: Label = {
-      id: "l1",
-      name: "Legacy",
-      isActive: true,
-      rules: [{ dataSource: "cookie", accessor: "env", operator: "=", value: "prod" }],
-      uiLabels: { banners: [] },
-    } as unknown as Label;
-    evaluate([label], sources);
-    expect(cookieGet).toHaveBeenCalled();
-  });
-
-  it("reads only the keys in legacy template and accessor content", () => {
-    const { sources, localGet, sessionGet } = spySources({ y: "why", z: "zed" }, { s: "ess" }, "x=ex; q=1");
-    const label = {
-      id: "l1",
-      name: "Legacy",
-      isActive: true,
-      rules: [{ dataSource: "hostname", accessor: "", operator: "=", value: "app.example.com" }],
-      uiLabels: {
-        banners: [
-          {
-            type: "top_banner",
-            color: "red",
-            opacity: 1,
-            content: { type: "template", template: "{{cookie.x}} / {{localStorage.y}}" },
-          },
-          {
-            type: "bottom_banner",
-            color: "red",
-            opacity: 1,
-            content: { type: "accessor", path: "sessionStorage.s" },
-          },
-        ],
-      },
-    } as unknown as Label;
-    const out = evaluate([label], sources);
-    expect(out.banners.map((b) => b.text)).toEqual(["ex / why", "ess"]);
-    expect(localGet.mock.calls).toEqual([["y"]]);
-    expect(sessionGet.mock.calls).toEqual([["s"]]);
   });
 
   it("gives the defaultValue when getItem throws, with no error", () => {
@@ -146,17 +99,19 @@ describe("key-scoped reads", () => {
           throw new DOMException("denied", "SecurityError");
         },
       }),
-      sessionStorage: () => {
-        throw new DOMException("denied", "SecurityError");
-      },
+      sessionStorage: () => ({
+        getItem: () => {
+          throw new DOMException("denied", "SecurityError");
+        },
+      }),
     };
     const c = config({
       extractions: [
-        { type: "localStorage", key: "env", targetVariable: "E", defaultValue: "fallback" },
-        { type: "sessionStorage", key: "r", targetVariable: "R", defaultValue: "guest" },
+        { type: "local-storage", key: "env", targetVariable: "E", defaultValue: "fallback" },
+        { type: "session-storage", key: "r", targetVariable: "R", defaultValue: "guest" },
         { type: "cookie", key: "c", targetVariable: "C", defaultValue: "std" },
-      ] as Configuration["extractions"],
-      actions: [{ type: "banner", text: "{{$E}} {{$R}} {{$C}}" }] as Configuration["actions"],
+      ],
+      actions: [{ type: "banner", text: "{{$E}} {{$R}} {{$C}}" }],
     });
     expect(() => evaluate([c], sources)).not.toThrow();
     expect(evaluate([c], sources).banners[0].text).toBe("fallback guest std");
@@ -199,7 +154,6 @@ describe("recordPageData", () => {
 });
 
 describe("key-scoped meta reads (specs/02-extract/meta-tag rule 5)", () => {
-  /** A head spy: records each selector and serves name elements from a record. */
   function metaSources(metas: Record<string, string>) {
     const selectors: string[] = [];
     const head = {
@@ -220,8 +174,8 @@ describe("key-scoped meta reads (specs/02-extract/meta-tag rule 5)", () => {
       extractions: [{ type: "meta", key: "user-login", targetVariable: "U" }],
       actions: [
         { type: "banner", position: "top", text: "{{$U}}" },
-        { type: "tab_title", mode: "prefix", text: "{{$U}} " },
-      ] as Configuration["actions"],
+        { type: "browser-tab", mode: "prefix", text: "{{$U}} " },
+      ],
       ...patch,
     });
 

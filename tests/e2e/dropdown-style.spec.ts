@@ -20,14 +20,14 @@ const seed = [
   {
     id: 'config-dropdown-style',
     name: 'Dropdown Style',
-    isActive: true,
-    triggers: [{ type: 'domain', pattern: 'app.labeler.test' }],
+    enabled: true,
+    triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
     extractions: [],
     transformations: [],
     // Two actions: with only one, the edit view opens its editor and the card has no menu.
     actions: [
-      { type: 'banner', position: 'top', color: '#b91c1c', content: 'ONE' },
-      { type: 'banner', position: 'bottom', color: '#2563eb', content: 'TWO' },
+      { type: 'banner', position: 'top', color: '#b91c1c', text: 'ONE' },
+      { type: 'banner', position: 'bottom', color: '#2563eb', text: 'TWO' },
     ],
   },
 ];
@@ -141,8 +141,8 @@ test.describe('Dropdown menu style', () => {
     await expect(focused).toHaveCSS('outline-width', '2px');
 
     // Picking an option still works and closes the list.
-    await select.locator('option[value="tab_title"]').click();
-    await expect(select).toHaveValue('tab_title');
+    await select.locator('option[value="browser-tab"]').click();
+    await expect(select).toHaveValue('browser-tab');
     await expect.poll(() => select.evaluate((el) => el.matches(':open'))).toBe(false);
   });
 });

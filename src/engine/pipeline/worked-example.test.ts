@@ -12,15 +12,22 @@ import { actionPredicatePasses } from "../predicates";
 const config = configurationSchema.parse({
   id: "envs",
   name: "example.com environments",
-  triggers: [{ type: "domain", pattern: "*.example.com", matchType: "subdomain", includeApex: true }],
-  extractions: [{ type: "domain", sourceVariable: "SUBDOMAIN_1", targetVariable: "ENV_CODE" }],
+  triggers: [{ type: "host", pattern: "example.com", includeSubdomains: true }],
+  extractions: [{ type: "subdomain", index: 1, targetVariable: "ENV_CODE" }],
   transformations: [
-    { id: "t1", operation: "lookup", sourceVariable: "ENV_CODE", targetVariable: "ENV", map: { dev: "DEV", qa: "QA", staging: "STAGING" }, default: "PROD" },
+    {
+      id: "t1",
+      operation: "lookup",
+      sourceVariable: "ENV_CODE",
+      targetVariable: "ENV",
+      map: { dev: "DEV", qa: "QA", staging: "STAGING" },
+      default: "PROD",
+    },
   ],
   actions: [
-    { type: "banner", position: "top", color: "#2E7D32", content: "{{$ENV}} environment", predicate: "$ENV != 'PROD'" },
-    { type: "page_border", color: "#B71C1C", width: "6px", predicate: "$ENV == 'PROD'" },
-    { type: "tab_title", mode: "prefix", text: "[{{$ENV}}] " },
+    { type: "banner", position: "top", color: "#2E7D32", text: "{{$ENV}} environment", predicate: "$ENV != 'PROD'" },
+    { type: "page-border", color: "#B71C1C", width: 6, predicate: "$ENV == 'PROD'" },
+    { type: "browser-tab", mode: "prefix", text: "[{{$ENV}}] " },
   ],
 });
 
@@ -51,16 +58,17 @@ describe("worked example: subdomain environments", () => {
       expect(resolveTabActions(config, ctx)[0].text).toBe(`[${env}] `);
     });
   }
+
   test("the apex has a missing subdomain (undefined, not ''), and the lookup default applies", () => {
     const vars = resolveVariables(config, urlContextFromUrl("https://example.com/") as PageEvaluationContext);
     expect("ENV_CODE" in vars).toBe(true);
     expect(vars.ENV_CODE).toBeUndefined();
     expect(vars.ENV).toBe("PROD");
-    // Missing, not empty: predicates can tell the difference.
     expect(actionPredicatePasses("not defined $ENV_CODE", config, vars)).toBe(true);
     expect(actionPredicatePasses("$ENV_CODE == ''", config, vars)).toBe(false);
     expect(actionPredicatePasses("$ENV_CODE != 'dev'", config, vars)).toBe(true);
   });
+
   test("IP hosts never match the trigger: no indicator at all", () => {
     for (const url of ["http://127.0.0.1:8080/", "http://10.0.0.5/"]) {
       expect(getActiveBanners([config], urlContextFromUrl(url) as PageEvaluationContext)).toEqual([]);

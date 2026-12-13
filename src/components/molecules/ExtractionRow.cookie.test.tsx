@@ -42,7 +42,7 @@ describe('ExtractionRow with the Cookie source', () => {
     const html = renderToStaticMarkup(
       <ExtractionRow index={0} data={{ source: 'path', targetVariable: 'P' }} onChange={mock()} onRemove={mock()} />
     );
-    expect(at(html, 'value="sessionStorage"')).toBeLessThan(at(html, 'value="cookie"'));
+    expect(at(html, 'value="session-storage"')).toBeLessThan(at(html, 'value="cookie"'));
   });
 
   it('shows the Cookie Name error under the Cookie Name field', () => {
@@ -82,7 +82,7 @@ describe('ExtractionRow Pattern field on storage rows', () => {
     const html = renderToStaticMarkup(
       <ExtractionRow
         index={1}
-        data={{ source: 'localStorage', storageKey: 'k', pattern: '^env-(\\w+)$', targetVariable: 'ENV' }}
+        data={{ source: 'local-storage', storageKey: 'k', pattern: '^env-(\\w+)$', targetVariable: 'ENV' }}
         onChange={mock()}
         onRemove={mock()}
       />

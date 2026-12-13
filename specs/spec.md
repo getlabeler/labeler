@@ -1,58 +1,72 @@
 # Specification: Master Pipeline & Configuration Architecture
 
 ## 1. Functional Requirements
-1. **User-Provided Configuration Name**: Each configuration must have a user-provided, human-readable name stored directly in the configuration (`name` property). This name is mandatory and enables users to identify, search, organize, and manage configurations in both the side panel UI and version-controlled JSON files.
+1. **User-Provided Configuration Name**: Each configuration must have a user-provided, human-readable name stored directly in the configuration (`name` property, containing at least one non-whitespace character). This name is mandatory and enables users to identify, search, organize, and manage configurations in both the side panel UI and version-controlled JSON files.
 2. **Pipeline Execution Order**: The system evaluates each configuration through a strict sequential flow:
-   - **Step 1: Trigger (`1:m`, Required)**: Evaluates page URL or domain against one or more trigger conditions. If none evaluate to `true`, the configuration halts immediately and unmounts any existing indicators for this configuration.
-   - **Step 2: Extract (`0:m`, Optional)**: Reads dynamic data values from URL, web storage, cookies, or meta elements, storing them in named variables (e.g., `$MY_SUBDOMAIN`).
-   - **Step 3: Transform (`0:m`, Optional)**: Transforms or translates extracted variable values using dictionary lookups, string formatters, or regex replacements.
-   - **Step 4: Action (`0:m`, Optional)**: Executes visible indicators (banners, badges, diagonal banners, borders, tab titles) using static text or variable interpolation. Each action can optionally define a conditional `predicate` with boolean logic (`and`, `or`, `xor`, `not`, and parentheses).
+   - **Step 1: Trigger (`1:m`, Required)**: Evaluates page URL or host against one or more trigger conditions (`host` or `regex`). If none evaluate to `true`, the configuration halts immediately and unmounts any existing indicators for this configuration.
+   - **Step 2: Extract (`0:m`, Optional)**: Reads dynamic data values from domain, subdomain, URL, query parameters, web storage, cookies, or meta elements, storing them in unique named variables (e.g., `MY_SUBDOMAIN`).
+   - **Step 3: Transform (`0:m`, Optional)**: Transforms, translates, or combines (`coalesce`) extracted variable values using dictionary lookups, string formatters, decoders, or regex replacements.
+   - **Step 4: Action (`0:m`, Optional)**: Executes visible indicators (`banner`, `corner-badge`, `diagonal-banner`, `page-border`, `browser-tab`) using static text or `{{$VAR}}` variable interpolation. Each action can optionally define `enabled` (default `true`) and a conditional `predicate` with boolean logic (`and`, `or`, `xor`, `not`, and parentheses).
 3. **Cardinality & Drafting Flexibility**:
    - `triggers`: **`1:m`** (at least 1 required). Multiple triggers use OR evaluation (any match succeeds).
-   - `extractions`: **`0:m`** (optional).
-   - `transformations`: **`0:m`** (optional).
-   - `actions`: **`0:m`** (optional). While an active configuration normally has actions, allowing 0 actions enables authoring rules in drafts, performing maintenance, or disabling actions without deleting the configuration.
-4. **Backwards Compatibility**: All configurations must be backwards compatible across future versions. New schema additions must be optional with safe defaults.
-5. **Evaluation Precedence (First-Match-Wins)**: When multiple configurations have triggers that match the active webpage, the first matching configuration in the `configurations` array wins and executes. All subsequent matching configurations are skipped. Users control rule priority directly by ordering configurations in the JSON array or by reordering them in the Management View (`06-user-interface/configuration-management/reordering/spec.md`). The side panel shows the result for the current tab: the applied configuration (the first match) and every shadowed configuration (a later match that does not run), see `06-user-interface/current-tab-view/spec.md`.
-6. **Regular Expression Engine (all user patterns)**: Every user-written pattern (regex triggers, regex capture extraction and the `regex-replace` transformation) runs on a linear-time regular expression engine, so the run time grows only with the input length and a pattern cannot block the host page.
+   - `extractions`: **`0:m`** (optional, default `[]`).
+   - `transformations`: **`0:m`** (optional, default `[]`).
+   - `actions`: **`0:m`** (optional, default `[]`). While an enabled configuration normally has actions, allowing 0 actions enables authoring rules in drafts, performing maintenance, or disabling actions without deleting the configuration.
+4. **Schema Versioning & Evolution**: Configurations use the canonical **v1** JSON contract (`schemaVersion: 1`, strict discriminated unions, `kebab-case` discriminators/enums, no legacy aliases). Once v1.0 ships publicly, additive optional fields keep `schemaVersion: 1`, and breaking changes increment `schemaVersion` with explicit migrations.
+5. **Evaluation Precedence (First-Match-Wins)**: When multiple enabled configurations have triggers that match the active webpage, the first matching configuration in the `configurations` array wins and executes. All subsequent matching configurations are skipped. Users control rule priority directly by ordering configurations in the JSON array or by reordering them in the Management View (`06-user-interface/configuration-management/reordering/spec.md`). The side panel shows the result for the current tab: the applied configuration (the first match) and every shadowed configuration (a later match that does not run), see `06-user-interface/current-tab-view/spec.md`.
+6. **Regular Expression Engine (all user patterns)**: Every user-written pattern (regex triggers, extraction `capture.pattern`, and the `regex-replace` transformation) runs on a linear-time regular expression engine (RE2), so the run time grows only with the input length and a pattern cannot block the host page.
    - Time budget: one regex evaluation must finish in less than 100 ms on an input of up to 10,000 characters.
    - Supported: character classes, quantifiers, alternation, anchors, numbered and named capture groups (`(?<name>...)`), and `$1`, `$2`, `$<name>`, `$&` in replacements.
    - Not supported: lookahead (`(?=`, `(?!`), lookbehind (`(?<=`, `(?<!`) and backreferences inside a pattern (`\1`, `\k<name>`).
-   - Allowed flags: `g`, `i`, `m`, `s`, `u`, each at most once.
-   - A pattern that does not compile, or that uses an unsupported feature or flag, fails validation. The editor shows the reason. If such a pattern reaches the engine (for example, from an imported file), it is logged, the trigger does not match, and an extraction or transformation output is cleared (`undefined`). It never breaks the host page.
+   - Allowed flags (`regex-replace`): `g`, `i`, `m`, `s`, `u`, each at most once.
+   - A pattern that does not compile, or that uses an unsupported feature or duplicate flag, fails Layer 2 validation. The editor and import show the reason. If such a pattern reaches the engine at runtime, it is logged, the trigger does not match, and an extraction or transformation output is cleared (`undefined`). It never breaks the host page.
 
 ---
 
 ## 2. Configuration Schema (JSON)
 
-Every configuration must conform to this canonical JSON structure:
+Every configuration file must conform to this canonical v1 JSON structure:
 
 ```json
 {
   "$schema": "https://getlabeler.com/schemas/v1/config.schema.json",
-  "version": "1.0.0",
+  "schemaVersion": 1,
   "configurations": [
     {
       "id": "prod-environment-guard",
       "name": "Production Guard",
-      "isActive": true,
+      "enabled": true,
       "triggers": [
         {
           "type": "regex",
-          "pattern": "^https:\\/\\/([a-z0-9-]+)\\.prod\\.example\\.com\\/.*"
+          "target": "url",
+          "pattern": "^https://([a-z0-9-]+)\\.prod\\.example\\.com/.*"
         },
         {
-          "type": "domain",
+          "type": "host",
           "pattern": "prod.internal.net"
         }
       ],
       "extractions": [
         {
+          "type": "url",
+          "part": "href",
+          "capture": {
+            "pattern": "^https://([a-z0-9-]+)\\.prod\\.example\\.com/.*",
+            "group": 1
+          },
           "targetVariable": "CLUSTER",
-          "source": "url",
-          "pattern": "^https:\\/\\/([a-z0-9-]+)\\.prod\\.example\\.com\\/.*",
-          "captureIndex": 1,
           "defaultValue": "global"
+        },
+        {
+          "type": "cookie",
+          "key": "session_role",
+          "targetVariable": "ROLE"
+        },
+        {
+          "type": "query",
+          "key": "debug",
+          "targetVariable": "DEBUG"
         }
       ],
       "transformations": [
@@ -69,20 +83,20 @@ Every configuration must conform to this canonical JSON structure:
       ],
       "actions": [
         {
-          "type": "tab_title",
+          "type": "browser-tab",
           "mode": "prefix",
           "text": "[PROD] "
         },
         {
-          "type": "page_border",
-          "width": "4px",
+          "type": "page-border",
+          "width": 4,
           "color": "#FF0000"
         },
         {
           "type": "banner",
           "position": "top",
           "color": "#FF0000",
-          "content": "PROD: $CLUSTER",
+          "text": "PROD: {{$CLUSTER}}",
           "predicate": "($ROLE == 'admin' and not ($DEBUG == 'true'))"
         }
       ]
@@ -92,10 +106,11 @@ Every configuration must conform to this canonical JSON structure:
 ```
 
 ### JSON Compatibility Contract
-- `name` is required on each configuration object as a non-empty string provided by the user.
-- `id` and `triggers` (array with `minItems: 1`) are mandatory.
+- Root envelope requires `schemaVersion: 1` (integer literal) and `configurations` (array). Unknown properties are rejected.
+- `id`, `name` (non-blank string matching `/\S/`), and `triggers` (array with `minItems: 1`) are mandatory on each configuration object.
+- `description` (optional string) and `enabled` (optional boolean, default `true`) may be set on each configuration.
 - `extractions`, `transformations`, and `actions` are optional arrays (default: `[]`).
-- For backwards compatibility, the configuration collection key supports both `"configurations"` and `"labels"`.
+- Legacy `labels` collection keys, `isActive`, and legacy `rules`/`uiLabels` structures are not part of v1.
 
 ---
 
@@ -110,7 +125,7 @@ Feature: Master Pipeline Execution & Configuration Naming
 
   Scenario: Configuration with user-provided name renders and executes
     Given a configuration with user-provided name "Production Region Guard"
-    And the configuration has a trigger for "app.prod.com"
+    And the configuration has a host trigger for "app.prod.com"
     And the configuration has a top banner action with text "PRODUCTION"
     When the user navigates to "https://app.prod.com"
     Then the configuration "Production Region Guard" must be identified by its name in the UI
@@ -120,8 +135,13 @@ Feature: Master Pipeline Execution & Configuration Naming
     Given a configuration JSON payload missing the "name" property:
       """
       {
-        "id": "unnamed-config",
-        "triggers": [{ "type": "domain", "pattern": "example.com" }]
+        "schemaVersion": 1,
+        "configurations": [
+          {
+            "id": "unnamed-config",
+            "triggers": [{ "type": "host", "pattern": "example.com" }]
+          }
+        ]
       }
       """
     When the configuration validator parses the payload
@@ -135,13 +155,13 @@ Feature: Master Pipeline Execution & Configuration Naming
     And the new name must be displayed immediately across the UI
 
   Scenario: Early termination when all triggers fail
-    Given an active configuration "Staging Guard" with domain trigger "staging.example.com"
+    Given an enabled configuration "Staging Guard" with host trigger "staging.example.com"
     When the user navigates to "https://production.example.com"
     Then all triggers must evaluate to false
     And no extractions, transformations, or actions must be executed
 
   Scenario: First matching configuration wins when multiple configurations match
-    Given two active configurations ordered in the configurations array:
+    Given two enabled configurations ordered in the configurations array:
       | Order | Name                   | Trigger Pattern        | Banner Text           |
       | 1     | Specific Admin Staging | staging.example.com    | ADMIN STAGING BANNER  |
       | 2     | General Staging        | *.example.com          | GENERAL STAGING BANNER|
@@ -151,7 +171,7 @@ Feature: Master Pipeline Execution & Configuration Naming
     And the second configuration "General Staging" must not inject any actions
 
   Scenario: Reordering configurations changes the winning configuration
-    Given two active configurations reordered in the configurations array:
+    Given two enabled configurations reordered in the configurations array:
       | Order | Name                   | Trigger Pattern        | Banner Text           |
       | 1     | General Staging        | *.example.com          | GENERAL STAGING BANNER|
       | 2     | Specific Admin Staging | staging.example.com    | ADMIN STAGING BANNER  |

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import type { Transformation } from '../../schema/configuration';
+import { TRANSFORMATION_DEFAULTS } from '../../schema/values';
 import { rowsToMap, type LookupRow } from './transformation-editing';
 import { IconButton } from '../atoms/IconButton';
 import { PlusIcon, TrashIcon } from '../atoms/Icons';
@@ -7,6 +8,8 @@ import { PlusIcon, TrashIcon } from '../atoms/Icons';
 export interface ParameterFormProps {
   step: Transformation;
   onChange: (updated: Transformation) => void;
+  /** Variables available before this step, without `$` (used by `coalesce`). */
+  availableVariables?: readonly string[];
   disabled?: boolean;
 }
 
@@ -40,14 +43,15 @@ const Field: React.FC<{ id: string; label: string; children: React.ReactNode; hi
 
 export const SplitTakeForm: React.FC<ParameterFormProps> = ({ step, onChange, disabled }) => {
   const s = step as StepOf<'split-take'>;
+  const defaults = TRANSFORMATION_DEFAULTS.splitTake;
   return (
     <>
-      <Field id={`transformation-delimiter-${s.id}`} label="Delimiter" hint='Default "-".'>
+      <Field id={`transformation-delimiter-${s.id}`} label="Delimiter" hint={`Default "${defaults.delimiter}".`}>
         <input
           id={`transformation-delimiter-${s.id}`}
           className="form-text-input form-text-input-mono"
           value={s.delimiter ?? ''}
-          placeholder="-"
+          placeholder={defaults.delimiter}
           onChange={(e) => onChange(withParam(s, 'delimiter', e.target.value))}
           disabled={disabled}
           data-testid={`input-transformation-delimiter-${s.id}`}
@@ -57,8 +61,8 @@ export const SplitTakeForm: React.FC<ParameterFormProps> = ({ step, onChange, di
         <select
           id={`transformation-side-${s.id}`}
           className="form-text-input"
-          value={s.side ?? 'left'}
-          onChange={(e) => onChange(withParam(s, 'side', e.target.value === 'left' ? undefined : e.target.value))}
+          value={s.side ?? defaults.side}
+          onChange={(e) => onChange(withParam(s, 'side', e.target.value === defaults.side ? undefined : e.target.value))}
           disabled={disabled}
           data-testid={`select-transformation-side-${s.id}`}
         >
@@ -66,7 +70,7 @@ export const SplitTakeForm: React.FC<ParameterFormProps> = ({ step, onChange, di
           <option value="right">Right</option>
         </select>
       </Field>
-      <Field id={`transformation-count-${s.id}`} label="Segments to keep" hint="Default 1.">
+      <Field id={`transformation-count-${s.id}`} label="Segments to keep" hint={`Default ${defaults.count}.`}>
         <input
           id={`transformation-count-${s.id}`}
           type="number"
@@ -74,7 +78,7 @@ export const SplitTakeForm: React.FC<ParameterFormProps> = ({ step, onChange, di
           step={1}
           className="form-text-input"
           value={s.count ?? ''}
-          placeholder="1"
+          placeholder={String(defaults.count)}
           onChange={(e) => onChange(withParam(s, 'count', toNumber(e.target.value)))}
           disabled={disabled}
           data-testid={`input-transformation-count-${s.id}`}
@@ -86,16 +90,21 @@ export const SplitTakeForm: React.FC<ParameterFormProps> = ({ step, onChange, di
 
 export const SliceForm: React.FC<ParameterFormProps> = ({ step, onChange, disabled }) => {
   const s = step as StepOf<'slice'>;
+  const defaults = TRANSFORMATION_DEFAULTS.slice;
   return (
     <>
-      <Field id={`transformation-start-${s.id}`} label="Start" hint="Character index; negative counts from the end. Default 0.">
+      <Field
+        id={`transformation-start-${s.id}`}
+        label="Start"
+        hint={`Character index; negative counts from the end. Default ${defaults.start}.`}
+      >
         <input
           id={`transformation-start-${s.id}`}
           type="number"
           step={1}
           className="form-text-input"
           value={s.start ?? ''}
-          placeholder="0"
+          placeholder={String(defaults.start)}
           onChange={(e) => onChange(withParam(s, 'start', toNumber(e.target.value)))}
           disabled={disabled}
           data-testid={`input-transformation-start-${s.id}`}
@@ -119,9 +128,14 @@ export const SliceForm: React.FC<ParameterFormProps> = ({ step, onChange, disabl
 
 export const TruncateForm: React.FC<ParameterFormProps> = ({ step, onChange, disabled }) => {
   const s = step as StepOf<'truncate'>;
+  const defaults = TRANSFORMATION_DEFAULTS.truncate;
   return (
     <>
-      <Field id={`transformation-length-${s.id}`} label="Maximum characters" hint="The suffix is not counted. Default 20.">
+      <Field
+        id={`transformation-length-${s.id}`}
+        label="Maximum characters"
+        hint={`The suffix is not counted. Default ${defaults.length}.`}
+      >
         <input
           id={`transformation-length-${s.id}`}
           type="number"
@@ -129,7 +143,7 @@ export const TruncateForm: React.FC<ParameterFormProps> = ({ step, onChange, dis
           step={1}
           className="form-text-input"
           value={s.length ?? ''}
-          placeholder="20"
+          placeholder={String(defaults.length)}
           onChange={(e) => onChange(withParam(s, 'length', toNumber(e.target.value)))}
           disabled={disabled}
           data-testid={`input-transformation-length-${s.id}`}
@@ -138,12 +152,12 @@ export const TruncateForm: React.FC<ParameterFormProps> = ({ step, onChange, dis
       <Field
         id={`transformation-suffix-${s.id}`}
         label="Suffix"
-        hint='Added only when the text is cut. Default "...". Clear the field to add no suffix.'
+        hint={`Added only when the text is cut. Default "${defaults.suffix}". Clear the field to add no suffix.`}
       >
         <input
           id={`transformation-suffix-${s.id}`}
           className="form-text-input"
-          value={s.suffix ?? '...'}
+          value={s.suffix ?? defaults.suffix}
           // An empty suffix is a real value ("add nothing"), so keep "" instead of removing the key.
           onChange={(e) => onChange({ ...s, suffix: e.target.value })}
           disabled={disabled}
@@ -224,7 +238,7 @@ export const RegexReplaceForm: React.FC<ParameterFormProps> = ({ step, onChange,
         <input
           id={`transformation-flags-${s.id}`}
           className="form-text-input form-text-input-mono"
-          value={s.flags ?? 'g'}
+          value={s.flags ?? TRANSFORMATION_DEFAULTS.regexReplace.flags}
           spellCheck={false}
           onChange={(e) => onChange({ ...s, flags: e.target.value })}
           disabled={disabled}
@@ -349,12 +363,90 @@ export const LookupForm: React.FC<ParameterFormProps> = ({ step, onChange, disab
       <label className="form-checkbox-row">
         <input
           type="checkbox"
-          checked={Boolean(s.caseSensitive)}
+          checked={Boolean(s.caseSensitive ?? TRANSFORMATION_DEFAULTS.lookup.caseSensitive)}
           onChange={(e) => onChange(withParam(s, 'caseSensitive', e.target.checked || undefined))}
           disabled={disabled}
           data-testid={`checkbox-lookup-case-sensitive-${s.id}`}
         />{' '}
         Case-sensitive keys
+      </label>
+    </>
+  );
+};
+
+export const CoalesceForm: React.FC<ParameterFormProps> = ({
+  step,
+  onChange,
+  availableVariables = [],
+  disabled,
+}) => {
+  const s = step as StepOf<'coalesce'>;
+  const others = s.others ?? [];
+
+  const updateOthers = (next: string[]) => {
+    onChange({ ...s, others: next } as Transformation);
+  };
+
+  return (
+    <>
+      <div className="form-group-block" data-testid={`coalesce-others-${s.id}`}>
+        <span className="form-label-title">Fallback variables (in order)</span>
+        {others.map((varName, i) => {
+          const known = availableVariables.includes(varName);
+          return (
+            <div key={i} className="lookup-row" data-testid={`coalesce-other-row-${s.id}-${i}`}>
+              <select
+                className="form-text-input form-text-input-mono"
+                aria-label={`Fallback variable ${i + 1}`}
+                value={varName}
+                onChange={(e) => updateOthers(others.map((v, j) => (j === i ? e.target.value : v)))}
+                disabled={disabled}
+                data-testid={`select-coalesce-other-${s.id}-${i}`}
+              >
+                {!known && (
+                  <option value={varName}>
+                    {varName ? `$${varName} (not available)` : 'Select a variable'}
+                  </option>
+                )}
+                {availableVariables.map((name) => (
+                  <option key={name} value={name}>
+                    ${name}
+                  </option>
+                ))}
+              </select>
+              <IconButton
+                icon={<TrashIcon />}
+                label={`Remove fallback ${i + 1}`}
+                variant="danger"
+                onClick={() => updateOthers(others.filter((_, j) => j !== i))}
+                disabled={disabled || others.length <= 1}
+                testId={`btn-delete-coalesce-other-${s.id}-${i}`}
+              />
+            </div>
+          );
+        })}
+        <IconButton
+          icon={<PlusIcon />}
+          label="Add fallback variable"
+          variant="add"
+          className="btn-icon-add-row"
+          onClick={() => updateOthers([...others, ''])}
+          disabled={disabled}
+          testId={`btn-add-coalesce-other-${s.id}`}
+        />
+        <small className="form-help-text">
+          Checks the source variable first, then each fallback variable in order.
+        </small>
+      </div>
+      <label className="form-checkbox-row">
+        <input
+          type="checkbox"
+          checked={Boolean(s.skipEmpty ?? TRANSFORMATION_DEFAULTS.coalesce.skipEmpty)}
+          onChange={(e) => onChange(withParam(s, 'skipEmpty', e.target.checked || undefined))}
+          disabled={disabled}
+          data-testid={`checkbox-coalesce-skip-empty-${s.id}`}
+        />{' '}
+        Skip empty strings (&quot;&quot;)
       </label>
     </>
   );

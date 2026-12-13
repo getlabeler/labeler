@@ -7,6 +7,6 @@ export function toActionSummaries(actions: readonly Action[] | undefined): Actio
   return (actions || []).map((a) => ({
     type: getActionChipType(a.type),
     isConditional: Boolean(a.predicate),
-    label: a.type === "tab" ? "Tab" : a.type,
+    label: a.type === "browser-tab" ? "Tab" : a.type,
   }));
 }

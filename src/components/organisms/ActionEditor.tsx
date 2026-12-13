@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { ACTION_DEFAULTS } from '../../schema/values';
 import { ConditionWorkbench } from './ConditionWorkbench';
 import type { TabContextHookResult } from '../../hooks/useTabContext';
 import { DiagonalBannerPreview } from '../atoms/DiagonalBannerPreview';
+import { ActionVariableTextField } from '../molecules/ActionVariableTextField';
 import { fillPreviewText } from '../../engine/tab-context/preview-text';
 import { DiagonalBannerOptions } from './DiagonalBannerOptions';
 import {
@@ -112,17 +114,16 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
             onClearFormError();
           }}
         >
-          <option value="page_border">Page Border</option>
+          <option value="page-border">Page Border</option>
           <option value="banner">Banner</option>
-          <option value="tab_title">Tab Title</option>
-          <option value="tab">Tab</option>
-          <option value="corner_badge">Corner Badge</option>
-          <option value="diagonal_banner">Diagonal Banner</option>
+          <option value="browser-tab">Tab Title</option>
+          <option value="corner-badge">Corner Badge</option>
+          <option value="diagonal-banner">Diagonal Banner</option>
         </select>
       </div>
 
       {/* Outline Configuration Options */}
-      {draft.actionType === "page_border" && (
+      {draft.actionType === "page-border" && (
         <div className="action-config-options" data-testid="outline-options">
           {/* Thickness */}
           <div className="form-field">
@@ -139,7 +140,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 value={draft.outlineThickness}
                 onChange={(e) => onDraftChange({ outlineThickness: e.target.value })}
                 data-testid="input-outline-thickness"
-                placeholder="4"
+                placeholder={String(ACTION_DEFAULTS['page-border'].width)}
               />
               <span className="unit-label">px</span>
             </div>
@@ -187,7 +188,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 value={draft.outlineOpacity}
                 onChange={(e) => onDraftChange({ outlineOpacity: e.target.value })}
                 data-testid="input-outline-opacity"
-                placeholder="100"
+                placeholder={String(Math.round(ACTION_DEFAULTS['page-border'].opacity * 100))}
               />
               <span className="unit-label">%</span>
             </div>
@@ -223,7 +224,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                   value={draft.outlinePulseDuration}
                   onChange={(e) => onDraftChange({ outlinePulseDuration: e.target.value })}
                   data-testid="input-outline-pulse-duration"
-                  placeholder="3"
+                  placeholder={String(ACTION_DEFAULTS['page-border'].pulseDuration)}
                 />
                 <span className="unit-label">s</span>
               </div>
@@ -272,35 +273,26 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           </div>
 
           {/* Banner Text (Required) */}
-          <div className="form-field">
-            <label htmlFor="input-banner-text" className="form-label">
-              Banner Text <span className="required-star">*</span>
-            </label>
-            <input
-              id="input-banner-text"
-              type="text"
-              className={`form-text-input ${
-                (errorMessage === "Banner text is required" ||
-                  (formErrorMessage && !draft.bannerText.trim()))
-                  ? "input-invalid"
-                  : ""
-              }`}
-              placeholder="e.g. STAGING ENVIRONMENT"
-              value={draft.bannerText}
-              onChange={(e) => {
-                onDraftChange({ bannerText: e.target.value });
-                onClearActionError();
-                onClearFormError();
-              }}
-              data-testid="input-banner-text"
-            />
-            {(errorMessage === "Banner text is required" ||
-              (formErrorMessage && !draft.bannerText.trim())) && (
-              <span className="form-field-error" data-testid="error-banner-text">
-                Banner text is required
-              </span>
-            )}
-          </div>
+          <ActionVariableTextField
+            id="input-banner-text"
+            label="Banner Text"
+            required
+            value={draft.bannerText}
+            placeholder="e.g. STAGING ENVIRONMENT"
+            inputTestId="input-banner-text"
+            error={
+              errorMessage === "Banner text is required" ||
+              (formErrorMessage && !draft.bannerText.trim())
+                ? { message: "Banner text is required", testId: "error-banner-text" }
+                : null
+            }
+            declaredVariables={declaredVariables}
+            onChange={(nextValue) => {
+              onDraftChange({ bannerText: nextValue });
+              onClearActionError();
+              onClearFormError();
+            }}
+          />
 
           {/* Banner Height */}
           <div className="form-field">
@@ -345,7 +337,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 value={draft.bannerColor}
                 onChange={typeColor('bannerColor')}
                 data-testid="input-banner-color"
-                placeholder="#dc2626"
+                placeholder={ACTION_DEFAULTS.banner.color}
               />
             </div>
           </div>
@@ -365,7 +357,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 value={draft.bannerOpacity}
                 onChange={(e) => onDraftChange({ bannerOpacity: e.target.value })}
                 data-testid="input-banner-opacity"
-                placeholder="100"
+                placeholder={String(Math.round(ACTION_DEFAULTS.banner.opacity * 100))}
               />
               <span className="unit-label">%</span>
             </div>
@@ -393,7 +385,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 value={draft.bannerTextColor}
                 onChange={typeColor('bannerTextColor')}
                 data-testid="input-banner-text-color"
-                placeholder="#ffffff"
+                placeholder={ACTION_DEFAULTS.banner.textColor}
               />
             </div>
           </div>
@@ -420,38 +412,34 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
       )}
 
       {/* Tab Configuration Options */}
-      {(draft.actionType === "tab" || draft.actionType === "tab_title") && (
+      {draft.actionType === "browser-tab" && (
         <div className="action-config-options" data-testid="tab-options">
           {/* Tab Text (Required) */}
-          <div className="form-field">
-            <label htmlFor="input-tab-text" className="form-label">
-              Tab Text / Name <span className="required-star">*</span>
-            </label>
-            <input
-              id="input-tab-text"
-              type="text"
-              className={`form-text-input ${
-                (errorMessage === "Tab text is required" ||
-                  formErrorMessage === "Tab text is required")
-                  ? "input-invalid"
-                  : ""
-              }`}
-              placeholder="e.g. [PROD] Acme Console"
-              value={draft.tabText}
-              onChange={(e) => {
-                onDraftChange({ tabText: e.target.value });
-                onClearActionError();
-                onClearFormError("Tab text is required");
-              }}
-              data-testid="input-tab-text"
-            />
-            {(errorMessage === "Tab text is required" ||
-              formErrorMessage === "Tab text is required") && (
-              <span className="error-hint" data-testid="error-tab-text">
-                Tab text is required
-              </span>
-            )}
-          </div>
+          <ActionVariableTextField
+            key={draft.actionType}
+            id="input-tab-text"
+            label="Tab Text / Name"
+            required
+            value={draft.tabText}
+            placeholder="e.g. [PROD] Acme Console"
+            inputTestId="input-tab-text"
+            error={
+              errorMessage === "Tab text is required" ||
+              formErrorMessage === "Tab text is required"
+                ? {
+                    message: "Tab text is required",
+                    testId: "error-tab-text",
+                    className: "error-hint",
+                  }
+                : null
+            }
+            declaredVariables={declaredVariables}
+            onChange={(nextValue) => {
+              onDraftChange({ tabText: nextValue });
+              onClearActionError();
+              onClearFormError("Tab text is required");
+            }}
+          />
 
           {/* Tab Title Mode */}
           <div className="form-field">
@@ -583,7 +571,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
       )}
 
       {/* Corner Badge Configuration Options */}
-      {draft.actionType === "corner_badge" && (
+      {draft.actionType === "corner-badge" && (
         <div className="action-config-options" data-testid="corner-badge-options">
           {/* Corner Position */}
           <div className="form-field">
@@ -607,29 +595,25 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           </div>
 
           {/* Badge Text */}
-          <div className="form-field">
-            <label htmlFor="input-badge-text" className="form-label">
-              Badge Text <span className="required-star">*</span>
-            </label>
-            <input
-              id="input-badge-text"
-              type="text"
-              className={`form-text-input ${badgeTextInvalid ? "input-invalid" : ""}`}
-              placeholder="e.g. LIVE DB"
-              value={draft.badgeText}
-              onChange={(e) => {
-                onDraftChange({ badgeText: e.target.value });
-                onClearActionError();
-                onClearFormError();
-              }}
-              data-testid="input-badge-text"
-            />
-            {badgeTextInvalid && (
-              <span className="form-field-error" data-testid="error-badge-text">
-                {BADGE_TEXT_REQUIRED}
-              </span>
-            )}
-          </div>
+          <ActionVariableTextField
+            id="input-badge-text"
+            label="Badge Text"
+            required
+            value={draft.badgeText}
+            placeholder="e.g. LIVE DB"
+            inputTestId="input-badge-text"
+            error={
+              badgeTextInvalid
+                ? { message: BADGE_TEXT_REQUIRED, testId: "error-badge-text" }
+                : null
+            }
+            declaredVariables={declaredVariables}
+            onChange={(nextValue) => {
+              onDraftChange({ badgeText: nextValue });
+              onClearActionError();
+              onClearFormError();
+            }}
+          />
 
           {/* Badge Color */}
           <div className="form-field">
@@ -655,7 +639,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                 value={draft.badgeColor}
                 onChange={typeColor('badgeColor')}
                 data-testid="input-badge-color"
-                placeholder="#b71c1c"
+                placeholder={ACTION_DEFAULTS['corner-badge'].color}
               />
             </div>
           </div>
@@ -663,7 +647,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
       )}
 
       {/* Diagonal Banner Configuration Options */}
-      {draft.actionType === "diagonal_banner" && (
+      {draft.actionType === "diagonal-banner" && (
         <DiagonalBannerOptions
           draft={draft}
           onDraftChange={onDraftChange}
@@ -671,11 +655,12 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           onClearFormError={() => onClearFormError()}
           errorMessage={errorMessage}
           formErrorMessage={formErrorMessage}
+          declaredVariables={declaredVariables}
         />
       )}
 
       {/* Action Preview */}
-      {draft.actionType === "tab" || draft.actionType === "tab_title" ? (
+      {draft.actionType === "browser-tab" ? (
         <div className="tab-preview-frame" data-testid="preview-tab">
           {draft.groupTab && (
             <div
@@ -719,9 +704,9 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           className="banner-preview-frame"
           data-testid="preview-banner"
           style={{
-            backgroundColor: draft.bannerColor || "#dc2626",
-            color: draft.bannerTextColor || "#ffffff",
-            fontFamily: draft.bannerFont || "sans-serif",
+            backgroundColor: draft.bannerColor || ACTION_DEFAULTS.banner.color,
+            color: draft.bannerTextColor || ACTION_DEFAULTS.banner.textColor,
+            fontFamily: draft.bannerFont || ACTION_DEFAULTS.banner.textFont,
             opacity: (parseFloat(draft.bannerOpacity) || 100) / 100,
             minHeight: `${draft.bannerHeight || 36}px`,
             height: `${draft.bannerHeight || 36}px`,
@@ -742,7 +727,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
         >
           <span>{previewOr(draft.bannerText, "(Enter banner text...)")}</span>
         </div>
-      ) : draft.actionType === "diagonal_banner" ? (
+      ) : draft.actionType === "diagonal-banner" ? (
         <DiagonalBannerPreview
           corner={draft.diagonalCorner}
           angle={parseFloat(draft.diagonalAngle)}
@@ -750,24 +735,28 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           height={parseFloat(draft.diagonalHeight)}
           color={draft.diagonalColor}
           textColor={draft.diagonalTextColor}
-          opacity={draft.diagonalOpacity.trim() === "" ? 1 : parseFloat(draft.diagonalOpacity)}
+          opacity={
+            draft.diagonalOpacity.trim() === ""
+              ? ACTION_DEFAULTS['diagonal-banner'].opacity
+              : parseFloat(draft.diagonalOpacity)
+          }
           font={draft.diagonalFont}
           textSize={parseFloat(draft.diagonalTextSize)}
           // A prompt, not a sample value, so an empty banner never looks filled in (diagonal-banner spec §1.10).
           text={previewOrPrompt(draft.diagonalText, "(Enter banner text...)")}
         />
-      ) : draft.actionType === "corner_badge" ? (
+      ) : draft.actionType === "corner-badge" ? (
         <div
           className="corner-badge-preview-frame"
           data-testid="preview-corner-badge"
           style={{
             display: "inline-block",
-            backgroundColor: draft.badgeColor || "#b71c1c",
-            color: draft.badgeTextColor || "#ffffff",
+            backgroundColor: draft.badgeColor || ACTION_DEFAULTS['corner-badge'].color,
+            color: draft.badgeTextColor || ACTION_DEFAULTS['corner-badge'].textColor,
             padding: "4px 10px",
             borderRadius: "4px",
             fontWeight: 700,
-            fontSize: "12px",
+            fontSize: `${draft.badgeTextSize ?? ACTION_DEFAULTS['corner-badge'].textSize}px`,
             margin: "8px 0",
           }}
         >
@@ -788,18 +777,18 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
             }}
             style={
               {
-                borderColor: draft.outlineColor || "#ff0000",
-                borderWidth: `${draft.outlineThickness || 4}px`,
-                borderStyle: "solid",
+                borderColor: draft.outlineColor || ACTION_DEFAULTS['page-border'].color,
+                borderWidth: `${draft.outlineThickness || ACTION_DEFAULTS['page-border'].width}px`,
+                borderStyle: draft.outlineStyle || ACTION_DEFAULTS['page-border'].style,
                 opacity: (parseFloat(draft.outlineOpacity) || 100) / 100,
-                "--preview-pulse-duration": `${parseFloat(draft.outlinePulseDuration) || 3}s`,
+                "--preview-pulse-duration": `${parseFloat(draft.outlinePulseDuration) || ACTION_DEFAULTS['page-border'].pulseDuration}s`,
               } as React.CSSProperties
             }
           >
-            <span className="preview-label" style={{ color: draft.outlineColor || "#ff0000" }}>
-              Page Outline ({draft.outlineColor || "rgb(255, 0, 0)"}, {draft.outlineThickness || 4}px,{" "}
+            <span className="preview-label" style={{ color: draft.outlineColor || ACTION_DEFAULTS['page-border'].color }}>
+              Page Outline ({draft.outlineColor || ACTION_DEFAULTS['page-border'].color}, {draft.outlineThickness || ACTION_DEFAULTS['page-border'].width}px,{" "}
               {draft.outlineOpacity || 100}%
-              {draft.outlinePulse ? `, pulse ${draft.outlinePulseDuration || 3}s` : ""}
+              {draft.outlinePulse ? `, pulse ${draft.outlinePulseDuration || ACTION_DEFAULTS['page-border'].pulseDuration}s` : ""}
               {draft.outlineFlash ? ", flash active" : ""})
             </span>
           </div>
@@ -823,7 +812,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
       {/* Condition Workbench: decide when this action shows */}
       <ConditionWorkbench
         predicate={draft.actionPredicate}
-        isActive={true}
+        isActive={draft.enabled !== false}
         declaredVariables={declaredVariables}
         tabContext={tabContext}
         onChange={(value) => {

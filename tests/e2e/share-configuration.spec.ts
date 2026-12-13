@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import type { BrowserContext, Page } from '@playwright/test';
-import { test, expect, BASE_PORT, type CurrentTabHarness } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY, SCHEMA_VERSION, type CurrentTabHarness } from './fixtures/extension';
 
 /**
  * Share one configuration (specs/05-configuration/share-configuration/spec.md).
@@ -14,11 +14,11 @@ const STATE_URL = `http://state.labeler.test:${BASE_PORT}/?clear=1&cookie.acme_r
 const config = (id: string, name: string, pattern: string, extra: Record<string, unknown> = {}) => ({
   id,
   name,
-  isActive: true,
-  triggers: [{ type: 'domain', pattern, matchType: 'exact' }],
+  enabled: true,
+  triggers: [{ type: 'host', pattern }],
   extractions: [],
   transformations: [],
-  actions: [{ type: 'page_border', color: '#dc2626', width: '4px' }],
+  actions: [{ type: 'page-border', color: '#dc2626', width: 4 }],
   ...extra,
 });
 
@@ -27,11 +27,11 @@ const PROD = config('cfg-prod', 'Production Console Guard', '*.labeler.test', {
   transformations: [{ id: 't1', operation: 'to-upper', sourceVariable: 'ROLE' }],
   actions: [
     { type: 'banner', text: 'PRODUCTION · {{$ROLE}}', position: 'top', color: '#dc2626', textColor: '#ffffff' },
-    { type: 'page_border', color: '#dc2626', width: '4px' },
+    { type: 'page-border', color: '#dc2626', width: 4 },
   ],
 });
 const STAGING = config('cfg-staging', 'Staging cluster', 'staging.acme.internal');
-const LOCAL = config('cfg-local', 'Local dev', 'localhost', { isActive: false });
+const LOCAL = config('cfg-local', 'Local dev', 'localhost', { enabled: false });
 const BACKGROUND = [PROD, STAGING, LOCAL];
 
 const GRAFANA = config('cfg-grafana', 'Grafana prod', 'grafana.acme.example');
@@ -39,16 +39,18 @@ const BILLING = config('cfg-billing', 'Billing admin', 'billing.acme.example', {
   extractions: [{ id: 'x1', type: 'cookie', key: 'tenant', targetVariable: 'TENANT' }],
 });
 
-type Stored = { configurations: Record<string, unknown>[]; labeler_rules: Record<string, unknown>[] };
+type Stored = { schemaVersion?: number; configurations: Record<string, unknown>[] };
 
 const stored = (panel: Page) =>
   panel.evaluate(
-    () =>
+    (libraryKey) =>
       new Promise<Stored>((resolve) =>
-        chrome.storage.local.get(['configurations', 'labeler_rules'], (r) =>
-          resolve({ configurations: r.configurations ?? [], labeler_rules: r.labeler_rules ?? [] }),
-        ),
+        chrome.storage.local.get([libraryKey], (r) => {
+          const lib = r[libraryKey] as Stored | undefined;
+          resolve({ schemaVersion: lib?.schemaVersion, configurations: lib?.configurations ?? [] });
+        }),
       ),
+    LIBRARY_KEY,
   );
 
 async function grantClipboard(context: BrowserContext, extensionOrigin: string) {
@@ -323,12 +325,12 @@ test.describe('Paste: add', () => {
     await expect(panel.getByTestId('view-manage')).toBeVisible();
     await expect(panel.getByTestId('toast-paste-success')).toContainText('Added "Grafana prod" as #4');
     const after = await stored(panel);
+    expect(after.schemaVersion).toBe(SCHEMA_VERSION);
     expect(after.configurations).toHaveLength(4);
-    expect(after.labeler_rules).toEqual(after.configurations);
     expect(after.configurations.slice(0, 3)).toEqual(before.configurations);
     const added = after.configurations[3];
     expect(added.name).toBe('Grafana prod');
-    expect(added.isActive).toBe(true);
+    expect(added.enabled).toBe(true);
     expect(added.id).not.toBe('cfg-grafana');
     await expect(panel.getByTestId(`config-card-${added.id}`)).toHaveClass(/is-highlighted/);
   });
@@ -336,12 +338,12 @@ test.describe('Paste: add', () => {
   test('adds disabled when Enable it now is off', async ({ seedConfigurations, currentTab }) => {
     const panel = await openPanel(seedConfigurations, currentTab);
     await openPasteView(panel);
-    await reviewText(panel, JSON.stringify({ configurations: [BILLING] }));
+    await reviewText(panel, JSON.stringify({ schemaVersion: SCHEMA_VERSION, configurations: [BILLING] }));
     await expect(panel.getByTestId('toggle-paste-enable')).not.toBeChecked();
     await panel.getByTestId('btn-add-pasted').click();
     await expect(panel.getByTestId('toast-paste-success').locator('.toast-message')).toHaveText('Added "Billing admin" as #4 (disabled)');
     const after = await stored(panel);
-    expect(after.configurations[3]).toMatchObject({ name: 'Billing admin', isActive: false });
+    expect(after.configurations[3]).toMatchObject({ name: 'Billing admin', enabled: false });
   });
 
   test('a configuration with a stored id gets the same-id note and a new id', async ({
@@ -350,7 +352,7 @@ test.describe('Paste: add', () => {
   }) => {
     const panel = await openPanel(seedConfigurations, currentTab);
     await openPasteView(panel);
-    await reviewText(panel, JSON.stringify({ version: '1.0.0', configurations: [STAGING] }));
+    await reviewText(panel, JSON.stringify({ schemaVersion: SCHEMA_VERSION, configurations: [STAGING] }));
     await expect(panel.getByTestId('paste-review-same-id')).toContainText('#2 "Staging cluster"');
     await panel.getByTestId('btn-add-pasted').click();
     await expect(panel.getByTestId('toast-paste-success')).toBeVisible();
@@ -395,7 +397,7 @@ test.describe('Paste: add', () => {
     await panel.getByTestId('input-paste-file').setInputFiles({
       name: 'labeler-grafana-prod.json',
       mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify({ configurations: [GRAFANA] })),
+      buffer: Buffer.from(JSON.stringify({ schemaVersion: SCHEMA_VERSION, configurations: [GRAFANA] })),
     });
     await expect(panel.getByTestId('paste-file-name')).toHaveText('labeler-grafana-prod.json');
     await panel.getByTestId('btn-review-paste').click();
@@ -459,8 +461,8 @@ test.describe('Paste: errors and cancel', () => {
     ['labeler2:abc', 'from a newer Labeler'],
     ['{ "configurations": [unclosed', 'The JSON is not valid'],
     ['{ "foo": 1 }', 'No configuration found'],
-    [JSON.stringify({ configurations: [GRAFANA, BILLING] }), 'This holds 2 configurations'],
-    [JSON.stringify({ configurations: [{ id: 'x', name: '' }] }), 'The configuration is not valid'],
+    [JSON.stringify({ schemaVersion: SCHEMA_VERSION, configurations: [GRAFANA, BILLING] }), 'This holds 2 configurations'],
+    [JSON.stringify({ schemaVersion: SCHEMA_VERSION, configurations: [{ id: 'x', name: '' }] }), 'The configuration is not valid'],
   ];
 
   test('rejects input that is not one valid configuration and stores nothing', async ({
@@ -516,7 +518,7 @@ test.describe('Full import: Add it instead', () => {
   }) => {
     const panel = await openPanel(seedConfigurations, currentTab);
     const before = await stored(panel);
-    await importText(panel, JSON.stringify({ configurations: [GRAFANA] }));
+    await importText(panel, JSON.stringify({ schemaVersion: SCHEMA_VERSION, configurations: [GRAFANA] }));
     await panel.getByTestId('btn-confirm-add-instead').click();
 
     await expect(panel.getByTestId('dialog-confirm-import')).toHaveCount(0);
@@ -531,7 +533,7 @@ test.describe('Full import: Add it instead', () => {
 
   test('a file with two configurations has no Add it instead', async ({ seedConfigurations, currentTab }) => {
     const panel = await openPanel(seedConfigurations, currentTab);
-    await importText(panel, JSON.stringify({ configurations: [GRAFANA, BILLING] }));
+    await importText(panel, JSON.stringify({ schemaVersion: SCHEMA_VERSION, configurations: [GRAFANA, BILLING] }));
     await expect(panel.getByTestId('btn-confirm-proceed')).toBeVisible();
     await expect(panel.getByTestId('btn-confirm-add-instead')).toHaveCount(0);
   });

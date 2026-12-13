@@ -1,4 +1,5 @@
 import type { Transformation, TransformationOperation } from "../../schema/configuration";
+import { TRANSFORMATION_DEFAULTS } from "../../schema/values";
 import { compilePattern } from "../regex";
 
 const LOG_PREFIX = "[Labeler] transform:";
@@ -25,25 +26,26 @@ export function graphemes(input: string): string[] {
 
 /** split-take (specs/03-transform/split-substring/spec.md): keep N segments, joined again. */
 function splitTake(input: string, step: StepOf<"split-take">): string {
-  const delimiter = step.delimiter || "-";
-  const count = step.count ?? 1;
+  const delimiter = step.delimiter || TRANSFORMATION_DEFAULTS.splitTake.delimiter;
+  const count = step.count ?? TRANSFORMATION_DEFAULTS.splitTake.count;
+  const side = step.side ?? TRANSFORMATION_DEFAULTS.splitTake.side;
   const parts = input.split(delimiter);
   if (parts.length === 1) return input;
-  const kept = step.side === "right" ? parts.slice(-count) : parts.slice(0, count);
+  const kept = side === "right" ? parts.slice(-count) : parts.slice(0, count);
   return kept.join(delimiter);
 }
 
 /** slice: grapheme indexes; negative values count from the end; never fails. */
 function sliceGraphemes(input: string, step: StepOf<"slice">): string {
-  return graphemes(input).slice(step.start ?? 0, step.end).join("");
+  return graphemes(input).slice(step.start ?? TRANSFORMATION_DEFAULTS.slice.start, step.end).join("");
 }
 
 /** truncate: keep at most `length` graphemes, then add the suffix (not counted in length). */
 function truncate(input: string, step: StepOf<"truncate">): string {
-  const length = step.length ?? 20;
+  const length = step.length ?? TRANSFORMATION_DEFAULTS.truncate.length;
   const chars = graphemes(input);
   if (chars.length <= length) return input;
-  return chars.slice(0, length).join("") + (step.suffix ?? "...");
+  return chars.slice(0, length).join("") + (step.suffix ?? TRANSFORMATION_DEFAULTS.truncate.suffix);
 }
 
 /**
@@ -52,8 +54,9 @@ function truncate(input: string, step: StepOf<"truncate">): string {
  * step output is cleared.
  */
 function urlDecode(input: string, step: StepOf<"url-decode">): string {
+  const plusAsSpace = step.plusAsSpace ?? TRANSFORMATION_DEFAULTS.urlDecode.plusAsSpace;
   try {
-    return decodeURIComponent(step.plusAsSpace ? input.replace(/\+/g, " ") : input);
+    return decodeURIComponent(plusAsSpace ? input.replace(/\+/g, " ") : input);
   } catch {
     throw new StepError("Invalid URL encoding");
   }
@@ -91,10 +94,12 @@ function base64Decode(input: string): string {
  */
 function regexReplace(input: string, step: StepOf<"regex-replace">): string {
   // Compile first, so an invalid flag clears the value even with an empty pattern.
-  const compiled = compilePattern(step.pattern ?? "", step.flags ?? "g");
+  const flags = step.flags ?? TRANSFORMATION_DEFAULTS.regexReplace.flags;
+  const compiled = compilePattern(step.pattern ?? "", flags);
   if (!compiled.ok) throw new StepError(`Invalid regular expression: ${compiled.reason}`);
   if (!step.pattern) return input;
-  const out = compiled.matcher.replace(input, step.replacement ?? "", compiled.matcher.global);
+  const replacement = step.replacement ?? TRANSFORMATION_DEFAULTS.regexReplace.replacement;
+  const out = compiled.matcher.replace(input, replacement, compiled.matcher.global);
   if (out === undefined) throw new StepError("The regular expression failed to run");
   return out;
 }
@@ -106,7 +111,8 @@ function regexReplace(input: string, step: StepOf<"regex-replace">): string {
  */
 function lookup(input: string, step: StepOf<"lookup">): string {
   const map = step.map ?? {};
-  if (step.caseSensitive) {
+  const caseSensitive = step.caseSensitive ?? TRANSFORMATION_DEFAULTS.lookup.caseSensitive;
+  if (caseSensitive) {
     if (Object.prototype.hasOwnProperty.call(map, input)) return map[input];
   } else {
     const wanted = input.toLowerCase();
@@ -118,7 +124,7 @@ function lookup(input: string, step: StepOf<"lookup">): string {
 }
 
 /**
- * The implemented operations (specs/03-transform/). `toUpperCase`/`toLowerCase` use
+ * The single-input string operations (specs/03-transform/). `toUpperCase`/`toLowerCase` use
  * the Unicode default case mappings and do not depend on the user's locale. `trim`
  * removes all Unicode whitespace, including U+00A0. Literal replace operations insert
  * the replacement as written: `$&` and `$1` have no special meaning.
@@ -135,11 +141,11 @@ const OPERATIONS: Partial<Record<TransformationOperation, StringOperation>> = {
   slice: (s, step) => sliceGraphemes(s, step as StepOf<"slice">),
   truncate: (s, step) => truncate(s, step as StepOf<"truncate">),
   replace: (s, step) => {
-    const { search, replacement = "" } = step as StepOf<"replace">;
+    const { search, replacement = TRANSFORMATION_DEFAULTS.replace.replacement } = step as StepOf<"replace">;
     return typeof search !== "string" || search === "" ? s : s.replace(search, () => replacement);
   },
   "replace-all": (s, step) => {
-    const { search, replacement = "" } = step as StepOf<"replace-all">;
+    const { search, replacement = TRANSFORMATION_DEFAULTS.replace.replacement } = step as StepOf<"replace-all">;
     return typeof search !== "string" || search === "" ? s : s.split(search).join(replacement);
   },
   "regex-replace": (s, step) => regexReplace(s, step as StepOf<"regex-replace">),
@@ -183,6 +189,31 @@ export interface StepTrace {
 /** Runs one step on `vars` (changed in place) and reports what it did. Never throws. */
 function runStep(step: Transformation, vars: Variables): StepTrace {
   const target = step.targetVariable || step.sourceVariable;
+
+  // coalesce (specs/03-transform/fallbacks/spec.md): checks [sourceVariable, ...others] in order,
+  // handling undefined sourceVariable without short-circuiting.
+  if (step.operation === "coalesce") {
+    const skipEmpty = step.skipEmpty ?? TRANSFORMATION_DEFAULTS.coalesce.skipEmpty;
+    const candidates = [step.sourceVariable, ...(step.others ?? [])];
+    let value: string | undefined;
+    for (const candidate of candidates) {
+      const candidateValue = readVariable(vars, candidate);
+      if (candidateValue !== undefined && (!skipEmpty || candidateValue !== "")) {
+        value = candidateValue;
+        break;
+      }
+    }
+    vars[target] = value;
+    return value === undefined
+      ? {
+          id: step.id,
+          target,
+          value: undefined,
+          reason: skipEmpty ? "All candidate variables undefined or empty" : "All candidate variables undefined",
+        }
+      : { id: step.id, target, value };
+  }
+
   const operation = OPERATIONS[step.operation];
   if (!operation) {
     if (!warnedUnsupported.has(step.operation)) {
@@ -217,9 +248,9 @@ function runStep(step: Transformation, vars: Variables): StepTrace {
  * Runs the transformation steps top to bottom (specs/03-transform/spec.md §1).
  * - Each step reads `sourceVariable` and writes `targetVariable`, or `sourceVariable`
  *   in place when there is no target. The write replaces any earlier value.
- * - An undefined (or never produced) input gives undefined, except a lookup with a
- *   default, which gives the default. An input of "" is a normal value. A step that
- *   throws gives undefined and is logged.
+ * - An undefined (or never produced) input gives undefined, except `lookup` with a
+ *   default (which gives the default) and `coalesce` (which checks `others` in order).
+ *   An input of "" is a normal value. A step that throws gives undefined and is logged.
  * - An unknown operation leaves the variables unchanged.
  * Never throws; the input object is not changed. The result stores bare names only.
  */

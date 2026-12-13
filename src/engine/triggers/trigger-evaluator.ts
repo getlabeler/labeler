@@ -1,6 +1,8 @@
 import type { Trigger } from "../../schema/configuration";
+import { TRIGGER_DEFAULTS, type RegexTarget } from "../../schema/values";
 import type { PageEvaluationContext } from "../context/page-context";
-import { compilePattern, parseSlashPattern, type CompiledPattern } from "../regex";
+import { isIpAddress } from "../extractions/domain-extractor";
+import { compilePattern, type CompiledPattern } from "../regex";
 
 const warned = new Set<string>();
 
@@ -24,12 +26,8 @@ interface HostPort {
   port: string;
 }
 
-const IPV4_RE = /^\d{1,3}(\.\d{1,3}){3}$/;
-
 /** True for IPv4/IPv6 literals. IP hosts have no subdomains and no www variants. */
-export function isIpLiteral(host: string): boolean {
-  return IPV4_RE.test(host) || host.includes(":");
-}
+export const isIpLiteral = isIpAddress;
 
 /**
  * Splits a pattern or page host into host and port. Accepts an optional
@@ -75,126 +73,106 @@ function portMatches(patternPort: string, ctx: PageEvaluationContext, page: Host
 }
 
 /**
- * Matches exact or subdomain patterns against the page hostname.
- * Normalizes patterns (stripping protocols and trailing paths). Ports are ignored
- * unless included in the pattern. IP literals only match an equal address.
+ * Matches a v1 `host` trigger against the page hostname (and port when included).
+ * Always case-insensitive:
+ * - Wildcard `*` globs match anywhere in the host (e.g. `*.example.com`, `pr-*.preview.io`, `10.0.0.*`).
+ * - Exact host without `*` and with `includeSubdomains: false` treats `www.` as equivalent
+ *   (never for IP literals).
+ * - `includeSubdomains: true` matches the apex host and any subdomain (never for IP literals).
  */
-export function matchDomainTrigger(
+export function matchHostTrigger(
   pattern: string,
   ctx: PageEvaluationContext,
-  matchType: "exact" | "subdomain" | "regex" = "exact",
-  caseSensitive = false
+  includeSubdomains: boolean = TRIGGER_DEFAULTS.includeSubdomains
 ): boolean {
-  const page = parseHostPort(ctx.hostname);
-  const pageIsIp = isIpLiteral(page.host);
-
-  if (matchType === "regex") {
-    const slash = parseSlashPattern(pattern);
-    const regex = slash
-      ? compileOrWarn(slash.pattern, slash.flags || (caseSensitive ? "" : "i"))
-      : compileOrWarn(pattern, caseSensitive ? "" : "i");
-    if (!regex) return false;
-    const host = ctx.hostname;
-    if (pageIsIp) return regex.test(host);
-    const hostWithoutWww = host.startsWith("www.") ? host.replace(/^www\./, "") : host;
-    const hostWithWww = host.startsWith("www.") ? host : `www.${host}`;
-    return regex.test(host) || regex.test(hostWithoutWww) || regex.test(hostWithWww);
-  }
-
   const parsed = parseHostPort(pattern);
+  const page = parseHostPort(ctx.hostname);
   if (!parsed.host) return false;
   if (!portMatches(parsed.port, ctx, page)) return false;
 
+  const pageHost = page.host.toLowerCase();
+  const targetHost = parsed.host.toLowerCase();
+
+  if (targetHost.includes("*")) {
+    const escaped = targetHost
+      .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*/g, ".*");
+    if (new RegExp(`^${escaped}$`, "i").test(pageHost)) return true;
+    if (includeSubdomains && !isIpLiteral(pageHost) && !targetHost.startsWith("*.")) {
+      return new RegExp(`^.+\\.${escaped}$`, "i").test(pageHost);
+    }
+    return false;
+  }
+
   // IP literals: only an equal address matches (no subdomains, no www variants).
-  if (pageIsIp || isIpLiteral(parsed.host)) {
-    return page.host.toLowerCase() === parsed.host.toLowerCase();
+  if (isIpLiteral(pageHost) || isIpLiteral(targetHost)) {
+    return pageHost === targetHost;
   }
 
-  const currentHost = caseSensitive ? page.host : page.host.toLowerCase();
-  const target = caseSensitive ? parsed.host : parsed.host.toLowerCase();
-
-  if (matchType === "subdomain") {
-    return currentHost === target || currentHost.endsWith("." + target);
+  if (includeSubdomains) {
+    return pageHost === targetHost || pageHost.endsWith(`.${targetHost}`);
   }
-  // exact: the same host or its www./bare variant, never other subdomains.
+
+  // Exact match: the same host or its www./bare variant, never other subdomains.
   return (
-    currentHost === target ||
-    currentHost === `www.${target}` ||
-    target === `www.${currentHost}`
+    pageHost === targetHost ||
+    pageHost === `www.${targetHost}` ||
+    targetHost === `www.${pageHost}`
   );
 }
 
 /**
- * Matches wildcard patterns (e.g. *.acme.test, 10.0.0.*, localhost:*) against the
- * page hostname, and against the page port when the pattern includes one. With
- * `includeApex`, a leading `*.` also matches the apex host itself (`*.acme.test`
- * matches `acme.test`).
- */
-export function matchWildcardTrigger(
-  pattern: string,
-  ctx: PageEvaluationContext,
-  caseSensitive = false,
-  includeApex = false
-): boolean {
-  const parsed = parseHostPort(pattern);
-  const page = parseHostPort(ctx.hostname);
-  if (!portMatches(parsed.port, ctx, page)) return false;
-  // IP hosts have no subdomains and no apex, so includeApex never applies to them.
-  if (includeApex && parsed.host.startsWith("*.") && !isIpLiteral(page.host)) {
-    const apex = parsed.host.slice(2);
-    if (!isIpLiteral(apex)) {
-      const host = caseSensitive ? page.host : page.host.toLowerCase();
-      if (host === (caseSensitive ? apex : apex.toLowerCase())) return true;
-    }
-  }
-  const escaped = parsed.host
-    .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
-    .replace(/\*/g, ".*");
-  const regex = new RegExp(`^${escaped}$`, caseSensitive ? "" : "i");
-  return regex.test(page.host);
-}
-
-/**
- * Matches regular expressions against the full page URL, pathname, or origin+pathname+search.
+ * Matches a v1 `regex` trigger against the exact URL component selected by `target`
+ * (`"url"` -> href, `"host"` -> hostname, `"path"` -> pathname).
  */
 export function matchRegexTrigger(
   pattern: string,
   ctx: PageEvaluationContext,
-  caseSensitive = false
+  target: RegexTarget = TRIGGER_DEFAULTS.regexTarget,
+  caseSensitive: boolean = TRIGGER_DEFAULTS.caseSensitive
 ): boolean {
   const regex = compileOrWarn(pattern, caseSensitive ? "" : "i");
   if (!regex) return false;
-  return (
-    regex.test(ctx.href || "") ||
-    regex.test(ctx.pathname) ||
-    regex.test(`${ctx.hostname}${ctx.pathname}${ctx.search}`)
-  );
+  let subject: string;
+  switch (target) {
+    case "url":
+      subject = ctx.href || "";
+      break;
+    case "host":
+      subject = ctx.hostname;
+      break;
+    case "path":
+      subject = ctx.pathname;
+      break;
+    default:
+      return false;
+  }
+  return regex.test(subject);
 }
 
 /**
- * Evaluates a single Trigger (domain, wildcard, regex).
+ * Evaluates a single v1 Trigger (`"host"` | `"regex"`).
  */
 export function evaluateTrigger(
   trigger: Trigger,
   ctx: PageEvaluationContext
 ): boolean {
-  const rawPattern = (trigger.pattern || trigger.match || "").trim();
-  if (!rawPattern) return false;
-
-  const caseSensitive = trigger.caseSensitive ?? false;
+  if (!trigger.pattern || !trigger.pattern.trim()) return false;
 
   switch (trigger.type) {
-    case "domain": {
-      const matchType = trigger.matchType || "exact";
-      if (matchType !== "regex" && rawPattern.includes("*")) {
-        return matchWildcardTrigger(rawPattern, ctx, caseSensitive, trigger.includeApex ?? false);
-      }
-      return matchDomainTrigger(rawPattern, ctx, matchType, caseSensitive);
-    }
-    case "wildcard":
-      return matchWildcardTrigger(rawPattern, ctx, caseSensitive, trigger.includeApex ?? false);
+    case "host":
+      return matchHostTrigger(
+        trigger.pattern.trim(),
+        ctx,
+        trigger.includeSubdomains ?? TRIGGER_DEFAULTS.includeSubdomains
+      );
     case "regex":
-      return matchRegexTrigger(rawPattern, ctx, caseSensitive);
+      return matchRegexTrigger(
+        trigger.pattern,
+        ctx,
+        trigger.target ?? TRIGGER_DEFAULTS.regexTarget,
+        trigger.caseSensitive ?? TRIGGER_DEFAULTS.caseSensitive
+      );
     default:
       return false;
   }

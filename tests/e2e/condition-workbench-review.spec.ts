@@ -14,12 +14,12 @@ async function openEditorWithTwoVariables(panel: Page): Promise<void> {
   await panel.fill('[data-testid="input-config-domain"]', 'state.labeler.test');
 
   await panel.click('[data-testid="btn-add-extraction"]');
-  await panel.locator('[data-testid="extraction-row-source-0"]').selectOption('localStorage');
+  await panel.locator('[data-testid="extraction-row-source-0"]').selectOption('local-storage');
   await panel.fill('[data-testid="extraction-row-storageKey-0"]', 'env');
   await panel.fill('[data-testid="extraction-row-targetVariable-0"]', 'ENV');
 
   await panel.click('[data-testid="btn-add-extraction"]');
-  await panel.locator('[data-testid="extraction-row-source-1"]').selectOption('localStorage');
+  await panel.locator('[data-testid="extraction-row-source-1"]').selectOption('local-storage');
   await panel.fill('[data-testid="extraction-row-storageKey-1"]', 'role');
   await panel.fill('[data-testid="extraction-row-targetVariable-1"]', 'ROLE');
 
@@ -117,7 +117,7 @@ test.describe('Condition Workbench review findings', () => {
     await openEditorWithTwoVariables(panel);
 
     await panel.click('[data-testid="btn-add-extraction"]');
-    await panel.locator('[data-testid="extraction-row-source-2"]').selectOption('localStorage');
+    await panel.locator('[data-testid="extraction-row-source-2"]').selectOption('local-storage');
     await panel.fill('[data-testid="extraction-row-storageKey-2"]', 'debug');
     await panel.fill('[data-testid="extraction-row-targetVariable-2"]', 'DEBUG');
 

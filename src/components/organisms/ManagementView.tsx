@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { Configuration } from '../../schema';
+import { isEnabled, type Configuration } from '../../schema';
 import { getConfigurationStatuses } from '../../engine/pipeline/configuration-status';
 import { SearchInput } from '../molecules/SearchInput';
 import { ConfigurationCard } from './ConfigurationCard';
@@ -145,7 +145,7 @@ export const ManagementView: React.FC<ManagementViewProps> = ({
                   name={config.name}
                   pattern={firstTriggerPattern(config)}
                   order={index + 1}
-                  isActive={config.isActive !== false}
+                  isActive={isEnabled(config)}
                   status={status}
                   hiddenBy={shadowedBy}
                   isHighlighted={highlightId === config.id}

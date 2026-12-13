@@ -10,7 +10,14 @@ import path from "node:path";
 
 const SRC = path.resolve(import.meta.dir, "..");
 const ENTRY = path.join(SRC, "content", "index.ts");
-const FORBIDDEN_FILES = [path.join(SRC, "schema", "z.ts"), path.join(SRC, "services", "storage.ts")];
+const FORBIDDEN_FILES = [
+  path.join(SRC, "schema", "index.ts"),
+  path.join(SRC, "schema", "z.ts"),
+  path.join(SRC, "schema", "configuration.ts"),
+  path.join(SRC, "schema", "configuration-file.ts"),
+  path.join(SRC, "schema", "parse.ts"),
+  path.join(SRC, "services", "storage.ts"),
+];
 const FORBIDDEN_PACKAGES = ["zod", "psl"];
 
 /** Runtime import specifiers of one file (skips `import type` and `export type`). */

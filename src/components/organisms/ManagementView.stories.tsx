@@ -7,26 +7,23 @@ const configurations = [
   {
     id: 'config-prod-console',
     name: 'Prod Console Guard',
-    isActive: true,
-    triggers: [{ type: 'domain', pattern: 'app.prod.example.com', matchType: 'exact' }],
+    triggers: [{ type: 'host', pattern: 'app.prod.example.com' }],
     extractions: [],
     transformations: [],
-    actions: [{ type: 'page_border', color: 'red', width: '4px' }],
+    actions: [{ id: 'a1', type: 'page-border', color: '#dc2626', width: 4 }],
   },
   {
     id: 'config-all-prod',
     name: 'All Prod',
-    isActive: true,
-    triggers: [{ type: 'domain', pattern: 'prod.example.com', matchType: 'subdomain' }],
+    triggers: [{ type: 'host', pattern: 'prod.example.com', includeSubdomains: true }],
     extractions: [],
     transformations: [],
-    actions: [{ type: 'banner', position: 'top', content: 'PROD' }],
+    actions: [{ id: 'a2', type: 'banner', position: 'top', text: 'PROD' }],
   },
   {
     id: 'config-staging',
     name: 'Staging',
-    isActive: true,
-    triggers: [{ type: 'domain', pattern: 'app.staging.example.com', matchType: 'exact' }],
+    triggers: [{ type: 'host', pattern: 'app.staging.example.com' }],
     extractions: [],
     transformations: [],
     actions: [],
@@ -34,13 +31,13 @@ const configurations = [
   {
     id: 'config-old-prod',
     name: 'Old prod rule',
-    isActive: false,
-    triggers: [{ type: 'domain', pattern: 'app.prod.example.com', matchType: 'exact' }],
+    enabled: false,
+    triggers: [{ type: 'host', pattern: 'app.prod.example.com' }],
     extractions: [],
     transformations: [],
     actions: [],
   },
-] as unknown as Configuration[];
+] satisfies Configuration[];
 
 const meta = {
   title: 'Organisms/ManagementView',

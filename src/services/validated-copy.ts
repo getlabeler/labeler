@@ -1,17 +1,18 @@
 /**
- * The Validated Copy: the configurations as the schemas output them, written by the
+ * The Validated Copy: the configurations as Layer 1 schemas output them, written by the
  * background worker to `configurations_validated` (specs/05-configuration/spec.md, requirement 8).
  *
- * The content script runs on every page, so it reads this copy and never imports zod
- * (src/schema/*.ts) or src/services/storage.ts. Keep this file free of runtime imports
- * from those modules: type imports only.
+ * The content script runs on every page, so it reads this copy and never imports Zod
+ * (`src/schema/configuration.ts`, `configuration-file.ts`, `parse.ts`) or `src/services/storage.ts`.
+ * Keep this file free of runtime imports from those modules: type imports and Zod-free
+ * `src/schema/values.ts` only.
  */
 import type { Configuration } from "../schema/configuration";
+import { VALIDATED_COPY_KEY, VALIDATED_COPY_VERSION } from "../schema/values";
 import { isExtensionContextInvalidated } from "./context-invalidation";
 
-export const VALIDATED_COPY_KEY = "configurations_validated";
-/** Change it when the copy's format or the schema output changes in a way old copies do not match. */
-export const VALIDATED_COPY_VERSION = 1;
+export { VALIDATED_COPY_KEY, VALIDATED_COPY_VERSION };
+
 /** Runtime message: asks the background to write the copy now. */
 export const PUBLISH_CONFIGURATIONS_MESSAGE = "labeler:publish-configurations";
 
@@ -23,7 +24,7 @@ export interface ValidatedCopy {
 const ARRAY_FIELDS = ["triggers", "extractions", "transformations", "actions"] as const;
 
 /**
- * Shape check for one item of the copy. The background already validated it with the
+ * Shape check for one item of the copy. The background already validated it with Layer 1
  * schemas; this only protects the host page from a damaged or foreign value (CLAUDE.md, rule 5).
  */
 export function hasConfigurationShape(item: unknown): item is Configuration {

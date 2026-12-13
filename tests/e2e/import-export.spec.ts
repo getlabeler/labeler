@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import type { Page } from '@playwright/test';
-import { test, expect, type CurrentTabHarness } from './fixtures/extension';
+import { test, expect, LIBRARY_KEY, SCHEMA_VERSION, type CurrentTabHarness } from './fixtures/extension';
 
 /**
  * Import / Export View (specs/05-configuration/import-export/spec.md).
@@ -11,42 +11,49 @@ import { test, expect, type CurrentTabHarness } from './fixtures/extension';
 const config = (id: string, name: string) => ({
   id,
   name,
-  isActive: true,
-  triggers: [{ type: 'domain', pattern: `${id}.labeler.test`, matchType: 'exact' }],
+  enabled: true,
+  triggers: [{ type: 'host', pattern: `${id}.labeler.test` }],
   extractions: [],
   transformations: [],
-  actions: [{ type: 'page_border', color: '#FF0000', width: '4px' }],
+  actions: [{ type: 'page-border', color: '#FF0000', width: 4 }],
 });
 
 const EXISTING = [config('cfg-a', 'Alpha'), config('cfg-b', 'Bravo'), config('cfg-c', 'Charlie')];
 
 const envelope = (configurations: unknown[]) =>
   JSON.stringify(
-    { version: '1.0.0', metadata: { name: 'Exported Labeler Rules', updatedAt: '2026-11-24T10:00:00Z' }, configurations },
+    {
+      schemaVersion: SCHEMA_VERSION,
+      metadata: { name: 'Exported Labeler Rules', updatedAt: '2026-11-24T10:00:00Z' },
+      configurations,
+    },
     null,
     2,
   );
 
-type Stored = { configurations: { id: string; name?: string }[]; labeler_rules: { id: string }[] };
+type Stored = { schemaVersion?: number; configurations: { id: string; name?: string }[] };
 
 const stored = (panel: Page) =>
   panel.evaluate(
-    () =>
+    (libraryKey) =>
       new Promise<Stored>((resolve) =>
-        chrome.storage.local.get(['configurations', 'labeler_rules'], (r) =>
-          resolve({ configurations: r.configurations ?? [], labeler_rules: r.labeler_rules ?? [] }),
-        ),
+        chrome.storage.local.get([libraryKey], (r) => {
+          const lib = r[libraryKey] as Stored | undefined;
+          resolve({ schemaVersion: lib?.schemaVersion, configurations: lib?.configurations ?? [] });
+        }),
       ),
+    LIBRARY_KEY,
   );
 
 const ids = (items: { id?: string }[]) => items.map((c) => c.id);
 
 async function openImportExport(
-  seedConfigurations: (c: unknown[]) => Promise<void>,
+  seedConfigurations: (c: unknown[], options?: { allowInvalid?: boolean }) => Promise<void>,
   currentTab: CurrentTabHarness,
   configs: unknown[],
+  options?: { allowInvalid?: boolean },
 ) {
-  await seedConfigurations(configs);
+  await seedConfigurations(configs, options);
   const panel = await currentTab.openSidePanel();
   await panel.getByTestId('btn-header-menu').click();
   await panel.getByTestId('menu-item-import-export').click();
@@ -88,7 +95,7 @@ test.describe('Import / Export View: export', () => {
     expect(download.suggestedFilename()).toBe('labeler-config.json');
 
     const file = JSON.parse(fs.readFileSync((await download.path())!, 'utf8'));
-    expect(file.version).toBe('1.0.0');
+    expect(file.schemaVersion).toBe(SCHEMA_VERSION);
     expect(file.metadata.name).toBe('Exported Labeler Rules');
     expect(Number.isNaN(Date.parse(file.metadata.updatedAt))).toBe(false);
     expect(ids(file.configurations)).toEqual(['cfg-1', 'cfg-2', 'cfg-3', 'cfg-4', 'cfg-5']);
@@ -96,11 +103,12 @@ test.describe('Import / Export View: export', () => {
   });
 
   test('skips invalid stored items and says so', async ({ seedConfigurations, currentTab }) => {
-    const panel = await openImportExport(seedConfigurations, currentTab, [
-      config('cfg-a', 'Alpha'),
-      { name: 'No id' },
-      config('cfg-b', 'Bravo'),
-    ]);
+    const panel = await openImportExport(
+      seedConfigurations,
+      currentTab,
+      [config('cfg-a', 'Alpha'), { name: 'No id' }, config('cfg-b', 'Bravo')],
+      { allowInvalid: true },
+    );
     await expect(panel.getByTestId('export-skipped-note')).toHaveText('1 invalid item will not be exported.');
 
     const downloadPromise = panel.waitForEvent('download');
@@ -134,8 +142,8 @@ test.describe('Import / Export View: import', () => {
     await expect(panel.getByTestId('config-card-cfg-y')).toBeVisible();
 
     const data = await stored(panel);
+    expect(data.schemaVersion).toBe(SCHEMA_VERSION);
     expect(ids(data.configurations)).toEqual(['cfg-x', 'cfg-y']);
-    expect(ids(data.labeler_rules)).toEqual(['cfg-x', 'cfg-y']);
   });
 
   test('a chosen file replaces existing data after Proceed', async ({ seedConfigurations, currentTab }) => {
@@ -165,16 +173,21 @@ test.describe('Import / Export View: import', () => {
     await expect(panel.getByTestId('config-card-cfg-a')).toHaveCount(0);
 
     const data = await stored(panel);
+    expect(data.schemaVersion).toBe(SCHEMA_VERSION);
     expect(ids(data.configurations)).toEqual(['cfg-new']);
-    expect(ids(data.labeler_rules)).toEqual(['cfg-new']);
   });
 
   test('the confirmation counts invalid stored items, and Proceed removes them', async ({
     seedConfigurations,
     currentTab,
   }) => {
-    const panel = await openImportExport(seedConfigurations, currentTab, [config('cfg-a', 'Alpha'), { name: 'No id' }]);
-    await panel.getByTestId('input-import-json').fill(JSON.stringify([config('cfg-z', 'Zulu')]));
+    const panel = await openImportExport(
+      seedConfigurations,
+      currentTab,
+      [config('cfg-a', 'Alpha'), { name: 'No id' }],
+      { allowInvalid: true },
+    );
+    await panel.getByTestId('input-import-json').fill(envelope([config('cfg-z', 'Zulu')]));
     await panel.getByTestId('btn-import').click();
     await expect(panel.getByTestId('dialog-confirm-import')).toContainText('You have 2 configurations.');
     await panel.getByTestId('btn-confirm-proceed').click();
@@ -238,8 +251,8 @@ test.describe('Import / Export View: import', () => {
     await expect(panel.getByTestId('empty-state')).toBeVisible();
     await expect(panel.getByTestId('toast-import-success')).toContainText('Imported 0 configurations');
     const data = await stored(panel);
+    expect(data.schemaVersion).toBe(SCHEMA_VERSION);
     expect(data.configurations).toEqual([]);
-    expect(data.labeler_rules).toEqual([]);
 
     await panel.getByTestId('btn-toast-dismiss').click();
     await expect(panel.getByTestId('toast-import-success')).toHaveCount(0);
@@ -256,13 +269,17 @@ test.describe('Import / Export View: import', () => {
 
     // Another window adds a configuration.
     await panel.evaluate(
-      (added) =>
+      ({ libraryKey, schemaVersion, added }) =>
         new Promise<void>((resolve) =>
-          chrome.storage.local.get(['configurations'], (r) =>
-            chrome.storage.local.set({ configurations: [...(r.configurations ?? []), added] }, () => resolve()),
-          ),
+          chrome.storage.local.get([libraryKey], (r) => {
+            const existing = ((r[libraryKey] as { configurations?: unknown[] } | undefined)?.configurations) ?? [];
+            chrome.storage.local.set(
+              { [libraryKey]: { schemaVersion, configurations: [...existing, added] } },
+              () => resolve(),
+            );
+          }),
         ),
-      config('cfg-d', 'Delta'),
+      { libraryKey: LIBRARY_KEY, schemaVersion: SCHEMA_VERSION, added: config('cfg-d', 'Delta') },
     );
 
     await expect(panel.getByTestId('dialog-confirm-import')).toHaveCount(0);
@@ -276,16 +293,21 @@ test.describe('Import / Export View: import', () => {
 
   const blocked: { name: string; text: string; error: RegExp }[] = [
     { name: 'corrupted JSON', text: '{"configurations": [unclosed', error: /The JSON is not valid/ },
-    { name: 'no configuration list', text: '{"foo": []}', error: /No configuration list found/ },
+    { name: 'missing schemaVersion', text: '{"foo": []}', error: /schemaVersion/ },
+    {
+      name: 'newer schemaVersion',
+      text: JSON.stringify({ schemaVersion: 2, configurations: [] }),
+      error: /This file is from a newer Labeler\. Update Labeler\./,
+    },
     {
       name: 'an invalid item',
-      text: JSON.stringify([config('cfg-ok', 'Fine'), { name: 'No id' }]),
+      text: envelope([config('cfg-ok', 'Fine'), { name: 'No id' }]),
       error: /1 item is not valid\. Nothing was imported\.[\s\S]*Item 2/,
     },
     {
       name: 'duplicate IDs',
-      text: JSON.stringify([config('config-1', 'One'), config('config-1', 'Two')]),
-      error: /Duplicate configuration IDs[\s\S]*"config-1"/,
+      text: envelope([config('config-1', 'One'), config('config-1', 'Two')]),
+      error: /Duplicate configuration IDs[\s\S]*config-1/,
     },
   ];
 

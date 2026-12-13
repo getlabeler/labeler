@@ -2,129 +2,97 @@ import { describe, it, expect } from "bun:test";
 import {
   deconstructDomain,
   extractHostname,
-  extractDomainVariable,
+  extractDomainPart,
+  extractSubdomain,
   executeExtractions,
 } from "./index";
 import {
-  domainExtractionSchema,
+  extractionSchema,
   configurationSchema,
-  normaliseDomainSourceVariable,
   type Configuration,
-  type DomainSourceVariable,
 } from "../../schema/configuration";
 import { getActiveBanners } from "../pipeline";
 import type { PageEvaluationContext } from "../context/page-context";
 
-describe("Domain Extraction Engine (Spec 02.1)", () => {
+describe("Domain & Subdomain Extraction Engine (Spec 02.1)", () => {
   describe("Host Deconstruction & PSL Awareness", () => {
-    it("extracts TLD, DOMAIN, SUBDOMAIN_1, SUBDOMAIN_2 from standard hierarchy", () => {
+    it("extracts tld, domain, and subdomains from standard hierarchy", () => {
       const url = "https://sub2.sub1.example.com/app";
 
-      expect(extractDomainVariable(url, { targetVariable: "TOP_TLD", sourceVariable: "TLD" })).toBe("com");
-      expect(extractDomainVariable(url, { targetVariable: "S_DOMAIN", sourceVariable: "DOMAIN" })).toBe("example");
-      expect(extractDomainVariable(url, { targetVariable: "SUB_ONE", sourceVariable: "SUBDOMAIN_1" })).toBe("sub1");
-      expect(extractDomainVariable(url, { targetVariable: "SUB_TWO", sourceVariable: "SUBDOMAIN_2" })).toBe("sub2");
+      expect(extractDomainPart(url, { part: "tld" })).toBe("com");
+      expect(extractDomainPart(url, { part: "domain" })).toBe("example");
+      expect(extractSubdomain(url)).toBe("sub1");
+      expect(extractSubdomain(url, { index: 1 })).toBe("sub1");
+      expect(extractSubdomain(url, { index: 2 })).toBe("sub2");
     });
 
-    it("extracts SUBDOMAIN_3 from three-tier subdomain hierarchy", () => {
+    it("extracts index 3 from three-tier subdomain hierarchy", () => {
       const url = "https://sub3.sub2.sub1.example.com/app";
-
-      expect(extractDomainVariable(url, { targetVariable: "SUB_THREE", sourceVariable: "SUBDOMAIN_3" })).toBe("sub3");
+      expect(extractSubdomain(url, { index: 3 })).toBe("sub3");
     });
 
     it("accurately resolves multi-part public suffixes using Public Suffix List (co.uk)", () => {
       const url = "https://sub1.company.co.uk/portal";
 
-      expect(extractDomainVariable(url, { targetVariable: "UK_TLD", sourceVariable: "TLD" })).toBe("co.uk");
-      expect(extractDomainVariable(url, { targetVariable: "UK_DOMAIN", sourceVariable: "DOMAIN" })).toBe("company");
-      expect(extractDomainVariable(url, { targetVariable: "UK_SUB1", sourceVariable: "SUBDOMAIN_1" })).toBe("sub1");
+      expect(extractDomainPart(url, { part: "tld" })).toBe("co.uk");
+      expect(extractDomainPart(url, { part: "domain" })).toBe("company");
+      expect(extractSubdomain(url, { index: 1 })).toBe("sub1");
     });
 
     it("accurately resolves other multi-part public suffixes (com.au)", () => {
       const url = "https://service.tenant.app.com.au/login";
 
-      expect(extractDomainVariable(url, { targetVariable: "TLD_AU", sourceVariable: "TLD" })).toBe("com.au");
-      expect(extractDomainVariable(url, { targetVariable: "DOM_AU", sourceVariable: "DOMAIN" })).toBe("app");
-      expect(extractDomainVariable(url, { targetVariable: "SUB1_AU", sourceVariable: "SUBDOMAIN_1" })).toBe("tenant");
-      expect(extractDomainVariable(url, { targetVariable: "SUB2_AU", sourceVariable: "SUBDOMAIN_2" })).toBe("service");
+      expect(extractDomainPart(url, { part: "tld" })).toBe("com.au");
+      expect(extractDomainPart(url, { part: "domain" })).toBe("app");
+      expect(extractSubdomain(url, { index: 1 })).toBe("tenant");
+      expect(extractSubdomain(url, { index: 2 })).toBe("service");
     });
   });
 
-  describe("Dynamic SUBDOMAIN_N Integer Indexing", () => {
+  describe("Dynamic Subdomain Integer Indexing", () => {
     const url = "https://beta.eu-west.corp.internal.example.org:8443/home";
 
-    it("indexes subdomains right-to-left relative to DOMAIN", () => {
-      expect(
-        extractDomainVariable(url, {
-          targetVariable: "SUB_1",
-          sourceVariable: "SUBDOMAIN_N",
-          subdomainIndex: 1,
-        })
-      ).toBe("internal");
+    it("indexes subdomains right-to-left relative to domain", () => {
+      expect(extractSubdomain(url, { index: 1 })).toBe("internal");
+      expect(extractSubdomain(url, { index: 2 })).toBe("corp");
+      expect(extractSubdomain(url, { index: 3 })).toBe("eu-west");
+      expect(extractSubdomain(url, { index: 4 })).toBe("beta");
+    });
 
-      expect(
-        extractDomainVariable(url, {
-          targetVariable: "SUB_2",
-          sourceVariable: "SUBDOMAIN_N",
-          subdomainIndex: 2,
-        })
-      ).toBe("corp");
-
-      expect(
-        extractDomainVariable(url, {
-          targetVariable: "SUB_3",
-          sourceVariable: "SUBDOMAIN_N",
-          subdomainIndex: 3,
-        })
-      ).toBe("eu-west");
-
-      expect(
-        extractDomainVariable(url, {
-          targetVariable: "SUB_4",
-          sourceVariable: "SUBDOMAIN_N",
-          subdomainIndex: 4,
-        })
-      ).toBe("beta");
+    it("returns undefined for non-positive or out-of-range index", () => {
+      expect(extractSubdomain(url, { index: 0 })).toBeUndefined();
+      expect(extractSubdomain(url, { index: -1 })).toBeUndefined();
+      expect(extractSubdomain(url, { index: 5 })).toBeUndefined();
     });
   });
 
   describe("Missing Subdomains & Default Values", () => {
-    const url = "https://example.com/welcome";
+    const ctx: PageEvaluationContext = {
+      hostname: "example.com",
+      pathname: "/welcome",
+      search: "",
+      href: "https://example.com/welcome",
+    };
 
     it("leaves variable undefined when requested subdomain does not exist and no defaultValue is provided", () => {
-      const result = extractDomainVariable(url, {
-        targetVariable: "ENV",
-        sourceVariable: "SUBDOMAIN_1",
-      });
-      expect(result).toBeUndefined();
+      const vars = executeExtractions([{ type: "subdomain", index: 1, targetVariable: "ENV" }], ctx);
+      expect(vars.ENV).toBeUndefined();
     });
 
     it("assigns defaultValue when requested subdomain does not exist and defaultValue is provided", () => {
-      const result = extractDomainVariable(url, {
-        targetVariable: "ENV",
-        sourceVariable: "SUBDOMAIN_1",
-        defaultValue: "production",
-      });
-      expect(result).toBe("production");
+      const vars = executeExtractions(
+        [{ type: "subdomain", index: 1, targetVariable: "ENV", defaultValue: "production" }],
+        ctx
+      );
+      expect(vars.ENV).toBe("production");
     });
 
-    it("handles out-of-range SUBDOMAIN_N with defaultValue", () => {
-      const result = extractDomainVariable("https://app.example.com", {
-        targetVariable: "SHARD",
-        sourceVariable: "SUBDOMAIN_N",
-        subdomainIndex: 5,
-        defaultValue: "shard-0",
-      });
-      expect(result).toBe("shard-0");
-    });
-
-    it("leaves out-of-range SUBDOMAIN_N undefined when no defaultValue is specified", () => {
-      const result = extractDomainVariable("https://app.example.com", {
-        targetVariable: "SHARD",
-        sourceVariable: "SUBDOMAIN_N",
-        subdomainIndex: 5,
-      });
-      expect(result).toBeUndefined();
+    it("handles out-of-range subdomain index with defaultValue", () => {
+      const vars = executeExtractions(
+        [{ type: "subdomain", index: 5, targetVariable: "SHARD", defaultValue: "shard-0" }],
+        { hostname: "app.example.com", pathname: "/", search: "", href: "https://app.example.com" }
+      );
+      expect(vars.SHARD).toBe("shard-0");
     });
   });
 
@@ -145,121 +113,66 @@ describe("Domain Extraction Engine (Spec 02.1)", () => {
     it("strips port numbers prior to domain evaluation", () => {
       const url = "https://staging.acme.net:3000/dashboard";
 
-      expect(extractDomainVariable(url, { targetVariable: "MY_DOMAIN", sourceVariable: "DOMAIN" })).toBe("acme");
-      expect(extractDomainVariable(url, { targetVariable: "MY_SUB", sourceVariable: "SUBDOMAIN_1" })).toBe("staging");
+      expect(extractDomainPart(url, { part: "domain" })).toBe("acme");
+      expect(extractSubdomain(url, { index: 1 })).toBe("staging");
     });
 
     it("normalizes mixed-case hostnames to lowercase", () => {
       const url = "HTTPS://Dev-App.EXAMPLE.CO.UK:8080/Path?Query=1";
 
-      expect(extractDomainVariable(url, { targetVariable: "TLD", sourceVariable: "TLD" })).toBe("co.uk");
-      expect(extractDomainVariable(url, { targetVariable: "DOM", sourceVariable: "DOMAIN" })).toBe("example");
-      expect(extractDomainVariable(url, { targetVariable: "SUB", sourceVariable: "SUBDOMAIN_1" })).toBe("dev-app");
+      expect(extractDomainPart(url, { part: "tld" })).toBe("co.uk");
+      expect(extractDomainPart(url, { part: "domain" })).toBe("example");
+      expect(extractSubdomain(url, { index: 1 })).toBe("dev-app");
     });
   });
 
   describe("Schema Validation", () => {
-    it("validates a compliant domain extraction schema", () => {
-      const valid = domainExtractionSchema.parse({
+    it("validates compliant domain and subdomain extraction schemas", () => {
+      const validDomain = extractionSchema.parse({
         type: "domain",
-        sourceVariable: "TLD",
+        part: "tld",
         targetVariable: "SITE_TLD",
       });
-      expect(valid.sourceVariable).toBe("TLD");
-      expect(valid.targetVariable).toBe("SITE_TLD");
-    });
+      expect(validDomain.type).toBe("domain");
+      expect(validDomain.targetVariable).toBe("SITE_TLD");
 
-    it("validates SUBDOMAIN_N with valid integer index", () => {
-      const valid = domainExtractionSchema.parse({
-        type: "domain",
-        sourceVariable: "SUBDOMAIN_N",
-        subdomainIndex: 4,
+      const validSub = extractionSchema.parse({
+        type: "subdomain",
+        index: 4,
         targetVariable: "SHARD_ID",
         defaultValue: "shard-0",
       });
-      expect(valid.subdomainIndex).toBe(4);
+      expect(validSub.type).toBe("subdomain");
+      if (validSub.type === "subdomain") expect(validSub.index).toBe(4);
     });
 
     it("rejects targetVariable violating naming regex ^[a-zA-Z][a-zA-Z0-9_]*$", () => {
-      expect(() => {
-        domainExtractionSchema.parse({
-          type: "domain",
-          sourceVariable: "DOMAIN",
-          targetVariable: "123_invalid",
-        });
-      }).toThrow();
-
-      expect(() => {
-        domainExtractionSchema.parse({
-          type: "domain",
-          sourceVariable: "DOMAIN",
-          targetVariable: "$INVALID_WITH_PREFIX",
-        });
-      }).toThrow();
+      expect(() =>
+        extractionSchema.parse({ type: "domain", part: "domain", targetVariable: "123_invalid" })
+      ).toThrow();
+      expect(() =>
+        extractionSchema.parse({ type: "domain", part: "domain", targetVariable: "$INVALID_WITH_PREFIX" })
+      ).toThrow();
     });
 
-    it("rejects SUBDOMAIN_N when subdomainIndex is omitted", () => {
-      expect(() => {
-        domainExtractionSchema.parse({
-          type: "domain",
-          sourceVariable: "SUBDOMAIN_N",
-          targetVariable: "SUB_N",
-        });
-      }).toThrow();
+    it("rejects subdomain when index is less than 1", () => {
+      expect(() =>
+        extractionSchema.parse({ type: "subdomain", index: 0, targetVariable: "SUB_N" })
+      ).toThrow();
     });
 
-    it("rejects SUBDOMAIN_N when subdomainIndex is less than 1", () => {
-      expect(() => {
-        domainExtractionSchema.parse({
-          type: "domain",
-          sourceVariable: "SUBDOMAIN_N",
-          subdomainIndex: 0,
-          targetVariable: "SUB_N",
-        });
-      }).toThrow();
-    });
-
-    it("validates full configuration with multiple domain extractions", () => {
+    it("validates full configuration with domain and subdomain extractions", () => {
       const config: Configuration = configurationSchema.parse({
         id: "cfg-domain-test",
         name: "Multi-Tenant App",
-        isActive: true,
-        triggers: [
-          {
-            type: "domain",
-            pattern: "example.co.uk",
-            matchType: "subdomain",
-          },
-        ],
+        enabled: true,
+        triggers: [{ type: "host", pattern: "example.co.uk", includeSubdomains: true }],
         extractions: [
-          {
-            type: "domain",
-            sourceVariable: "TLD",
-            targetVariable: "SITE_TLD",
-          },
-          {
-            type: "domain",
-            sourceVariable: "DOMAIN",
-            targetVariable: "COMPANY_DOMAIN",
-          },
-          {
-            type: "domain",
-            sourceVariable: "SUBDOMAIN_1",
-            targetVariable: "APP_ENV",
-            defaultValue: "prod",
-          },
-          {
-            type: "domain",
-            sourceVariable: "SUBDOMAIN_2",
-            targetVariable: "REGION",
-          },
-          {
-            type: "domain",
-            sourceVariable: "SUBDOMAIN_N",
-            subdomainIndex: 4,
-            targetVariable: "SHARD_ID",
-            defaultValue: "shard-0",
-          },
+          { type: "domain", part: "tld", targetVariable: "SITE_TLD" },
+          { type: "domain", part: "domain", targetVariable: "COMPANY_DOMAIN" },
+          { type: "subdomain", index: 1, targetVariable: "APP_ENV", defaultValue: "prod" },
+          { type: "subdomain", index: 2, targetVariable: "REGION" },
+          { type: "subdomain", index: 4, targetVariable: "SHARD_ID", defaultValue: "shard-0" },
         ],
         actions: [
           {
@@ -276,7 +189,7 @@ describe("Domain Extraction Engine (Spec 02.1)", () => {
   });
 
   describe("Pipeline Integration & Variable Interpolation", () => {
-    it("executes domain extractions directly with executeExtractions", () => {
+    it("executes domain, subdomain, url, and query extractions directly with executeExtractions", () => {
       const ctx: PageEvaluationContext = {
         hostname: "app.internal.corp.example.com",
         pathname: "/settings",
@@ -285,10 +198,10 @@ describe("Domain Extraction Engine (Spec 02.1)", () => {
       };
       const vars = executeExtractions(
         [
-          { type: "domain", sourceVariable: "DOMAIN", targetVariable: "DOMAIN_VAR" },
-          { type: "domain", sourceVariable: "SUBDOMAIN_1", targetVariable: "SUB1_VAR" },
-          { type: "path", targetVariable: "PATH_VAR" },
-          { type: "query", paramKey: "tenant", targetVariable: "TENANT_VAR" },
+          { type: "domain", part: "domain", targetVariable: "DOMAIN_VAR" },
+          { type: "subdomain", index: 1, targetVariable: "SUB1_VAR" },
+          { type: "url", part: "pathname", targetVariable: "PATH_VAR" },
+          { type: "query", key: "tenant", targetVariable: "TENANT_VAR" },
         ],
         ctx
       );
@@ -298,40 +211,17 @@ describe("Domain Extraction Engine (Spec 02.1)", () => {
       expect(vars.TENANT_VAR).toBe("qa");
     });
 
-    it("executes domain extractions and interpolates variables into banner action", () => {
+    it("executes domain & subdomain extractions and interpolates variables into banner action", () => {
       const config: Configuration = {
         id: "pipeline-test",
         name: "Test Pipeline",
-        isActive: true,
-        triggers: [
-          {
-            type: "domain",
-            pattern: "co.uk",
-            matchType: "subdomain",
-          },
-        ],
+        enabled: true,
+        triggers: [{ type: "host", pattern: "co.uk", includeSubdomains: true }],
         extractions: [
-          {
-            type: "domain",
-            sourceVariable: "TLD",
-            targetVariable: "SITE_TLD",
-          },
-          {
-            type: "domain",
-            sourceVariable: "DOMAIN",
-            targetVariable: "ORG_NAME",
-          },
-          {
-            type: "domain",
-            sourceVariable: "SUBDOMAIN_1",
-            targetVariable: "ENV_NAME",
-          },
-          {
-            type: "domain",
-            sourceVariable: "SUBDOMAIN_2",
-            targetVariable: "REGION",
-            defaultValue: "global",
-          },
+          { type: "domain", part: "tld", targetVariable: "SITE_TLD" },
+          { type: "domain", part: "domain", targetVariable: "ORG_NAME" },
+          { type: "subdomain", index: 1, targetVariable: "ENV_NAME" },
+          { type: "subdomain", index: 2, targetVariable: "REGION", defaultValue: "global" },
         ],
         transformations: [],
         actions: [
@@ -357,81 +247,7 @@ describe("Domain Extraction Engine (Spec 02.1)", () => {
   });
 });
 
-describe("Domain Extraction: legacy UI source values (finding 1)", () => {
-  it("normalises legacy UI sourceVariable 'subdomain1' to SUBDOMAIN_1", () => {
-    expect(
-      extractDomainVariable("https://dev.example.com", { type: "domain", sourceVariable: "subdomain1", targetVariable: "ENV" })
-    ).toBe("dev");
-  });
-
-  it("normalises legacy UI sourceVariable 'subdomain2' and 'subdomain_n' (with index)", () => {
-    const url = "https://a.b.example.com";
-    expect(extractDomainVariable(url, { sourceVariable: "subdomain2", targetVariable: "X" })).toBe("a");
-    expect(extractDomainVariable(url, { sourceVariable: "subdomain_n", subdomainIndex: 2, targetVariable: "X" })).toBe("a");
-  });
-
-  it("accepts spec-style 'SUBDOMAIN_1' stored in legacy subdomainLevel", () => {
-    expect(
-      extractDomainVariable("https://dev.example.com", { subdomainLevel: "SUBDOMAIN_1", targetVariable: "ENV" })
-    ).toBe("dev");
-  });
-});
-
-describe("Domain Extraction: 'Full Domain' UI option (finding 2)", () => {
-  const url = "https://app.staging.example.com:8443/x";
-
-  it("maps legacy 'domain' (UI label 'Full Domain') to the full hostname", () => {
-    expect(extractDomainVariable(url, { sourceVariable: "domain", targetVariable: "HOST" })).toBe("app.staging.example.com");
-    expect(extractDomainVariable(url, { subdomainLevel: "domain", targetVariable: "HOST" })).toBe("app.staging.example.com");
-  });
-
-  it("keeps spec 'DOMAIN' as the registrable name", () => {
-    expect(extractDomainVariable(url, { sourceVariable: "DOMAIN", targetVariable: "D" })).toBe("example");
-  });
-});
-
-describe("Domain Extraction: HOSTNAME source variable", () => {
-  it("HOSTNAME is the full hostname without the port", () => {
-    expect(
-      extractDomainVariable("https://app.staging.example.com:8443/x", { sourceVariable: "HOSTNAME", targetVariable: "H" })
-    ).toBe("app.staging.example.com");
-  });
-
-  it("HOSTNAME on an IP host is the IP address", () => {
-    expect(extractDomainVariable("http://10.0.0.5:8080/", { sourceVariable: "HOSTNAME", targetVariable: "H" })).toBe("10.0.0.5");
-    expect(extractDomainVariable("http://[::1]:3000/", { sourceVariable: "HOSTNAME", targetVariable: "H" })).toBe("::1");
-  });
-
-  it("the schema accepts HOSTNAME", () => {
-    const parsed = domainExtractionSchema.parse({ type: "domain", sourceVariable: "HOSTNAME", targetVariable: "HOST" });
-    expect(parsed.sourceVariable).toBe("HOSTNAME");
-  });
-});
-
-describe("normaliseDomainSourceVariable", () => {
-  it.each([
-    ["domain", "HOSTNAME"],
-    ["hostname", "HOSTNAME"],
-    ["HOSTNAME", "HOSTNAME"],
-    ["DOMAIN", "DOMAIN"],
-    ["tld", "TLD"],
-    ["subdomain1", "SUBDOMAIN_1"],
-    ["subdomain2", "SUBDOMAIN_2"],
-    ["subdomain_n", "SUBDOMAIN_N"],
-    ["SUBDOMAIN_3", "SUBDOMAIN_3"],
-    [" subdomain1 ", "SUBDOMAIN_1"],
-  ])("maps %s to %s", (raw, expected) => {
-    expect(normaliseDomainSourceVariable(raw)).toBe(expected as DomainSourceVariable);
-  });
-
-  it.each([[undefined], [""], ["   "], ["subdomain9"], ["nonsense"]])("returns undefined for %p", (raw) => {
-    expect(normaliseDomainSourceVariable(raw)).toBeUndefined();
-  });
-});
-
-describe("Domain Extraction: IP addresses, localhost and ports (finding 3)", () => {
-  const hierarchyVars = ["TLD", "DOMAIN", "SUBDOMAIN_1", "SUBDOMAIN_2", "SUBDOMAIN_3"] as const;
-
+describe("Domain Extraction: IP addresses, localhost and ports", () => {
   const cases: Array<[string, string, string]> = [
     ["IPv4", "http://10.0.0.5/", "10.0.0.5"],
     ["IPv4 + port", "http://10.0.0.5:8080/admin", "10.0.0.5"],
@@ -448,17 +264,9 @@ describe("Domain Extraction: IP addresses, localhost and ports (finding 3)", () 
       expect(parts.tld).toBeUndefined();
       expect(parts.domain).toBeUndefined();
       expect(parts.subdomains).toEqual([]);
-    });
-
-    it(`${label}: hierarchy variables fall back to defaultValue, 'Full Domain' yields host`, () => {
-      for (const v of hierarchyVars) {
-        expect(extractDomainVariable(url, { sourceVariable: v, targetVariable: "V", defaultValue: "dflt" })).toBe("dflt");
-        expect(extractDomainVariable(url, { sourceVariable: v, targetVariable: "V" })).toBeUndefined();
-      }
-      expect(
-        extractDomainVariable(url, { sourceVariable: "SUBDOMAIN_N", subdomainIndex: 1, targetVariable: "V", defaultValue: "dflt" })
-      ).toBe("dflt");
-      expect(extractDomainVariable(url, { sourceVariable: "domain", targetVariable: "HOST" })).toBe(host);
+      expect(extractDomainPart(url, { part: "tld" })).toBeUndefined();
+      expect(extractDomainPart(url, { part: "domain" })).toBeUndefined();
+      expect(extractSubdomain(url, { index: 1 })).toBeUndefined();
     });
   }
 
@@ -479,8 +287,8 @@ describe("Domain Extraction: IP addresses, localhost and ports (finding 3)", () 
     };
     const vars = executeExtractions(
       [
-        { type: "domain", sourceVariable: "TLD", targetVariable: "T", defaultValue: "none" },
-        { type: "domain", sourceVariable: "SUBDOMAIN_1", targetVariable: "ENV", defaultValue: "prod" },
+        { type: "domain", part: "tld", targetVariable: "T", defaultValue: "none" },
+        { type: "subdomain", index: 1, targetVariable: "ENV", defaultValue: "prod" },
       ],
       ctx
     );
@@ -488,9 +296,6 @@ describe("Domain Extraction: IP addresses, localhost and ports (finding 3)", () 
   });
 });
 
-// The Public Suffix List comes from `tldts` (it replaced `psl`, content-script/task-02).
-// These cases pin the PSL behaviour. The old package's results are kept, except two documented
-// changes (specs/02-extract/domain/spec.md rule 2): deep labels under an unlisted TLD, and IDN TLDs.
 describe("Domain Extraction: Public Suffix List rules", () => {
   it("treats private-section suffixes as public suffixes (github.io, s3.amazonaws.com)", () => {
     expect(deconstructDomain("https://team.foo.github.io/x")).toEqual({
@@ -512,8 +317,7 @@ describe("Domain Extraction: Public Suffix List rules", () => {
     expect(deconstructDomain("www.xn--bcher-kva.de")).toMatchObject({ tld: "de", domain: "xn--bcher-kva", subdomains: ["www"] });
   });
 
-  it("keeps every subdomain label under an unlisted TLD (psl dropped all but one)", () => {
-    // psl 1.15 returned subdomain "eu" for api.eu.corp.internal, so SUBDOMAIN_2 was undefined.
+  it("keeps every subdomain label under an unlisted TLD", () => {
     expect(deconstructDomain("api.eu.corp.internal")).toEqual({
       hostname: "api.eu.corp.internal",
       tld: "internal",
@@ -523,7 +327,6 @@ describe("Domain Extraction: Public Suffix List rules", () => {
   });
 
   it("uses the label split when the host is itself a public suffix", () => {
-    // github.io is a listed suffix with no registrable label in front of it.
     expect(deconstructDomain("github.io")).toEqual({ hostname: "github.io", tld: "io", domain: "github", subdomains: [] });
   });
 
@@ -544,15 +347,11 @@ describe("Domain Extraction: Public Suffix List rules", () => {
     });
     expect(deconstructDomain("a.xn--e1afmkfd.xn--p1ai")).toMatchObject({ tld: "xn--p1ai", subdomains: ["a"] });
   });
-});
 
-describe("Domain Extraction: deep subdomains under an unlisted TLD (psl bug, fixed by tldts)", () => {
-  it("SUBDOMAIN_2 and SUBDOMAIN_N reach every label of a .internal host", () => {
+  it("reaches deep subdomains under an unlisted .internal host", () => {
     const url = "https://api.eu.corp.internal/health";
-    expect(extractDomainVariable(url, { sourceVariable: "SUBDOMAIN_1", targetVariable: "S1" })).toBe("eu");
-    expect(extractDomainVariable(url, { sourceVariable: "SUBDOMAIN_2", targetVariable: "S2" })).toBe("api");
-    expect(
-      extractDomainVariable("a.b.c.corp.internal", { sourceVariable: "SUBDOMAIN_N", subdomainIndex: 3, targetVariable: "S3" })
-    ).toBe("a");
+    expect(extractSubdomain(url, { index: 1 })).toBe("eu");
+    expect(extractSubdomain(url, { index: 2 })).toBe("api");
+    expect(extractSubdomain("a.b.c.corp.internal", { index: 3 })).toBe("a");
   });
 });

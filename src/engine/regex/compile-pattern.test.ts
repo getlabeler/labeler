@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { compilePattern } from "./compile-pattern";
-import { matchDomainTrigger, matchRegexTrigger } from "../triggers";
+import { matchRegexTrigger } from "../triggers";
 import { executeExtractions } from "../extractions";
 import type { PageEvaluationContext } from "../context/page-context";
 import { urlContextFromUrl } from "../pipeline";
@@ -80,34 +80,40 @@ const ctx = (host: string, extra: Partial<PageEvaluationContext> = {}): PageEval
 
 describe("callers fail safely", () => {
   test("rejected trigger patterns do not match", () => {
-    expect(matchRegexTrigger("(?=a)", ctx("app.test"))).toBe(false);
-    expect(matchDomainTrigger("(a)\\1", ctx("app.test"), "regex")).toBe(false);
-    expect(matchDomainTrigger("/app/y", ctx("app.test"), "regex")).toBe(false);
+    expect(matchRegexTrigger("(?=a)", ctx("app.test"), "url")).toBe(false);
+    expect(matchRegexTrigger("(a)\\1", ctx("app.test"), "host")).toBe(false);
   });
   test("ReDoS trigger finishes fast", () => {
     const t0 = performance.now();
-    matchRegexTrigger("(a+)+$", ctx("x.test", { pathname: "/" + "a".repeat(10_000) + "!" }));
+    matchRegexTrigger("(a+)+$", ctx("x.test", { pathname: "/" + "a".repeat(10_000) + "!" }), "path");
     expect(performance.now() - t0).toBeLessThan(100);
   });
   test("IP host with port still matches a regex trigger", () => {
-    expect(matchDomainTrigger("^10\\.0\\.0\\.5$", ctx("10.0.0.5"), "regex")).toBe(true);
-    expect(matchRegexTrigger(":3000/", ctx("10.0.0.5:3000", { href: "http://10.0.0.5:3000/" }))).toBe(true);
+    expect(matchRegexTrigger("^10\\.0\\.0\\.5$", ctx("10.0.0.5"), "host")).toBe(true);
+    expect(matchRegexTrigger(":3000/", ctx("10.0.0.5:3000", { href: "http://10.0.0.5:3000/" }), "url")).toBe(true);
   });
   test("IP hosts and localhost with ports, from real page URLs", () => {
     const ip = urlContextFromUrl("http://10.0.0.5:3000/app") as PageEvaluationContext;
-    expect(matchDomainTrigger("^10\\.0\\.0\\.5$", ip, "regex")).toBe(true);
-    expect(matchDomainTrigger("^10\\.0\\.0\\.6$", ip, "regex")).toBe(false);
-    expect(matchRegexTrigger("^http://10\\.0\\.0\\.5:3000/app", ip)).toBe(true);
-    expect(matchRegexTrigger("10\\.0\\.0\\.5:4000", ip)).toBe(false);
+    expect(matchRegexTrigger("^10\\.0\\.0\\.5$", ip, "host")).toBe(true);
+    expect(matchRegexTrigger("^10\\.0\\.0\\.6$", ip, "host")).toBe(false);
+    expect(matchRegexTrigger("^http://10\\.0\\.0\\.5:3000/app", ip, "url")).toBe(true);
+    expect(matchRegexTrigger("10\\.0\\.0\\.5:4000", ip, "url")).toBe(false);
     const local = urlContextFromUrl("http://localhost:4100/x") as PageEvaluationContext;
-    expect(matchDomainTrigger("^localhost$", local, "regex")).toBe(true);
-    expect(matchRegexTrigger("localhost:4100/x", local)).toBe(true);
+    expect(matchRegexTrigger("^localhost$", local, "host")).toBe(true);
+    expect(matchRegexTrigger("localhost:4100/x", local, "url")).toBe(true);
   });
   test("an extraction group that did not take part stays undefined, never empty", () => {
     const run = (host: string) =>
       executeExtractions(
-        [{ type: "url", key: "hostname", pattern: "^app(?:-([a-z]+))?\\.test$", targetVariable: "ENV" }] as never,
-        ctx(host),
+        [
+          {
+            type: "url",
+            part: "hostname",
+            capture: { pattern: "^app(?:-([a-z]+))?\\.test$" },
+            targetVariable: "ENV",
+          },
+        ],
+        ctx(host)
       );
     const missing = run("app.test");
     expect("ENV" in missing).toBe(true);
@@ -117,10 +123,10 @@ describe("callers fail safely", () => {
   test("rejected extraction pattern gives undefined or defaultValue", () => {
     const v = executeExtractions(
       [
-        { type: "url", key: "hostname", pattern: "(?<=a)b", targetVariable: "A" },
-        { type: "url", key: "hostname", pattern: "(a)\\1", targetVariable: "B", defaultValue: "dflt" },
-      ] as never,
-      ctx("app.test"),
+        { type: "url", part: "hostname", capture: { pattern: "(?<=a)b" }, targetVariable: "A" },
+        { type: "url", part: "hostname", capture: { pattern: "(a)\\1" }, targetVariable: "B", defaultValue: "dflt" },
+      ],
+      ctx("app.test")
     );
     expect(v.A).toBeUndefined();
     expect(v.B).toBe("dflt");

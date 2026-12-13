@@ -12,8 +12,8 @@ Design record: `wireframes/config-sharing/` (Options A and D, with the review su
    - The **Management View** row menu gets a `Share…` item (`menu-item-share-${id}`), between `Disable`/`Enable` and `Delete`.
    - The **Applied Configuration** card in the **Current Tab View** (`applied-config-card`) gets a `Share` button (`btn-share-applied`).
 2. **Only valid configurations**: Share is available only for a stored configuration that passes the configuration schema. Stored items that fail validation get no Share control.
-3. **Content**: The shared content is the configuration file envelope (`specs/05-configuration/import-export/spec.md` §2) with exactly one item in `configurations`:
-   - The item is the stored configuration as it is, `id` and `isActive` included. Unknown stored properties are not written.
+3. **Content**: The shared content is the v1 configuration file envelope (`specs/05-configuration/import-export/spec.md` §2) with `schemaVersion: 1` and exactly one item in `configurations`:
+   - The item is the stored configuration as it is, `id` and `enabled` included. Unknown stored properties are not written.
    - `metadata.name` is the configuration name. `metadata.updatedAt` is the time of the share.
    - The content never holds values read from a page (Tab Context, Live Values, test values). It holds only what the configuration defines: trigger patterns, key names, JSON paths, lookup tables, action text and colors.
 4. **The Share dialog** shows:
@@ -38,28 +38,29 @@ Design record: `wireframes/config-sharing/` (Options A and D, with the review su
    - The text `Paste a configuration that someone shared with you. It is added to your list. Your other configurations do not change.`
    - A text box (`input-paste-config`) for a share code or JSON, and a `📂 Choose .json file` file input (`input-paste-file`). Choosing a file loads its text into the text box, with the same size limit as the full import.
    - A `Review` button (`btn-review-paste`), disabled while the text box is empty.
-9. **Accepted input**: a share code (§2.2), or JSON in any form the full import accepts (a bare array, a `configurations` key, a legacy `labels` key), or a single configuration object (an object with `id`, `name` and `triggers`). The input is valid when it holds **exactly one** configuration that passes the configuration schema.
+9. **Accepted input**: a share code (§2.2), a v1 `ConfigurationFile` envelope (`schemaVersion: 1`, `configurations: [...]`), or a single bare `Configuration` object (an object with `id`, `name`, and `triggers`, checked explicitly outside the file envelope for chat/ticket convenience). Legacy `labels` keys and bare arrays are not accepted. The input is valid when it holds **exactly one** configuration that passes Layer 1 + Layer 2 validation (blocking on errors only; non-blocking warnings such as an invalid predicate are allowed).
 10. **Errors** (`paste-error`). Each error keeps the text in the box and stores nothing:
     - The text is larger than 1 MB: `The text exceeds the maximum size limit of 1 MB.`
     - The share code cannot be decoded: `This share code is not complete or not valid. Ask for it again, or ask for the JSON.`
     - The share code has an unknown version prefix (for example `labeler2:`): `This share code is from a newer Labeler. Update Labeler, or ask for the JSON.`
+    - The JSON envelope has `schemaVersion > 1`: `This file is from a newer Labeler. Update Labeler.`
     - The text is not valid JSON: the JSON error, as in the full import.
     - No configuration is found: `No configuration found. Paste a share code or the JSON of one configuration.`
     - More than one configuration: `This holds N configurations. Use ⋮ → Import / Export… to import a file of many.`
-    - The configuration fails the schema: `The configuration is not valid.` and the schema errors, as in the full import.
+    - The configuration fails Layer 1 or Layer 2 validation: `The configuration is not valid.` and the validation errors, as in the full import.
 11. **Review** (`section-paste-review`): a valid input shows, in plain words:
     - The name (`paste-review-name`).
     - `Runs on`: every trigger pattern (`paste-review-triggers`).
-    - `Reads`: each cookie, `localStorage` and `sessionStorage` extraction as `<source>: <key>` (with the JSON path, when present), highlighted as a warning (`paste-review-reads`). When there are none: `Only the page address`.
+    - `Reads`: each `cookie`, `local-storage`, `session-storage`, and `meta` extraction as `<type>: <key>` (with the JSON path, when present), highlighted as a warning (`paste-review-reads`). When there are none: `Only the page address`.
     - `Shows`: one chip per action, with the action type label, in order (`paste-review-actions`). When there are none: `No actions`.
     - `On this tab` (`paste-review-tab`), for the configuration added at the end: `Would apply here`, `Matches, but #N "<name>" applies first`, or `Does not match this tab`. A page without an evaluable URL shows `Does not match this tab`.
     - When a stored configuration has the same `id`: the note `You already have this configuration as #N "<name>". The shared one is added as a separate configuration.` (`paste-review-same-id`).
-12. **Enable it now** (`toggle-paste-enable`): a checkbox that sets the `isActive` value that is saved.
-    - It is on by default when the shared configuration is enabled and has no cookie, `localStorage` or `sessionStorage` extraction.
+12. **Enable it now** (`toggle-paste-enable`): a checkbox that sets the `enabled` value that is saved.
+    - It is on by default when the shared configuration is enabled (`enabled !== false`) and has no `cookie`, `local-storage`, `session-storage`, or `meta` extraction.
     - Otherwise it is off, and the hint `Off by default because it reads data from pages.` shows when it reads page data.
 13. **Add**: the button `Add as #N` (`btn-add-pasted`), where N is the stored item count plus one.
     - The configuration gets a **new `id`**, made the same way as Clone. Its name does not change.
-    - It is added at the **end** of the evaluation order, in one storage mutation that writes both storage keys. Every other stored item, invalid items included, stays unchanged.
+    - It is added at the **end** of the evaluation order, in one storage mutation to the `"library"` key. Every other stored item, invalid items included, stays unchanged.
     - A paste never replaces or deletes a stored item.
 14. **After a successful add**: the side panel shows the Management View, scrolls to the new card and highlights it (`is-highlighted`) for a short time, and shows `Added "<name>" as #N` (`toast-paste-success`), with ` (disabled)` at the end when it was added disabled. N is the real position after the write. The text box, file name, review and error are cleared.
 15. **Cancel**: `← Back` and Escape return to the view that opened the Paste Configuration View. Nothing is stored.
@@ -67,7 +68,7 @@ Design record: `wireframes/config-sharing/` (Options A and D, with the review su
 
 ### 1.3 Round trip
 
-17. Content made by Share (code, JSON or file) and added by Paste gives a configuration that is equal to the original, except for `id` and the `isActive` value that the user chose.
+17. Content made by Share (code, JSON or file) and added by Paste gives a configuration that is equal to the original, except for `id` and the `enabled` value that the user chose.
 18. A file made by `Download .json` is also a valid file for the full import (it is a normal envelope with one item).
 
 ### 1.4 Safety net in the full import
@@ -85,28 +86,28 @@ The configuration schema does not change. Share writes the existing envelope (`c
 ```json
 {
   "$schema": "https://getlabeler.com/schemas/v1/config.schema.json",
-  "version": "1.0.0",
+  "schemaVersion": 1,
   "metadata": {
     "name": "Production Console Guard",
-    "updatedAt": "2026-12-08T10:00:00.000Z"
+    "updatedAt": "2026-12-12T10:00:00.000Z"
   },
   "configurations": [
     {
       "id": "cfg-prod",
       "name": "Production Console Guard",
-      "isActive": true,
+      "enabled": true,
       "triggers": [
-        { "type": "domain", "pattern": "*.prod.acme.example", "matchType": "exact" }
+        { "type": "host", "pattern": "*.prod.acme.example" }
       ],
       "extractions": [
-        { "id": "x1", "source": "cookie", "key": "acme_role", "targetVariable": "$ROLE" }
+        { "id": "x1", "type": "cookie", "key": "acme_role", "targetVariable": "ROLE" }
       ],
       "transformations": [
-        { "id": "t1", "operation": "to-upper", "sourceVariable": "$ROLE" }
+        { "id": "t1", "operation": "to-upper", "sourceVariable": "ROLE" }
       ],
       "actions": [
-        { "type": "banner", "text": "PRODUCTION · {{$ROLE}}", "position": "top" },
-        { "type": "page_border", "width": "4px", "color": "#dc2626" }
+        { "id": "a1", "type": "banner", "text": "PRODUCTION · {{$ROLE}}", "position": "top" },
+        { "id": "a2", "type": "page-border", "width": 4, "color": "#dc2626" }
       ]
     }
   ]
@@ -171,10 +172,10 @@ Feature: Share one configuration
 
   Background:
     Given these configurations are stored in this order:
-      | id          | name                     | trigger              | isActive |
-      | cfg-prod    | Production Console Guard | *.prod.acme.example  | true     |
-      | cfg-staging | Staging cluster          | staging.acme.internal| true     |
-      | cfg-local   | Local dev                | localhost            | false    |
+      | id          | name                     | trigger               | enabled |
+      | cfg-prod    | Production Console Guard | *.prod.acme.example   | true    |
+      | cfg-staging | Staging cluster          | staging.acme.internal | true    |
+      | cfg-local   | Local dev                | localhost             | false   |
 
   Scenario: Open Share from the Management View
     Given the Management View is shown
@@ -236,9 +237,9 @@ Feature: Share one configuration
     Then "toggle-paste-enable" must be checked
     And "btn-add-pasted" must say "Add as #4"
     When the user clicks "btn-add-pasted"
-    Then storage must hold 4 configurations under both storage keys
+    Then storage key "library" must hold 4 configurations
     And the first 3 must be unchanged
-    And the 4th must be "Grafana prod" with a new id and isActive true
+    And the 4th must be "Grafana prod" with a new id and enabled true
     And the Management View must show the card of "Grafana prod" with "is-highlighted"
     And "toast-paste-success" must contain 'Added "Grafana prod" as #4'
 
@@ -246,7 +247,7 @@ Feature: Share one configuration
     Given the Paste Configuration View shows a valid review of "Billing admin"
     And "toggle-paste-enable" is unchecked
     When the user clicks "btn-add-pasted"
-    Then the stored "Billing admin" must have isActive false
+    Then the stored "Billing admin" must have enabled false
     And "toast-paste-success" must end with "(disabled)"
 
   Scenario: Paste a configuration that has a stored id

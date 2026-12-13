@@ -102,7 +102,7 @@ UI text says **condition**. The JSON field stays `predicate` (`glossary.md` §1)
      | `shows` | The condition is true | `Shows on this tab.` and the deciding clause |
      | `hidden` | The condition is false | `Hidden on this tab.` and the deciding clause |
      | `invalid` | Syntax error, undeclared variable or row error | `Never shows. <problem>` |
-     | `disabled` | The action has `isActive: false` | `This action is disabled. It does not show on any page.` |
+     | `disabled` | The action has `enabled: false` | `This action is disabled. It does not show on any page.` |
      | `unknown` | The condition reads a variable that has no value: the Tab Context is `loading`, `no-match` or `unavailable`, and the variable has no set test value (rule 10) | The Tab Context text, then `Set test values to try the condition.` |
 
    - When more than one state applies, the first state in this order wins: `disabled`, `always`, `invalid`, `unknown`, then `shows` or `hidden`. This is the same order as the action outcome (`specs/04-action/predicates/spec.md` rule 9).
@@ -184,7 +184,7 @@ are saved as:
   "type": "banner",
   "position": "top",
   "color": "#D32F2F",
-  "content": "PRODUCTION ({{$ROLE}})",
+  "text": "PRODUCTION ({{$ROLE}})",
   "predicate": "($ENV == 'prod' or $ENV == 'staging') and $ROLE != 'admin'"
 }
 ```

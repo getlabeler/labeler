@@ -1,10 +1,7 @@
 import { z } from "./z";
 import { configurationSchema } from "./configuration";
-import {
-  CONFIGURATION_FILE_SCHEMA_URL,
-  CONFIGURATION_FILE_VERSION,
-  configurationFileSchema,
-} from "./configuration-file";
+import { CONFIGURATION_FILE_SCHEMA_URL, configurationFileSchema } from "./configuration-file";
+import { SCHEMA_VERSION } from "./values";
 
 export const CONFIG_JSON_SCHEMA_TITLE = "Labeler configuration file";
 
@@ -16,7 +13,8 @@ const configFileDocumentSchema = configurationFileSchema.extend({
  * Generates the official JSON Schema (Draft 2020-12) for exported/imported
  * configuration files from the extension's Zod schemas.
  *
- * Uses `io: "input"` so fields with Zod defaults remain optional in authored JSON.
+ * Uses `io: "input"` so optional fields stay optional in authored JSON and
+ * schemas align 1:1 with Layer 1 Zod validation.
  */
 export function buildConfigJsonSchema(): Record<string, unknown> {
   const { $schema, ...rest } = z.toJSONSchema(configFileDocumentSchema, { io: "input" });
@@ -24,7 +22,7 @@ export function buildConfigJsonSchema(): Record<string, unknown> {
     $schema,
     $id: CONFIGURATION_FILE_SCHEMA_URL,
     title: CONFIG_JSON_SCHEMA_TITLE,
-    description: `Configuration file that Labeler exports and imports (file version ${CONFIGURATION_FILE_VERSION}). Generated from the extension's Zod schemas.`,
+    description: `Configuration file that Labeler exports and imports (schemaVersion ${SCHEMA_VERSION}). Generated from the extension's Zod schemas.`,
     ...rest,
   };
 }

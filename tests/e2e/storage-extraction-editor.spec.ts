@@ -1,4 +1,4 @@
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY } from './fixtures/extension';
 import type { Page } from '@playwright/test';
 
 /**
@@ -25,10 +25,12 @@ async function save(panel: Page): Promise<void> {
   await expect(panel.getByTestId('view-add-config')).toHaveCount(0);
 }
 
-// A new row gets no stored id (the editor does not write ids for new extractions).
 async function storedExtractions(panel: Page): Promise<Record<string, unknown>[]> {
-  const stored = await panel.evaluate(async () => (await chrome.storage.local.get('configurations')).configurations);
-  return (stored as Array<{ extractions: Record<string, unknown>[] }>)[0].extractions;
+  const stored = await panel.evaluate(async (key) => {
+    const res = await chrome.storage.local.get(key);
+    return ((res[key] as { configurations?: Array<{ extractions: Record<string, unknown>[] }> } | undefined)?.configurations) ?? [];
+  }, LIBRARY_KEY);
+  return stored[0].extractions;
 }
 
 test.describe('Storage sources in the Stage 2 editor', () => {
@@ -45,7 +47,7 @@ test.describe('Storage sources in the Stage 2 editor', () => {
       await panel.getByTestId('input-config-name').fill('Workspace');
       await panel.getByTestId('input-config-domain').fill('state.labeler.test');
       await panel.getByTestId('btn-add-extraction').click();
-      await panel.getByTestId('extraction-row-source-0').selectOption('localStorage');
+      await panel.getByTestId('extraction-row-source-0').selectOption('local-storage');
       await expect(panel.getByTestId('extraction-row-storageKey-0')).toBeVisible();
       await expect(panel.getByTestId('extraction-row-subdomain-0')).toHaveCount(0);
       await panel.getByTestId('extraction-row-storageKey-0').fill('active_workspace');
@@ -55,8 +57,8 @@ test.describe('Storage sources in the Stage 2 editor', () => {
       await panel.getByTestId('input-banner-text').fill('WS {{$WS}}');
       await save(panel);
       const [ext] = await storedExtractions(panel);
-      expect(ext).toEqual({
-        type: 'localStorage',
+      expect(ext).toMatchObject({
+        type: 'local-storage',
         key: 'active_workspace',
         targetVariable: 'WS',
         defaultValue: 'none',
@@ -76,14 +78,14 @@ test.describe('Storage sources in the Stage 2 editor', () => {
     await test.step('4. Add Session Storage', async () => {
       await openEdit(panel);
       await panel.getByTestId('btn-add-extraction').click();
-      await panel.getByTestId('extraction-row-source-1').selectOption('sessionStorage');
+      await panel.getByTestId('extraction-row-source-1').selectOption('session-storage');
       await panel.getByTestId('extraction-row-storageKey-1').fill('active_role');
       await panel.getByTestId('extraction-row-targetVariable-1').fill('ROLE');
       // A configuration with one action opens with that action in the editor.
       await panel.getByTestId('input-banner-text').fill('WS {{$WS}} / {{$ROLE}}');
       await save(panel);
       const exts = await storedExtractions(panel);
-      expect(exts[1]).toEqual({ type: 'sessionStorage', key: 'active_role', targetVariable: 'ROLE' });
+      expect(exts[1]).toMatchObject({ type: 'session-storage', key: 'active_role', targetVariable: 'ROLE' });
       expect(exts[1]).not.toHaveProperty('defaultValue');
     });
 
@@ -102,27 +104,27 @@ test.describe('Storage sources in the Stage 2 editor', () => {
     await panel.close();
   });
 
-  test('steps 7-8: legacy round trip, URL regex stays read-only, source change keeps only the id', async ({
+  test('steps 7-8: round trip preserves fields, URL regex stays read-only, source change keeps only the id', async ({
     context,
     extensionId,
     seedConfigurations,
   }) => {
-    const legacy = {
-      source: 'localStorage',
+    const storedLocal = {
+      type: 'local-storage',
       key: 'user_session',
       jsonPath: 'user.organization.tier',
-      pattern: '^(\\w+)',
+      capture: { pattern: '^(\\w+)' },
       targetVariable: 'TIER',
       id: 'e1',
     };
-    const urlRegex = { type: 'url', key: 'href', pattern: '^https?://([a-z]+)\\.', targetVariable: 'SUB' };
+    const urlRegex = { type: 'url', part: 'href', capture: { pattern: '^https?://([a-z]+)\\.' }, targetVariable: 'SUB' };
     await seedConfigurations([
       {
         id: 'rt',
         name: 'Round trip',
-        isActive: true,
-        triggers: [{ type: 'domain', pattern: 'state.labeler.test', matchType: 'exact' }],
-        extractions: [legacy, urlRegex],
+        enabled: true,
+        triggers: [{ type: 'host', pattern: 'state.labeler.test' }],
+        extractions: [storedLocal, urlRegex],
         transformations: [],
         actions: [],
       },
@@ -131,16 +133,16 @@ test.describe('Storage sources in the Stage 2 editor', () => {
 
     await test.step('7. Round trip', async () => {
       await openEdit(panel);
-      await expect(panel.getByTestId('extraction-row-source-0')).toHaveValue('localStorage');
+      await expect(panel.getByTestId('extraction-row-source-0')).toHaveValue('local-storage');
       await expect(panel.getByTestId('extraction-row-storageKey-0')).toHaveValue('user_session');
       await expect(panel.getByTestId('extraction-row-readonly-1')).toBeVisible();
       await save(panel);
       const exts = await storedExtractions(panel);
       expect(exts[0]).toEqual({
-        type: 'localStorage',
+        type: 'local-storage',
         key: 'user_session',
         jsonPath: 'user.organization.tier',
-        pattern: '^(\\w+)',
+        capture: { pattern: '^(\\w+)' },
         targetVariable: 'TIER',
         id: 'e1',
       });
@@ -152,7 +154,7 @@ test.describe('Storage sources in the Stage 2 editor', () => {
       await panel.getByTestId('extraction-row-source-0').selectOption('path');
       await save(panel);
       const exts = await storedExtractions(panel);
-      expect(exts[0]).toEqual({ type: 'path', targetVariable: 'TIER', id: 'e1' });
+      expect(exts[0]).toEqual({ type: 'url', part: 'pathname', targetVariable: 'TIER', id: 'e1' });
     });
     await panel.close();
   });

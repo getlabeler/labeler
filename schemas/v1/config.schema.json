@@ -2,14 +2,15 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://getlabeler.com/schemas/v1/config.schema.json",
   "title": "Labeler configuration file",
-  "description": "Configuration file that Labeler exports and imports (file version 1.0.0). Generated from the extension's Zod schemas.",
+  "description": "Configuration file that Labeler exports and imports (schemaVersion 1). Generated from the extension's Zod schemas.",
   "type": "object",
   "properties": {
     "$schema": {
       "type": "string"
     },
-    "version": {
-      "type": "string"
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
     },
     "metadata": {
       "type": "object",
@@ -17,10 +18,28 @@
         "name": {
           "type": "string"
         },
-        "updatedAt": {
+        "description": {
           "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          ]
         }
-      }
+      },
+      "additionalProperties": false
     },
     "configurations": {
       "type": "array",
@@ -28,177 +47,78 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "\\S"
           },
           "name": {
             "type": "string",
-            "minLength": 1
+            "pattern": "\\S"
           },
-          "isActive": {
-            "default": true,
-            "type": "boolean"
+          "description": {
+            "type": "string"
           },
           "enabled": {
             "type": "boolean"
           },
           "triggers": {
-            "default": [],
+            "minItems": 1,
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "type": {
-                  "default": "domain",
-                  "type": "string",
-                  "enum": [
-                    "domain",
-                    "regex",
-                    "wildcard"
-                  ]
-                },
-                "pattern": {
-                  "type": "string"
-                },
-                "match": {
-                  "type": "string"
-                },
-                "matchType": {
-                  "type": "string",
-                  "enum": [
-                    "exact",
-                    "subdomain",
-                    "regex"
-                  ]
-                },
-                "caseSensitive": {
-                  "type": "boolean"
-                },
-                "includeApex": {
-                  "type": "boolean"
-                }
-              }
-            }
-          },
-          "extractions": {
-            "default": [],
-            "type": "array",
-            "items": {
-              "anyOf": [
+              "oneOf": [
                 {
                   "type": "object",
                   "properties": {
                     "type": {
                       "type": "string",
-                      "const": "domain"
+                      "const": "host"
                     },
-                    "sourceVariable": {
+                    "pattern": {
                       "type": "string",
-                      "enum": [
-                        "HOSTNAME",
-                        "TLD",
-                        "DOMAIN",
-                        "SUBDOMAIN_1",
-                        "SUBDOMAIN_2",
-                        "SUBDOMAIN_3",
-                        "SUBDOMAIN_N"
-                      ]
+                      "pattern": "\\S"
                     },
-                    "subdomainIndex": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 9007199254740991
-                    },
-                    "targetVariable": {
-                      "type": "string",
-                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
-                    },
-                    "defaultValue": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "source": {
-                      "type": "string"
-                    },
-                    "variable": {
-                      "type": "string"
-                    },
-                    "paramKey": {
-                      "type": "string"
-                    },
-                    "key": {
-                      "type": "string"
-                    },
-                    "subdomainLevel": {
-                      "type": "string"
+                    "includeSubdomains": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "type",
-                    "sourceVariable",
-                    "targetVariable"
-                  ]
+                    "pattern"
+                  ],
+                  "additionalProperties": false
                 },
                 {
                   "type": "object",
                   "properties": {
                     "type": {
-                      "type": "string"
-                    },
-                    "sourceVariable": {
-                      "type": "string"
-                    },
-                    "subdomainIndex": {
-                      "type": "integer",
-                      "minimum": 1,
-                      "maximum": 9007199254740991
-                    },
-                    "targetVariable": {
-                      "type": "string"
-                    },
-                    "variable": {
-                      "type": "string"
-                    },
-                    "source": {
-                      "type": "string"
-                    },
-                    "paramKey": {
-                      "type": "string"
-                    },
-                    "key": {
-                      "type": "string"
+                      "type": "string",
+                      "const": "regex"
                     },
                     "pattern": {
-                      "type": "string"
+                      "type": "string",
+                      "pattern": "\\S"
                     },
-                    "captureIndex": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
+                    "target": {
+                      "type": "string",
+                      "enum": [
+                        "url",
+                        "host",
+                        "path"
+                      ]
                     },
-                    "jsonPath": {
-                      "type": "string"
-                    },
-                    "metaAttribute": {
-                      "type": "string"
-                    },
-                    "defaultValue": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "subdomainLevel": {
-                      "type": "string"
+                    "caseSensitive": {
+                      "type": "boolean"
                     }
-                  }
+                  },
+                  "required": [
+                    "type",
+                    "pattern"
+                  ],
+                  "additionalProperties": false
                 }
               ]
             }
           },
-          "transformations": {
-            "default": [],
+          "extractions": {
             "type": "array",
             "items": {
               "oneOf": [
@@ -207,7 +127,494 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "pattern": "\\S"
+                    },
+                    "targetVariable": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                    },
+                    "defaultValue": {
+                      "type": "string"
+                    },
+                    "capture": {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        },
+                        "group": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_]+$"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "pattern"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "domain"
+                    },
+                    "part": {
+                      "type": "string",
+                      "enum": [
+                        "tld",
+                        "domain"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "targetVariable",
+                    "type",
+                    "part"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "targetVariable": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                    },
+                    "defaultValue": {
+                      "type": "string"
+                    },
+                    "capture": {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        },
+                        "group": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_]+$"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "pattern"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "subdomain"
+                    },
+                    "index": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "targetVariable",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "targetVariable": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                    },
+                    "defaultValue": {
+                      "type": "string"
+                    },
+                    "capture": {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        },
+                        "group": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_]+$"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "pattern"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "url"
+                    },
+                    "part": {
+                      "type": "string",
+                      "enum": [
+                        "href",
+                        "hostname",
+                        "pathname",
+                        "port",
+                        "hash"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "targetVariable",
+                    "type",
+                    "part"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "targetVariable": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                    },
+                    "defaultValue": {
+                      "type": "string"
+                    },
+                    "capture": {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        },
+                        "group": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_]+$"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "pattern"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "query"
+                    },
+                    "key": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "required": [
+                    "targetVariable",
+                    "type",
+                    "key"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "targetVariable": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                    },
+                    "defaultValue": {
+                      "type": "string"
+                    },
+                    "capture": {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        },
+                        "group": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_]+$"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "pattern"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "cookie"
+                    },
+                    "key": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "jsonPath": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "required": [
+                    "targetVariable",
+                    "type",
+                    "key"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "targetVariable": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                    },
+                    "defaultValue": {
+                      "type": "string"
+                    },
+                    "capture": {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        },
+                        "group": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_]+$"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "pattern"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "local-storage"
+                    },
+                    "key": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "jsonPath": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "required": [
+                    "targetVariable",
+                    "type",
+                    "key"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "targetVariable": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                    },
+                    "defaultValue": {
+                      "type": "string"
+                    },
+                    "capture": {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        },
+                        "group": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_]+$"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "pattern"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "session-storage"
+                    },
+                    "key": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "jsonPath": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "required": [
+                    "targetVariable",
+                    "type",
+                    "key"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "targetVariable": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                    },
+                    "defaultValue": {
+                      "type": "string"
+                    },
+                    "capture": {
+                      "type": "object",
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "pattern": "\\S"
+                        },
+                        "group": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_]+$"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "pattern"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "meta"
+                    },
+                    "key": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "attribute": {
+                      "type": "string",
+                      "enum": [
+                        "name",
+                        "property"
+                      ]
+                    },
+                    "jsonPath": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "required": [
+                    "targetVariable",
+                    "type",
+                    "key"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "transformations": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "\\S"
                     },
                     "sourceVariable": {
                       "type": "string",
@@ -234,7 +641,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "pattern": "\\S"
                     },
                     "sourceVariable": {
                       "type": "string",
@@ -261,7 +668,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "pattern": "\\S"
                     },
                     "sourceVariable": {
                       "type": "string",
@@ -288,7 +695,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "pattern": "\\S"
                     },
                     "sourceVariable": {
                       "type": "string",
@@ -315,7 +722,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "pattern": "\\S"
                     },
                     "sourceVariable": {
                       "type": "string",
@@ -358,7 +765,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "pattern": "\\S"
                     },
                     "sourceVariable": {
                       "type": "string",
@@ -395,7 +802,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "pattern": "\\S"
                     },
                     "sourceVariable": {
                       "type": "string",
@@ -430,7 +837,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "pattern": "\\S"
                     },
                     "sourceVariable": {
                       "type": "string",
@@ -464,7 +871,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "pattern": "\\S"
                     },
                     "sourceVariable": {
                       "type": "string",
@@ -498,7 +905,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "pattern": "\\S"
                     },
                     "sourceVariable": {
                       "type": "string",
@@ -536,7 +943,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "pattern": "\\S"
                     },
                     "sourceVariable": {
                       "type": "string",
@@ -566,7 +973,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "pattern": "\\S"
                     },
                     "sourceVariable": {
                       "type": "string",
@@ -593,7 +1000,7 @@
                   "properties": {
                     "id": {
                       "type": "string",
-                      "minLength": 1
+                      "pattern": "\\S"
                     },
                     "sourceVariable": {
                       "type": "string",
@@ -630,211 +1037,74 @@
                     "map"
                   ],
                   "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "sourceVariable": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                    },
+                    "targetVariable": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                    },
+                    "operation": {
+                      "type": "string",
+                      "const": "coalesce"
+                    },
+                    "others": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z][a-zA-Z0-9_]*$"
+                      }
+                    },
+                    "skipEmpty": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "sourceVariable",
+                    "operation",
+                    "others"
+                  ],
+                  "additionalProperties": false
                 }
               ]
             }
           },
           "actions": {
-            "default": [],
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "banner",
-                    "page_border",
-                    "border",
-                    "tab",
-                    "tab_title",
-                    "corner_badge",
-                    "badge",
-                    "ribbon",
-                    "diagonal_banner"
-                  ]
-                },
-                "position": {
-                  "type": "string",
-                  "enum": [
-                    "top",
-                    "bottom",
-                    "top-left",
-                    "top-right",
-                    "bottom-left",
-                    "bottom-right"
-                  ]
-                },
-                "color": {
-                  "type": "string"
-                },
-                "textColor": {
-                  "type": "string"
-                },
-                "font": {
-                  "type": "string"
-                },
-                "textFont": {
-                  "type": "string"
-                },
-                "height": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ]
-                },
-                "text": {
-                  "type": "string"
-                },
-                "content": {
-                  "type": "string"
-                },
-                "width": {
-                  "type": "string"
-                },
-                "style": {
-                  "type": "string"
-                },
-                "corner": {
-                  "type": "string"
-                },
-                "opacity": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 1
-                },
-                "mode": {
-                  "type": "string",
-                  "enum": [
-                    "prefix",
-                    "suffix",
-                    "replace"
-                  ]
-                },
-                "groupTab": {
-                  "type": "boolean"
-                },
-                "predicate": {
-                  "type": "string"
-                },
-                "isActive": {
-                  "type": "boolean"
-                },
-                "pulse": {
-                  "type": "boolean"
-                },
-                "pulseDuration": {
-                  "type": "number",
-                  "exclusiveMinimum": 0
-                },
-                "flash": {
-                  "type": "boolean"
-                },
-                "positionMode": {
-                  "type": "string",
-                  "enum": [
-                    "push-content",
-                    "fixed-overlay"
-                  ]
-                },
-                "textSize": {
-                  "type": "string"
-                },
-                "angle": {
-                  "type": "number"
-                },
-                "distanceFromCorner": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ]
-                },
-                "pushContent": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "type"
-              ]
-            }
-          },
-          "rules": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "dataSource": {
-                  "type": "string",
-                  "enum": [
-                    "hostname",
-                    "path",
-                    "query",
-                    "cookie",
-                    "localStorage",
-                    "sessionStorage"
-                  ]
-                },
-                "accessor": {
-                  "type": "string"
-                },
-                "operator": {
-                  "type": "string",
-                  "enum": [
-                    "=",
-                    "<",
-                    ">",
-                    "<=",
-                    ">=",
-                    "contains"
-                  ]
-                },
-                "value": {
-                  "type": "string"
-                },
-                "combinator": {
-                  "type": "string",
-                  "enum": [
-                    "and",
-                    "or"
-                  ]
-                }
-              },
-              "required": [
-                "dataSource",
-                "accessor",
-                "operator",
-                "value"
-              ]
-            }
-          },
-          "uiLabels": {
-            "type": "object",
-            "properties": {
-              "banners": {
-                "type": "array",
-                "items": {
+              "oneOf": [
+                {
                   "type": "object",
                   "properties": {
-                    "type": {
+                    "id": {
                       "type": "string",
-                      "enum": [
-                        "corner_banner",
-                        "top_banner",
-                        "bottom_banner",
-                        "browser_tab",
-                        "page_border",
-                        "diagonal_banner"
-                      ]
+                      "pattern": "\\S"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "predicate": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string",
+                      "pattern": "\\S"
                     },
                     "color": {
+                      "type": "string"
+                    },
+                    "textColor": {
                       "type": "string"
                     },
                     "opacity": {
@@ -842,98 +1112,80 @@
                       "minimum": 0,
                       "maximum": 1
                     },
-                    "content": {
-                      "oneOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "const": "static"
-                            },
-                            "text": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "text"
-                          ]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "const": "accessor"
-                            },
-                            "path": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "path"
-                          ]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "const": "template"
-                            },
-                            "template": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "template"
-                          ]
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "type": {
-                              "type": "string",
-                              "const": "javascript"
-                            },
-                            "expression": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "expression"
-                          ]
-                        }
-                      ]
-                    },
-                    "bannerSize": {
-                      "type": "string"
-                    },
-                    "textSize": {
-                      "type": "string"
-                    },
                     "textFont": {
                       "type": "string"
                     },
-                    "pulse": {
-                      "type": "boolean"
-                    },
-                    "pulseDuration": {
+                    "textSize": {
                       "type": "number",
                       "exclusiveMinimum": 0
                     },
-                    "flash": {
+                    "type": {
+                      "type": "string",
+                      "const": "banner"
+                    },
+                    "position": {
+                      "type": "string",
+                      "enum": [
+                        "top",
+                        "bottom"
+                      ]
+                    },
+                    "positionMode": {
+                      "type": "string",
+                      "enum": [
+                        "push-content",
+                        "fixed-overlay"
+                      ]
+                    },
+                    "height": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "enabled": {
                       "type": "boolean"
+                    },
+                    "predicate": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "color": {
+                      "type": "string"
                     },
                     "textColor": {
                       "type": "string"
                     },
-                    "height": {
+                    "opacity": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "textFont": {
                       "type": "string"
+                    },
+                    "textSize": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "diagonal-banner"
                     },
                     "corner": {
                       "type": "string",
@@ -944,45 +1196,192 @@
                         "bottom-right"
                       ]
                     },
-                    "positionMode": {
-                      "type": "string",
-                      "enum": [
-                        "push-content",
-                        "fixed-overlay"
-                      ]
+                    "height": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
                     },
                     "angle": {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 90
                     },
                     "distanceFromCorner": {
-                      "type": "number"
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "predicate": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "color": {
+                      "type": "string"
+                    },
+                    "textColor": {
+                      "type": "string"
+                    },
+                    "opacity": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "textFont": {
+                      "type": "string"
+                    },
+                    "textSize": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "corner-badge"
+                    },
+                    "corner": {
+                      "type": "string",
+                      "enum": [
+                        "top-left",
+                        "top-right",
+                        "bottom-left",
+                        "bottom-right"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "text",
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "predicate": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "page-border"
+                    },
+                    "color": {
+                      "type": "string"
+                    },
+                    "width": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "style": {
+                      "type": "string",
+                      "enum": [
+                        "solid",
+                        "dashed",
+                        "double"
+                      ]
+                    },
+                    "opacity": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "pulse": {
+                      "type": "boolean"
+                    },
+                    "pulseDuration": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    "flash": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "predicate": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "browser-tab"
+                    },
+                    "text": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "prefix",
+                        "suffix",
+                        "replace"
+                      ]
+                    },
+                    "color": {
+                      "type": "string"
+                    },
+                    "groupTab": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
                     "type",
-                    "color",
-                    "opacity",
-                    "content",
-                    "bannerSize",
-                    "textSize",
-                    "textFont"
-                  ]
+                    "text"
+                  ],
+                  "additionalProperties": false
                 }
-              }
-            },
-            "required": [
-              "banners"
-            ]
+              ]
+            }
           }
         },
         "required": [
           "id",
-          "name"
-        ]
+          "name",
+          "triggers"
+        ],
+        "additionalProperties": false
       }
     }
   },
   "required": [
+    "schemaVersion",
     "configurations"
-  ]
+  ],
+  "additionalProperties": false
 }

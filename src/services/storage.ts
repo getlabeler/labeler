@@ -1,9 +1,26 @@
-import { labelSchema, type Label } from "../schema/labeler-rules";
-import { configurationSchema, newConfigurationId, type Configuration } from "../schema/configuration";
+import { newConfigurationId, type Configuration } from "../schema/configuration";
+import {
+  parseStoredLibrary,
+  rawItemId,
+  type RejectedConfiguration,
+  type StoredLibraryEntry,
+} from "../schema/parse";
+import { LIBRARY_KEY, SCHEMA_VERSION } from "../schema/values";
 import { isExtensionContextInvalidated } from "./context-invalidation";
 
-const CONFIGURATIONS_KEY = "configurations";
-const STORAGE_KEY = "labeler_rules";
+export { LIBRARY_KEY };
+export type { RejectedConfiguration };
+
+/**
+ * Thrown when a read-modify-write encounters a newer or damaged `library` envelope in storage,
+ * preventing the write from silently erasing unrecognized or future-version data.
+ */
+export class LibraryVersionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "LibraryVersionError";
+  }
+}
 
 function isChromeStorageAvailable(): boolean {
   if (
@@ -29,73 +46,6 @@ function getFallbackStorage(): Storage | null {
   return null;
 }
 
-/**
- * An item that failed validation and was excluded from the result.
- * `index` is the item's position in the source array.
- */
-export interface RejectedConfiguration {
-  index: number;
-  id?: string;
-  error: string;
-}
-
-export interface ImportResult {
-  success: boolean;
-  count: number;
-  rejected: RejectedConfiguration[];
-  error?: string;
-}
-
-type ParseResult = { ok: true; config: Configuration } | { ok: false; error: string };
-
-function formatIssues(issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }>): string {
-  return issues
-    .map((issue) => {
-      const path = issue.path.map(String).join(".");
-      return path ? `${path}: ${issue.message}` : issue.message;
-    })
-    .join("; ");
-}
-
-/**
- * Validates one raw item against the configuration schema, then the legacy Label schema.
- * Items that match neither are rejected. Legacy aliases (enabled, match, content, labels,
- * rules/uiLabels) are accepted through the schemas themselves.
- */
-function parseConfigItem(item: unknown): ParseResult {
-  const confResult = configurationSchema.safeParse(item);
-  if (confResult.success) {
-    return { ok: true, config: confResult.data as Configuration };
-  }
-  const labelResult = labelSchema.safeParse(item);
-  if (labelResult.success) {
-    return { ok: true, config: labelResult.data as unknown as Configuration };
-  }
-  return { ok: false, error: formatIssues(confResult.error.issues) };
-}
-
-function rawItemId(item: unknown): string | undefined {
-  if (item && typeof item === "object" && "id" in item) {
-    const id = (item as { id: unknown }).id;
-    if (typeof id === "string") return id;
-  }
-  return undefined;
-}
-
-export function validateItems(items: unknown[]): { configs: Configuration[]; rejected: RejectedConfiguration[] } {
-  const configs: Configuration[] = [];
-  const rejected: RejectedConfiguration[] = [];
-  items.forEach((item, index) => {
-    const result = parseConfigItem(item);
-    if (result.ok) {
-      configs.push(result.config);
-    } else {
-      rejected.push({ index, id: rawItemId(item), error: result.error });
-    }
-  });
-  return { configs, rejected };
-}
-
 function warnRejected(source: string, rejected: RejectedConfiguration[]): void {
   for (const r of rejected) {
     console.warn(
@@ -105,83 +55,115 @@ function warnRejected(source: string, rejected: RejectedConfiguration[]): void {
 }
 
 /**
- * Finds the configuration array in a stored, imported or changed payload: the
- * payload itself, or its `configurations` key, or its legacy `labels` key.
- * When both keys are present, `configurations` wins. Returns null when there
- * is no array.
+ * Reads the raw `"library"` document from `chrome.storage.local` (or `localStorage` fallback).
  */
-export function findItems(raw: unknown): unknown[] | null {
-  if (Array.isArray(raw)) return raw;
-  if (!raw || typeof raw !== "object") return null;
-  const obj = raw as Record<string, unknown>;
-  const items = obj.configurations || obj.labels;
-  return Array.isArray(items) ? items : null;
-}
-
-/** Like findItems, but an empty array when there is no array. */
-function extractItems(raw: unknown): unknown[] {
-  return findItems(raw) ?? [];
-}
-
-/**
- * Reads the raw stored items without validation. Invalid items are kept so that
- * writes can preserve them untouched in storage.
- */
-async function readStoredItems(): Promise<unknown[]> {
+async function readRawLibrary(): Promise<unknown> {
   if (isChromeStorageAvailable()) {
     try {
-      const data = (await chrome.storage.local.get([CONFIGURATIONS_KEY, STORAGE_KEY])) as Record<string, unknown>;
-      return extractItems(data[CONFIGURATIONS_KEY] || data[STORAGE_KEY]);
+      const data = (await chrome.storage.local.get(LIBRARY_KEY)) as Record<string, unknown>;
+      return data[LIBRARY_KEY];
     } catch (err) {
       if (isExtensionContextInvalidated(err)) {
-        return [];
+        return undefined;
       }
       throw err;
     }
   }
   const fallback = getFallbackStorage();
   if (fallback) {
-    const rawStr = fallback.getItem(CONFIGURATIONS_KEY) || fallback.getItem(STORAGE_KEY);
-    if (!rawStr) return [];
-    return extractItems(JSON.parse(rawStr));
+    const rawStr = fallback.getItem(LIBRARY_KEY);
+    if (!rawStr) return undefined;
+    return JSON.parse(rawStr);
   }
-  return [];
+  return undefined;
 }
 
 /**
- * Like getConfigurations, but a storage read error throws instead of returning [].
+ * Counts the raw stored items for a raw library value. When the stored library has a
+ * version/envelope error (e.g. a newer schemaVersion or damaged payload), returns the
+ * length of `raw.configurations` if it is an array, or 1 if unrecognized, so import
+ * overwrite still prompts confirmation rather than silently skipping the dialog.
+ */
+function rawStoredItemCount(raw: unknown): number {
+  if (raw === undefined || raw === null) return 0;
+  const parsed = parseStoredLibrary(raw);
+  if (!parsed.versionError) return parsed.items.length;
+  console.warn(`[Labeler] Stored "${LIBRARY_KEY}" payload has an incompatible envelope: ${parsed.versionError}`);
+  if (raw && typeof raw === "object" && !Array.isArray(raw) && "configurations" in raw) {
+    const configs = (raw as { configurations: unknown }).configurations;
+    if (Array.isArray(configs)) return configs.length;
+  }
+  return 1;
+}
+
+/**
+ * Like `getConfigurations`, but a storage read error throws instead of returning `[]`.
  * The background's validated-copy publisher uses it: on an error it must keep the last
  * good copy, not publish an empty one to every tab.
+ *
+ * Uses version gate + Layer 1 structural validation only (per item), never Layer 2, so
+ * future stricter Layer 2 checks never drop stored configurations.
  */
 export async function readConfigurationsOrThrow(): Promise<Configuration[]> {
-  const { configs, rejected } = validateItems(await readStoredItems());
-  warnRejected("storage", rejected);
-  return configs;
+  const parsed = parseStoredLibrary(await readRawLibrary());
+  if (parsed.versionError) {
+    throw new LibraryVersionError(parsed.versionError);
+  }
+  warnRejected("storage", parsed.rejected);
+  return parsed.configs;
 }
 
 /**
- * Reads all configurations from chrome.storage.local (or localStorage in dev/test).
- * Supports both "configurations" and legacy "labeler_rules" storage keys.
+ * The current library state read from storage: valid configurations plus any
+ * incompatible/damaged envelope error that blocks writes.
+ */
+export interface LibraryState {
+  configs: Configuration[];
+  error: string | null;
+}
+
+/**
+ * Reads the library state from storage, returning both valid configurations and any
+ * envelope/version error (such as a newer `schemaVersion` or extra top-level keys) so
+ * the side panel can warn the user instead of silently showing an empty list.
+ */
+export async function getLibraryState(): Promise<LibraryState> {
+  try {
+    const parsed = parseStoredLibrary(await readRawLibrary());
+    if (parsed.versionError) {
+      console.warn(`[Labeler] Ignoring invalid "${LIBRARY_KEY}" storage payload: ${parsed.versionError}`);
+      return { configs: [], error: parsed.versionError };
+    }
+    warnRejected("storage", parsed.rejected);
+    return { configs: parsed.configs, error: null };
+  } catch (err) {
+    if (isExtensionContextInvalidated(err)) {
+      return { configs: [], error: null };
+    }
+    console.warn("[Labeler] Failed to read configurations from storage:", err);
+    const reason = err instanceof Error ? err.message : String(err);
+    return { configs: [], error: `Could not read stored configurations: ${reason}` };
+  }
+}
+
+/**
+ * Reads all valid configurations from `chrome.storage.local` (or `localStorage` in dev/Storybook)
+ * under the single `"library"` key (`{ schemaVersion: 1, configurations }`).
  * Invalid items are excluded and logged; storage is not modified.
  */
 export async function getConfigurations(): Promise<Configuration[]> {
-  try {
-    return await readConfigurationsOrThrow();
-  } catch (err) {
-    if (!isExtensionContextInvalidated(err)) {
-      console.warn("[Labeler] Failed to read configurations from storage:", err);
-    }
-  }
-  return [];
+  return (await getLibraryState()).configs;
 }
 
 /**
  * Counts the raw stored items, valid and invalid. The import confirmation uses it,
- * because an import replaces invalid items too. An unreadable payload counts as 0.
+ * because an import replaces invalid items too. An unreadable payload counts as 0;
+ * a newer or damaged library envelope reports its configurations length (or 1) so
+ * import confirmation is never silently skipped.
  */
 export async function getStoredItemCount(): Promise<number> {
   try {
-    return (await readStoredItems()).length;
+    return rawStoredItemCount(await readRawLibrary());
   } catch (err) {
     if (!isExtensionContextInvalidated(err)) {
       console.warn("[Labeler] Failed to read configurations from storage:", err);
@@ -190,38 +172,28 @@ export async function getStoredItemCount(): Promise<number> {
   }
 }
 
-/** A stored item: the validated configuration, or null when the raw item is invalid. */
-interface StoredEntry {
-  raw: unknown;
-  config: Configuration | null;
-}
-
 /**
- * Reads stored items for a read-modify-write. Mirrors getConfigurations: an unreadable
- * payload counts as empty. Invalid items stay in the list so the write keeps them.
+ * Reads stored items for a read-modify-write in a single Layer 1 pass.
+ * Refuses to overwrite storage on any read failure or newer/damaged library envelope,
+ * preventing transient read errors or corrupt data from erasing the library.
+ * Invalid items stay in the list so the write keeps them untouched.
  */
-async function readEntriesForWrite(): Promise<StoredEntry[]> {
-  let items: unknown[] = [];
-  try {
-    items = await readStoredItems();
-  } catch (err) {
-    if (!isExtensionContextInvalidated(err)) {
-      console.warn("[Labeler] Failed to read configurations from storage:", err);
-    }
+async function readEntriesForWrite(): Promise<StoredLibraryEntry[]> {
+  const raw = await readRawLibrary();
+  const parsed = parseStoredLibrary(raw);
+  if (parsed.versionError) {
+    throw new LibraryVersionError(parsed.versionError);
   }
-  return items.map((raw) => {
-    const result = parseConfigItem(raw);
-    return { raw, config: result.ok ? result.config : null };
-  });
+  return parsed.entries;
 }
 
-function entriesToItems(entries: StoredEntry[]): unknown[] {
+function entriesToItems(entries: StoredLibraryEntry[]): unknown[] {
   return entries.map((e) => e.config ?? e.raw);
 }
 
 /**
  * Serializes all storage mutations in this JS context. Each mutation reads,
- * modifies and writes the whole array, so overlapping calls would otherwise
+ * modifies and writes the whole library document, so overlapping calls would otherwise
  * lose updates. A failed mutation does not block the queue.
  */
 let mutationQueue: Promise<void> = Promise.resolve();
@@ -236,12 +208,10 @@ function enqueueMutation<T>(task: () => Promise<T>): Promise<T> {
 }
 
 async function writeItems(items: unknown[]): Promise<void> {
+  const payload = { schemaVersion: SCHEMA_VERSION, configurations: items };
   if (isChromeStorageAvailable()) {
     try {
-      await chrome.storage.local.set({
-        [CONFIGURATIONS_KEY]: items,
-        [STORAGE_KEY]: items,
-      });
+      await chrome.storage.local.set({ [LIBRARY_KEY]: payload });
     } catch (err) {
       if (!isExtensionContextInvalidated(err)) {
         throw err;
@@ -250,15 +220,13 @@ async function writeItems(items: unknown[]): Promise<void> {
   } else {
     const fallback = getFallbackStorage();
     if (fallback) {
-      fallback.setItem(CONFIGURATIONS_KEY, JSON.stringify(items));
-      fallback.setItem(STORAGE_KEY, JSON.stringify(items));
+      fallback.setItem(LIBRARY_KEY, JSON.stringify(payload));
     }
   }
 }
 
 /**
- * Persists the complete list of configurations to storage.
- * Saves to both "configurations" and "labeler_rules" to guarantee cross-compatibility.
+ * Persists the complete list of configurations to the `"library"` key.
  */
 export async function saveConfigurations(configs: Configuration[]): Promise<void> {
   await enqueueMutation(() => writeItems(configs));
@@ -280,17 +248,15 @@ export class StoredItemsChangedError extends Error {
 }
 
 /**
- * Replaces every stored item, valid and invalid, with `configs` in one write to both
- * keys (import `overwrite`, specs/05-configuration/import-export/spec.md §1.4).
+ * Replaces every stored item, valid and invalid, with `configs` in one write to `"library"`
+ * (import `overwrite`, specs/05-configuration/import-export/spec.md §1.4).
  * When `expectedItemCount` is set, the write happens only if storage still holds that
  * many raw items; otherwise it throws StoredItemsChangedError and changes nothing.
- * The check and the write run in the mutation queue, so no other write in this
- * context can come between them.
  */
 export async function replaceConfigurations(configs: Configuration[], expectedItemCount?: number): Promise<void> {
   await enqueueMutation(async () => {
     if (expectedItemCount !== undefined) {
-      const actual = (await readStoredItems()).length;
+      const actual = rawStoredItemCount(await readRawLibrary());
       if (actual !== expectedItemCount) throw new StoredItemsChangedError(actual, expectedItemCount);
     }
     await writeItems(configs);
@@ -298,11 +264,11 @@ export async function replaceConfigurations(configs: Configuration[], expectedIt
 }
 
 /**
- * Saves a new evaluation order in one write to both storage keys
+ * Saves a new evaluation order in one write to `"library"`
  * (specs/06-user-interface/configuration-management/reordering/spec.md §1.3).
  * Only array positions change: no order field is added. Stored items that are
  * not in `ids` (including invalid stored items) keep their relative order after
- * the ordered ones. Runs in the mutation queue, so it reads the latest stored list.
+ * the ordered ones.
  */
 export async function reorderConfigurations(ids: readonly string[]): Promise<void> {
   await enqueueMutation(async () => {
@@ -327,9 +293,7 @@ export function orderByIds<T extends { id: string }>(items: readonly T[], ids: r
     .map(({ item }) => item);
 }
 
-/**
- * Adds a new configuration to storage.
- */
+/** Adds a new configuration to storage. */
 export async function addConfiguration(config: Configuration): Promise<void> {
   await enqueueMutation(async () => {
     const entries = await readEntriesForWrite();
@@ -340,27 +304,23 @@ export async function addConfiguration(config: Configuration): Promise<void> {
 /**
  * Adds a pasted configuration at the end of the evaluation order with a new id, made the
  * same way as Clone (specs/05-configuration/share-configuration/spec.md rule 13). One write
- * to both keys; every other stored item, invalid items included, stays unchanged.
+ * to `"library"`; every other stored item, invalid items included, stays unchanged.
  * Returns the saved configuration and its 1-based position after the write.
  */
 export async function appendSharedConfiguration(
   config: Configuration,
-  isActive: boolean
+  enabled: boolean
 ): Promise<{ configuration: Configuration; position: number }> {
   return enqueueMutation(async () => {
     const entries = await readEntriesForWrite();
-    // The legacy `enabled` flag is removed, so the chosen `isActive` alone decides.
-    const configuration: Configuration = { ...config, id: newConfigurationId(), isActive };
-    delete configuration.enabled;
+    const configuration: Configuration = { ...config, id: newConfigurationId(), enabled };
     const items = [...entriesToItems(entries), configuration];
     await writeItems(items);
     return { configuration, position: items.length };
   });
 }
 
-/**
- * Deletes a configuration by ID.
- */
+/** Deletes a configuration by ID. */
 export async function deleteConfiguration(id: string): Promise<void> {
   await enqueueMutation(async () => {
     const entries = await readEntriesForWrite();
@@ -368,9 +328,7 @@ export async function deleteConfiguration(id: string): Promise<void> {
   });
 }
 
-/**
- * Updates an existing configuration by ID.
- */
+/** Updates an existing configuration by ID. */
 export async function updateConfiguration(
   id: string,
   updates: Partial<Configuration>
@@ -390,9 +348,7 @@ export async function updateConfiguration(
   });
 }
 
-/**
- * Clones an existing configuration, creating a new unique ID with "(copy)" appended.
- */
+/** Clones an existing configuration, creating a new unique ID with "(copy)" appended. */
 export async function cloneConfiguration(id: string): Promise<Configuration | null> {
   return enqueueMutation(async () => {
     const entries = await readEntriesForWrite();
@@ -410,117 +366,8 @@ export async function cloneConfiguration(id: string): Promise<Configuration | nu
   });
 }
 
-// =======================================================================
-// Backward-compatibility aliases for Label-based tests and consumers
-// =======================================================================
-
-export async function getLabels(): Promise<Label[]> {
-  const configs = await getConfigurations();
-  return configs as unknown as Label[];
-}
-
-export async function saveLabels(labels: Label[]): Promise<void> {
-  await saveConfigurations(labels as unknown as Configuration[]);
-}
-
-export async function addLabel(label: Label): Promise<void> {
-  await addConfiguration(label as unknown as Configuration);
-}
-
-export async function updateLabel(id: string, updates: Partial<Label>): Promise<void> {
-  await updateConfiguration(id, updates as unknown as Partial<Configuration>);
-}
-
-export async function deleteLabel(id: string): Promise<void> {
-  await deleteConfiguration(id);
-}
-
-/**
- * Exports current configuration as a formatted JSON string.
- */
-export async function exportConfig(): Promise<string> {
-  const configs = await getConfigurations();
-  const configObj = {
-    version: "1.0.0",
-    configurations: configs,
-    labels: configs, // dual key support
-  };
-  return JSON.stringify(configObj, null, 2);
-}
-
-/**
- * Imports a JSON configuration string with validation.
- * Invalid items are skipped and listed in `rejected`; valid items are imported.
- * If the payload has items but none are valid, storage is not changed and
- * `success` is false.
- */
-export async function importConfig(
-  jsonString: string,
-  mergeStrategy: "merge" | "replace" = "merge"
-): Promise<ImportResult> {
-  let items: unknown[];
-  try {
-    const collection = findItems(JSON.parse(jsonString));
-    if (!collection) {
-      return {
-        success: false,
-        count: 0,
-        rejected: [],
-        error: "No configurations array found (expected \"configurations\" or \"labels\")",
-      };
-    }
-    items = collection;
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Invalid JSON format";
-    return { success: false, count: 0, rejected: [], error: message };
-  }
-
-  const { configs: validConfigs, rejected } = validateItems(items);
-  warnRejected("import", rejected);
-
-  if (items.length > 0 && validConfigs.length === 0) {
-    return {
-      success: false,
-      count: 0,
-      rejected,
-      error: `No valid configurations to import (${rejected.length} rejected)`,
-    };
-  }
-
-  try {
-    if (mergeStrategy === "replace") {
-      await enqueueMutation(() => writeItems(validConfigs));
-      return { success: true, count: validConfigs.length, rejected };
-    }
-
-    await enqueueMutation(async () => {
-      const entries = await readEntriesForWrite();
-      const existingIds = new Set(entries.map((e) => e.config?.id ?? rawItemId(e.raw)));
-      const merged = entriesToItems(entries);
-
-      for (const item of validConfigs) {
-        if (existingIds.has(item.id)) {
-          merged.push({ ...item, id: newConfigurationId() });
-        } else {
-          merged.push(item);
-        }
-      }
-
-      await writeItems(merged);
-    });
-    return { success: true, count: validConfigs.length, rejected };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to save configurations";
-    return { success: false, count: 0, rejected, error: message };
-  }
-}
-
-/**
- * Subscribes to storage change events.
- */
-export function onStorageChange(
-  callback: (configs: Configuration[]) => void
-): () => void {
+/** Subscribes to `"library"` storage change events, delivering both valid configs and any envelope error. */
+export function onLibraryStateChange(callback: (state: LibraryState) => void): () => void {
   if (isChromeStorageAvailable()) {
     let readSequence = 0;
     const listener = (
@@ -530,15 +377,13 @@ export function onStorageChange(
       if (isExtensionContextInvalidated()) {
         return;
       }
-      if (areaName === "local" && (CONFIGURATIONS_KEY in changes || STORAGE_KEY in changes)) {
-        // Read both keys again, exactly as the background's validated copy does
-        // (src/background/validated-copy-publisher.ts). The change payload alone misses a
-        // removal (storage.local.clear()), a legacy { labels } object and the rule that
-        // `configurations` wins over `labeler_rules`; the side panel and the page would disagree.
+      if (areaName === "local" && LIBRARY_KEY in changes) {
+        // Re-read storage so the side panel and the background's validated copy always agree,
+        // including after `storage.local.clear()`.
         const read = ++readSequence;
-        void getConfigurations().then((configs) => {
+        void getLibraryState().then((state) => {
           // Only the newest read reports: an older one finishing later has older data.
-          if (read === readSequence && !isExtensionContextInvalidated()) callback(configs);
+          if (read === readSequence && !isExtensionContextInvalidated()) callback(state);
         });
       }
     };
@@ -557,20 +402,26 @@ export function onStorageChange(
     }
   }
 
-  // Fallback for window storage event (cross-tab/window)
+  // Fallback for window storage event (cross-tab/window in dev/Storybook)
   if (typeof window !== "undefined") {
     const storageListener = (e: StorageEvent) => {
-      if ((e.key === CONFIGURATIONS_KEY || e.key === STORAGE_KEY) && e.newValue) {
-        try {
-          const items = findItems(JSON.parse(e.newValue));
-          if (items) {
-            const { configs, rejected } = validateItems(items);
-            warnRejected("storage change", rejected);
-            callback(configs);
-          }
-        } catch {
-          // ignore parsing error
+      if (e.key !== LIBRARY_KEY) return;
+      if (!e.newValue) {
+        callback({ configs: [], error: null });
+        return;
+      }
+      try {
+        const parsed = parseStoredLibrary(JSON.parse(e.newValue));
+        if (parsed.versionError) {
+          console.warn(`[Labeler] Ignoring invalid "${LIBRARY_KEY}" storage change: ${parsed.versionError}`);
+          callback({ configs: [], error: parsed.versionError });
+          return;
         }
+        warnRejected("storage change", parsed.rejected);
+        callback({ configs: parsed.configs, error: null });
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        callback({ configs: [], error: `Could not read stored configurations: ${reason}` });
       }
     };
     window.addEventListener("storage", storageListener);
@@ -578,4 +429,9 @@ export function onStorageChange(
   }
 
   return () => {};
+}
+
+/** Subscribes to `"library"` storage change events. */
+export function onStorageChange(callback: (configs: Configuration[]) => void): () => void {
+  return onLibraryStateChange((state) => callback(state.configs));
 }

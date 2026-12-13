@@ -26,7 +26,7 @@ describe('PredicateInput', () => {
 });
 
 describe('ActionListItem conditional marker', () => {
-  const base = { type: 'banner', position: 'top', content: 'X', color: '#000' } as const;
+  const base = { type: 'banner', position: 'top', text: 'X', color: '#000' } as const;
   it('shows the marker only for an action with a non-empty predicate', () => {
     const conditional = renderToStaticMarkup(
       <ActionListItem action={{ ...base, predicate: "$ENV == 'prod'" }} index={0} position={1} onEdit={mock()} onDelete={mock()} />

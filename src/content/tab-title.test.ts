@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
-import { TabIndicatorManager } from "./tab-title";
+import { computeSequentialTitle, TabIndicatorManager } from "./tab-title";
 
 /**
  * SPA routing changes `document.title` without a reload. The tab action must use the page's
@@ -363,5 +363,17 @@ describe("TabIndicatorManager title observer", () => {
     doc().title = "After";
     await sleep(300);
     expect(doc().title).toBe("After");
+  });
+});
+
+describe("computeSequentialTitle defaults", () => {
+  it("defaults omitted mode to prefix (ACTION_DEFAULTS['browser-tab'].mode)", () => {
+    expect(computeSequentialTitle("Dashboard", [{ text: "[PROD]" }])).toBe("[PROD] Dashboard");
+    expect(computeSequentialTitle("Dashboard", [{ text: "[PROD] " }])).toBe("[PROD] Dashboard");
+  });
+
+  it("supports suffix and replace modes", () => {
+    expect(computeSequentialTitle("Dashboard", [{ text: "[STG]", mode: "suffix" }])).toBe("Dashboard [STG]");
+    expect(computeSequentialTitle("Dashboard", [{ text: "PROD", mode: "replace" }])).toBe("PROD");
   });
 });

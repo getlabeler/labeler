@@ -79,6 +79,27 @@ describe('ImportExportView', () => {
     expect(html).not.toContain('dialog-confirm-import');
     expect(html).not.toContain('import-error');
   });
+
+  it('Bug 3: surfaces Layer 2 warnings from a valid v1 import file', () => {
+    const jsonWithWarnings = JSON.stringify({
+      schemaVersion: 1,
+      configurations: [
+        {
+          id: 'cfg-warn',
+          name: 'Warn Config',
+          triggers: [{ type: 'host', pattern: 'app.example.com' }],
+          extractions: [{ type: 'domain', part: 'domain', targetVariable: 'ENV' }],
+          actions: [
+            { type: 'banner', text: 'Env: $ENV', predicate: "$NOPE == 'x'" },
+          ],
+        },
+      ],
+    });
+    const html = render({ initialText: jsonWithWarnings });
+    expect(html).toContain('data-testid="import-warnings"');
+    expect(html).toContain('$NOPE');
+    expect(html).toContain('$ENV');
+  });
 });
 
 describe('Button', () => {

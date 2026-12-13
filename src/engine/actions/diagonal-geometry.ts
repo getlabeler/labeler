@@ -1,4 +1,4 @@
-import type { BadgeCorner } from "../../schema/labeler-rules";
+import type { BadgeCorner } from "./resolved-indicator";
 
 /**
  * Geometry of a diagonal banner (specs/04-action/diagonal-banner/spec.md §1.3, §1.4).

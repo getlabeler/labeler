@@ -82,8 +82,8 @@ describe("pipeline: url-decode of a cookie-style value on normal, IP and port ho
   const config = configurationSchema.parse({
     id: "url",
     name: "URL",
-    triggers: [{ type: "domain", pattern: "*" }],
-    extractions: [{ type: "path", targetVariable: "PATH" }],
+    triggers: [{ type: "host", pattern: "*" }],
+    extractions: [{ type: "url", part: "pathname", targetVariable: "PATH" }],
     transformations: [
       { id: "1", operation: "split-take", sourceVariable: "PATH", targetVariable: "RAW", delimiter: "/", side: "right" },
       { id: "2", operation: "url-decode", sourceVariable: "RAW", targetVariable: "PLUS", plusAsSpace: true },
@@ -107,8 +107,8 @@ describe("pipeline: JWT from a query parameter, on normal, IP and port hosts", (
   const config = configurationSchema.parse({
     id: "jwt",
     name: "JWT",
-    triggers: [{ type: "domain", pattern: "*" }],
-    extractions: [{ type: "query", targetVariable: "TOKEN", paramKey: "token" }],
+    triggers: [{ type: "host", pattern: "*" }],
+    extractions: [{ type: "query", targetVariable: "TOKEN", key: "token" }],
     transformations: [
       { id: "1", operation: "split-take", sourceVariable: "TOKEN", targetVariable: "PAYLOAD", delimiter: ".", count: 2 },
       { id: "2", operation: "split-take", sourceVariable: "PAYLOAD", delimiter: ".", side: "right" },

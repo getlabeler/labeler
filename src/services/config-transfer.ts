@@ -2,10 +2,11 @@ import type { Configuration } from "../schema/configuration";
 import {
   CONFIGURATION_FILE_SCHEMA_URL,
   CONFIGURATION_FILE_TITLE,
-  CONFIGURATION_FILE_VERSION,
   type ConfigurationFile,
 } from "../schema/configuration-file";
-import { findItems, validateItems } from "./storage";
+import { parseConfigurationFile } from "../schema/parse";
+import type { ValidationIssue } from "../schema/validate";
+import { SCHEMA_VERSION } from "../schema/values";
 
 /**
  * Pure export and import logic (specs/05-configuration/import-export/spec.md).
@@ -13,11 +14,11 @@ import { findItems, validateItems } from "./storage";
  * configurations in and writes the parsed result out.
  */
 
-/** Builds the export envelope. `now` sets `metadata.updatedAt`. */
+/** Builds the canonical v1 export envelope. `now` sets `metadata.updatedAt`. */
 export function buildConfigurationFile(configurations: Configuration[], now: Date = new Date()): ConfigurationFile {
   return {
     $schema: CONFIGURATION_FILE_SCHEMA_URL,
-    version: CONFIGURATION_FILE_VERSION,
+    schemaVersion: SCHEMA_VERSION,
     metadata: { name: CONFIGURATION_FILE_TITLE, updatedAt: now.toISOString() },
     configurations,
   };
@@ -32,15 +33,15 @@ export const MAX_IMPORT_SIZE_BYTES = 1024 * 1024; // 1 MB
 export const MAX_IMPORT_SIZE_LABEL = "1 MB";
 
 export type ImportParseResult =
-  | { ok: true; configurations: Configuration[] }
+  | { ok: true; configurations: Configuration[]; warnings: ValidationIssue[] }
   | { ok: false; error: string; details: string[] };
 
 const fail = (error: string, details: string[] = []): ImportParseResult => ({ ok: false, error, details });
 
 /**
- * Parses and validates import text. All or nothing: bad JSON, no configuration
- * array, any invalid item or a duplicate id fails the whole import.
- * Accepts a bare array, a `configurations` key or a legacy `labels` key.
+ * Parses and validates full import text against the canonical v1 `ConfigurationFile` envelope.
+ * Runs pre-parse version gate -> Layer 1 structural -> Layer 2 semantic checks.
+ * Blocks on errors only; non-blocking Layer 2 warnings are returned alongside valid configurations.
  */
 export function parseConfigurationImport(text: string): ImportParseResult {
   if (text.trim() === "") return fail("Paste JSON or choose a file to import.");
@@ -58,33 +59,16 @@ export function parseConfigurationImport(text: string): ImportParseResult {
     return fail(`The JSON is not valid: ${reason}`);
   }
 
-  const items = findItems(raw);
-  if (!items) {
-    return fail('No configuration list found. Use a JSON array, or an object with a "configurations" key.');
+  const parsed = parseConfigurationFile(raw);
+  if (!parsed.ok) {
+    return fail(parsed.error, parsed.details);
   }
 
-  const { configs, rejected } = validateItems(items);
-  if (rejected.length > 0) {
-    return fail(
-      `${countLabel(rejected.length, "item")} ${rejected.length === 1 ? "is" : "are"} not valid. Nothing was imported.`,
-      rejected.map((r) => `Item ${r.index + 1}${r.id !== undefined ? ` ("${r.id}")` : ""}: ${r.error}`)
-    );
-  }
-
-  const seen = new Set<string>();
-  const duplicates = new Set<string>();
-  for (const config of configs) {
-    if (seen.has(config.id)) duplicates.add(config.id);
-    seen.add(config.id);
-  }
-  if (duplicates.size > 0) {
-    return fail(
-      `Duplicate configuration IDs. Nothing was imported.`,
-      [...duplicates].map((id) => `"${id}" is used more than once.`)
-    );
-  }
-
-  return { ok: true, configurations: configs };
+  return {
+    ok: true,
+    configurations: parsed.configurations,
+    warnings: parsed.warnings,
+  };
 }
 
 /** "1 configuration", "3 configurations". */

@@ -1,17 +1,10 @@
 import type { Extraction } from "../../schema/configuration";
-import { extractValue, type MetaAttribute, type PageEvaluationContext } from "../context/page-context";
-import { compilePattern } from "../regex";
-import { extractDomainVariable, type DomainExtractionConfig } from "./domain-extractor";
+import { EXTRACTION_DEFAULTS, type MetaAttribute, type UrlPart } from "../../schema/values";
+import { extractValue, type PageEvaluationContext } from "../context/page-context";
+import { extractDomainPart, extractSubdomain, stripIpv6Brackets } from "./domain-extractor";
+import { applyPatternCapture, EXTRACTION_LOG_PREFIX } from "./pattern-capture";
 
-type GenericExtraction = Extraction & {
-  key?: string;
-  paramKey?: string;
-  pattern?: string;
-  jsonPath?: string;
-  metaAttribute?: string;
-};
-
-const LOG_PREFIX = "[Labeler] extraction:";
+const LOG_PREFIX = EXTRACTION_LOG_PREFIX;
 
 /** Percent-decodes a value; falls back to the raw value when the encoding is malformed. */
 function safeDecode(value: string): string {
@@ -20,22 +13,6 @@ function safeDecode(value: string): string {
   } catch {
     return value;
   }
-}
-
-/**
- * Applies an optional regex `pattern` to a value. Returns capture group 1 when
- * the pattern has groups (undefined if that group did not participate),
- * otherwise the whole match. Invalid patterns are logged and yield undefined.
- */
-function applyPattern(value: string, pattern: string, targetVar: string): string | undefined {
-  const result = compilePattern(pattern);
-  if (!result.ok) {
-    console.warn(`${LOG_PREFIX} rejected pattern for "${targetVar}":`, pattern, result.reason);
-    return undefined;
-  }
-  const m = result.matcher.exec(value);
-  if (!m) return undefined;
-  return m.groups.length > 0 ? m.groups[0] : m.match;
 }
 
 /**
@@ -66,27 +43,29 @@ function resolveJsonPath(raw: string, jsonPath: string, targetVar: string): stri
  * The attribute a meta extraction matches on. Anything other than "property" means the
  * default "name", so a stored value from a newer version never throws here.
  */
-export function metaAttributeOf(ext: { metaAttribute?: unknown }): MetaAttribute {
-  return ext.metaAttribute === "property" ? "property" : "name";
+export function metaAttributeOf(ext: { attribute?: unknown }): MetaAttribute {
+  return ext.attribute === "property" ? "property" : EXTRACTION_DEFAULTS.metaAttribute;
 }
 
-/** Reads a URL component per specs/02-extract/url (path and hash are decoded). */
-function readUrlComponent(key: string, ctx: PageEvaluationContext): string | undefined {
+/** Reads a URL component per specs/02-extract/url (pathname and hash are decoded). */
+function readUrlComponent(part: UrlPart, ctx: PageEvaluationContext): string | undefined {
   let url: URL | undefined;
   try {
     if (ctx.href) url = new URL(ctx.href);
   } catch {
     url = undefined;
   }
-  switch (key) {
-    case "hostname":
-      return url?.hostname || ctx.hostname || undefined;
+  switch (part) {
+    case "hostname": {
+      const host = url?.hostname || ctx.hostname;
+      return host ? stripIpv6Brackets(host) : undefined;
+    }
     case "pathname": {
       const p = url?.pathname || ctx.pathname;
       return p ? safeDecode(p) : undefined;
     }
     case "port":
-      return url?.port || undefined;
+      return url?.port || ctx.port || undefined;
     case "hash":
       return url?.hash ? safeDecode(url.hash) : undefined;
     case "href":
@@ -97,9 +76,10 @@ function readUrlComponent(key: string, ctx: PageEvaluationContext): string | und
 }
 
 /**
- * Executes a list of extractions against the page context and returns
+ * Executes a list of v1 extractions against the page context and returns
  * a dictionary of extracted variable names to their values.
  * Variables are optional: undefined if not found and no defaultValue is provided.
+ * `capture` runs uniformly across every extraction type before `defaultValue` fallback.
  * Never throws: bad patterns, malformed JSON and unknown types are logged.
  */
 export function executeExtractions(
@@ -109,12 +89,13 @@ export function executeExtractions(
   const variables: Record<string, string | undefined> = {};
 
   for (const ext of extractions) {
-    const targetVar = ext.targetVariable || ext.variable;
+    const targetVar = ext.targetVariable;
     if (!targetVar) continue;
 
     try {
-      const value = extractOne(ext as GenericExtraction, targetVar, ctx);
-      variables[targetVar] = value ?? ext.defaultValue;
+      const raw = extractRaw(ext, targetVar, ctx);
+      const captured = applyPatternCapture(raw, ext.capture, targetVar);
+      variables[targetVar] = captured ?? ext.defaultValue;
     } catch (err) {
       console.warn(`${LOG_PREFIX} failed to evaluate "${targetVar}"`, err);
       variables[targetVar] = ext.defaultValue;
@@ -124,61 +105,65 @@ export function executeExtractions(
   return variables;
 }
 
-/** Returns the extracted value, or undefined when the target is missing. */
-function extractOne(
-  ext: GenericExtraction,
+/** Returns the raw extracted value (after decoding/jsonPath, before capture/defaultValue). */
+function extractRaw(
+  ext: Extraction,
   targetVar: string,
   ctx: PageEvaluationContext
 ): string | undefined {
-  const extType = (ext.type || ext.source || "").toLowerCase();
-
-  switch (extType) {
+  switch (ext.type) {
     case "domain": {
       const inputUrl = ctx.href || ctx.hostname || "";
-      return extractDomainVariable(inputUrl, ext as DomainExtractionConfig);
+      return extractDomainPart(inputUrl, { part: ext.part });
     }
-    case "path":
-      return ctx.pathname ? safeDecode(ctx.pathname) : undefined;
-    case "query":
-    case "query_parameter": {
-      const key = ext.paramKey || ext.key || "";
-      const search = new URLSearchParams(ctx.search);
-      return search.has(key) ? (search.get(key) ?? "") : undefined;
+    case "subdomain": {
+      const inputUrl = ctx.href || ctx.hostname || "";
+      return extractSubdomain(inputUrl, { index: ext.index });
     }
-    case "cookie":
-    case "localstorage":
-    case "sessionstorage": {
+    case "url":
+      return readUrlComponent(ext.part, ctx);
+    case "query": {
       if (!ext.key) {
-        console.warn(`${LOG_PREFIX} "${targetVar}" (${extType}) is missing required "key"`);
+        console.warn(`${LOG_PREFIX} "${targetVar}" (query) is missing required "key"`);
         return undefined;
       }
-      const source = extType === "cookie" ? "cookie" : extType === "localstorage" ? "localStorage" : "sessionStorage";
+      const search = new URLSearchParams(ctx.search);
+      return search.has(ext.key) ? (search.get(ext.key) ?? "") : undefined;
+    }
+    case "cookie":
+    case "local-storage":
+    case "session-storage": {
+      if (!ext.key) {
+        console.warn(`${LOG_PREFIX} "${targetVar}" (${ext.type}) is missing required "key"`);
+        return undefined;
+      }
+      const source =
+        ext.type === "cookie"
+          ? "cookie"
+          : ext.type === "local-storage"
+            ? "localStorage"
+            : "sessionStorage";
       const raw = extractValue(source, ext.key, ctx);
       if (raw === null || raw === undefined) return undefined;
-      let value: string | undefined = source === "cookie" ? safeDecode(raw) : raw;
-      if (ext.jsonPath) value = resolveJsonPath(value, ext.jsonPath, targetVar);
-      if (value !== undefined && ext.pattern) value = applyPattern(value, ext.pattern, targetVar);
-      return value;
+      const decoded = ext.type === "cookie" ? safeDecode(raw) : raw;
+      return ext.jsonPath ? resolveJsonPath(decoded, ext.jsonPath, targetVar) : decoded;
     }
     case "meta": {
-      // specs/02-extract/meta-tag: the raw `content`, no decoding, no JSON path.
       if (!ext.key) {
         console.warn(`${LOG_PREFIX} "${targetVar}" (meta) is missing required "key"`);
         return undefined;
       }
-      const raw = metaAttributeOf(ext) === "property" ? ctx.data?.metaProperty(ext.key) : ctx.data?.metaName(ext.key);
+      const raw =
+        metaAttributeOf(ext) === "property"
+          ? ctx.data?.metaProperty(ext.key)
+          : ctx.data?.metaName(ext.key);
       if (raw === null || raw === undefined) return undefined;
-      return ext.pattern ? applyPattern(raw, ext.pattern, targetVar) : raw;
-    }
-    case "url": {
-      // Regex capture targets href by default; plain component reads default to hostname.
-      const key = ext.key || (ext.pattern ? "href" : "hostname");
-      const value = readUrlComponent(key, ctx);
-      if (value === undefined) return undefined;
-      return ext.pattern ? applyPattern(value, ext.pattern, targetVar) : value;
+      return ext.jsonPath ? resolveJsonPath(raw, ext.jsonPath, targetVar) : raw;
     }
     default:
-      console.warn(`${LOG_PREFIX} unknown extraction type "${extType}" for "${targetVar}"`);
+      console.warn(
+        `${LOG_PREFIX} unknown extraction type "${String((ext as { type?: unknown }).type)}" for "${targetVar}"`
+      );
       return undefined;
   }
 }

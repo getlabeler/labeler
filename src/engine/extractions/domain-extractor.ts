@@ -1,23 +1,13 @@
 import { parse as parseHostname } from "tldts";
-import { normaliseDomainSourceVariable, type DomainSourceVariable } from "../../schema/values";
+import { EXTRACTION_DEFAULTS, type DomainPart } from "../../schema/values";
 
-export type { DomainSourceVariable };
+export type { DomainPart };
 
 export interface DomainComponents {
   hostname: string;
   tld?: string;
   domain?: string;
-  subdomains: string[]; // 0-indexed right-to-left: [0] = SUBDOMAIN_1, [1] = SUBDOMAIN_2, etc.
-}
-
-export interface DomainExtractionConfig {
-  type?: string;
-  source?: string;
-  sourceVariable?: DomainSourceVariable | string;
-  subdomainLevel?: string;
-  subdomainIndex?: number;
-  targetVariable: string;
-  defaultValue?: string;
+  subdomains: string[]; // 0-indexed right-to-left: [0] = index 1, [1] = index 2, etc.
 }
 
 /**
@@ -59,7 +49,8 @@ export function extractHostname(urlOrHost: string): string {
   return cleaned;
 }
 
-function stripIpv6Brackets(host: string): string {
+/** Strips surrounding `[...]` brackets from an IPv6 literal hostname. */
+export function stripIpv6Brackets(host: string): string {
   return host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
 }
 
@@ -68,9 +59,8 @@ export function isIpAddress(host: string): boolean {
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
     return host.split(".").every((o) => Number(o) <= 255);
   }
-  return host.includes(":") && /^[0-9a-f:.]+$/.test(host);
+  return host.includes(":") && /^[0-9a-f:.]+$/i.test(host);
 }
-
 
 /**
  * Deconstructs a site hostname into hierarchical components using the Public Suffix List (PSL).
@@ -100,7 +90,7 @@ export function deconstructDomain(hostnameOrUrl: string): DomainComponents {
   const parsed = parseHostname(hostname, { allowPrivateDomains: true, extractHostname: false, detectIp: false });
 
   if (parsed.publicSuffix && parsed.domainWithoutSuffix) {
-    // `subdomain` is left-to-right ("beta.eu-west"); index 0 must be SUBDOMAIN_1, closest to the domain.
+    // `subdomain` is left-to-right ("beta.eu-west"); index 0 is the subdomain closest to the domain (index 1).
     const subdomains = parsed.subdomain ? parsed.subdomain.split(".").reverse() : [];
     return {
       hostname,
@@ -134,66 +124,34 @@ export function deconstructDomain(hostnameOrUrl: string): DomainComponents {
 }
 
 /**
- * Extracts a specific domain variable from a hostname or URL according to the extraction config.
- * Handles TLD, DOMAIN, SUBDOMAIN_1, SUBDOMAIN_2, SUBDOMAIN_3, and SUBDOMAIN_N.
- * Returns defaultValue if missing, or undefined if no defaultValue is provided.
+ * Extracts a PSL domain part (`"tld"` or `"domain"`) from a hostname or URL.
+ * Returns `undefined` if unavailable (e.g. IP literal or single-label host).
  */
-export function extractDomainVariable(
+export function extractDomainPart(
   hostnameOrUrl: string,
-  extraction: DomainExtractionConfig
+  options: { part: DomainPart }
 ): string | undefined {
   const components = deconstructDomain(hostnameOrUrl);
-
-  // Normalize source variable from either sourceVariable or legacy subdomainLevel
-  const sourceVar =
-    normaliseDomainSourceVariable(extraction.sourceVariable) ??
-    normaliseDomainSourceVariable(extraction.subdomainLevel);
-
-  let value: string | undefined;
-
-  switch (sourceVar) {
-    case "HOSTNAME":
-      value = components.hostname || undefined;
-      break;
-
-    case "TLD":
-      value = components.tld;
-      break;
-
-    case "DOMAIN":
-      value = components.domain;
-      break;
-
-    case "SUBDOMAIN_1":
-      value = components.subdomains[0];
-      break;
-
-    case "SUBDOMAIN_2":
-      value = components.subdomains[1];
-      break;
-
-    case "SUBDOMAIN_3":
-      value = components.subdomains[2];
-      break;
-
-    case "SUBDOMAIN_N": {
-      const index = extraction.subdomainIndex ?? 1;
-      if (index >= 1 && index <= components.subdomains.length) {
-        value = components.subdomains[index - 1];
-      } else {
-        value = undefined;
-      }
-      break;
-    }
-
+  switch (options.part) {
+    case "tld":
+      return components.tld;
+    case "domain":
+      return components.domain;
     default:
-      value = undefined;
-      break;
+      return undefined;
   }
+}
 
-  if (value !== undefined) {
-    return value;
-  }
-
-  return extraction.defaultValue !== undefined ? extraction.defaultValue : undefined;
+/**
+ * Extracts the 1-based right-to-left subdomain label from a hostname or URL.
+ * Defaults to `index = 1` (`EXTRACTION_DEFAULTS.subdomainIndex`).
+ */
+export function extractSubdomain(
+  hostnameOrUrl: string,
+  options: { index?: number } = {}
+): string | undefined {
+  const index = options.index ?? EXTRACTION_DEFAULTS.subdomainIndex;
+  if (!Number.isInteger(index) || index < 1) return undefined;
+  const components = deconstructDomain(hostnameOrUrl);
+  return components.subdomains[index - 1];
 }

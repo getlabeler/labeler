@@ -1,4 +1,5 @@
 import type { Extraction, Transformation, Trigger } from "../../schema/configuration";
+import { EXTRACTION_DEFAULTS } from "../../schema/values";
 import type { PageEvaluationContext } from "../context/page-context";
 import { executeExtractions } from "../extractions";
 import { executeTransformations } from "../transforms";
@@ -37,30 +38,25 @@ export interface TabContextResponseMessage {
 const bare = (name: string) => (name.startsWith("$") ? name.slice(1) : name);
 
 function extractionMissingReason(ext: Extraction): string {
-  const anyExt = ext as unknown as {
-    key?: string;
-    paramKey?: string;
-    sourceVariable?: string;
-    type?: string;
-    metaAttribute?: string;
-  };
-  // The engine reads `type` before `source`, case-insensitive; the reason must use the same kind.
-  switch (String(ext.type || ext.source || "").toLowerCase()) {
-    case "localstorage":
-      return `No localStorage key "${anyExt.key}".`;
-    case "sessionstorage":
-      return `No sessionStorage key "${anyExt.key}".`;
+  switch (ext.type) {
+    case "local-storage":
+      return `No localStorage key "${ext.key}".`;
+    case "session-storage":
+      return `No sessionStorage key "${ext.key}".`;
     case "cookie":
-      return `No cookie "${anyExt.key}".`;
-    case "meta":
-      return `No <meta ${anyExt.metaAttribute === "property" ? "property" : "name"}="${anyExt.key}"> with content in the page head.`;
+      return `No cookie "${ext.key}".`;
+    case "meta": {
+      const attr = ext.attribute === "property" ? "property" : EXTRACTION_DEFAULTS.metaAttribute;
+      return `No <meta ${attr}="${ext.key}"> with content in the page head.`;
+    }
     case "query":
-    case "query_parameter":
-      return `The URL has no query parameter "${anyExt.paramKey || anyExt.key}".`;
+      return `The URL has no query parameter "${ext.key}".`;
     case "domain":
-      return `The domain has no subdomain "${anyExt.sourceVariable}".`;
-    case "path":
-      return "The URL path did not match.";
+      return `The domain has no ${ext.part}.`;
+    case "subdomain":
+      return `The domain has no subdomain at index ${ext.index ?? EXTRACTION_DEFAULTS.subdomainIndex}.`;
+    case "url":
+      return `The URL has no ${ext.part}.`;
     default:
       return "Value is missing.";
   }
@@ -105,8 +101,7 @@ export function evaluateTabContext(
     const nameToTransform = new Map<string, Transformation>();
 
     for (const ext of extractions) {
-      const anyExt = ext as unknown as { targetVariable?: string; variable?: string };
-      const raw = anyExt.targetVariable ?? anyExt.variable;
+      const raw = ext.targetVariable;
       if (raw) {
         const name = bare(raw);
         if (!declaredNames.includes(name)) declaredNames.push(name);
@@ -142,12 +137,16 @@ export function evaluateTabContext(
       let reason = "Value is missing.";
       const transform = nameToTransform.get(name);
       if (transform) {
-        const sourceName = bare(transform.sourceVariable);
-        const sourceVal = finalValues[sourceName];
-        if (sourceVal === undefined) {
-          reason = `Input variable $${sourceName} is missing.`;
+        if (transform.operation === "coalesce") {
+          reason = "All fallback variables are missing.";
         } else {
-          reason = `Step ${transform.id} (${transform.operation}) cleared the value.`;
+          const sourceName = bare(transform.sourceVariable);
+          const sourceVal = finalValues[sourceName];
+          if (sourceVal === undefined) {
+            reason = `Input variable $${sourceName} is missing.`;
+          } else {
+            reason = `Step ${transform.id} (${transform.operation}) cleared the value.`;
+          }
         }
       } else {
         const ext = nameToExtraction.get(name);

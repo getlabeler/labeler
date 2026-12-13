@@ -16,7 +16,7 @@ export interface ActionsListProps {
   onDeleteAction: (index: number) => void;
   /** Inserts a copy of the action at `index + 1`. Clone is hidden when this is missing. */
   onCloneAction?: (index: number) => void;
-  /** Switches the action at `index` off or on (`isActive`). Disable/Enable is hidden when this is missing. */
+  /** Switches the action at `index` off or on (`enabled`). Disable/Enable is hidden when this is missing. */
   onToggleActionActive?: (index: number) => void;
   /**
    * Called once per drop that changes the order, with indexes into `actions`.

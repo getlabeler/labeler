@@ -1,4 +1,8 @@
-import type { DataSource } from "../../schema/labeler-rules";
+import type { MetaAttribute } from "../../schema/values";
+
+export type { MetaAttribute };
+
+export type DataSource = "cookie" | "localStorage" | "sessionStorage";
 
 /**
  * Reads one cookie, web storage value or meta element on demand (specs/02-extract/spec.md
@@ -15,9 +19,6 @@ export interface PageDataReader {
   /** The `content` of the first `<meta property="<key>">` in the document head. */
   metaProperty(key: string): string | null;
 }
-
-/** The attribute that a meta extraction matches its key against. */
-export type MetaAttribute = "name" | "property";
 
 /** The page data kinds that a reader serves (the watched-key kinds of live values). */
 export type PageDataKind = keyof PageDataReader;
@@ -198,14 +199,6 @@ export function extractValue(
   ctx: PageEvaluationContext
 ): string | null {
   switch (source) {
-    case "hostname":
-      return ctx.hostname;
-    case "path":
-      return ctx.pathname;
-    case "query": {
-      const params = new URLSearchParams(ctx.search);
-      return params.get(accessor);
-    }
     case "cookie":
       return ctx.data?.cookie(accessor) ?? null;
     case "localStorage":

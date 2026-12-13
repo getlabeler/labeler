@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { fn, within, userEvent, expect } from '@storybook/test';
 import {
   Base64DecodeNote,
+  CoalesceForm,
   LookupForm,
   RegexReplaceForm,
   ReplaceForm,
@@ -103,4 +104,18 @@ export const LookupDuplicateKey: Story = {
     await userEvent.type(second, 'dev');
     await expect(canvas.getByTestId('error-lookup-s6')).toBeInTheDocument();
   },
+};
+
+export const Coalesce: Story = {
+  args: {
+    step: {
+      id: 's11',
+      operation: 'coalesce',
+      sourceVariable: 'SESSION_EMAIL',
+      others: ['LOCAL_EMAIL'],
+      targetVariable: 'EMAIL',
+    },
+    availableVariables: ['SESSION_EMAIL', 'LOCAL_EMAIL', 'FALLBACK_EMAIL'],
+  },
+  render: (args) => <CoalesceForm {...args} />,
 };

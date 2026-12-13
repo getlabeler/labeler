@@ -12,8 +12,8 @@ function configuration(extractions: unknown[], text: string) {
   return {
     id: 'scoped',
     name: 'Scoped read',
-    isActive: true,
-    triggers: [{ type: 'domain', pattern: 'state.labeler.test', matchType: 'exact' }],
+    enabled: true,
+    triggers: [{ type: 'host', pattern: 'state.labeler.test' }],
     extractions,
     transformations: [],
     actions: [{ type: 'banner', position: 'top', text }],
@@ -21,10 +21,10 @@ function configuration(extractions: unknown[], text: string) {
 }
 
 test.describe('Key-scoped cookie and storage reads', () => {
-  test('step 4-6: localStorage (type) shows the value, or the fallback when missing', async ({ page, seedConfigurations }) => {
+  test('step 4-6: local-storage shows the value, or the fallback when missing', async ({ page, seedConfigurations }) => {
     await seedConfigurations([
       configuration(
-        [{ type: 'localStorage', key: 'active_workspace', targetVariable: 'WS', defaultValue: 'none' }],
+        [{ type: 'local-storage', key: 'active_workspace', targetVariable: 'WS', defaultValue: 'none' }],
         'WS {{$WS}}',
       ),
     ]);
@@ -37,11 +37,11 @@ test.describe('Key-scoped cookie and storage reads', () => {
     await expect(banner).toHaveText('WS none');
   });
 
-  test('step 8: sessionStorage (legacy source) and a cookie', async ({ page, seedConfigurations }) => {
+  test('step 8: session-storage and a cookie', async ({ page, seedConfigurations }) => {
     await seedConfigurations([
       configuration(
         [
-          { source: 'sessionStorage', key: 'active_role', targetVariable: 'ROLE', defaultValue: 'guest' },
+          { type: 'session-storage', key: 'active_role', targetVariable: 'ROLE', defaultValue: 'guest' },
           { type: 'cookie', key: 'account_type', targetVariable: 'ACC', defaultValue: 'std' },
         ],
         '{{$ROLE}} / {{$ACC}}',

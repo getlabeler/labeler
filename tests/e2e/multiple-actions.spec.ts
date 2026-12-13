@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY } from './fixtures/extension';
 
-type StoredAction = { type: string; content?: string; text?: string };
+type StoredAction = { type: string; text?: string };
 type StoredConfig = { name: string; actions: StoredAction[] };
 
 /** Opens the action card's edit-icon menu, then clicks one of its items. */
@@ -30,7 +30,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
 
     // Click "+ Add Action"
     await popupPage.click('[data-testid="btn-add-action"]');
-    await popupPage.selectOption('[data-testid="select-action-type"]', 'page_border');
+    await popupPage.selectOption('[data-testid="select-action-type"]', 'page-border');
     await popupPage.fill('[data-testid="input-outline-color"]', '#FF0000');
     await popupPage.fill('[data-testid="input-outline-thickness"]', '4');
     await popupPage.click('[data-testid="btn-save-action"]');
@@ -59,19 +59,20 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
 
     // Verify saved configuration in storage
-    const stored = await popupPage.evaluate(() => {
+    const stored = await popupPage.evaluate((libraryKey) => {
       return new Promise<StoredConfig[]>((resolve) => {
-        chrome.storage.local.get('configurations', (res) => {
-          resolve(res.configurations || []);
+        chrome.storage.local.get(libraryKey, (res) => {
+          const lib = res[libraryKey] as { configurations?: StoredConfig[] } | undefined;
+          resolve(lib?.configurations || []);
         });
       });
-    });
+    }, LIBRARY_KEY);
 
     expect(stored.length).toBe(1);
     expect(stored[0].actions.length).toBe(2);
-    expect(stored[0].actions[0].type).toBe('page_border');
+    expect(stored[0].actions[0].type).toBe('page-border');
     expect(stored[0].actions[1].type).toBe('banner');
-    expect(stored[0].actions[1].text || stored[0].actions[1].content).toBe('STAGING');
+    expect(stored[0].actions[1].text).toBe('STAGING');
   });
 
   test('Scenario 2: Edit an existing action in a configuration', async ({
@@ -83,13 +84,13 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
       {
         id: 'config-prod-guard',
         name: 'Prod Guard',
-        isActive: true,
-        triggers: [{ type: 'domain', pattern: 'staging.app.net', matchType: 'exact' }],
+        enabled: true,
+        triggers: [{ type: 'host', pattern: 'staging.app.net' }],
         extractions: [],
         transformations: [],
         actions: [
-          { type: 'page_border', color: '#FF0000', width: '4px' },
-          { type: 'banner', position: 'top', color: '#FF0000', content: 'OLD TEXT', text: 'OLD TEXT' },
+          { type: 'page-border', color: '#FF0000', width: 4 },
+          { type: 'banner', position: 'top', color: '#FF0000', text: 'OLD TEXT' },
         ],
       },
     ]);
@@ -117,24 +118,25 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
 
     // Verify storage
-    const stored = await popupPage.evaluate(() => {
+    const stored = await popupPage.evaluate((libraryKey) => {
       return new Promise<StoredConfig[]>((resolve) => {
-        chrome.storage.local.get('configurations', (res) => {
-          resolve(res.configurations || []);
+        chrome.storage.local.get(libraryKey, (res) => {
+          const lib = res[libraryKey] as { configurations?: StoredConfig[] } | undefined;
+          resolve(lib?.configurations || []);
         });
       });
-    });
+    }, LIBRARY_KEY);
 
     expect(stored[0].actions.length).toBe(2);
-    expect(stored[0].actions[0].type).toBe('page_border');
+    expect(stored[0].actions[0].type).toBe('page-border');
     expect(stored[0].actions[1].type).toBe('banner');
-    expect(stored[0].actions[1].content || stored[0].actions[1].text).toBe('NEW PRODUCTION TEXT');
+    expect(stored[0].actions[1].text).toBe('NEW PRODUCTION TEXT');
   });
 
   const threeActions = [
-    { type: 'page_border', color: '#FF0000' },
-    { type: 'banner', position: 'top', color: '#0000FF', content: 'BANNER' },
-    { type: 'tab_title', mode: 'prefix', text: '[PROD] ', color: '#00FF00' },
+    { type: 'page-border', color: '#FF0000' },
+    { type: 'banner', position: 'top', color: '#0000FF', text: 'BANNER' },
+    { type: 'browser-tab', mode: 'prefix', text: '[PROD] ', color: '#00FF00' },
   ];
 
   const seedAndEdit = async (
@@ -145,8 +147,8 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
       {
         id: 'config-reorder',
         name: 'Reorder Test',
-        isActive: true,
-        triggers: [{ type: 'domain', pattern: 'staging.app.net', matchType: 'exact' }],
+        enabled: true,
+        triggers: [{ type: 'host', pattern: 'staging.app.net' }],
         extractions: [],
         transformations: [],
         actions,
@@ -163,10 +165,14 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
 
   const storedConfigs = (page: Page) =>
     page.evaluate(
-      () =>
+      (libraryKey) =>
         new Promise<StoredConfig[]>((resolve) => {
-          chrome.storage.local.get('configurations', (res) => resolve(res.configurations || []));
+          chrome.storage.local.get(libraryKey, (res) => {
+            const lib = res[libraryKey] as { configurations?: StoredConfig[] } | undefined;
+            resolve(lib?.configurations || []);
+          });
         }),
+      LIBRARY_KEY,
     );
 
   test('Scenario 3: Reorder actions shifts JSON array order', async ({ context, extensionId, seedConfigurations }) => {
@@ -193,7 +199,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
 
     const stored = await storedConfigs(popupPage);
-    expect(stored[0].actions.map((a) => a.type)).toEqual(['banner', 'page_border', 'tab_title']);
+    expect(stored[0].actions.map((a) => a.type)).toEqual(['banner', 'page-border', 'browser-tab']);
   });
 
   test('Scenario 3b: Only the grip starts a drag, and a drop reorders the actions', async ({ context, extensionId, seedConfigurations }) => {
@@ -224,7 +230,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await popupPage.click('[data-testid="btn-save-config"]');
     await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
     const stored = await storedConfigs(popupPage);
-    expect(stored[0].actions.map((a) => a.type)).toEqual(['banner', 'page_border', 'tab_title']);
+    expect(stored[0].actions.map((a) => a.type)).toEqual(['banner', 'page-border', 'browser-tab']);
   });
 
   test('Scenario 4: Reorder controls follow the Reorderable List pattern', async ({ context, extensionId, seedConfigurations }) => {
@@ -277,7 +283,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await popupPage.click('[data-testid="btn-save-config"]');
     await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
     const stored = await storedConfigs(popupPage);
-    expect(stored[0].actions.map((a) => a.type)).toEqual(['page_border', 'tab_title', 'banner']);
+    expect(stored[0].actions.map((a) => a.type)).toEqual(['page-border', 'browser-tab', 'banner']);
   });
 
   test('Scenario 4b: Reordering actions does not save until the configuration is saved', async ({ context, extensionId, seedConfigurations }) => {
@@ -289,12 +295,12 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await expect(popupPage.locator('[data-testid="action-type-badge-0"]')).toContainText('Top Banner');
 
     let stored = await storedConfigs(popupPage);
-    expect(stored[0].actions.map((a) => a.type)).toEqual(['page_border', 'banner']);
+    expect(stored[0].actions.map((a) => a.type)).toEqual(['page-border', 'banner']);
 
     await popupPage.click('[data-testid="btn-save-config"]');
     await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
     stored = await storedConfigs(popupPage);
-    expect(stored[0].actions.map((a) => a.type)).toEqual(['banner', 'page_border']);
+    expect(stored[0].actions.map((a) => a.type)).toEqual(['banner', 'page-border']);
   });
 
   test('Scenario 4c: Unsaved edits to other fields and an open action editor survive a reorder', async ({ context, extensionId, seedConfigurations }) => {
@@ -320,8 +326,8 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
     const stored = await storedConfigs(popupPage);
     expect(stored[0].name).toBe('Renamed Before Reorder');
-    expect(stored[0].actions.map((a) => a.type)).toEqual(['banner', 'page_border', 'tab_title']);
-    expect(stored[0].actions[0].content ?? stored[0].actions[0].text).toBe('EDITED WHILE REORDERING');
+    expect(stored[0].actions.map((a) => a.type)).toEqual(['banner', 'page-border', 'browser-tab']);
+    expect(stored[0].actions[0].text).toBe('EDITED WHILE REORDERING');
   });
 
   test('Scenario 5: Delete a single action from multiple configured actions', async ({
@@ -333,14 +339,14 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
       {
         id: 'config-delete',
         name: 'Delete Action Test',
-        isActive: true,
-        triggers: [{ type: 'domain', pattern: 'staging.app.net', matchType: 'exact' }],
+        enabled: true,
+        triggers: [{ type: 'host', pattern: 'staging.app.net' }],
         extractions: [],
         transformations: [],
         actions: [
-          { type: 'page_border', color: '#FF0000' },
-          { type: 'banner', position: 'top', content: 'BANNER' },
-          { type: 'tab_title', mode: 'prefix', text: '[PROD] ' },
+          { type: 'page-border', color: '#FF0000' },
+          { type: 'banner', position: 'top', text: 'BANNER' },
+          { type: 'browser-tab', mode: 'prefix', text: '[PROD] ' },
         ],
       },
     ]);
@@ -363,17 +369,11 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await popupPage.click('[data-testid="btn-save-config"]');
     await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
 
-    const stored = await popupPage.evaluate(() => {
-      return new Promise<StoredConfig[]>((resolve) => {
-        chrome.storage.local.get('configurations', (res) => {
-          resolve(res.configurations || []);
-        });
-      });
-    });
+    const stored = await storedConfigs(popupPage);
 
     expect(stored[0].actions.length).toBe(2);
-    expect(stored[0].actions[0].type).toBe('page_border');
-    expect(stored[0].actions[1].type).toBe('tab_title');
+    expect(stored[0].actions[0].type).toBe('page-border');
+    expect(stored[0].actions[1].type).toBe('browser-tab');
   });
 
   test('Scenario 6 & 7: Multiple actions execute concurrently and sequential tab titles on matched site', async ({
@@ -384,30 +384,30 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
       {
         id: 'config-multi-site',
         name: 'Production Database Admin',
-        isActive: true,
-        triggers: [{ type: 'domain', pattern: 'app.labeler.test', matchType: 'exact' }],
+        enabled: true,
+        triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
         extractions: [],
         transformations: [],
         actions: [
           {
-            type: 'page_border',
+            type: 'page-border',
             color: '#D32F2F',
-            width: '4px',
+            width: 4,
           },
           {
             type: 'banner',
             position: 'top',
             color: '#D32F2F',
             textColor: '#FFFFFF',
-            content: 'CRITICAL: PRODUCTION DATABASE ACCESS',
+            text: 'CRITICAL: PRODUCTION DATABASE ACCESS',
           },
           {
-            type: 'tab_title',
+            type: 'browser-tab',
             mode: 'prefix',
             text: '[PROD] ',
           },
           {
-            type: 'tab_title',
+            type: 'browser-tab',
             mode: 'suffix',
             text: ' - CLUSTER',
           },
@@ -445,8 +445,8 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
 
     const stored = await storedConfigs(popupPage);
-    expect(stored[0].actions.map((a) => a.type)).toEqual(['page_border', 'banner']);
-    expect(stored[0].actions[1].content || stored[0].actions[1].text).toBe('PRODUCTION');
+    expect(stored[0].actions.map((a) => a.type)).toEqual(['page-border', 'banner']);
+    expect(stored[0].actions[1].text).toBe('PRODUCTION');
   });
 
   test('Scenario 2d: Save Configuration does not drop an invalid action in the open editor', async ({
@@ -455,8 +455,8 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     seedConfigurations,
   }) => {
     const popupPage = await seedAndEdit({ context, extensionId, seedConfigurations }, [
-      { type: 'page_border', color: '#FF0000', width: '4px' },
-      { type: 'banner', position: 'top', color: '#FF0000', content: 'OLD TEXT', text: 'OLD TEXT' },
+      { type: 'page-border', color: '#FF0000', width: 4 },
+      { type: 'banner', position: 'top', color: '#FF0000', text: 'OLD TEXT' },
     ]);
 
     await pickActionMenuItem(popupPage, 'edit', 1);
@@ -469,7 +469,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
       'Fix the open action before you save: Banner text is required',
     );
     let stored = await storedConfigs(popupPage);
-    expect(stored[0].actions[1].content || stored[0].actions[1].text).toBe('OLD TEXT');
+    expect(stored[0].actions[1].text).toBe('OLD TEXT');
 
     // After the user fixes the field, Save works.
     await popupPage.fill('[data-testid="input-banner-text"]', 'NEW TEXT');
@@ -477,7 +477,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     await expect(popupPage.locator('[data-testid="view-manage"]')).toBeVisible();
     stored = await storedConfigs(popupPage);
     expect(stored[0].actions).toHaveLength(2);
-    expect(stored[0].actions[1].content || stored[0].actions[1].text).toBe('NEW TEXT');
+    expect(stored[0].actions[1].text).toBe('NEW TEXT');
   });
 
   test('Scenario 2e: Save Configuration does not drop an invalid new action', async ({
@@ -488,7 +488,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     const popupPage = await seedAndEdit({ context, extensionId, seedConfigurations }, [threeActions[0]]);
 
     await popupPage.click('[data-testid="btn-add-action"]');
-    await popupPage.selectOption('[data-testid="select-action-type"]', 'tab_title');
+    await popupPage.selectOption('[data-testid="select-action-type"]', 'browser-tab');
     await popupPage.click('[data-testid="btn-save-config"]');
 
     await expect(popupPage.locator('[data-testid="view-add-config"]')).toBeVisible();
@@ -504,8 +504,8 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
     seedConfigurations,
   }) => {
     const popupPage = await seedAndEdit({ context, extensionId, seedConfigurations }, [
-      { type: 'banner', position: 'top', color: '#0000FF', textColor: '#000000', content: 'BANNER' },
-      { type: 'corner_badge', corner: 'bottom-left', text: 'UAT', color: '#F57C00', textColor: '#123456' },
+      { type: 'banner', position: 'top', color: '#0000FF', textColor: '#000000', text: 'BANNER' },
+      { type: 'corner-badge', corner: 'bottom-left', text: 'UAT', color: '#F57C00', textColor: '#123456' },
     ]);
 
     // Opening the banner editor first loads the banner fields into the form.
@@ -523,7 +523,7 @@ test.describe('Specification 06.1: Multiple Actions Configuration & Ordering', (
       actions: Array<Record<string, string>>;
     }>;
     expect(stored[0].actions[1]).toMatchObject({
-      type: 'corner_badge',
+      type: 'corner-badge',
       text: 'UAT',
       color: '#F57C00',
       textColor: '#123456',

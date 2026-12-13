@@ -10,3 +10,5 @@ export * from './IconButton';
 export * from './ActionThumbnail';
 export * from './DiagonalBannerPreview';
 export * from './Toast';
+export * from './InfoTooltip';
+export * from './info-tooltip-state';

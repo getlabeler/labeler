@@ -6,7 +6,7 @@ import {
 } from "../engine/pipeline/pipeline-evaluator";
 import { URL_CHANGED_MESSAGE } from "../content/url-change";
 import { ensureContentScript } from "../services/content-injection";
-import { startValidatedCopyPublisher } from "./validated-copy-publisher";
+import { isSourceChange, startValidatedCopyPublisher } from "./validated-copy-publisher";
 import { mapToChromeTabGroupColor, type ChromeTabGroupColor } from "./tab-group-color";
 
 export { mapToChromeTabGroupColor, type ChromeTabGroupColor };
@@ -326,7 +326,7 @@ if (typeof chrome !== "undefined") {
 
   // Re-evaluate tabs when rules are updated in storage
   chrome.storage?.onChanged?.addListener((changes, areaName) => {
-    if (areaName === "local" && (changes.configurations || changes.labeler_rules)) {
+    if (isSourceChange(changes, areaName)) {
       void syncAllTabs();
     }
   });

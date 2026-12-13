@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Variant A2: Input-Trailing {{$}} Badge · Labeler Wireframes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-root: #f8fafc;
+      --bg-panel: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-card-hover: #f1f5f9;
+      --bg-input: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+      --border-subtle: #e2e8f0;
+      --border-card: #cbd5e1;
+
+      --green-primary: #059669;
+      --green-dark: #047857;
+      --green-light: #ecfdf5;
+      --green-border: #a7f3d0;
+      --green-text: #065f46;
+
+      --orange-accent: #ff6600;
+      --orange-light: #fff7ed;
+
+      --danger-color: #ef4444;
+      --danger-light: #fef2f2;
+      --danger-text: #dc2626;
+      --danger-border: #fecaca;
+
+      --cyan-light: #ecfeff;
+      --cyan-border: #a5f3fc;
+      --cyan-text: #0e7490;
+
+      --blue-color: #2563eb;
+
+      --menu-bg: var(--bg-panel);
+      --menu-border: var(--border-card);
+      --menu-shadow: 0 8px 24px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.08);
+
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-root: #090d16;
+      --bg-panel: #0f172a;
+      --bg-card: #131d35;
+      --bg-card-hover: #192542;
+      --bg-input: #111a2e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --border-subtle: #1e293b;
+      --border-card: #28354f;
+
+      --green-primary: #10b981;
+      --green-dark: #059669;
+      --green-light: #064e3b55;
+      --green-border: #05966966;
+      --green-text: #34d399;
+
+      --orange-accent: #ff771a;
+      --danger-color: #f87171;
+      --danger-light: #7f1d1d33;
+      --danger-text: #fca5a5;
+      --danger-border: #f8717155;
+
+      --cyan-light: #164e6333;
+      --cyan-border: #0891b255;
+      --cyan-text: #67e8f9;
+      --blue-color: #60a5fa;
+
+      --menu-bg: #162036;
+      --menu-border: #334155;
+      --menu-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #e2e8f0;
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      padding: 20px 16px 48px;
+    }
+
+    .topbar {
+      max-width: 900px;
+      margin: 0 auto 16px;
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: #0f172a;
+    }
+    .topbar a { color: #047857; text-decoration: none; font-weight: 700; font-size: 12px; }
+    .topbar a:hover { text-decoration: underline; }
+    .topbar-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px; }
+    .ctrl-btn {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      color: #0f172a;
+      cursor: pointer;
+    }
+    .ctrl-btn:hover { background: #f1f5f9; }
+    .ctrl-btn.active { background: #ecfdf5; border-color: #059669; color: #047857; }
+    .ctrl-check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-weight: 600; color: #334155; user-select: none; }
+
+    .page-shell {
+      max-width: 900px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 780px) { .page-shell { grid-template-columns: 1fr; justify-items: center; } }
+
+    .sidepanel-frame {
+      width: 380px;
+      background: var(--bg-root);
+      color: var(--text-main);
+      border-radius: 12px;
+      border: 1px solid var(--border-card);
+      box-shadow: 0 12px 36px rgba(15, 23, 42, 0.16);
+    }
+    .sidepanel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      border-radius: 12px 12px 0 0;
+    }
+    .brand { display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 14px; }
+    .brand-dot { width: 10px; height: 10px; border-radius: 3px; background: var(--orange-accent); }
+    .panel-body { padding: 12px; }
+
+    .pipeline-stage {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-left: 3px solid var(--blue-color);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .pipeline-spec-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .stage-title { font-size: 11px; font-weight: 700; color: var(--text-main); }
+    .stage-badge { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+    .badge-red { background: var(--danger-light); color: var(--danger-text); border: 1px solid var(--danger-border); }
+    .badge-cyan { background: var(--cyan-light); color: var(--cyan-text); border: 1px solid var(--cyan-border); }
+    .badge-neutral { background: var(--bg-root); color: var(--text-muted); border: 1px solid var(--border-subtle); }
+
+    .action-editor-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .action-config-options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+    }
+    .form-field { display: flex; flex-direction: column; gap: 4px; position: relative; }
+    .form-label { font-size: 12px; font-weight: 700; color: var(--text-main); }
+    .required-star { color: var(--danger-color); }
+
+    .form-select,
+    .form-text-input {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-card);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 13px;
+      color: var(--text-main);
+      outline: none;
+      font-family: var(--font-sans);
+      transition: border-color 0.15s ease;
+    }
+    .form-select:focus,
+    .form-text-input:focus { border-color: var(--orange-accent); }
+
+    /* ============================================================
+       OPTION A2: Trailing {{$}} badge inside text input + popover
+       ============================================================ */
+    .input-with-var-trigger {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .input-with-var-trigger .form-text-input {
+      padding-right: 58px;
+    }
+    .var-badge-trigger {
+      position: absolute;
+      right: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 24px;
+      padding: 0 6px;
+      border-radius: 4px;
+      border: 1px solid var(--green-border);
+      background: var(--green-light);
+      color: var(--green-text);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .var-badge-trigger:hover,
+    .var-badge-trigger[aria-expanded="true"] {
+      background: var(--green-primary);
+      border-color: var(--green-primary);
+      color: #ffffff;
+    }
+    .var-badge-trigger:focus-visible {
+      outline: 2px solid var(--orange-accent);
+      outline-offset: 1px;
+    }
+
+    .var-popover {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background: var(--menu-bg);
+      border: 1px solid var(--menu-border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      box-shadow: var(--menu-shadow);
+      font-size: 11.5px;
+      line-height: 1.45;
+      display: none;
+    }
+    .var-popover.is-open {
+      display: block;
+      animation: popIn 0.12s ease-out;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(-3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .pop-head {
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .pop-sub {
+      color: var(--text-muted);
+      margin: 0 0 8px;
+      font-size: 11px;
+    }
+    .pop-code {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      background: var(--green-light);
+      color: var(--green-text);
+      border: 1px solid var(--green-border);
+      border-radius: 4px;
+      padding: 0 4px;
+    }
+    .pop-insert-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+    .pop-insert-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 5px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+    .pop-insert-item:hover {
+      background: var(--green-light);
+      border-color: var(--green-primary);
+    }
+    .pop-insert-val {
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .pop-insert-val.missing { font-style: italic; color: var(--text-dim); }
+    .pop-empty {
+      background: var(--bg-card);
+      border: 1px dashed var(--border-card);
+      border-radius: 6px;
+      padding: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .pop-foot {
+      font-size: 10.5px;
+      color: var(--text-dim);
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 6px;
+      margin: 0;
+    }
+
+    /* Previews */
+    .preview-banner {
+      background: #dc2626; color: #fff; min-height: 34px; border-radius: 4px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 12px; letter-spacing: 0.4px; padding: 0 10px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+    .preview-tab-frame {
+      padding: 10px 12px; background: #18181b; border-radius: 6px;
+      display: flex; justify-content: center; border: 1px solid #27272a;
+    }
+    .preview-tab {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px;
+      background: #27272a; border-top: 2px solid #06b6d4; border-radius: 4px 4px 0 0;
+      font-size: 12px; color: #f4f4f5;
+    }
+    .tab-dot { width: 9px; height: 9px; border-radius: 50%; background: #06b6d4; }
+    .preview-badge {
+      display: inline-block; background: #b71c1c; color: #fff;
+      padding: 4px 10px; border-radius: 4px; font-weight: 700; font-size: 12px;
+    }
+    .preview-diagonal-box {
+      position: relative; height: 76px; background: var(--bg-panel);
+      border: 1px solid var(--border-subtle); border-radius: 6px; overflow: hidden;
+    }
+    .preview-diagonal-strip {
+      position: absolute; top: 16px; right: -34px; width: 140px; background: #dc2626;
+      color: #fff; font-size: 10.5px; font-weight: 700; text-align: center;
+      padding: 4px 0; transform: rotate(45deg); box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+    }
+
+    .stage-desc { font-size: 11px; color: var(--text-muted); margin: 0; }
+    .editor-actions { display: flex; gap: 8px; margin-top: 4px; }
+    .btn-primary {
+      background: var(--orange-accent); color: #fff; border: none; border-radius: 6px;
+      padding: 7px 14px; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .btn-secondary {
+      background: var(--bg-panel); color: var(--text-main); border: 1px solid var(--border-card);
+      border-radius: 6px; padding: 7px 12px; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+
+    .guide-card {
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 10px;
+      padding: 16px 18px; color: #0f172a;
+    }
+    .guide-card h2 { margin: 0 0 8px; font-size: 16px; }
+    .guide-card p { margin: 0 0 10px; color: #475569; font-size: 12.5px; line-height: 1.55; }
+    .guide-card ul { margin: 0 0 12px; padding-left: 18px; color: #334155; font-size: 12.5px; line-height: 1.6; }
+    .guide-card code {
+      font-family: var(--font-mono); font-size: 11px; background: #ecfdf5;
+      color: #047857; border: 1px solid #a7f3d0; border-radius: 4px; padding: 1px 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div>
+      <a href="index.html">← All Option A variants</a>
+      <span style="margin: 0 8px; color: #cbd5e1;">|</span>
+      <strong style="font-size: 13px;">Variant A2: Input-Trailing <code>{{$}}</code> Badge</strong>
+    </div>
+    <div class="topbar-controls">
+      <button type="button" class="ctrl-btn" id="btn-theme">🌙 Dark</button>
+      <button type="button" class="ctrl-btn active" id="btn-vars">Variables: ENV, ROLE</button>
+      <label class="ctrl-check">
+        <input type="checkbox" id="chk-pin" checked />
+        Pin popover open
+      </label>
+    </div>
+  </div>
+
+  <div class="page-shell">
+    <div class="sidepanel-frame" id="panel">
+      <div class="sidepanel-header">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span>Labeler</span>
+        </div>
+        <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Edit Configuration</span>
+      </div>
+
+      <div class="panel-body">
+        <div class="pipeline-stage">
+          <div class="pipeline-spec-header">
+            <span class="stage-title">Stage 4: Actions</span>
+            <span class="stage-badge badge-neutral">1 Configured</span>
+          </div>
+
+          <div class="action-editor-box">
+            <div class="pipeline-spec-header">
+              <span class="stage-title">Edit Action #1</span>
+              <span class="stage-badge badge-red" id="editor-type-badge">Top Banner</span>
+            </div>
+
+            <div class="form-field">
+              <label for="select-action-type" class="form-label">Action Type</label>
+              <select id="select-action-type" class="form-select">
+                <option value="banner">Banner</option>
+                <option value="tab_title">Tab Title</option>
+                <option value="corner_badge">Corner Badge</option>
+                <option value="diagonal_banner">Diagonal Banner</option>
+              </select>
+            </div>
+
+            <div class="action-config-options">
+              <div class="form-field">
+                <label for="input-action-text" class="form-label" id="label-action-text">
+                  Banner Text <span class="required-star">*</span>
+                </label>
+
+                <div class="input-with-var-trigger">
+                  <input
+                    id="input-action-text"
+                    type="text"
+                    class="form-text-input"
+                    value="PROD · "
+                    placeholder="e.g. PROD {{$ENV}}"
+                  />
+                  <button
+                    type="button"
+                    class="var-badge-trigger"
+                    id="var-trigger"
+                    aria-label="Variable syntax help and insert"
+                    aria-expanded="true"
+                  >{{$}}</button>
+
+                  <div class="var-popover is-open" id="var-popover" role="dialog" aria-label="Variable syntax help">
+                    <div class="pop-head">
+                      <span>Variable interpolation</span>
+                    </div>
+                    <p class="pop-sub">
+                      Type <code class="pop-code">{{$NAME}}</code> to insert a variable value, or click one below:
+                    </p>
+                    <div class="pop-insert-list" id="pop-list"></div>
+                    <div class="pop-empty" id="pop-empty" style="display: none;">
+                      No variables declared yet. Add an extraction in <strong>Stage 2</strong>, then use <code class="pop-code">{{$MY_VAR}}</code> here.
+                    </div>
+                    <p class="pop-foot">
+                      Missing values render blank. Conditions use <code class="pop-code">$NAME</code> (no braces).
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label class="form-label" id="secondary-label">Banner Position</label>
+                <select class="form-select" id="secondary-select">
+                  <option>Top of page</option>
+                  <option>Bottom of page</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="preview-mount"></div>
+            <p class="stage-desc" id="action-desc">
+              Renders a top banner across the viewport displaying the specified label.
+            </p>
+
+            <div class="editor-actions">
+              <button type="button" class="btn-primary">Save Action</button>
+              <button type="button" class="btn-secondary">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="guide-card">
+      <h2>Variant A2 — Input-Trailing <code>{{$}}</code> Badge</h2>
+      <p>
+        A green monospace <code>{{$}}</code> badge sits inside the right edge of every text input that supports variables.
+        Because the syntax glyph itself is always visible, users immediately notice that interpolation is available.
+      </p>
+      <ul>
+        <li><strong>Try clicking a variable row</strong> inside the open popover (for example <code>{{$ENV}}</code>) — it inserts the token at your cursor and updates the live preview!</li>
+        <li><strong>Dual purpose:</strong> Teaches the <code>{{$NAME}}</code> syntax <em>and</em> saves typing the braces by hand.</li>
+        <li><strong>Live Tab Context values:</strong> Shows each variable's current page value (<code>"prod"</code>, <code>"admin"</code>, or <code>missing</code>) right beside the token.</li>
+        <li><strong>Zero vertical bloat:</strong> Adds no extra rows to the action form when closed.</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    const VARS = [
+      { name: 'ENV', value: 'prod' },
+      { name: 'ROLE', value: 'admin' },
+      { name: 'DEBUG', value: undefined }
+    ];
+    const TAB_VALUES = { ENV: 'prod', ROLE: 'admin', DEBUG: undefined };
+    const ACTION_META = {
+      banner: {
+        badge: 'Top Banner', badgeClass: 'badge-red', label: 'Banner Text',
+        placeholder: 'e.g. PROD {{$ENV}}', defaultText: 'PROD · ',
+        secondaryLabel: 'Banner Position', secondaryOptions: ['Top of page', 'Bottom of page'],
+        desc: 'Renders a top banner across the viewport displaying the specified label.'
+      },
+      tab_title: {
+        badge: 'Browser Tab', badgeClass: 'badge-cyan', label: 'Tab Text / Name',
+        placeholder: 'e.g. [{{$ENV}}] ', defaultText: '[{{$ENV}}] ',
+        secondaryLabel: 'Title Modification Mode', secondaryOptions: ['Prefix (Prepend to Title)', 'Replace Title', 'Suffix (Append to Title)'],
+        desc: 'Customizes the browser tab name and favicon indicator color when this configuration matches.'
+      },
+      corner_badge: {
+        badge: 'Corner Badge', badgeClass: 'badge-neutral', label: 'Badge Text',
+        placeholder: 'e.g. {{$ENV}} DB', defaultText: '{{$ENV}} ',
+        secondaryLabel: 'Corner Position', secondaryOptions: ['Top Right', 'Top Left', 'Bottom Right', 'Bottom Left'],
+        desc: 'Renders a compact badge pinned to the selected corner of the viewport.'
+      },
+      diagonal_banner: {
+        badge: 'Diagonal Banner', badgeClass: 'badge-red', label: 'Banner Text',
+        placeholder: 'e.g. PROD {{$ENV}}', defaultText: 'PROD ',
+        secondaryLabel: 'Corner Position', secondaryOptions: ['Top Right', 'Top Left', 'Bottom Right', 'Bottom Left'],
+        desc: 'Renders a diagonal strip with text across the selected corner of the viewport. It never blocks clicks.'
+      }
+    };
+
+    const panel = document.getElementById('panel');
+    const selectType = document.getElementById('select-action-type');
+    const inputText = document.getElementById('input-action-text');
+    const labelText = document.getElementById('label-action-text');
+    const typeBadge = document.getElementById('editor-type-badge');
+    const secLabel = document.getElementById('secondary-label');
+    const secSelect = document.getElementById('secondary-select');
+    const actionDesc = document.getElementById('action-desc');
+    const previewMount = document.getElementById('preview-mount');
+    const trigger = document.getElementById('var-trigger');
+    const popover = document.getElementById('var-popover');
+    const popList = document.getElementById('pop-list');
+    const popEmpty = document.getElementById('pop-empty');
+    const chkPin = document.getElementById('chk-pin');
+    const btnTheme = document.getElementById('btn-theme');
+    const btnVars = document.getElementById('btn-vars');
+
+    let hasVars = true;
+    let isDark = false;
+    let isOpenClick = false;
+
+    function fillPreview(text) {
+      if (!hasVars) return text;
+      return text.replace(/\{\{\s*(\$?)([a-zA-Z0-9_.-]+)\s*\}\}/g, (tok, _d, name) => {
+        if (!Object.prototype.hasOwnProperty.call(TAB_VALUES, name)) return tok;
+        return TAB_VALUES[name] === undefined ? tok : TAB_VALUES[name];
+      });
+    }
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function insertToken(name) {
+      const token = `{{$${name}}}`;
+      const start = inputText.selectionStart ?? inputText.value.length;
+      const end = inputText.selectionEnd ?? inputText.value.length;
+      inputText.value = inputText.value.slice(0, start) + token + inputText.value.slice(end);
+      inputText.focus();
+      const pos = start + token.length;
+      inputText.setSelectionRange(pos, pos);
+      renderPreview();
+    }
+
+    function renderVarList() {
+      if (!hasVars) {
+        popList.style.display = 'none';
+        popEmpty.style.display = 'block';
+        return;
+      }
+      popList.style.display = 'flex';
+      popEmpty.style.display = 'none';
+      popList.innerHTML = VARS.map((v) => {
+        const valHtml = v.value === undefined
+          ? `<span class="pop-insert-val missing">(missing)</span>`
+          : `<span class="pop-insert-val">"${escapeHtml(v.value)}"</span>`;
+        return `<button type="button" class="pop-insert-item" data-var="${v.name}"><span>{{$${v.name}}}</span>${valHtml}</button>`;
+      }).join('');
+      popList.querySelectorAll('.pop-insert-item').forEach((btn) => {
+        btn.addEventListener('click', () => insertToken(btn.dataset.var));
+      });
+    }
+
+    function renderPreview() {
+      const type = selectType.value;
+      const raw = inputText.value;
+      const safe = escapeHtml(raw.trim() ? fillPreview(raw) : '(Enter text...)');
+      if (type === 'banner') previewMount.innerHTML = `<div class="preview-banner">${safe}</div>`;
+      else if (type === 'tab_title') previewMount.innerHTML = `<div class="preview-tab-frame"><div class="preview-tab"><span class="tab-dot"></span><span>${safe}Acme Console</span></div></div>`;
+      else if (type === 'corner_badge') previewMount.innerHTML = `<div><span class="preview-badge">${safe}</span></div>`;
+      else previewMount.innerHTML = `<div class="preview-diagonal-box"><div class="preview-diagonal-strip">${safe}</div></div>`;
+    }
+
+    function setOpen(open) {
+      const finalOpen = chkPin.checked || open;
+      popover.classList.toggle('is-open', finalOpen);
+      trigger.setAttribute('aria-expanded', String(finalOpen));
+    }
+
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (chkPin.checked) { chkPin.checked = false; isOpenClick = false; setOpen(false); return; }
+      isOpenClick = !isOpenClick;
+      setOpen(isOpenClick);
+    });
+    trigger.addEventListener('mouseenter', () => setOpen(true));
+    popover.addEventListener('mouseleave', () => { if (!isOpenClick) setOpen(false); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { chkPin.checked = false; isOpenClick = false; setOpen(false); }
+    });
+    document.addEventListener('click', (e) => {
+      if (!popover.contains(e.target) && e.target !== trigger) { isOpenClick = false; setOpen(false); }
+    });
+
+    chkPin.addEventListener('change', () => setOpen(chkPin.checked));
+    btnTheme.addEventListener('click', () => {
+      isDark = !isDark;
+      panel.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      btnTheme.textContent = isDark ? '☀️ Light' : '🌙 Dark';
+    });
+    btnVars.addEventListener('click', () => {
+      hasVars = !hasVars;
+      btnVars.classList.toggle('active', hasVars);
+      btnVars.textContent = hasVars ? 'Variables: ENV, ROLE' : 'Variables: None';
+      renderVarList();
+      renderPreview();
+    });
+    selectType.addEventListener('change', () => {
+      const m = ACTION_META[selectType.value];
+      typeBadge.textContent = m.badge;
+      typeBadge.className = `stage-badge ${m.badgeClass}`;
+      labelText.innerHTML = `${m.label} <span class="required-star">*</span>`;
+      inputText.placeholder = m.placeholder;
+      inputText.value = m.defaultText;
+      secLabel.textContent = m.secondaryLabel;
+      secSelect.innerHTML = m.secondaryOptions.map((o) => `<option>${o}</option>`).join('');
+      actionDesc.textContent = m.desc;
+      renderPreview();
+    });
+    inputText.addEventListener('input', renderPreview);
+
+    renderVarList();
+    renderPreview();
+  </script>
+</body>
+</html>

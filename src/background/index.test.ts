@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
+import { LIBRARY_KEY, SCHEMA_VERSION } from "../schema/values";
 
 /**
  * The manifest already injects content.js on every page. The background worker must not run
@@ -38,9 +39,9 @@ const TAB_TITLE_CONFIGS = [
   {
     id: "c1",
     name: "Prod",
-    isActive: true,
-    triggers: [{ type: "domain", pattern: "app.labeler.test" }],
-    actions: [{ type: "tab_title", mode: "prefix", text: "[PROD]" }],
+    enabled: true,
+    triggers: [{ type: "host", pattern: "app.labeler.test" }],
+    actions: [{ type: "browser-tab", mode: "prefix", text: "[PROD]" }],
   },
 ];
 
@@ -48,9 +49,9 @@ const BANNER_ONLY_CONFIGS = [
   {
     id: "c2",
     name: "Banner Only",
-    isActive: true,
-    triggers: [{ type: "domain", pattern: "app.labeler.test" }],
-    actions: [{ type: "banner", position: "top", color: "#B71C1C", content: "PRODUCTION" }],
+    enabled: true,
+    triggers: [{ type: "host", pattern: "app.labeler.test" }],
+    actions: [{ type: "banner", position: "top", color: "#B71C1C", text: "PRODUCTION" }],
   },
 ];
 
@@ -96,7 +97,7 @@ describe("background: content script injection on open tabs", () => {
         local: {
           get: async () => {
             storageGetCount++;
-            return { configurations: currentConfigs };
+            return { [LIBRARY_KEY]: { schemaVersion: SCHEMA_VERSION, configurations: currentConfigs } };
           },
           set: async () => {},
         },
@@ -177,7 +178,7 @@ describe("background: content script injection on open tabs", () => {
     expect(fileInjections.length).toBe(1);
   });
 
-  it("injects content.js for a banner-only winning configuration (no tab_title action)", async () => {
+  it("injects content.js for a banner-only winning configuration (no browser-tab action)", async () => {
     currentConfigs = BANNER_ONLY_CONFIGS;
     currentTabs = [TAB];
     loadedTabIds.clear();
@@ -269,7 +270,9 @@ describe("background: session-startup sync for disable -> re-enable", () => {
     const makeMockChrome = () => ({
       storage: {
         local: {
-          get: async () => ({ configurations: BANNER_ONLY_CONFIGS }),
+          get: async () => ({
+            [LIBRARY_KEY]: { schemaVersion: SCHEMA_VERSION, configurations: BANNER_ONLY_CONFIGS },
+          }),
           set: async () => {},
         },
         session: {

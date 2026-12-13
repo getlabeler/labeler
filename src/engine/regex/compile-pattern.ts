@@ -109,7 +109,7 @@ function compileUncached(pattern: string, flags: string): CompileResult {
         if (!m.find()) return undefined;
         const groups: (string | undefined)[] = [];
         for (let i = 1; i <= count; i++) groups.push(m.group(i) ?? undefined);
-        const named: Record<string, string | undefined> = {};
+        const named: Record<string, string | undefined> = Object.create(null);
         for (const [name, idx] of names) named[name] = groups[idx - 1];
         return { match: m.group(0) as string, index: m.start(), groups, named };
       } catch {
@@ -128,7 +128,7 @@ function compileUncached(pattern: string, flags: string): CompileResult {
           const end = m.end();
           const groups: (string | undefined)[] = [];
           for (let i = 1; i <= count; i++) groups.push(m.group(i) ?? undefined);
-          const named: Record<string, string | undefined> = {};
+          const named: Record<string, string | undefined> = Object.create(null);
           for (const [name, idx] of names) named[name] = groups[idx - 1];
           out += input.slice(last, start);
           out += expandReplacement(replacement, input, start, end, groups, named, names.length > 0);

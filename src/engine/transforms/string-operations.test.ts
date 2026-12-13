@@ -161,13 +161,13 @@ describe("pipeline: split + lookup chain on real URLs, including IP hosts and po
   const config = configurationSchema.parse({
     id: "c",
     name: "C",
-    triggers: [{ type: "domain", pattern: "*" }],
-    extractions: [{ type: "domain", sourceVariable: "SUBDOMAIN_1", targetVariable: "SUB" }],
+    triggers: [{ type: "host", pattern: "*" }],
+    extractions: [{ type: "subdomain", index: 1, targetVariable: "SUB" }],
     transformations: [
       { id: "1", operation: "split-take", sourceVariable: "SUB", targetVariable: "CODE", delimiter: "-" },
       { id: "2", operation: "lookup", sourceVariable: "CODE", targetVariable: "ENV", map: { qa: "QA environment" }, default: "PROD" },
     ],
-    actions: [{ type: "banner", position: "top", color: "#000", content: "{{$ENV}}" }],
+    actions: [{ type: "banner", position: "top", color: "#000", text: "{{$ENV}}" }],
   });
   const cases: Array<[string, string]> = [
     ["https://qa-west-01.example.com/", "QA environment"],

@@ -32,7 +32,11 @@ export const EditBanner: Story = {
   args: {
     editingIndex: 1,
     draft: draftFromAction({
-      type: 'banner', position: 'top', content: 'PRODUCTION – read only', color: '#b91c1c', predicate: "$ENV == 'prod'",
+      type: 'banner',
+      position: 'top',
+      text: 'PRODUCTION – read only',
+      color: '#b91c1c',
+      predicate: "$ENV == 'prod'",
     }),
   },
 };
@@ -42,7 +46,12 @@ export const BannerPreviewWithTabValues: Story = {
   args: {
     editingIndex: 0,
     declaredVariables: ['ROLE'],
-    draft: draftFromAction({ type: 'banner', position: 'top', content: 'Signed in as {{$ROLE}} on staging', color: '#b45309' }),
+    draft: draftFromAction({
+      type: 'banner',
+      position: 'top',
+      text: 'Signed in as {{$ROLE}} on staging',
+      color: '#b45309',
+    }),
     tabContext: {
       state: 'ready',
       variables: [{ name: 'ROLE', state: 'value', value: 'admin' }],
@@ -62,44 +71,48 @@ export const BannerTextRequired: Story = {
 };
 
 export const TabTitle: Story = {
-  args: { draft: draftFromAction({ type: 'tab_title', mode: 'prefix', text: '[PROD] ', groupTab: true }) },
+  args: { draft: draftFromAction({ type: 'browser-tab', mode: 'prefix', text: '[PROD] ', groupTab: true }) },
 };
 
 export const CornerBadgeLongText: Story = {
   args: {
-    draft: draftFromAction({ type: 'corner_badge', corner: 'bottom-left', text: '{{$TENANT}}-eu-west-1-very-long-name' }),
+    draft: draftFromAction({
+      type: 'corner-badge',
+      corner: 'bottom-left',
+      text: '{{$TENANT}}-eu-west-1-very-long-name',
+    }),
   },
 };
 
 /** Empty Badge Text: the preview shows the prompt, not a sample value (corner-badges spec §1.6). */
 export const NewCornerBadge: Story = {
-  args: { draft: createActionDraft('corner_badge') },
+  args: { draft: createActionDraft('corner-badge') },
 };
 
 export const CornerBadgeTextRequired: Story = {
-  args: { draft: createActionDraft('corner_badge'), errorMessage: 'Badge text is required' },
+  args: { draft: createActionDraft('corner-badge'), errorMessage: 'Badge text is required' },
 };
 
 export const NewDiagonalBanner: Story = {
-  args: { draft: createActionDraft('diagonal_banner') },
+  args: { draft: createActionDraft('diagonal-banner') },
 };
 
 export const EditDiagonalTriangle: Story = {
   args: {
     editingIndex: 0,
     draft: draftFromAction({
-      type: 'diagonal_banner',
+      type: 'diagonal-banner',
       corner: 'bottom-left',
-      content: 'UAT',
+      text: 'UAT',
       color: '#1565c0',
-      height: '60px',
-      distanceFromCorner: '0px',
+      height: 60,
+      distanceFromCorner: 0,
     }),
   },
 };
 
 export const DiagonalBannerTextRequired: Story = {
-  args: { draft: createActionDraft('diagonal_banner'), errorMessage: 'Banner text is required' },
+  args: { draft: createActionDraft('diagonal-banner'), errorMessage: 'Banner text is required' },
 };
 
 export const InvalidPredicate: Story = {
@@ -116,5 +129,38 @@ export const ChangeTypeAndSave: Story = {
     await expect(args.onDraftChange).toHaveBeenCalledWith({ actionType: 'banner' });
     await userEvent.click(canvas.getByTestId('btn-save-action'));
     await expect(args.onSave).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** Banner action with declared variables: shows quick-insert chips and variable syntax tooltip. */
+export const BannerWithVariableHelp: Story = {
+  args: {
+    draft: createActionDraft('banner'),
+    declaredVariables: ['ENV', 'ROLE'],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('action-variable-chips')).toBeVisible();
+    await expect(canvas.getByTestId('btn-insert-action-variable-ENV')).toHaveTextContent('{{$ENV}}');
+    await userEvent.click(canvas.getByTestId('btn-variable-syntax-help'));
+    await expect(canvas.getByTestId('tooltip-variable-syntax')).toBeVisible();
+    await expect(canvas.getByTestId('tooltip-variable-syntax')).toHaveTextContent('Missing variables show as blank.');
+  },
+};
+
+/** Banner action with no declared variables: hides chips and shows empty-state tooltip guidance. */
+export const BannerWithoutVariables: Story = {
+  args: {
+    draft: createActionDraft('banner'),
+    declaredVariables: [],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByTestId('action-variable-chips')).toBeNull();
+    await userEvent.click(canvas.getByTestId('btn-variable-syntax-help'));
+    await expect(canvas.getByTestId('tooltip-variable-syntax')).toBeVisible();
+    await expect(canvas.getByTestId('tooltip-variable-syntax')).toHaveTextContent(
+      'Add an extraction in Stage 2 to declare variables first.'
+    );
   },
 };

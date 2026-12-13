@@ -84,9 +84,10 @@ The pattern adds no fields. Order is stored only as array position in the consum
 
 ```json
 {
+  "schemaVersion": 1,
   "configurations": [
-    { "id": "config-a", "name": "First in order" },
-    { "id": "config-b", "name": "Second in order" }
+    { "id": "config-a", "name": "First in order", "triggers": [{ "type": "host", "pattern": "a.example.com" }] },
+    { "id": "config-b", "name": "Second in order", "triggers": [{ "type": "host", "pattern": "b.example.com" }] }
   ]
 }
 ```

@@ -1,4 +1,4 @@
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY } from './fixtures/extension';
 
 /**
  * Condition Workbench E2E tests (specs/06-user-interface/condition-workbench/spec.md).
@@ -19,7 +19,7 @@ test.describe('Condition Workbench', () => {
 
     // Add extractions
     await panel.click('[data-testid="btn-add-extraction"]');
-    await panel.locator('[data-testid="extraction-row-source-0"]').selectOption('localStorage');
+    await panel.locator('[data-testid="extraction-row-source-0"]').selectOption('local-storage');
     await panel.fill('[data-testid="extraction-row-storageKey-0"]', 'env');
     await panel.fill('[data-testid="extraction-row-targetVariable-0"]', 'ENV');
 
@@ -45,12 +45,12 @@ test.describe('Condition Workbench', () => {
 
     // Add extractions for ENV and ROLE
     await panel.click('[data-testid="btn-add-extraction"]');
-    await panel.locator('[data-testid="extraction-row-source-0"]').selectOption('localStorage');
+    await panel.locator('[data-testid="extraction-row-source-0"]').selectOption('local-storage');
     await panel.fill('[data-testid="extraction-row-storageKey-0"]', 'env');
     await panel.fill('[data-testid="extraction-row-targetVariable-0"]', 'ENV');
 
     await panel.click('[data-testid="btn-add-extraction"]');
-    await panel.locator('[data-testid="extraction-row-source-1"]').selectOption('localStorage');
+    await panel.locator('[data-testid="extraction-row-source-1"]').selectOption('local-storage');
     await panel.fill('[data-testid="extraction-row-storageKey-1"]', 'role');
     await panel.fill('[data-testid="extraction-row-targetVariable-1"]', 'ROLE');
 
@@ -84,17 +84,17 @@ test.describe('Condition Workbench', () => {
     await panel.fill('[data-testid="input-config-domain"]', 'state.labeler.test');
 
     await panel.click('[data-testid="btn-add-extraction"]');
-    await panel.locator('[data-testid="extraction-row-source-0"]').selectOption('localStorage');
+    await panel.locator('[data-testid="extraction-row-source-0"]').selectOption('local-storage');
     await panel.fill('[data-testid="extraction-row-storageKey-0"]', 'env');
     await panel.fill('[data-testid="extraction-row-targetVariable-0"]', 'ENV');
 
     await panel.click('[data-testid="btn-add-extraction"]');
-    await panel.locator('[data-testid="extraction-row-source-1"]').selectOption('localStorage');
+    await panel.locator('[data-testid="extraction-row-source-1"]').selectOption('local-storage');
     await panel.fill('[data-testid="extraction-row-storageKey-1"]', 'role');
     await panel.fill('[data-testid="extraction-row-targetVariable-1"]', 'ROLE');
 
     await panel.click('[data-testid="btn-add-extraction"]');
-    await panel.locator('[data-testid="extraction-row-source-2"]').selectOption('localStorage');
+    await panel.locator('[data-testid="extraction-row-source-2"]').selectOption('local-storage');
     await panel.fill('[data-testid="extraction-row-storageKey-2"]', 'debug');
     await panel.fill('[data-testid="extraction-row-targetVariable-2"]', 'DEBUG');
 
@@ -123,23 +123,23 @@ test.describe('Condition Workbench', () => {
     const config = {
       id: 'complex-pred',
       name: 'Complex Predicate',
-      triggers: [{ type: 'domain', pattern: 'state.labeler.test' }],
+      triggers: [{ type: 'host', pattern: 'state.labeler.test' }],
       extractions: [
-        { type: 'localStorage', key: 'env', targetVariable: 'ENV' },
-        { type: 'localStorage', key: 'role', targetVariable: 'ROLE' },
-        { type: 'localStorage', key: 'debug', targetVariable: 'DEBUG' },
+        { type: 'local-storage', key: 'env', targetVariable: 'ENV' },
+        { type: 'local-storage', key: 'role', targetVariable: 'ROLE' },
+        { type: 'local-storage', key: 'debug', targetVariable: 'DEBUG' },
       ],
       actions: [
         {
           type: 'banner',
           position: 'top',
-          content: 'COMPLEX',
+          text: 'COMPLEX',
           predicate: '$ENV == \'prod\' and $ROLE == \'admin\' or $DEBUG',
         },
         {
           type: 'banner',
           position: 'bottom',
-          content: 'SPACED',
+          text: 'SPACED',
           predicate: '( $ENV=="prod" )',
         },
       ],
@@ -249,7 +249,7 @@ test.describe('Condition Workbench', () => {
     await panel.fill('[data-testid="input-config-domain"]', 'state.labeler.test');
 
     await panel.click('[data-testid="btn-add-extraction"]');
-    await panel.locator('[data-testid="extraction-row-source-0"]').selectOption('localStorage');
+    await panel.locator('[data-testid="extraction-row-source-0"]').selectOption('local-storage');
     await panel.fill('[data-testid="extraction-row-storageKey-0"]', 'role');
     await panel.fill('[data-testid="extraction-row-targetVariable-0"]', 'ROLE');
 
@@ -319,8 +319,9 @@ test.describe('Condition Workbench', () => {
     await expect(panel.locator('[data-testid="view-add-config"]')).toHaveCount(0);
 
     // Verify saved configuration in storage has no predicate key for the action
-    const stored = await panel.evaluate(() => chrome.storage.local.get("configurations"));
-    const confs = (stored.configurations || []) as Array<{ actions: Array<{ predicate?: unknown }> }>;
+    const stored = await panel.evaluate((key) => chrome.storage.local.get(key), LIBRARY_KEY);
+    const lib = stored[LIBRARY_KEY] as { configurations?: Array<{ actions: Array<{ predicate?: unknown }> }> } | undefined;
+    const confs = lib?.configurations ?? [];
     expect(confs[0].actions[0].predicate).toBeUndefined();
 
     await panel.close();

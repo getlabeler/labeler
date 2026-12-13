@@ -131,7 +131,13 @@ export const TransformationRow: React.FC<TransformationRowProps> = ({
       </div>
 
       {editable && ParameterForm && (
-        <ParameterForm key={`${step.id}-${step.operation}`} step={step} onChange={onChange} disabled={disabled} />
+        <ParameterForm
+          key={`${step.id}-${step.operation}`}
+          step={step}
+          onChange={onChange}
+          availableVariables={availableVariables}
+          disabled={disabled}
+        />
       )}
 
       {preview && <StepPreview stepId={id} trace={preview} />}

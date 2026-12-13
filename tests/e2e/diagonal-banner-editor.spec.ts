@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY } from './fixtures/extension';
 
 /**
  * specs/04-action/diagonal-banner/spec.md §1.10, ticket tasks/diagonal-banner/02-editor-diagonal-banner.md.
@@ -15,10 +15,13 @@ const $ = (id: string) => `[data-testid="${id}"]`;
 
 async function storedConfigs(page: Page): Promise<StoredConfig[]> {
   return page.evaluate(
-    () =>
+    (key) =>
       new Promise<StoredConfig[]>((resolve) =>
-        chrome.storage.local.get('configurations', (res) => resolve(res.configurations || []))
-      )
+        chrome.storage.local.get(key, (res) =>
+          resolve(((res[key] as { configurations?: StoredConfig[] } | undefined)?.configurations) || [])
+        )
+      ),
+    LIBRARY_KEY
   );
 }
 
@@ -45,7 +48,7 @@ test.describe('Diagonal banner: editor (ticket 02)', () => {
 
     // 1. Defaults.
     await panel.click($('btn-add-action'));
-    await panel.selectOption($('select-action-type'), 'diagonal_banner');
+    await panel.selectOption($('select-action-type'), 'diagonal-banner');
     await expect(panel.locator($('diagonal-banner-options'))).toBeVisible();
     await expect(panel.locator($('select-diagonal-corner'))).toHaveValue('top-right');
     await expect(panel.locator($('input-diagonal-angle'))).toHaveValue('45');
@@ -96,12 +99,12 @@ test.describe('Diagonal banner: editor (ticket 02)', () => {
     expect(stored).toHaveLength(1);
     expect(stored[0].actions).toHaveLength(1);
     expect(stored[0].actions[0]).toMatchObject({
-      type: 'diagonal_banner',
-      content: 'UAT',
+      type: 'diagonal-banner',
+      text: 'UAT',
       corner: 'bottom-left',
       angle: 30,
-      height: '40px',
-      distanceFromCorner: '0px',
+      height: 40,
+      distanceFromCorner: 0,
       color: '#1565c0',
     });
 
@@ -130,18 +133,18 @@ test.describe('Diagonal banner: editor (ticket 02)', () => {
     await expect(panel.locator($('input-diagonal-text-size'))).toHaveValue('14');
   });
 
-  test('step 7: an out-of-range angle and a numeric height load and save unchanged', async ({
+  test('step 7: an out-of-range angle is rejected by Save Action, while a valid angle and numeric height save cleanly', async ({
     context,
     extensionId,
     seedConfigurations,
   }) => {
     await seedConfigurations([
       {
-        id: 'diagonal-legacy',
-        name: 'Diagonal legacy',
-        isActive: true,
-        triggers: [{ type: 'domain', pattern: 'app.labeler.test', matchType: 'exact' }],
-        actions: [{ type: 'diagonal_banner', content: 'PROD', angle: 120, height: 32 }],
+        id: 'diagonal-valid',
+        name: 'Diagonal valid',
+        enabled: true,
+        triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
+        actions: [{ type: 'diagonal-banner', text: 'PROD', angle: 60, height: 32 }],
       },
     ]);
 
@@ -151,16 +154,23 @@ test.describe('Diagonal banner: editor (ticket 02)', () => {
     // A configuration with one action opens that action in the editor at once.
     await panel.locator('[data-testid^="config-card-"]').click();
     await expect(panel.locator($('diagonal-banner-options'))).toBeVisible();
-    await expect(panel.locator($('input-diagonal-angle'))).toHaveValue('120');
+    await expect(panel.locator($('input-diagonal-angle'))).toHaveValue('60');
     await expect(panel.locator($('input-diagonal-height'))).toHaveValue('32');
 
+    // Out-of-range angle (120) is rejected in v1.
+    await panel.fill($('input-diagonal-angle'), '120');
+    await panel.click($('btn-save-action'));
+    await expect(panel.locator($('error-diagonal-options'))).toContainText('Angle must be between 0 and 90');
+
+    // Fixing the angle lets the action and configuration save cleanly.
+    await panel.fill($('input-diagonal-angle'), '60');
     await panel.click($('btn-save-action'));
     await expect(panel.locator($('error-diagonal-options'))).toHaveCount(0);
     await panel.click($('btn-save-config'));
     await expect(panel.locator($('view-manage'))).toBeVisible();
 
     const [config] = await storedConfigs(panel);
-    expect(config.actions[0].angle).toBe(120);
+    expect(config.actions[0].angle).toBe(60);
     expect(config.actions[0].height).toBe(32);
   });
 
@@ -170,7 +180,7 @@ test.describe('Diagonal banner: editor (ticket 02)', () => {
     await panel.click($('btn-header-manage'));
     await panel.click($('btn-header-add'));
     await panel.click($('btn-add-action'));
-    await panel.selectOption($('select-action-type'), 'diagonal_banner');
+    await panel.selectOption($('select-action-type'), 'diagonal-banner');
 
     const input = panel.locator($('input-diagonal-text'));
     const preview = panel.locator($('preview-diagonal-banner'));

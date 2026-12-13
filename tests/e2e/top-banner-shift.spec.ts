@@ -16,8 +16,8 @@ function bannerConfig(action: Record<string, unknown> = {}) {
     id: 'top-banner-shift',
     name: 'Top banner shift',
     enabled: true,
-    triggers: [{ type: 'domain', match: 'stress.labeler.test' }],
-    actions: [{ type: 'banner', position: 'top', text: 'PRODUCTION', color: '#D32F2F', height: '28px', ...action }],
+    triggers: [{ type: 'host', pattern: 'stress.labeler.test' }],
+    actions: [{ type: 'banner', position: 'top', text: 'PRODUCTION', color: '#D32F2F', height: 28, ...action }],
   };
 }
 
@@ -82,11 +82,12 @@ test.describe('Top banner: page shift', () => {
     expect(await page.evaluate(() => getComputedStyle(document.body).paddingTop)).toBe('60px');
   });
 
-  test('legacy pushContent false keeps the overlay', async ({ page, seedConfigurations }) => {
-    await seedConfigurations([bannerConfig({ pushContent: false })]);
+  test('textSize sets the rendered font-size on the banner', async ({ page, seedConfigurations }) => {
+    await seedConfigurations([bannerConfig({ textSize: 18 })]);
     await page.goto(SITE_URL);
-    await expect(page.locator('[data-testid="indicator-banner-top"]')).toBeVisible();
-    expect(await top(page, '.fixed-header')).toBe(0);
+    const banner = page.locator('[data-testid="indicator-banner-top"]');
+    await expect(banner).toBeVisible();
+    await expect(banner).toHaveCSS('font-size', '18px');
   });
 
   test('teardown restores the original layout and inline styles', async ({ page, seedConfigurations }) => {
@@ -139,8 +140,8 @@ test.describe('Top banner: page shift', () => {
   test('mixed modes: only push-content banners shift the page', async ({ page, seedConfigurations }) => {
     const config = bannerConfig();
     config.actions = [
-      { type: 'banner', position: 'top', text: 'OVERLAY', color: '#333', height: '20px', positionMode: 'fixed-overlay' },
-      { type: 'banner', position: 'top', text: 'PUSH', color: '#D32F2F', height: '28px' },
+      { type: 'banner', position: 'top', text: 'OVERLAY', color: '#333', height: 20, positionMode: 'fixed-overlay' },
+      { type: 'banner', position: 'top', text: 'PUSH', color: '#D32F2F', height: 28 },
     ] as typeof config.actions;
     await seedConfigurations([config]);
     await page.goto(SITE_URL);

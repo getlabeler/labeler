@@ -12,6 +12,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test"
 import { getActiveTabActions, getConfigurationStatuses } from "../engine/evaluator";
 import type { PageEvaluationContext } from "../engine/context/page-context";
 import type { Configuration } from "../schema/configuration";
+import { LIBRARY_KEY, SCHEMA_VERSION } from "../schema/values";
 
 type Listener = (...args: unknown[]) => unknown;
 
@@ -97,7 +98,7 @@ let nextTabId = 1;
 
 /** Loads `url` in a new ungrouped tab and returns the group title the worker applied, if any. */
 async function syncUrl(configs: unknown[], url: string): Promise<{ grouped: boolean; title?: string }> {
-  localData = { configurations: configs };
+  localData = { [LIBRARY_KEY]: { schemaVersion: SCHEMA_VERSION, configurations: configs } };
   const id = nextTabId++;
   tabsById[id] = { id, url, groupId: TAB_GROUP_ID_NONE };
   const groupsBefore = calls.group.length;
@@ -143,7 +144,7 @@ const bannerOnly = (id: string, host: string) => ({
   id,
   name: `Banner ${id}`,
   enabled: true,
-  triggers: [{ type: "domain", match: host }],
+  triggers: [{ type: "host", pattern: host }],
   actions: [{ type: "banner", position: "top", text: "BANNER", color: "#10b981" }],
 });
 
@@ -152,14 +153,14 @@ const groupingTab = (id: string, trigger: Record<string, unknown>, text = "WRONG
   name: `Tab ${id}`,
   enabled: true,
   triggers: [trigger],
-  actions: [{ type: "tab", text, mode: "prefix", color: "#ef4444", groupTab: true }],
+  actions: [{ type: "browser-tab", text, mode: "prefix", color: "#ef4444", groupTab: true }],
 });
 
 describe("background tab actions follow First-Match-Wins", () => {
   it("does not group the tab with a lower configuration when the first match has no tab action", async () => {
     const configs = [
       bannerOnly("c1", "app.labeler.test"),
-      groupingTab("c2", { type: "domain", match: "app.labeler.test" }),
+      groupingTab("c2", { type: "host", pattern: "app.labeler.test" }),
     ];
 
     const result = await syncUrl(configs, "http://app.labeler.test:4100/");
@@ -169,18 +170,17 @@ describe("background tab actions follow First-Match-Wins", () => {
     expect(result).toEqual({ grouped: false, title: undefined });
   });
 
-  it("evaluates regex triggers as regular expressions, not as host names", async () => {
-    // A path regex: the page host is not "^/admin", so the old host matcher never matched it.
-    const configs = [groupingTab("re", { type: "regex", pattern: "^/admin" }, "ADMIN")];
+  it("evaluates regex triggers with target: path", async () => {
+    const configs = [groupingTab("re", { type: "regex", target: "path", pattern: "^/admin" }, "ADMIN")];
 
     const result = await syncUrl(configs, "https://console.example.com/admin/users");
 
     expect(result).toEqual({ grouped: true, title: "ADMIN" });
   });
 
-  it("evaluates domain triggers with matchType regex as regular expressions", async () => {
+  it("evaluates regex triggers with target: host", async () => {
     const configs = [
-      groupingTab("re2", { type: "domain", matchType: "regex", pattern: "^staging\\." }, "STG"),
+      groupingTab("re2", { type: "regex", target: "host", pattern: "^staging\\." }, "STG"),
     ];
 
     const result = await syncUrl(configs, "https://staging.example.com/");
@@ -188,9 +188,9 @@ describe("background tab actions follow First-Match-Wins", () => {
     expect(result).toEqual({ grouped: true, title: "STG" });
   });
 
-  it("respects matchType exact: a subdomain of the pattern host does not match", async () => {
+  it("respects exact host: a subdomain of the pattern host does not match by default", async () => {
     const configs = [
-      groupingTab("exact", { type: "domain", match: "example.com", matchType: "exact" }, "EXACT"),
+      groupingTab("exact", { type: "host", pattern: "example.com" }, "EXACT"),
     ];
 
     const result = await syncUrl(configs, "https://staging.example.com/");
@@ -198,18 +198,18 @@ describe("background tab actions follow First-Match-Wins", () => {
     expect(result.grouped).toBe(false);
   });
 
-  it("matches wildcard triggers", async () => {
-    const configs = [groupingTab("wc", { type: "wildcard", pattern: "*.example.com" }, "WILD")];
+  it("matches wildcard host triggers", async () => {
+    const configs = [groupingTab("wc", { type: "host", pattern: "*.example.com" }, "WILD")];
 
     const result = await syncUrl(configs, "https://staging.example.com/");
 
     expect(result).toEqual({ grouped: true, title: "WILD" });
   });
 
-  it("skips inactive configurations and uses the next match", async () => {
+  it("skips disabled configurations and uses the next match", async () => {
     const configs = [
-      { ...groupingTab("off", { type: "domain", match: "app.labeler.test" }, "OFF"), isActive: false },
-      groupingTab("on", { type: "domain", match: "app.labeler.test" }, "ON"),
+      { ...groupingTab("off", { type: "host", pattern: "app.labeler.test" }, "OFF"), enabled: false },
+      groupingTab("on", { type: "host", pattern: "app.labeler.test" }, "ON"),
     ];
 
     const result = await syncUrl(configs, "http://app.labeler.test/");
@@ -226,7 +226,7 @@ describe("background tab actions: configurations without triggers", () => {
         name: "No triggers",
         enabled: true,
         triggers: [],
-        actions: [{ type: "tab", text: "EVERYWHERE", color: "#ef4444", groupTab: true }],
+        actions: [{ type: "browser-tab", text: "EVERYWHERE", color: "#ef4444", groupTab: true }],
       },
     ];
 
@@ -242,9 +242,9 @@ describe("background tab actions: configurations without triggers", () => {
         id: "no-triggers",
         name: "No triggers",
         enabled: true,
-        actions: [{ type: "tab", text: "EVERYWHERE", color: "#ef4444", groupTab: true }],
+        actions: [{ type: "browser-tab", text: "EVERYWHERE", color: "#ef4444", groupTab: true }],
       },
-      groupingTab("real", { type: "domain", match: "app.labeler.test" }, "REAL"),
+      groupingTab("real", { type: "host", pattern: "app.labeler.test" }, "REAL"),
     ];
 
     const result = await syncUrl(configs, "http://app.labeler.test/");
@@ -260,47 +260,39 @@ describe("parity: background tab action equals the content script's first tab ac
       url: "http://app.labeler.test:4100/",
       configs: [
         bannerOnly("p1", "app.labeler.test"),
-        groupingTab("p2", { type: "domain", match: "app.labeler.test" }),
+        groupingTab("p2", { type: "host", pattern: "app.labeler.test" }),
       ],
     },
     {
       name: "first match has a tab action",
       url: "http://app.labeler.test/",
       configs: [
-        groupingTab("p3", { type: "domain", match: "app.labeler.test" }, "FIRST"),
-        groupingTab("p4", { type: "domain", match: "app.labeler.test" }, "SECOND"),
+        groupingTab("p3", { type: "host", pattern: "app.labeler.test" }, "FIRST"),
+        groupingTab("p4", { type: "host", pattern: "app.labeler.test" }, "SECOND"),
       ],
     },
     {
       name: "regex path trigger",
       url: "https://console.example.com/admin/users",
-      configs: [groupingTab("p5", { type: "regex", pattern: "/admin" }, "ADMIN")],
+      configs: [groupingTab("p5", { type: "regex", target: "path", pattern: "/admin" }, "ADMIN")],
     },
     {
-      name: "exact domain does not match a subdomain",
+      name: "exact host does not match a subdomain",
       url: "https://staging.example.com/",
       configs: [
-        groupingTab("p6", { type: "domain", match: "example.com", matchType: "exact" }, "EXACT"),
-        groupingTab("p7", { type: "domain", match: "example.com", matchType: "subdomain" }, "SUB"),
+        groupingTab("p6", { type: "host", pattern: "example.com" }, "EXACT"),
+        groupingTab("p7", { type: "host", pattern: "example.com", includeSubdomains: true }, "SUB"),
       ],
     },
     {
       name: "wildcard",
       url: "https://a.b.example.com/",
-      configs: [groupingTab("p8", { type: "wildcard", pattern: "*.example.com" }, "WILD")],
-    },
-    {
-      name: "zero triggers then a match",
-      url: "http://app.labeler.test/",
-      configs: [
-        { id: "p9", name: "none", enabled: true, triggers: [], actions: [{ type: "tab", text: "NONE", groupTab: true }] },
-        groupingTab("p10", { type: "domain", match: "app.labeler.test" }, "AFTER"),
-      ],
+      configs: [groupingTab("p8", { type: "host", pattern: "*.example.com" }, "WILD")],
     },
     {
       name: "no configuration matches",
       url: "https://nothing.example.net/",
-      configs: [groupingTab("p11", { type: "domain", match: "app.labeler.test" })],
+      configs: [groupingTab("p11", { type: "host", pattern: "app.labeler.test" })],
     },
   ];
 
@@ -321,10 +313,10 @@ describe("parity: background tab action equals the content script's first tab ac
 
 describe("background tab actions agree with the side panel status (IP-only hosts and ports)", () => {
   const configs = [
-    groupingTab("ip-port", { type: "domain", pattern: "127.0.0.1:4100" }, "IP-PORT"),
-    groupingTab("ip", { type: "domain", pattern: "127.0.0.1" }, "IP"),
-    groupingTab("lh", { type: "domain", pattern: "localhost:3000" }, "LH"),
-    groupingTab("re", { type: "regex", pattern: "^/admin" }, "ADMIN"),
+    groupingTab("ip-port", { type: "host", pattern: "127.0.0.1:4100" }, "IP-PORT"),
+    groupingTab("ip", { type: "host", pattern: "127.0.0.1" }, "IP"),
+    groupingTab("lh", { type: "host", pattern: "localhost:3000" }, "LH"),
+    groupingTab("re", { type: "regex", target: "path", pattern: "^/admin" }, "ADMIN"),
   ];
   const titles: Record<string, string> = { "ip-port": "IP-PORT", ip: "IP", lh: "LH", re: "ADMIN" };
   for (const [url, expected] of [

@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import type { Extraction } from "../../schema/configuration";
 import type { PageEvaluationContext } from "../context/page-context";
 import { evaluateTabContext, type TabContextDraft } from "./tab-context";
 
@@ -27,10 +26,10 @@ describe("specs/06-user-interface/tab-context/spec.md", () => {
   test("returns ready with extracted and transformed variables when trigger matches", () => {
     const ctx = createMockCtx("http://state.labeler.test/?local.tenant=acme");
     const draft: TabContextDraft = {
-      triggers: [{ type: "domain", pattern: "state.labeler.test", matchType: "exact" }],
+      triggers: [{ type: "host", pattern: "state.labeler.test" }],
       extractions: [
-        { type: "localStorage", key: "tenant", targetVariable: "TENANT" },
-        { type: "localStorage", key: "debug", targetVariable: "DEBUG" },
+        { type: "local-storage", key: "tenant", targetVariable: "TENANT" },
+        { type: "local-storage", key: "debug", targetVariable: "DEBUG" },
       ],
       transformations: [
         { id: "t1", operation: "to-upper", sourceVariable: "TENANT", targetVariable: "UPPER_TENANT" },
@@ -80,11 +79,11 @@ describe("specs/06-user-interface/tab-context/spec.md", () => {
     };
 
     const draft: TabContextDraft = {
-      triggers: [{ type: "domain", pattern: "state.labeler.test", matchType: "exact" }],
+      triggers: [{ type: "host", pattern: "state.labeler.test" }],
       extractions: [
-        { type: "localStorage", key: "tenant", targetVariable: "TENANT" },
+        { type: "local-storage", key: "tenant", targetVariable: "TENANT" },
         { type: "meta", key: "user-login", targetVariable: "USER" },
-        { type: "meta", key: "og:site_name", metaAttribute: "property", targetVariable: "SITE" } as Extraction,
+        { type: "meta", key: "og:site_name", attribute: "property", targetVariable: "SITE" },
       ],
     };
 
@@ -97,10 +96,8 @@ describe("specs/06-user-interface/tab-context/spec.md", () => {
   test("missing transformation input explains that input is missing", () => {
     const ctx = createMockCtx("http://state.labeler.test/");
     const draft: TabContextDraft = {
-      triggers: [{ type: "domain", pattern: "state.labeler.test", matchType: "exact" }],
-      extractions: [
-        { type: "localStorage", key: "debug", targetVariable: "DEBUG" },
-      ],
+      triggers: [{ type: "host", pattern: "state.labeler.test" }],
+      extractions: [{ type: "local-storage", key: "debug", targetVariable: "DEBUG" }],
       transformations: [
         { id: "t1", operation: "base64-decode", sourceVariable: "DEBUG", targetVariable: "DECODED" },
       ],
@@ -117,9 +114,9 @@ describe("specs/06-user-interface/tab-context/spec.md", () => {
   test("failing transformation explains that step cleared the value", () => {
     const ctx = createMockCtx("http://state.labeler.test/");
     const draft: TabContextDraft = {
-      triggers: [{ type: "domain", pattern: "state.labeler.test", matchType: "exact" }],
+      triggers: [{ type: "host", pattern: "state.labeler.test" }],
       extractions: [
-        { type: "localStorage", key: "invalid", targetVariable: "INVALID_B64", defaultValue: "invalid!b64" },
+        { type: "local-storage", key: "invalid", targetVariable: "INVALID_B64", defaultValue: "invalid!b64" },
       ],
       transformations: [
         { id: "t2", operation: "base64-decode", sourceVariable: "INVALID_B64", targetVariable: "DECODED" },

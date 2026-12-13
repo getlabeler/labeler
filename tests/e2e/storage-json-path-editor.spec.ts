@@ -1,4 +1,4 @@
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY } from './fixtures/extension';
 import type { Page } from '@playwright/test';
 
 /**
@@ -20,8 +20,11 @@ async function save(panel: Page): Promise<void> {
 }
 
 async function storedRow(panel: Page): Promise<Record<string, unknown>> {
-  const stored = await panel.evaluate(async () => (await chrome.storage.local.get('configurations')).configurations);
-  return (stored as Array<{ extractions: Record<string, unknown>[] }>)[0].extractions[0];
+  const stored = await panel.evaluate(async (key) => {
+    const res = await chrome.storage.local.get(key);
+    return ((res[key] as { configurations?: Array<{ extractions: Record<string, unknown>[] }> } | undefined)?.configurations) ?? [];
+  }, LIBRARY_KEY);
+  return stored[0].extractions[0];
 }
 
 test('JSON Path of a Local Storage row: steps 1-6', async ({ page, context, extensionId }) => {
@@ -36,7 +39,7 @@ test('JSON Path of a Local Storage row: steps 1-6', async ({ page, context, exte
     await panel.getByTestId('input-config-name').fill('Tier');
     await panel.getByTestId('input-config-domain').fill('state.labeler.test');
     await panel.getByTestId('btn-add-extraction').click();
-    await panel.getByTestId('extraction-row-source-0').selectOption('localStorage');
+    await panel.getByTestId('extraction-row-source-0').selectOption('local-storage');
     await panel.getByTestId('extraction-row-storageKey-0').fill('user_session');
     await expect(panel.getByTestId('extraction-row-jsonPath-0')).toHaveAttribute('placeholder', 'e.g. user.organization.tier');
     await panel.getByTestId('extraction-row-jsonPath-0').fill('user.organization.tier');

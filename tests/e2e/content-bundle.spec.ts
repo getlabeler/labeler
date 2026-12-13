@@ -1,5 +1,13 @@
 import type { BrowserContext, Worker } from '@playwright/test';
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import {
+  test,
+  expect,
+  BASE_PORT,
+  LIBRARY_KEY,
+  SCHEMA_VERSION,
+  VALIDATED_COPY_KEY,
+  VALIDATED_COPY_VERSION,
+} from './fixtures/extension';
 
 /**
  * A smaller content script (content-script/task-02):
@@ -9,7 +17,7 @@ import { test, expect, BASE_PORT } from './fixtures/extension';
  *   (specs/05-configuration/spec.md, requirement 8).
  */
 
-const COPY_KEY = 'configurations_validated';
+const COPY_KEY = VALIDATED_COPY_KEY;
 const DEEP_HOST_URL = `http://api.eu.app.labeler.test:${BASE_PORT}/`;
 const APP_URL = `http://app.labeler.test:${BASE_PORT}/`;
 const BANNER = '[data-testid="indicator-banner-top"]';
@@ -20,11 +28,11 @@ function getServiceWorker(context: BrowserContext, extensionId: string): Worker 
   return worker;
 }
 
-const bannerConfig = (id: string, content: string) => ({
+const bannerConfig = (id: string, text: string) => ({
   id,
   name: `Banner ${id}`,
-  triggers: [{ type: 'domain', pattern: 'app.labeler.test', matchType: 'exact' }],
-  actions: [{ type: 'banner', position: 'top', color: '#1565C0', content }],
+  triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
+  actions: [{ type: 'banner', position: 'top', color: '#1565C0', text }],
 });
 
 test.describe('Content bundle: Public Suffix List from tldts', () => {
@@ -33,16 +41,16 @@ test.describe('Content bundle: Public Suffix List from tldts', () => {
       {
         id: 'deep-subdomains',
         name: 'Deep subdomains',
-        triggers: [{ type: 'domain', pattern: '*.labeler.test', matchType: 'subdomain' }],
+        triggers: [{ type: 'host', pattern: '*.labeler.test' }],
         extractions: [
-          { type: 'domain', sourceVariable: 'TLD', targetVariable: 'TLD' },
-          { type: 'domain', sourceVariable: 'DOMAIN', targetVariable: 'DOMAIN' },
-          { type: 'domain', sourceVariable: 'SUBDOMAIN_1', targetVariable: 'S1' },
-          { type: 'domain', sourceVariable: 'SUBDOMAIN_2', targetVariable: 'S2', defaultValue: 'missing' },
-          { type: 'domain', sourceVariable: 'SUBDOMAIN_N', subdomainIndex: 3, targetVariable: 'S3', defaultValue: 'missing' },
+          { type: 'domain', part: 'tld', targetVariable: 'TLD' },
+          { type: 'domain', part: 'domain', targetVariable: 'DOMAIN' },
+          { type: 'subdomain', index: 1, targetVariable: 'S1' },
+          { type: 'subdomain', index: 2, targetVariable: 'S2', defaultValue: 'missing' },
+          { type: 'subdomain', index: 3, targetVariable: 'S3', defaultValue: 'missing' },
         ],
         actions: [
-          { type: 'banner', position: 'top', color: '#2E7D32', content: '{{$S3}} / {{$S2}} / {{$S1}} on {{$DOMAIN}}.{{$TLD}}' },
+          { type: 'banner', position: 'top', color: '#2E7D32', text: '{{$S3}} / {{$S2}} / {{$S1}} on {{$DOMAIN}}.{{$TLD}}' },
         ],
       },
     ]);
@@ -54,21 +62,28 @@ test.describe('Content bundle: Public Suffix List from tldts', () => {
 
 test.describe('Content bundle: the validated copy', () => {
   test('the background writes the schema output and skips invalid items', async ({ context, extensionId, seedConfigurations }) => {
-    await seedConfigurations([
-      bannerConfig('valid-one', 'ONE'),
-      { id: 'invalid-no-name' }, // name is required: the schema rejects it
-      bannerConfig('valid-two', 'TWO'),
-    ]);
+    await seedConfigurations(
+      [
+        bannerConfig('valid-one', 'ONE'),
+        { id: 'invalid-no-name' }, // name is required: the schema rejects it
+        bannerConfig('valid-two', 'TWO'),
+      ],
+      { allowInvalid: true },
+    );
     const worker = getServiceWorker(context, extensionId);
-    const stored = await worker.evaluate(async (key) => chrome.storage.local.get(['configurations', key]), COPY_KEY);
+    const stored = await worker.evaluate(
+      async ({ libraryKey, copyKey }) => chrome.storage.local.get([libraryKey, copyKey]),
+      { libraryKey: LIBRARY_KEY, copyKey: COPY_KEY },
+    );
 
     const copy = stored[COPY_KEY] as { version: number; configurations: Array<Record<string, unknown>> };
-    expect(copy.version).toBe(1);
+    expect(copy.version).toBe(VALIDATED_COPY_VERSION);
     expect(copy.configurations.map((c) => c.id)).toEqual(['valid-one', 'valid-two']);
-    // Normalized by the schema: defaults are filled in.
-    expect(copy.configurations[0]).toMatchObject({ isActive: true, extractions: [], transformations: [] });
-    // The source keeps the invalid item untouched.
-    expect((stored.configurations as unknown[]).length).toBe(3);
+    expect(copy.configurations[0]).toEqual(bannerConfig('valid-one', 'ONE'));
+    // The source library keeps the invalid item untouched.
+    const library = stored[LIBRARY_KEY] as { schemaVersion: number; configurations: unknown[] };
+    expect(library.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(library.configurations.length).toBe(3);
   });
 
   test('the page follows a configuration change through the copy', async ({ page, seedConfigurations }) => {
@@ -80,14 +95,18 @@ test.describe('Content bundle: the validated copy', () => {
     await expect(page.locator(BANNER)).toContainText('AFTER');
   });
 
-  test('a direct write to configurations (no publish message) reaches the copy and the page', async ({ page, context, extensionId, seedConfigurations }) => {
+  test('a direct write to library (no publish message) reaches the copy and the page', async ({ page, context, extensionId, seedConfigurations }) => {
     await seedConfigurations([bannerConfig('direct', 'SEEDED')]);
     await page.goto(APP_URL);
     await expect(page.locator(BANNER)).toContainText('SEEDED');
 
     // As a sync or a test runner would write it: only the storage change wakes the background.
     const worker = getServiceWorker(context, extensionId);
-    await worker.evaluate(async (cfg) => chrome.storage.local.set({ configurations: [cfg] }), bannerConfig('direct', 'WRITTEN DIRECTLY'));
+    await worker.evaluate(
+      async ({ libraryKey, schemaVersion, cfg }) =>
+        chrome.storage.local.set({ [libraryKey]: { schemaVersion, configurations: [cfg] } }),
+      { libraryKey: LIBRARY_KEY, schemaVersion: SCHEMA_VERSION, cfg: bannerConfig('direct', 'WRITTEN DIRECTLY') },
+    );
     await expect(page.locator(BANNER)).toContainText('WRITTEN DIRECTLY');
     await expect
       .poll(() => worker.evaluate(async (key) => JSON.stringify((await chrome.storage.local.get(key))[key]), COPY_KEY))
@@ -105,7 +124,7 @@ test.describe('Content bundle: the validated copy', () => {
     // The background publishes an empty copy again.
     await expect
       .poll(() => worker.evaluate(async (key) => (await chrome.storage.local.get(key))[key], COPY_KEY))
-      .toEqual({ version: 1, configurations: [] });
+      .toEqual({ version: VALIDATED_COPY_VERSION, configurations: [] });
   });
 
   test('a missing copy is rebuilt when a page asks for it', async ({ page, context, extensionId, seedConfigurations }) => {
@@ -118,7 +137,7 @@ test.describe('Content bundle: the validated copy', () => {
     await page.goto(APP_URL);
     await expect(page.locator(BANNER)).toContainText('REBUILT');
     const copy = await worker.evaluate(async (key) => (await chrome.storage.local.get(key))[key], COPY_KEY);
-    expect((copy as { version: number }).version).toBe(1);
+    expect((copy as { version: number }).version).toBe(VALIDATED_COPY_VERSION);
   });
 
   test('a copy in another format version is replaced', async ({ page, context, extensionId, seedConfigurations }) => {
@@ -138,8 +157,9 @@ test.describe('Content bundle: the validated copy', () => {
     const worker = getServiceWorker(context, extensionId);
     // Written directly: the background never rewrites the copy for a change to the copy itself.
     await worker.evaluate(
-      async ({ key, valid }) => chrome.storage.local.set({ [key]: { version: 1, configurations: [42, { id: 'bad', actions: 'x' }, valid] } }),
-      { key: COPY_KEY, valid: { ...bannerConfig('still-works', 'STILL WORKS'), isActive: true, extractions: [], transformations: [] } }
+      async ({ key, version, valid }) =>
+        chrome.storage.local.set({ [key]: { version, configurations: [42, { id: 'bad', actions: 'x' }, valid] } }),
+      { key: COPY_KEY, version: VALIDATED_COPY_VERSION, valid: bannerConfig('still-works', 'STILL WORKS') }
     );
     const warnings: string[] = [];
     page.on('console', (msg) => {

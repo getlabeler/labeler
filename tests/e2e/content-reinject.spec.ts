@@ -1,4 +1,4 @@
-import { test, expect, BASE_PORT } from './fixtures/extension';
+import { test, expect, BASE_PORT, LIBRARY_KEY, SCHEMA_VERSION } from './fixtures/extension';
 import {
   chromium,
   type BrowserContext,
@@ -131,10 +131,13 @@ async function seedViaExtensionPage(
 ): Promise<void> {
   const helper = await context.newPage();
   await helper.goto(`chrome-extension://${extensionId}/index.html`);
-  await helper.evaluate(async (data) => {
-    await chrome.storage.local.set({ configurations: data });
-    await chrome.runtime.sendMessage({ type: 'labeler:publish-configurations' });
-  }, configs);
+  await helper.evaluate(
+    async ({ libraryKey, schemaVersion, data }) => {
+      await chrome.storage.local.set({ [libraryKey]: { schemaVersion, configurations: data } });
+      await chrome.runtime.sendMessage({ type: 'labeler:publish-configurations' });
+    },
+    { libraryKey: LIBRARY_KEY, schemaVersion: SCHEMA_VERSION, data: configs }
+  );
   await helper.close();
 }
 
@@ -150,13 +153,13 @@ test.describe('Content script re-injection', () => {
       {
         id: 'config-reinject',
         name: 'Reinject Guard',
-        isActive: true,
-        triggers: [{ type: 'domain', pattern: 'app.labeler.test', matchType: 'exact' }],
+        enabled: true,
+        triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
         extractions: [],
         transformations: [],
         actions: [
-          { type: 'tab_title', mode: 'prefix', text: '[PROD]' },
-          { type: 'banner', position: 'top', color: '#FF0000', content: 'PRODUCTION', text: 'PRODUCTION' },
+          { type: 'browser-tab', mode: 'prefix', text: '[PROD]' },
+          { type: 'banner', position: 'top', color: '#FF0000', text: 'PRODUCTION' },
         ],
       },
     ]);
@@ -208,17 +211,17 @@ test.describe('Content script re-injection', () => {
       // 2. Install Labeler while the tab stays open. Do not reload the tab.
       const { extensionId } = await loadOrReloadExtension(context, browserCdp);
 
-      // 3. Configure a banner-only rule (no tab_title action).
+      // 3. Configure a banner-only rule (no browser-tab action).
       await seedViaExtensionPage(context, extensionId, [
         {
           id: 'config-reinject-banner-only',
           name: 'Banner Only Open Tab',
-          isActive: true,
-          triggers: [{ type: 'domain', pattern: 'app.labeler.test', matchType: 'exact' }],
+          enabled: true,
+          triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
           extractions: [],
           transformations: [],
           actions: [
-            { type: 'banner', position: 'top', color: '#B71C1C', content: 'PRODUCTION' },
+            { type: 'banner', position: 'top', color: '#B71C1C', text: 'PRODUCTION' },
           ],
         },
       ]);
@@ -248,18 +251,18 @@ test.describe('Content script re-injection', () => {
         {
           id: 'config-reload-active',
           name: 'Reload Active',
-          isActive: true,
-          triggers: [{ type: 'domain', pattern: 'app.labeler.test', matchType: 'exact' }],
+          enabled: true,
+          triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
           extractions: [],
           transformations: [],
           actions: [
-            { type: 'tab_title', mode: 'prefix', text: '[PROD]' },
+            { type: 'browser-tab', mode: 'prefix', text: '[PROD]' },
             {
               type: 'banner',
               position: 'top',
               positionMode: 'push-content',
               color: '#B71C1C',
-              content: 'BEFORE RELOAD',
+              text: 'BEFORE RELOAD',
             },
           ],
         },
@@ -296,7 +299,7 @@ test.describe('Content script re-injection', () => {
                   type: 'labeler/tab-context-request',
                   requestId: 1,
                   draft: {
-                    triggers: [{ type: 'domain', pattern: 'app.labeler.test', matchType: 'exact' }],
+                    triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
                     extractions: [],
                     transformations: [],
                   },
@@ -324,18 +327,18 @@ test.describe('Content script re-injection', () => {
         {
           id: 'config-reload-active',
           name: 'Reload Active',
-          isActive: true,
-          triggers: [{ type: 'domain', pattern: 'app.labeler.test', matchType: 'exact' }],
+          enabled: true,
+          triggers: [{ type: 'host', pattern: 'app.labeler.test' }],
           extractions: [],
           transformations: [],
           actions: [
-            { type: 'tab_title', mode: 'prefix', text: '[PROD]' },
+            { type: 'browser-tab', mode: 'prefix', text: '[PROD]' },
             {
               type: 'banner',
               position: 'top',
               positionMode: 'push-content',
               color: '#B71C1C',
-              content: 'AFTER RELOAD',
+              text: 'AFTER RELOAD',
             },
           ],
         },

@@ -1,10 +1,11 @@
 /**
  * Writes the Validated Copy for content scripts (specs/05-configuration/spec.md, requirement 8).
- * The background bundles zod anyway, so it validates here once, and every page reads the
- * result as plain data (src/services/validated-copy.ts).
+ * The background bundles Zod anyway, so it validates here once (Layer 1 only, per item), and
+ * every page reads the result as plain data (`src/services/validated-copy.ts`).
  */
 import { readConfigurationsOrThrow } from "../services/storage";
 import type { Configuration } from "../schema/configuration";
+import { LIBRARY_KEY } from "../schema/values";
 import {
   PUBLISH_CONFIGURATIONS_MESSAGE,
   VALIDATED_COPY_KEY,
@@ -22,7 +23,7 @@ export function stableStringify(value: unknown): string {
 }
 
 /** The storage keys the copy is derived from. A change to the copy itself never counts. */
-const SOURCE_KEYS = ["configurations", "labeler_rules"];
+const SOURCE_KEYS = [LIBRARY_KEY] as const;
 
 export interface PublisherDeps {
   readConfigurations: () => Promise<Configuration[]>;
@@ -84,13 +85,15 @@ export function createValidatedCopyPublisher(deps: PublisherDeps = chromeDeps) {
   return { publish };
 }
 
-/** True when a storage change touches the stored configurations (not the copy). */
+/** True when a storage change touches the stored library (not the validated copy). */
 export function isSourceChange(changes: Record<string, unknown>, areaName: string): boolean {
   return areaName === "local" && SOURCE_KEYS.some((key) => key in changes);
 }
 
 /** Registers the listeners. Call once at the top level of the background script. */
-export function startValidatedCopyPublisher(publisher: { publish: () => Promise<boolean> } = createValidatedCopyPublisher()): void {
+export function startValidatedCopyPublisher(
+  publisher: { publish: () => Promise<boolean> } = createValidatedCopyPublisher()
+): void {
   if (typeof chrome === "undefined" || !chrome.storage?.local) return;
 
   // Every start of the worker (browser start, install, update, wake-up) checks the copy.

@@ -8,8 +8,8 @@ import { test, expect, BASE_PORT } from './fixtures/extension';
 const config = {
   id: 'subdomain-environments',
   name: 'labeler.test environments',
-  triggers: [{ type: 'domain', pattern: '*.labeler.test', matchType: 'subdomain', includeApex: true }],
-  extractions: [{ type: 'domain', sourceVariable: 'SUBDOMAIN_1', targetVariable: 'ENV_CODE' }],
+  triggers: [{ type: 'host', pattern: 'labeler.test', includeSubdomains: true }],
+  extractions: [{ type: 'subdomain', index: 1, targetVariable: 'ENV_CODE' }],
   transformations: [
     {
       id: 't1',
@@ -21,8 +21,8 @@ const config = {
     },
   ],
   actions: [
-    { type: 'banner', position: 'top', color: '#2E7D32', content: '{{$ENV}} environment', predicate: "$ENV != 'PROD'" },
-    { type: 'page_border', color: '#B71C1C', width: '6px', predicate: "$ENV == 'PROD'" },
+    { type: 'banner', position: 'top', color: '#2E7D32', text: '{{$ENV}} environment', predicate: "$ENV != 'PROD'" },
+    { type: 'page-border', color: '#B71C1C', width: 6, predicate: "$ENV == 'PROD'" },
   ],
 };
 

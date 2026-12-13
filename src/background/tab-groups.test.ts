@@ -6,6 +6,7 @@
  * and drive it through the captured `tabs.onUpdated` / `tabs.onActivated` listeners.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
+import { LIBRARY_KEY, SCHEMA_VERSION } from "../schema/values";
 
 type Listener = (...args: unknown[]) => unknown;
 
@@ -159,7 +160,7 @@ async function fireActivated(tabId: number): Promise<void> {
 }
 
 function setConfigurations(configs: unknown[]): void {
-  localData = { configurations: configs };
+  localData = { [LIBRARY_KEY]: { schemaVersion: SCHEMA_VERSION, configurations: configs } };
 }
 
 function tabActionConfig(host: string, groupTab: boolean) {
@@ -167,8 +168,8 @@ function tabActionConfig(host: string, groupTab: boolean) {
     id: `cfg-${host}`,
     name: `Config for ${host}`,
     enabled: true,
-    triggers: [{ type: "domain", match: host }],
-    actions: [{ type: "tab", text: "[STAGING]", color: "#ef4444", groupTab }],
+    triggers: [{ type: "host", pattern: host }],
+    actions: [{ type: "browser-tab", text: "[STAGING]", color: "#ef4444", groupTab }],
   };
 }
 
@@ -302,7 +303,7 @@ describe("background tab group sync: Labeler-created groups", () => {
     const labelerGroupId = tabsById[15].groupId;
 
     setConfigurations([
-      { ...tabActionConfig("staging.example.com", true), actions: [{ type: "tab", text: "[STG]", color: "blue", groupTab: true }] },
+      { ...tabActionConfig("staging.example.com", true), actions: [{ type: "browser-tab", text: "[STG]", color: "blue", groupTab: true }] },
     ]);
     await fireActivated(15);
 
@@ -329,8 +330,8 @@ describe("background tab group sync: one group per label (tab-title spec §1.6)"
       id: `cfg-${host}`,
       name: `Config for ${host}`,
       enabled: true,
-      triggers: [{ type: "domain", match: host }],
-      actions: [{ type: "tab", text, color, groupTab: true }],
+      triggers: [{ type: "host", pattern: host }],
+      actions: [{ type: "browser-tab", text, color, groupTab: true }],
     };
   }
 
@@ -447,8 +448,8 @@ describe("background tab group sync: stale syncs and browser pages", () => {
       id: "cfg-prod",
       name: "Prod",
       enabled: true,
-      triggers: [{ type: "domain", match: "app.acme.corp" }],
-      actions: [{ type: "tab", text: "PROD", color: "#ef4444", groupTab: true }],
+      triggers: [{ type: "host", pattern: "app.acme.corp" }],
+      actions: [{ type: "browser-tab", text: "PROD", color: "#ef4444", groupTab: true }],
     };
   }
 

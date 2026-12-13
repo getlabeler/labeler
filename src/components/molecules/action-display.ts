@@ -1,82 +1,104 @@
 import type { Action } from '../../schema/configuration';
+import { ACTION_DEFAULTS, isBadgeCorner } from '../../schema/values';
 import type { ActionChipType } from '../atoms/ActionChip';
-import type { ActionThumbnailProps, ThumbnailCorner } from '../atoms/ActionThumbnail';
-import { DIAGONAL_DEFAULTS, resolveDiagonalSettings } from '../../engine/actions/diagonal-banner';
+import type { ActionThumbnailProps } from '../atoms/ActionThumbnail';
+
+const TAB_FALLBACK_COLOR = '#06b6d4';
 
 /**
  * Display helpers for an action card. They are in a plain .ts file, so that
  * component files export only components (react-refresh/only-export-components).
  */
-export function getActionChipType(actionType: string): ActionChipType {
-  if (actionType === 'page_border' || actionType === 'border') return 'border';
-  if (actionType === 'banner') return 'banner';
-  if (actionType === 'tab' || actionType === 'tab_title') return 'tab-title';
-  if (actionType === 'diagonal_banner') return 'diagonal-banner';
-  return 'corner-badge';
+export function getActionChipType(actionType: Action['type'] | string): ActionChipType {
+  switch (actionType) {
+    case 'page-border':
+      return 'border';
+    case 'banner':
+      return 'banner';
+    case 'browser-tab':
+      return 'tab-title';
+    case 'diagonal-banner':
+      return 'diagonal-banner';
+    default:
+      return 'corner-badge';
+  }
 }
 
 export function getActionColor(action: Action): string {
   if (action.color) return action.color;
-  if (action.type === 'banner') return '#dc2626';
-  if (action.type === 'tab' || action.type === 'tab_title') return '#06b6d4';
-  if (action.type === 'corner_badge' || action.type === 'badge') return '#b71c1c';
-  if (action.type === 'diagonal_banner') return DIAGONAL_DEFAULTS.color;
-  return '#ff0000';
+  switch (action.type) {
+    case 'banner':
+      return ACTION_DEFAULTS.banner.color;
+    case 'browser-tab':
+      return TAB_FALLBACK_COLOR;
+    case 'corner-badge':
+      return ACTION_DEFAULTS['corner-badge'].color;
+    case 'diagonal-banner':
+      return ACTION_DEFAULTS['diagonal-banner'].color;
+    case 'page-border':
+      return ACTION_DEFAULTS['page-border'].color;
+  }
 }
 
 export function getActionSummary(action: Action): string {
-  if (action.type === 'page_border' || action.type === 'border') {
-    const width = action.width || '4px';
-    const style = action.style || 'solid';
-    const parts = [`${width} ${style}`];
-    if (action.pulse) {
-      parts.push(`pulse: ${action.pulseDuration || 3}s`);
+  switch (action.type) {
+    case 'page-border': {
+      const width = action.width ?? ACTION_DEFAULTS['page-border'].width;
+      const style = action.style ?? ACTION_DEFAULTS['page-border'].style;
+      const parts = [`${width}px ${style}`];
+      if (action.pulse) {
+        parts.push(`pulse: ${action.pulseDuration ?? ACTION_DEFAULTS['page-border'].pulseDuration}s`);
+      }
+      if (action.flash) {
+        parts.push('flash');
+      }
+      return parts.join(', ');
     }
-    if (action.flash) {
-      parts.push('flash');
+    case 'banner': {
+      const pos = action.position === 'bottom' ? 'Bottom banner' : 'Top banner';
+      return `${pos}: '${action.text}'`;
     }
-    return parts.join(', ');
+    case 'browser-tab': {
+      const mode = action.mode ?? ACTION_DEFAULTS['browser-tab'].mode;
+      const modeLabel = mode.charAt(0).toUpperCase() + mode.slice(1);
+      return `${modeLabel}: '${action.text}'`;
+    }
+    case 'corner-badge': {
+      const corner = isBadgeCorner(action.corner) ? action.corner : ACTION_DEFAULTS['corner-badge'].corner;
+      return `Corner badge (${corner}): '${action.text}'`;
+    }
+    case 'diagonal-banner': {
+      const corner = isBadgeCorner(action.corner) ? action.corner : ACTION_DEFAULTS['diagonal-banner'].corner;
+      const angle =
+        typeof action.angle === 'number' && Number.isFinite(action.angle)
+          ? Math.min(90, Math.max(0, action.angle))
+          : ACTION_DEFAULTS['diagonal-banner'].angle;
+      return `Diagonal banner (${corner}, ${angle}°): '${action.text}'`;
+    }
   }
-  if (action.type === 'banner') {
-    const pos = action.position === 'bottom' ? 'Bottom banner' : 'Top banner';
-    const text = action.content || action.text || '';
-    return `${pos}: '${text}'`;
-  }
-  if (action.type === 'tab' || action.type === 'tab_title') {
-    const mode = action.mode || 'replace';
-    const modeLabel = mode.charAt(0).toUpperCase() + mode.slice(1);
-    const text = action.text || action.content || '';
-    return `${modeLabel}: '${text}'`;
-  }
-  if (action.type === 'corner_badge' || action.type === 'badge') {
-    const corner = action.corner || action.position || 'top-right';
-    const text = action.text || action.content || '';
-    return `Corner badge (${corner}): '${text}'`;
-  }
-  if (action.type === 'diagonal_banner') {
-    // The resolved corner and angle, as drawn on the page; no warnings in the side panel.
-    const { corner, angle } = resolveDiagonalSettings(action, false);
-    return `Diagonal banner (${corner}, ${angle}°): '${action.content || action.text || ''}'`;
-  }
-  return action.text || action.content || action.type;
 }
 
-const CORNERS: readonly ThumbnailCorner[] = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
-
-/** What the action card's thumbnail draws. Legacy type names map to the editor types. */
+/** What the action card's thumbnail draws. */
 export function getActionThumbnail(action: Action): Omit<ActionThumbnailProps, 'testId'> {
   const color = getActionColor(action);
-  if (action.type === 'banner') {
-    return { kind: 'banner', color, position: action.position === 'bottom' ? 'bottom' : 'top' };
+  switch (action.type) {
+    case 'banner':
+      return { kind: 'banner', color, position: action.position === 'bottom' ? 'bottom' : 'top' };
+    case 'browser-tab':
+      return { kind: 'browser-tab', color };
+    case 'corner-badge': {
+      const corner = isBadgeCorner(action.corner) ? action.corner : ACTION_DEFAULTS['corner-badge'].corner;
+      return { kind: 'corner-badge', color, corner };
+    }
+    case 'diagonal-banner': {
+      const corner = isBadgeCorner(action.corner) ? action.corner : ACTION_DEFAULTS['diagonal-banner'].corner;
+      const angle =
+        typeof action.angle === 'number' && Number.isFinite(action.angle)
+          ? Math.min(90, Math.max(0, action.angle))
+          : ACTION_DEFAULTS['diagonal-banner'].angle;
+      return { kind: 'diagonal-banner', color, corner, angle };
+    }
+    case 'page-border':
+      return { kind: 'page-border', color };
   }
-  if (action.type === 'tab' || action.type === 'tab_title') return { kind: 'tab_title', color };
-  if (action.type === 'corner_badge' || action.type === 'badge') {
-    const corner = (action.corner || action.position || 'top-right') as ThumbnailCorner;
-    return { kind: 'corner_badge', color, corner: CORNERS.includes(corner) ? corner : 'top-right' };
-  }
-  if (action.type === 'diagonal_banner') {
-    const { corner, angle } = resolveDiagonalSettings(action, false);
-    return { kind: 'diagonal_banner', color, corner, angle };
-  }
-  return { kind: 'page_border', color };
 }
