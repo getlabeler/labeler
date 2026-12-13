@@ -346,3 +346,39 @@ describe("pipeline: transformations run after extraction for every indicator pat
     });
   }
 });
+
+describe("StepTrace.input (the value a step receives)", () => {
+  test("is the source value before the step, also when the step changes it in place", () => {
+    const { trace } = traceTransformations(
+      [
+        { id: "a", operation: "to-upper", sourceVariable: "ENV" },
+        { id: "b", operation: "lookup", sourceVariable: "ENV", map: { DEV: "Development" } },
+      ],
+      { ENV: "dev" }
+    );
+    expect(trace.map((t) => t.input)).toEqual(["dev", "DEV"]);
+  });
+
+  // Review finding 3: a draft step with no source must not read the variable "".
+  test("is undefined for a step with an empty source, even when an earlier step wrote to it", () => {
+    const { trace } = traceTransformations(
+      [
+        { id: "a", operation: "lookup", sourceVariable: "", map: {}, default: "PROD" },
+        { id: "b", operation: "lookup", sourceVariable: "", map: {} },
+      ] as Transformation[],
+      {}
+    );
+    expect(trace[1].input).toBeUndefined();
+  });
+
+  // Review finding 4: a step that does not run receives nothing.
+  test("is undefined for a skipped (unsupported) operation", () => {
+    const { trace } = traceTransformations(
+      [{ id: "u", operation: "future-op", sourceVariable: "ENV" } as unknown as Transformation],
+      { ENV: "dev" }
+    );
+    expect(trace[0].skipped).toBe(true);
+    expect(trace[0].input).toBeUndefined();
+  });
+});
+

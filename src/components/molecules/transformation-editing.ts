@@ -2,6 +2,7 @@ import type { Transformation, TransformationOperation } from '../../schema/confi
 import { transformationSchema } from '../../schema/configuration';
 import { findDuplicateRegexFlag, TRANSFORMATION_DEFAULTS, VARIABLE_NAME_RE } from '../../schema/values';
 import { compilePattern } from '../../engine/regex';
+import { findLookupKey } from '../../engine/transforms';
 
 /**
  * Pure helpers for the Stage 3 transformation editor
@@ -200,4 +201,17 @@ export function rowsToMap(rows: readonly LookupRow[]): { map: Record<string, str
     entries.push([row.key, row.value]);
   }
   return { map: Object.fromEntries(entries), duplicates };
+}
+
+/**
+ * The index of the first row whose key matches `value` with the lookup key rules
+ * (specs/03-transform/lookup-table/spec.md rule 2): case-insensitive unless
+ * `caseSensitive`, no trimming. That row is the one the lookup uses. -1 when none matches.
+ */
+export function findLookupRow(rows: readonly LookupRow[], value: string, caseSensitive: boolean): number {
+  return findLookupKey(
+    rows.map((row) => row.key),
+    value,
+    caseSensitive
+  );
 }

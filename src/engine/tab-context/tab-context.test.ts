@@ -134,4 +134,61 @@ describe("specs/06-user-interface/tab-context/spec.md", () => {
     expect(res.variables?.[1].state).toBe("missing");
     expect(res.variables?.[1].reason).toBe("Step t2 (base64-decode) cleared the value.");
   });
+
+  describe("step inputs (rule 3)", () => {
+    test("each step reports its own input, not the final value of the variable", () => {
+      const ctx = createMockCtx("http://state.labeler.test/?role=admin");
+      const draft: TabContextDraft = {
+        triggers: [{ type: "host", pattern: "state.labeler.test" }],
+        extractions: [{ type: "query", key: "role", targetVariable: "ROLE" }],
+        transformations: [
+          { id: "t1", operation: "to-upper", sourceVariable: "ROLE" },
+          { id: "t2", operation: "lookup", sourceVariable: "ROLE", map: { ADMIN: "Administrator" } },
+        ],
+      };
+
+      const res = evaluateTabContext(draft, ctx, 10);
+      expect(res.variables).toEqual([{ name: "ROLE", state: "value", value: "Administrator" }]);
+      expect(res.steps).toEqual([
+        { id: "t1", input: "value", value: "admin" },
+        { id: "t2", input: "value", value: "ADMIN" },
+      ]);
+    });
+
+    test("an empty input is empty and a missing input is missing, with no value", () => {
+      const ctx = createMockCtx("http://state.labeler.test/?blank=");
+      const draft: TabContextDraft = {
+        triggers: [{ type: "host", pattern: "state.labeler.test" }],
+        extractions: [
+          { type: "query", key: "blank", targetVariable: "BLANK" },
+          { type: "local-storage", key: "debug", targetVariable: "DEBUG" },
+        ],
+        transformations: [
+          { id: "e", operation: "lookup", sourceVariable: "BLANK", map: {} },
+          { id: "m", operation: "lookup", sourceVariable: "DEBUG", map: {}, default: "x" },
+        ],
+      };
+
+      const res = evaluateTabContext(draft, ctx, 11);
+      expect(res.steps).toEqual([
+        { id: "e", input: "empty" },
+        { id: "m", input: "missing" },
+      ]);
+    });
+
+    test("no-match sends no step inputs", () => {
+      const ctx = createMockCtx("http://state.labeler.test/?role=admin");
+      const res = evaluateTabContext(
+        {
+          triggers: [{ type: "host", pattern: "other.labeler.test" }],
+          extractions: [{ type: "query", key: "role", targetVariable: "ROLE" }],
+          transformations: [{ id: "t1", operation: "lookup", sourceVariable: "ROLE", map: {} }],
+        },
+        ctx,
+        12
+      );
+      expect(res.state).toBe("no-match");
+      expect(res.steps).toBeUndefined();
+    });
+  });
 });

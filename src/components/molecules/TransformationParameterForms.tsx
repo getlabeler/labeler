@@ -1,7 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import type { Transformation } from '../../schema/configuration';
 import { TRANSFORMATION_DEFAULTS } from '../../schema/values';
-import { rowsToMap, type LookupRow } from './transformation-editing';
+import { findLookupRow, rowsToMap, type LookupRow } from './transformation-editing';
 import { IconButton } from '../atoms/IconButton';
 import { PlusIcon, TrashIcon } from '../atoms/Icons';
 
@@ -10,6 +10,11 @@ export interface ParameterFormProps {
   onChange: (updated: Transformation) => void;
   /** Variables available before this step, without `$` (used by `coalesce`). */
   availableVariables?: readonly string[];
+  /**
+   * The non-empty value this step receives on the active tab, when the Tab Context is
+   * ready (specs/06-user-interface/tab-context/spec.md rule 11). Used by `lookup`.
+   */
+  currentInput?: string;
   disabled?: boolean;
 }
 
@@ -282,8 +287,9 @@ type EditorRow = LookupRow & { uid: number };
  * locally while the user types, because a JSON object cannot hold two equal keys.
  * Render it with `key={step.id}` so it starts again for another step.
  */
-export const LookupForm: React.FC<ParameterFormProps> = ({ step, onChange, disabled }) => {
+export const LookupForm: React.FC<ParameterFormProps> = ({ step, onChange, currentInput, disabled }) => {
   const s = step as StepOf<'lookup'>;
+  const caseSensitive = Boolean(s.caseSensitive ?? TRANSFORMATION_DEFAULTS.lookup.caseSensitive);
   // Initial rows use their index as uid; the ref continues after them and is read only in handlers.
   const [rows, setRows] = useState<EditorRow[]>(() =>
     Object.entries(s.map ?? {}).map(([key, value], uid) => ({ key, value, uid }))
@@ -292,9 +298,38 @@ export const LookupForm: React.FC<ParameterFormProps> = ({ step, onChange, disab
   const newRow = (key = '', value = ''): EditorRow => ({ key, value, uid: nextUid.current++ });
   const { duplicates } = rowsToMap(rows);
 
+  // Value inputs by row uid, so "Add current value" can focus a row after it renders.
+  const valueInputs = useRef(new Map<number, HTMLInputElement>());
+  // A row added by "Add current value" is focused after it renders.
+  const pendingFocus = useRef<number | null>(null);
+  const focusRow = (uid: number) => {
+    const input = valueInputs.current.get(uid);
+    input?.scrollIntoView?.({ block: 'nearest' });
+    input?.focus({ preventScroll: true });
+  };
+  // Before paint, so a key typed at once goes into the new row.
+  useLayoutEffect(() => {
+    if (pendingFocus.current === null) return;
+    focusRow(pendingFocus.current);
+    pendingFocus.current = null;
+  }, [rows]);
+
   const update = (next: EditorRow[]) => {
     setRows(next);
     onChange({ ...s, map: rowsToMap(next).map });
+  };
+
+  const currentRow = currentInput ? findLookupRow(rows, currentInput, caseSensitive) : -1;
+  const addCurrent = () => {
+    if (!currentInput) return;
+    const existing = rows[currentRow];
+    if (existing) {
+      focusRow(existing.uid);
+      return;
+    }
+    const row = newRow(currentInput);
+    pendingFocus.current = row.uid;
+    update([...rows, row]);
   };
 
   return (
@@ -313,8 +348,12 @@ export const LookupForm: React.FC<ParameterFormProps> = ({ step, onChange, disab
               data-testid={`input-lookup-key-${s.id}-${i}`}
             />
             <input
+              ref={(el) => {
+                if (el) valueInputs.current.set(row.uid, el);
+                else valueInputs.current.delete(row.uid);
+              }}
               className="form-text-input"
-              aria-label={`Value ${i + 1}`}
+              aria-label={row.key ? `Value for key ${row.key}` : `Value ${i + 1}`}
               value={row.value}
               placeholder="value"
               onChange={(e) => update(rows.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)))}
@@ -340,6 +379,19 @@ export const LookupForm: React.FC<ParameterFormProps> = ({ step, onChange, disab
           disabled={disabled}
           testId={`btn-add-lookup-row-${s.id}`}
         />
+        {currentInput && !disabled && (
+          <button
+            type="button"
+            className="btn-add-current-to-lookup"
+            onClick={addCurrent}
+            data-state={currentRow >= 0 ? 'exists' : 'add'}
+            data-testid={`btn-add-current-to-lookup-${s.id}`}
+          >
+            {currentRow >= 0 ? 'Go to current value' : 'Add current value'}{' ('}
+            <span className="lookup-current-value">{currentInput}</span>
+            {')'}
+          </button>
+        )}
         {duplicates.length > 0 && (
           <span className="form-error-msg" role="alert" data-testid={`error-lookup-${s.id}`}>
             Duplicate key {duplicates.map((k) => `"${k}"`).join(', ')}: only the first row is saved.
@@ -363,7 +415,7 @@ export const LookupForm: React.FC<ParameterFormProps> = ({ step, onChange, disab
       <label className="form-checkbox-row">
         <input
           type="checkbox"
-          checked={Boolean(s.caseSensitive ?? TRANSFORMATION_DEFAULTS.lookup.caseSensitive)}
+          checked={caseSensitive}
           onChange={(e) => onChange(withParam(s, 'caseSensitive', e.target.checked || undefined))}
           disabled={disabled}
           data-testid={`checkbox-lookup-case-sensitive-${s.id}`}

@@ -2,7 +2,7 @@ import type { Extraction, Transformation, Trigger } from "../../schema/configura
 import { EXTRACTION_DEFAULTS } from "../../schema/values";
 import type { PageEvaluationContext } from "../context/page-context";
 import { executeExtractions } from "../extractions";
-import { executeTransformations } from "../transforms";
+import { traceTransformations } from "../transforms";
 import { evaluateTrigger } from "../triggers/trigger-evaluator";
 
 export interface TabContextDraft {
@@ -26,12 +26,20 @@ export interface TabContextVariable {
   reason?: string;
 }
 
+/** The value a transformation step receives as its input (spec rule 3). */
+export interface TabContextStepInput {
+  id: string;
+  input: "value" | "empty" | "missing";
+  value?: string;
+}
+
 export interface TabContextResponseMessage {
   type: "labeler/tab-context-response";
   requestId: number;
   state: "ready" | "no-match" | "unavailable";
   url?: string;
   variables?: TabContextVariable[];
+  steps?: TabContextStepInput[];
   reason?: string;
 }
 
@@ -122,10 +130,17 @@ export function evaluateTabContext(
     }
 
     const extractedValues = extractions.length > 0 ? executeExtractions(extractions, ctx) : {};
-    const finalValues = executeTransformations(transformations, {
+    const { variables: finalValues, trace } = traceTransformations(transformations, {
       ...(ctx.variables ?? {}),
       ...extractedValues,
     });
+    const steps: TabContextStepInput[] = trace.map(({ id, input }) =>
+      input === undefined
+        ? { id, input: "missing" }
+        : input === ""
+          ? { id, input: "empty" }
+          : { id, input: "value", value: input }
+    );
 
     const variables: TabContextVariable[] = declaredNames.map((name) => {
       const val = finalValues[name];
@@ -171,6 +186,7 @@ export function evaluateTabContext(
       state: "ready",
       url: ctx.href,
       variables,
+      steps,
     };
   } catch {
     return {
