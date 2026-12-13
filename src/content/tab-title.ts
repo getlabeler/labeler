@@ -1,5 +1,6 @@
 import { isExtensionContextInvalidated } from "../services/context-invalidation";
 import { ACTION_DEFAULTS } from "../schema/values";
+import { normalizeTitle, titleValue } from "../engine/context/page-context";
 
 export interface TabActionOptions {
   text: string;
@@ -13,14 +14,6 @@ interface SavedFavicon {
   href: string;
   type?: string;
   sizes?: string;
-}
-
-/**
- * The title as `document.title` returns it: HTML "strip and collapse ASCII whitespace".
- * Only tab, LF, FF, CR and space count: `&nbsp;` (U+00A0) and U+3000 stay part of the title.
- */
-function normalizeTitle(title: string): string {
-  return title.replace(/[\t\n\f\r ]+/g, " ").replace(/^ | $/g, "");
 }
 
 export function computeSequentialTitle(originalTitle: string, configs: TabActionOptions[]): string {
@@ -59,6 +52,10 @@ export class TabIndicatorManager {
   /** Times of the observer re-applies in the last REAPPLY_WINDOW_MS (a sliding window). */
   private reapplyTimes: number[] = [];
   private reapplySuspended = false;
+  /** Called when the page's own title changes (title extraction, live values). */
+  private pageTitleListener: (() => void) | null = null;
+  /** The page title last reported to the listener, so Labeler's own writes report nothing. */
+  private lastReportedPageTitle: string | null = null;
 
   constructor() {
     if (typeof document !== "undefined") {
@@ -74,43 +71,104 @@ export class TabIndicatorManager {
     // Labeler's own write is recognized by its text, not by a time window: a time window also
     // hides a page title set right after Labeler's write. Labeler's `document.title` and
     // `<title>` writes happen in one task, so the observer sees both in one callback.
-    this.titleObserver = new MutationObserver(() => {
+    this.titleObserver = new MutationObserver((records: MutationRecord[] = []) => {
       if (isExtensionContextInvalidated()) {
         this.titleObserver?.disconnect();
         this.titleObserver = null;
         return;
       }
-      if (this.activeConfigs.length === 0 || this.reapplySuspended) return;
-
-      const current = document.title;
-      if (!current) return;
-
-      // Our title: the one we applied, or the one our configs give for the page's title.
-      let isOurTitle = this.isAppliedTitle(current);
-      if (!isOurTitle && this.originalTitle) {
-        const expected = computeSequentialTitle(this.originalTitle, this.activeConfigs);
-        if (normalizeTitle(current) === normalizeTitle(expected)) {
-          isOurTitle = true;
-          this.currentAppliedTitle = expected;
-        }
+      // A new or replaced <title> element (or a new head): observe the current one.
+      if (records.some((r) => r.type === "childList" && (r.target === document.head || r.target === document.documentElement))) {
+        this.observeTitleTargets();
       }
-
-      if (isOurTitle) return;
-
-      // The page changed its title: use it as the base and apply the label to it again.
-      if (!this.allowReapply()) return;
-      this.originalTitle = current;
-      this.reapply();
+      this.labelPageTitleChange();
+      this.reportPageTitleChange();
     });
+    this.observeTitleTargets();
+  }
 
-    const targetEl = document.querySelector("title") || document.head || document.documentElement;
-    if (targetEl) {
-      this.titleObserver.observe(targetEl, {
-        childList: true,
-        subtree: true,
-        characterData: true,
-      });
+  /**
+   * Observes the `<title>` element (text changes) and its parents (a `<title>` element or
+   * head that the page adds or replaces). A MutationObserver cannot stop one target, so it
+   * is disconnected and set up again; records already queued are not lost by this.
+   */
+  private observeTitleTargets(): void {
+    const observer = this.titleObserver;
+    if (!observer || typeof document === "undefined") return;
+    observer.disconnect();
+    const titleEl = document.querySelector("title");
+    if (titleEl) observer.observe(titleEl, { childList: true, subtree: true, characterData: true });
+    if (document.head) observer.observe(document.head, { childList: true });
+    if (document.documentElement) observer.observe(document.documentElement, { childList: true });
+  }
+
+  /** Applies the tab label again when the page changed its title (spec 04-action/tab-title rule 2). */
+  private labelPageTitleChange(): void {
+    if (this.activeConfigs.length === 0 || this.reapplySuspended) return;
+
+    const current = document.title;
+    if (!current) return;
+
+    if (this.isOwnTitle(current)) return;
+
+    // The page changed its title: use it as the base and apply the label to it again.
+    if (!this.allowReapply()) return;
+    this.originalTitle = current;
+    this.reapply();
+  }
+
+  /**
+   * True when `current` is a title that Labeler wrote: the one it applied, or the one its
+   * configs give for the page's title (which it then records as applied).
+   */
+  private isOwnTitle(current: string): boolean {
+    if (this.activeConfigs.length === 0) return false;
+    if (this.isAppliedTitle(current)) return true;
+    if (this.originalTitle) {
+      const expected = computeSequentialTitle(this.originalTitle, this.activeConfigs);
+      if (normalizeTitle(current) === normalizeTitle(expected)) {
+        this.currentAppliedTitle = expected;
+        return true;
+      }
     }
+    return false;
+  }
+
+  /** Tells the listener when the page's own title changed. Labeler's own writes report nothing. */
+  private reportPageTitleChange(): void {
+    if (!this.pageTitleListener) return;
+    const title = this.getPageTitle();
+    if (title === this.lastReportedPageTitle) return;
+    this.lastReportedPageTitle = title;
+    try {
+      this.pageTitleListener();
+    } catch (err) {
+      console.warn("[Labeler] Could not handle a page title change:", err);
+    }
+  }
+
+  /**
+   * Sets the function that runs when the page's own title changes (one listener: the live
+   * values watcher). Labeler's own title writes do not call it.
+   */
+  public onPageTitleChange(listener: (() => void) | null): void {
+    this.pageTitleListener = listener;
+    this.lastReportedPageTitle = listener ? this.getPageTitle() : null;
+  }
+
+  /**
+   * The page's own title (specs/02-extract/title/spec.md rule 2): never a title that Labeler
+   * wrote. Null when the page has no title or an empty one.
+   */
+  public getPageTitle(): string | null {
+    if (typeof document === "undefined") return null;
+    const current = document.title;
+    // Labeler shows its label: the page's title is the base under it. A <title> element that
+    // Labeler created for a page without a title gives an empty base, so null.
+    if (this.currentAppliedTitle !== null && (this.isAppliedTitle(current) || this.isOwnTitle(current))) {
+      return titleValue(this.originalTitle);
+    }
+    return titleValue(current);
   }
 
   /** True when `title` (as `document.title` returns it) is the title Labeler applied. */

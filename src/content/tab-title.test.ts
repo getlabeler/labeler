@@ -364,6 +364,101 @@ describe("TabIndicatorManager title observer", () => {
     await sleep(300);
     expect(doc().title).toBe("After");
   });
+
+  // specs/02-extract/title/spec.md: the page's own title, never Labeler's tab label.
+  describe("page title for title extraction", () => {
+    it("is the document title when no label is applied", () => {
+      raw = "  Home \t – Acme ";
+      const m = new TabIndicatorManager();
+      expect(m.getPageTitle()).toBe("Home – Acme");
+    });
+
+    it.each([
+      ["prefix", "[ADM] Iso"],
+      ["suffix", "Iso [ADM]"],
+      ["replace", "[ADM]"],
+    ] as const)("never contains a %s label", async (mode, shown) => {
+      const m = new TabIndicatorManager();
+      m.apply([{ text: "[ADM]", mode }]);
+      await flush();
+      expect(doc().title).toBe(shown);
+      expect(m.getPageTitle()).toBe("Iso");
+    });
+
+    it("is the page's new title after the page changes it under a label", async () => {
+      const m = new TabIndicatorManager();
+      m.apply(prefix);
+      await flush();
+      doc().title = "Next";
+      await flush();
+      expect(doc().title).toBe("[ADM] Next");
+      expect(m.getPageTitle()).toBe("Next");
+    });
+
+    it("is null when the only title is the one Labeler made for a page without a title", async () => {
+      raw = "";
+      const m = new TabIndicatorManager();
+      m.apply(prefix);
+      await flush();
+      expect(doc().title).toBe("[ADM]");
+      expect(m.getPageTitle()).toBeNull();
+    });
+
+    it("is null for an empty page title", () => {
+      raw = "  ";
+      expect(new TabIndicatorManager().getPageTitle()).toBeNull();
+    });
+
+    it("reports a page title change without a label", async () => {
+      const m = new TabIndicatorManager();
+      let calls = 0;
+      m.onPageTitleChange(() => calls++);
+      doc().title = "Next";
+      await flush();
+      expect(calls).toBe(1);
+    });
+
+    it("reports a page title change under a label once, not Labeler's own re-apply", async () => {
+      const m = new TabIndicatorManager();
+      let calls = 0;
+      m.onPageTitleChange(() => calls++);
+      m.apply(prefix);
+      await sleep(50);
+      expect(calls).toBe(0); // Labeler's own write
+      doc().title = "Next";
+      await sleep(50);
+      expect(doc().title).toBe("[ADM] Next");
+      expect(calls).toBe(1);
+    });
+
+    it("does not report when clear() puts the page title back", async () => {
+      const m = new TabIndicatorManager();
+      let calls = 0;
+      m.onPageTitleChange(() => calls++);
+      m.apply(prefix);
+      await flush();
+      m.clear();
+      await flush();
+      expect(doc().title).toBe("Iso");
+      expect(calls).toBe(0);
+    });
+
+    it("a listener that throws never reaches the page", async () => {
+      const m = new TabIndicatorManager();
+      const warn = console.warn;
+      console.warn = () => {};
+      try {
+        m.onPageTitleChange(() => {
+          throw new Error("boom");
+        });
+        doc().title = "Next";
+        await flush();
+      } finally {
+        console.warn = warn;
+      }
+      expect(m.getPageTitle()).toBe("Next");
+    });
+  });
 });
 
 describe("computeSequentialTitle defaults", () => {

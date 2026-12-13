@@ -426,3 +426,44 @@ describe("regression tests (code review bugs 1, 4, 5, 6, 11)", () => {
     expect(matched).toBe(true);
   });
 });
+
+// specs/02-extract/title/spec.md rule 12: the Page title source.
+describe("page title rows", () => {
+  it("builds a title extraction with an optional pattern", () => {
+    expect(buildFormExtraction(row({ source: "title", targetVariable: "PROJECT" }))).toEqual({
+      type: "title",
+      targetVariable: "PROJECT",
+    });
+    expect(
+      buildFormExtraction(row({ source: "title", targetVariable: "PROJECT", pattern: "– (.+?) –", defaultValue: "n/a" }))
+    ).toEqual({ type: "title", targetVariable: "PROJECT", defaultValue: "n/a", capture: { pattern: "– (.+?) –" } });
+  });
+
+  it("round-trips a stored title extraction and keeps capture.group", () => {
+    const stored: Extraction = {
+      id: "ext-1",
+      type: "title",
+      capture: { pattern: "(?<p>.+) – GCP", group: "p" },
+      targetVariable: "PROJECT",
+    };
+    const rows = rowsFromExtractions([stored]);
+    expect(rows[0]).toMatchObject({ source: "title", pattern: "(?<p>.+) – GCP" });
+    expect(rows[0].preserved).toBeUndefined();
+    expect(buildExtractions(rows)).toEqual([stored]);
+  });
+
+  it("drops the old source's fields when a row switches to Page title", () => {
+    const stored: Extraction = { id: "ext-1", type: "meta", key: "user-login", jsonPath: "a", targetVariable: "U" };
+    const [r] = rowsFromExtractions([stored]);
+    expect(buildExtractions([{ ...r, source: "title", type: "title", pattern: undefined }])).toEqual([
+      { id: "ext-1", type: "title", targetVariable: "U" },
+    ]);
+  });
+
+  it("needs no key and reports an invalid pattern", () => {
+    expect(extractionRowErrors([row({ source: "title", targetVariable: "P" })])).toEqual({});
+    expect(extractionRowErrors([row({ source: "title", targetVariable: "P", pattern: "(" })])).toEqual({
+      0: "Pattern is not a valid regular expression.",
+    });
+  });
+});

@@ -37,6 +37,7 @@ export const SOURCE_TYPES: Record<ExtractionSource, Extraction['type']> = {
   'session-storage': 'session-storage',
   cookie: 'cookie',
   meta: 'meta',
+  title: 'title',
 };
 
 /** Save-blocking messages of an editable extraction row (specs/06-user-interface/spec.md, Stage 2). */
@@ -62,6 +63,14 @@ export function isKeyedValueSource(
   return isStorageSource(source) || source === 'cookie' || source === 'meta';
 }
 
+/**
+ * True for the sources that own the Pattern field (`capture.pattern`): the keyed sources and
+ * the page title (specs/02-extract/title/spec.md rule 12).
+ */
+export function ownsPattern(source: ExtractionSource): boolean {
+  return isKeyedValueSource(source) || source === 'title';
+}
+
 /** True for the sources that also own the JSON Path field (cookie and storage, not meta tag). */
 export function ownsJsonPath(source: ExtractionSource): source is 'local-storage' | 'session-storage' | 'cookie' {
   return isStorageSource(source) || source === 'cookie';
@@ -84,6 +93,8 @@ export function editorSourceOf(e: Extraction): ExtractionSource | undefined {
       return 'session-storage';
     case 'cookie':
       return 'cookie';
+    case 'title':
+      return 'title';
     case 'meta': {
       // An attribute that this version does not know stays read-only so save cannot overwrite it.
       const attr: unknown = e.attribute;

@@ -32,7 +32,7 @@ describe("published configuration JSON Schema", () => {
     expect(configItem.properties.name).toEqual({ type: "string", pattern: "\\S" });
     expect(configItem.properties.triggers.minItems).toBe(1);
     expect(configItem.properties.triggers.items.oneOf).toHaveLength(2);
-    expect(configItem.properties.extractions.items.oneOf).toHaveLength(8);
+    expect(configItem.properties.extractions.items.oneOf).toHaveLength(9);
     expect(configItem.properties.transformations.items.oneOf).toHaveLength(14);
     expect(configItem.properties.actions.items.oneOf).toHaveLength(5);
 

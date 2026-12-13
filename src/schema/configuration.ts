@@ -109,6 +109,11 @@ export const extractionSchema = z.discriminatedUnion("type", [
     attribute: z.enum(META_ATTRIBUTES).optional(),
     jsonPath: nonBlankString("JSON path must not be blank").optional(),
   }),
+  // The page's own title (specs/02-extract/title/spec.md): no key, one title per page.
+  z.strictObject({
+    ...extractionBase,
+    type: z.literal("title"),
+  }),
 ]);
 export type Extraction = z.infer<typeof extractionSchema>;
 

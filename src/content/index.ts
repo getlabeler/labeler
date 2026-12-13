@@ -1,6 +1,7 @@
 import { onValidatedCopyChange, readValidatedCopy, requestValidatedCopy } from "../services/validated-copy";
 import { isExtensionContextInvalidated } from "../services/context-invalidation";
 import {
+  browserSources,
   createPageDataReader,
   getCurrentPageContext,
   getActiveBanners,
@@ -12,6 +13,7 @@ import { createLiveValueWatcher, type LiveValueWatcher } from "./live-values";
 import { getTabIndicatorManager } from "./tab-title";
 import { watchUrlChanges } from "./url-change";
 import { evaluateTabContext } from "../engine/tab-context";
+import type { PageDataSources } from "../engine/context/page-context";
 
 /**
  * Flag set on the content-script isolated world after the first run. The background worker
@@ -28,6 +30,15 @@ export const CONTENT_LOADED_FLAG = "__labelerContentLoaded";
 export const TEARDOWN_EVENT = "__labeler_teardown__";
 
 type ContentGlobal = typeof globalThis & { [CONTENT_LOADED_FLAG]?: boolean };
+
+/**
+ * The page data sources of the content script. The page title comes from the tab manager, so
+ * a title extraction reads the page's own title, never Labeler's tab label (title spec rule 2).
+ */
+const pageSources: PageDataSources = {
+  ...browserSources,
+  title: () => getTabIndicatorManager().getPageTitle(),
+};
 
 /** Why the page is evaluated. Only "live" (a watched value changed) skips pulse and flash. */
 type EvaluationReason = "load" | "configuration" | "navigation" | "live";
@@ -62,7 +73,7 @@ async function evaluateAndRender(reason: EvaluationReason): Promise<void> {
   if (generation !== evaluationGeneration) return;
   // Never let an evaluation error escape onto the host page (CLAUDE.md, rule 5).
   try {
-    const context = getCurrentPageContext();
+    const context = getCurrentPageContext(pageSources);
     const activeBanners = getActiveBanners(configs, context);
     const activeTabs = getActiveTabActions(configs, context);
 
@@ -112,9 +123,11 @@ export function initContentScript(): boolean {
   // Live values: check the watched cookie and storage keys while the tab is visible
   // (specs/02-extract/live-values/spec.md). No page function is patched.
   liveValues = createLiveValueWatcher({
-    createReader: () => createPageDataReader(),
+    createReader: () => createPageDataReader(pageSources),
     onChange: () => evaluateAndRender("live"),
   });
+  // The title observer of the tab manager reports the page's own title changes (title spec rule 6).
+  getTabIndicatorManager().onPageTitleChange(() => liveValues?.titleChanged());
 
   // Initial evaluation on script injection
   let onDomContentLoaded: (() => void) | null = null;
@@ -159,7 +172,7 @@ export function initContentScript(): boolean {
           if (message && typeof message === "object" && (message as { type?: unknown }).type === "labeler/tab-context-request") {
             const req = message as { draft: Parameters<typeof evaluateTabContext>[0]; requestId: number };
             try {
-              const context = getCurrentPageContext();
+              const context = getCurrentPageContext(pageSources);
               const response = evaluateTabContext(req.draft, context, req.requestId);
               sendResponse(response);
             } catch {

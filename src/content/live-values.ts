@@ -4,14 +4,18 @@ import { isExtensionContextInvalidated } from "../services/context-invalidation"
 
 /**
  * Live values (specs/02-extract/live-values/spec.md): checks the watched cookie, web
- * storage and meta keys while the tab is visible, and asks for a new evaluation when one changes.
+ * storage and meta keys while the tab is visible, and the page title when it changes, and asks
+ * for a new evaluation when one changes.
  * It never patches page functions: it only polls with the key-scoped reader and listens
  * to `visibilitychange` and `storage` events.
  */
 
 export const LIVE_CHECK_INTERVAL_MS = 1000;
 
-const KINDS: readonly PageDataKind[] = ["cookie", "localStorage", "sessionStorage", "metaName", "metaProperty"];
+const KINDS: readonly PageDataKind[] = ["cookie", "localStorage", "sessionStorage", "metaName", "metaProperty", "title"];
+
+/** The page title is checked on a title change, never by the timer alone (title spec rule 6). */
+const isTimedKind = (kind: PageDataKind) => kind !== "title";
 
 /** The kinds that a `storage` event can report. */
 const isStorageKind = (kind: PageDataKind) => kind === "localStorage" || kind === "sessionStorage";
@@ -38,6 +42,11 @@ export interface LiveValueWatcher {
   update(keys: ReferencedKeys, baseline?: (kind: PageDataKind, key: string) => string | null | undefined): void;
   /** Reads each watched key once and runs `onChange` when a value differs. */
   check(): void;
+  /**
+   * The page's own title changed. Runs one check at once when the title is watched, also while
+   * the tab is hidden (the tab strip shows the title). Does nothing when it is not watched.
+   */
+  titleChanged(): void;
   /** Removes the timer and the listeners. */
   stop(): void;
   /** For tests: true while the interval timer runs. */
@@ -69,7 +78,7 @@ export function createLiveValueWatcher(deps: LiveValueWatcherDeps): LiveValueWat
   const visible = () => doc.visibilityState === "visible";
 
   const syncTimer = () => {
-    const shouldRun = !stopped && watched.length > 0 && visible();
+    const shouldRun = !stopped && watched.some((w) => isTimedKind(w.kind)) && visible();
     if (shouldRun && timer === null) timer = timers.setInterval(check, intervalMs);
     if (!shouldRun && timer !== null) {
       timers.clearInterval(timer);
@@ -135,6 +144,9 @@ export function createLiveValueWatcher(deps: LiveValueWatcherDeps): LiveValueWat
       syncTimer();
     },
     check,
+    titleChanged() {
+      if (watched.some((w) => w.kind === "title")) check();
+    },
     stop() {
       stopped = true;
       syncTimer();

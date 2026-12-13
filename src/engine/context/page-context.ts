@@ -18,7 +18,15 @@ export interface PageDataReader {
   metaName(key: string): string | null;
   /** The `content` of the first `<meta property="<key>">` in the document head. */
   metaProperty(key: string): string | null;
+  /**
+   * The page's own title (specs/02-extract/title/spec.md): never Labeler's tab label.
+   * Null when the page has no title or an empty one. A page has one title, so there is no key.
+   */
+  title(): string | null;
 }
+
+/** The single watched key of the `title` kind (a page has one title). */
+export const PAGE_TITLE_KEY = "document.title";
 
 /** The page data kinds that a reader serves (the watched-key kinds of live values). */
 export type PageDataKind = keyof PageDataReader;
@@ -44,6 +52,8 @@ export interface PageDataRecords {
   metaName?: Record<string, string>;
   /** `content` values by `property` attribute. */
   metaProperty?: Record<string, string>;
+  /** The page's own title. */
+  title?: string;
 }
 
 const own = (rec: Record<string, string> | undefined, key: string): string | null =>
@@ -57,6 +67,7 @@ export function recordPageData(records: PageDataRecords = {}): PageDataReader {
     sessionStorage: (key) => own(records.sessionStorage, key),
     metaName: (key) => own(records.metaName, key),
     metaProperty: (key) => own(records.metaProperty, key),
+    title: () => titleValue(records.title),
   };
 }
 
@@ -120,13 +131,32 @@ export interface PageDataSources {
   sessionStorage(): Pick<Storage, "getItem"> | null | undefined;
   /** The document head for meta reads. Missing means "no meta elements". */
   head?(): MetaHead | null | undefined;
+  /** The page's own title, or null for no title. Missing means "no title". */
+  title?(): string | null;
 }
 
-const browserSources: PageDataSources = {
+/**
+ * The title as `document.title` returns it: ASCII whitespace stripped at the ends and collapsed
+ * inside (tab, LF, FF, CR, space). Other spaces such as U+00A0 stay part of the title.
+ */
+export function normalizeTitle(title: string): string {
+  return title.replace(/[\t\n\f\r ]+/g, " ").replace(/^ | $/g, "");
+}
+
+/** A normalized title, or null when it is empty (specs/02-extract/title/spec.md rule 3). */
+export function titleValue(title: string | null | undefined): string | null {
+  if (typeof title !== "string") return null;
+  const normalized = normalizeTitle(title);
+  return normalized === "" ? null : normalized;
+}
+
+export const browserSources: PageDataSources = {
   cookieString: () => (typeof document !== "undefined" ? document.cookie : ""),
   localStorage: () => (typeof window !== "undefined" ? window.localStorage : null),
   sessionStorage: () => (typeof window !== "undefined" ? window.sessionStorage : null),
   head: () => (typeof document !== "undefined" ? document.head : null),
+  // Without the tab manager (tests, previews) the document title is the page's title.
+  title: () => (typeof document !== "undefined" ? titleValue(document.title) : null),
 };
 
 /** A reader whose cache can be inspected (used to set the baseline of live values). */
@@ -147,6 +177,7 @@ export function createPageDataReader(sources: PageDataSources = browserSources):
     sessionStorage: new Map(),
     metaName: new Map(),
     metaProperty: new Map(),
+    title: new Map(),
   };
   const read = (kind: PageDataKind, key: string, fetch: () => string | null): string | null => {
     const c = cache[kind];
@@ -167,6 +198,7 @@ export function createPageDataReader(sources: PageDataSources = browserSources):
     sessionStorage: (key) => read("sessionStorage", key, () => sources.sessionStorage()?.getItem(key) ?? null),
     metaName: (key) => read("metaName", key, () => findMetaContent(sources.head?.(), "name", key)),
     metaProperty: (key) => read("metaProperty", key, () => findMetaContent(sources.head?.(), "property", key)),
+    title: () => read("title", PAGE_TITLE_KEY, () => titleValue(sources.title?.())),
     cached: (kind, key) => (cache[kind].has(key) ? cache[kind].get(key) ?? null : undefined),
   };
 }
