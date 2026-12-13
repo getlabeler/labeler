@@ -201,3 +201,14 @@ export function rowsToMap(rows: readonly LookupRow[]): { map: Record<string, str
   }
   return { map: Object.fromEntries(entries), duplicates };
 }
+
+/**
+ * The index of the first row whose key matches `value` with the lookup key rules
+ * (specs/03-transform/lookup-table/spec.md rule 2): case-insensitive unless
+ * `caseSensitive`, no trimming. That row is the one the lookup uses. -1 when none matches.
+ */
+export function findLookupRow(rows: readonly LookupRow[], value: string, caseSensitive: boolean): number {
+  if (caseSensitive) return rows.findIndex((row) => row.key === value);
+  const wanted = value.toLowerCase();
+  return rows.findIndex((row) => row.key.toLowerCase() === wanted);
+}

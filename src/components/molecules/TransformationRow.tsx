@@ -22,6 +22,8 @@ export interface TransformationRowProps {
   error?: string;
   /** The live debugger result of this step, when a preview runs. */
   preview?: StepTrace;
+  /** The non-empty value this step receives on the active tab, when the Tab Context is ready. */
+  currentInput?: string;
   disabled?: boolean;
   onChange: (updated: Transformation) => void;
   onDelete: () => void;
@@ -37,6 +39,7 @@ export const TransformationRow: React.FC<TransformationRowProps> = ({
   availableVariables,
   error,
   preview,
+  currentInput,
   disabled = false,
   onChange,
   onDelete,
@@ -136,6 +139,7 @@ export const TransformationRow: React.FC<TransformationRowProps> = ({
           step={step}
           onChange={onChange}
           availableVariables={availableVariables}
+          currentInput={currentInput}
           disabled={disabled}
         />
       )}

@@ -31,6 +31,7 @@ Some details about cookies, storage and meta elements:
 - Labeler cannot read `HttpOnly` cookies. It does not request the browser's `cookies` permission.
 - Values that are read are kept in memory for one evaluation and then discarded. They are not written to extension storage, logs or files.
 - While a configuration form is open in the side panel, the editor displays the live values that variables have on the active tab (Tab Context), only when the draft triggers match the active tab's URL. These values are kept in memory only while the form is open and are discarded when the form closes. They are never written to extension storage, never logged and never sent anywhere else.
+- In a lookup step, the editor can add the value a step receives on the active tab as a key of the lookup map ("Add current value"). This happens only when you click the button. The value is stored only when you then save the configuration. After that it is part of the configuration: it is stored, exported and shared like any other field, so check a configuration before you share it.
 
 Apart from the `<meta>` elements that you configure, Labeler does not read page content such as page text or form contents. It does not read passwords, keystrokes, browsing history or bookmarks.
 

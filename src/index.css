@@ -498,6 +498,32 @@ body {
   align-self: flex-start;
 }
 
+/* "Add current value (<value>)" under a lookup table. The value is never shortened: it wraps. */
+.btn-add-current-to-lookup {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 10px;
+  text-align: left;
+  background: transparent;
+  border: 1px dashed var(--border-card);
+  border-radius: 6px;
+  color: var(--text-main);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.btn-add-current-to-lookup:hover {
+  border-color: var(--orange-accent);
+  color: var(--orange-accent);
+}
+.btn-add-current-to-lookup:focus-visible {
+  outline: 2px solid var(--orange-accent);
+  outline-offset: 2px;
+}
+.lookup-current-value {
+  font-family: var(--font-mono);
+}
+
 /* One key/value row of a lookup table: key | value | remove. */
 .lookup-row {
   display: grid;

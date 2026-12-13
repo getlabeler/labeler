@@ -15,6 +15,11 @@ export interface TransformationsListProps {
   errors?: Readonly<Record<string, string>>;
   /** Live debugger result per step id. */
   previews?: Readonly<Record<string, StepTrace>>;
+  /**
+   * The value each step receives on the active tab, keyed by step id. Only steps
+   * with a non-empty input are listed (specs/06-user-interface/tab-context/spec.md rule 11).
+   */
+  currentInputs?: Readonly<Record<string, string>>;
   /** The debugger controls, shown above the steps. */
   previewControls?: React.ReactNode;
   /** Called with the full new list after every add, edit, delete or reorder. */
@@ -37,6 +42,7 @@ export const TransformationsList: React.FC<TransformationsListProps> = ({
   extractionVariables,
   errors = {},
   previews = {},
+  currentInputs = {},
   previewControls,
   onChange,
   disabled = false,
@@ -80,6 +86,7 @@ export const TransformationsList: React.FC<TransformationsListProps> = ({
                 availableVariables={availableVariables(extractionVariables, steps, row.index)}
                 error={errors[step.id]}
                 preview={previews[step.id]}
+                currentInput={currentInputs[step.id]}
                 disabled={disabled}
                 onChange={(updated) => replace(row.index, updated)}
                 onDelete={() => onChange(steps.filter((_, i) => i !== row.index))}

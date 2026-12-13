@@ -184,6 +184,8 @@ export interface StepTrace {
   reason?: string;
   /** True when the step did not run (operation not supported); the variables are unchanged. */
   skipped?: boolean;
+  /** The value of the source variable before the step ran. Undefined when it was missing. */
+  input?: string;
 }
 
 /** Runs one step on `vars` (changed in place) and reports what it did. Never throws. */
@@ -271,6 +273,10 @@ export function traceTransformations(
 ): { variables: Variables; trace: StepTrace[] } {
   const vars = withBareNames(variables);
   const trace: StepTrace[] = [];
-  for (const step of steps ?? []) trace.push(runStep(step, vars));
+  for (const step of steps ?? []) {
+    const input = readVariable(vars, step.sourceVariable);
+    const result = runStep(step, vars);
+    trace.push(input === undefined ? result : { ...result, input });
+  }
   return { variables: vars, trace };
 }

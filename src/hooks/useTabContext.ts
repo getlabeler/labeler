@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { TabContextDraft, TabContextState, TabContextVariable } from "../engine/tab-context";
+import type {
+  TabContextDraft,
+  TabContextState,
+  TabContextStepInput,
+  TabContextVariable,
+} from "../engine/tab-context";
 import { useCurrentTabUrl } from "./useCurrentTabUrl";
 import { getActiveTabInfo, requestTabContext } from "../services/tab-context";
 
@@ -7,6 +12,8 @@ export interface TabContextHookResult {
   state: TabContextState;
   variables: TabContextVariable[];
   variablesMap: Record<string, string | undefined>;
+  /** The input of each transformation step (spec rule 3). Empty unless the state is `ready`. */
+  steps?: TabContextStepInput[];
   url?: string;
   reason?: string;
   refresh: () => void;
@@ -22,6 +29,7 @@ export function useTabContext(draft: TabContextDraft, isFormOpen = true): TabCon
   const currentTabUrl = useCurrentTabUrl();
   const [state, setState] = useState<TabContextState>("loading");
   const [variables, setVariables] = useState<TabContextVariable[]>([]);
+  const [steps, setSteps] = useState<TabContextStepInput[]>([]);
   const [reason, setReason] = useState<string | undefined>(undefined);
   const [responseUrl, setResponseUrl] = useState<string | undefined>(undefined);
 
@@ -40,6 +48,7 @@ export function useTabContext(draft: TabContextDraft, isFormOpen = true): TabCon
       setState("unavailable");
       setReason("Labeler cannot read this tab.");
       setVariables([]);
+      setSteps([]);
       return;
     }
 
@@ -49,6 +58,7 @@ export function useTabContext(draft: TabContextDraft, isFormOpen = true): TabCon
     setState(response.state);
     setResponseUrl(response.url || tab.url);
     setVariables(response.variables || []);
+    setSteps(response.steps || []);
     setReason(response.reason);
   }, [draft, isFormOpen]);
 
@@ -109,6 +119,7 @@ export function useTabContext(draft: TabContextDraft, isFormOpen = true): TabCon
     state: isFormOpen ? state : "loading",
     variables: isFormOpen ? variables : [],
     variablesMap: isFormOpen ? variablesMap : {},
+    steps: isFormOpen ? steps : [],
     url: isFormOpen ? responseUrl || currentTabUrl || undefined : undefined,
     reason: isFormOpen ? reason : undefined,
     refresh,

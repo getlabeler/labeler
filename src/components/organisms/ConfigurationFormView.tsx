@@ -132,6 +132,16 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
     transformations,
   });
 
+  // Step inputs on the active tab, for "Add current value" (tab-context spec rule 11).
+  const currentInputs = useMemo(() => {
+    const inputs: Record<string, string> = {};
+    if (tabContext.state !== "ready") return inputs;
+    for (const step of tabContext.steps ?? []) {
+      if (step.input === "value" && step.value) inputs[step.id] = step.value;
+    }
+    return inputs;
+  }, [tabContext.state, tabContext.steps]);
+
   const preview = useMemo(
     () => previewTransformations(builtExtractions, transformations, previewUrl),
     [builtExtractions, transformations, previewUrl]
@@ -299,6 +309,7 @@ export const ConfigurationFormView: React.FC<ConfigurationFormViewProps> = ({
           extractionVariables={extractionVariables}
           errors={transformationErrors}
           previews={previewTraces}
+          currentInputs={currentInputs}
           previewControls={
             <PreviewControls
               source={previewSource}
