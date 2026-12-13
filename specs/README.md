@@ -59,9 +59,11 @@ specs/
 │   │       └── spec.md
 │   ├── cookies/                                 # Cookie value extraction (type: "cookie")
 │   │   └── spec.md
-│   ├── live-values/                             # Watched cookie/storage/meta keys update indicators live
+│   ├── live-values/                             # Watched cookie/storage/meta keys and the title update indicators live
 │   │   └── spec.md
-│   └── meta-tag/                                # <meta> element content (type: "meta", name or property)
+│   ├── meta-tag/                                # <meta> element content (type: "meta", name or property)
+│   │   └── spec.md
+│   └── title/                                   # The page's own title, never Labeler's tab label (type: "title")
 │       └── spec.md
 ├── 03-transform/                                # Transform Stage (0:m)
 │   ├── spec.md                                  # Linear transformation engine & debug preview

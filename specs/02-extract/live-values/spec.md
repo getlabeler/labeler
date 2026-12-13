@@ -1,14 +1,15 @@
-# Specification: 02.4 - Live Values (cookies, web storage and meta elements)
+# Specification: 02.4 - Live Values (cookies, web storage, meta elements and the page title)
 
 ## 1. Functional Requirements
 
 1. **Purpose**: Sites often write cookies and web storage after the page loads, for example when an auth request returns. Single-page sites can also change meta elements in the head without a reload. The indicators must show the new value without a reload or a navigation.
-2. **Watched Keys**: The watched keys are the `cookie`, `local-storage`, `session-storage`, and `meta` keys referenced in the `extractions` of the applied configuration (rule 6 in `specs/02-extract/spec.md`). The watched keys are computed again after each evaluation (URL change, configuration change, live change).
+2. **Watched Keys**: The watched keys are the `cookie`, `local-storage`, `session-storage`, and `meta` keys referenced in the `extractions` of the applied configuration (rule 6 in `specs/02-extract/spec.md`). When the applied configuration has a `title` extraction, the page's own title is a watched value too (`specs/02-extract/title/spec.md`). The watched keys are computed again after each evaluation (URL change, configuration change, live change).
 3. **Checks**:
-   - While the tab is visible (`document.visibilityState === "visible"`) and at least one key is watched, the extension checks the watched keys every 1000 ms.
-   - With no watched keys, no timer runs.
+   - While the tab is visible (`document.visibilityState === "visible"`) and at least one cookie, storage or meta key is watched, the extension checks the watched keys every 1000 ms.
+   - With no watched cookie, storage or meta key, no timer runs. The page title alone never starts the timer.
+   - **Page title:** while the title is watched, a change of the page's own title, seen by the title observer of `specs/04-action/tab-title/spec.md` rule 2, runs one check at once, also while the tab is hidden. Labeler's own title writes never run a check. When the timer runs, each check also reads the title.
    - When the tab becomes hidden, the timer stops. When the tab becomes visible again, one check runs at once and the timer starts again.
-   - A `storage` event (a change from another tab of the same origin) for a watched `local-storage` or `session-storage` key, or with `key === null` (a `clear()`) while at least one such key is watched, runs one check at once. A storage event never checks because of a watched cookie or meta key.
+   - A `storage` event (a change from another tab of the same origin) for a watched `local-storage` or `session-storage` key, or with `key === null` (a `clear()`) while at least one such key is watched, runs one check at once. A storage event never checks because of a watched cookie, meta key or the title.
    - A check reads each watched key with the same key-scoped reader as an evaluation. It never lists keys, never builds a map of all cookies and never lists all meta elements. Meta elements are read again at each check; the extension does not observe DOM changes to find them.
 4. **Change Detection**: A check compares each watched value with the value from the last evaluation. Only a difference, including a value that appears or disappears, runs a full evaluation.
 5. **No Page Patching**: The extension never replaces or wraps page functions (for example `Storage.prototype.setItem` or the `document.cookie` setter) and adds no script to the page's main world.
@@ -23,7 +24,7 @@
 
 ## 2. Configuration Schema (JSON)
 
-Live values add no configuration fields. Any `cookie`, `local-storage`, `session-storage`, or `meta` extraction is watched:
+Live values add no configuration fields. Any `cookie`, `local-storage`, `session-storage`, `meta`, or `title` extraction is watched:
 
 ```json
 {

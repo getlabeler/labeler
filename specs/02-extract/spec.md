@@ -12,6 +12,7 @@
    - `cookie`: Reads one first-party cookie by name (`key`, optional `jsonPath`, `specs/02-extract/cookies/spec.md`).
    - `local-storage` and `session-storage`: Read one web storage key (`key`), optionally through `jsonPath` (`specs/02-extract/storage/spec.md`).
    - `meta`: Reads the `content` of one `<meta>` element in `<head>` matched by `key` and `attribute` (`"name"` or `"property"`, default `"name"`), optionally through `jsonPath` (`specs/02-extract/meta-tag/spec.md`).
+   - `title`: Reads the page's own title (`document.title` form), never a title changed by a `browser-tab` action. It has no key (`specs/02-extract/title/spec.md`).
 4. **Variable Naming & Uniqueness**:
    - Variables are user-defined and stored without the `$` prefix (`^[a-zA-Z][a-zA-Z0-9_]*$`).
    - **Unique `targetVariable`:** Every extraction in a configuration must write to a distinct `targetVariable` (Layer 2 validation error on duplicate `targetVariable`). To combine or fall back across multiple sources, extract into separate variables and use the `coalesce` transformation (`specs/03-transform/fallbacks/spec.md`).
@@ -29,8 +30,9 @@
    - A value read in one evaluation is cached for that evaluation only and discarded immediately after.
    - Blocked or unavailable storage gives `null` for the read, so the extraction applies its `defaultValue` (or stays `undefined`). A read never throws.
    - The keys from this rule are the **watched keys** for live values (`specs/02-extract/live-values/spec.md`).
+   - The page title is read for an extraction only when a configuration with a matching trigger has a `title` extraction. The page title is then a watched value too.
 7. **Universal Regex Capture (`capture`)**:
-   - **Every** extraction type (`domain`, `subdomain`, `url`, `query`, `cookie`, `local-storage`, `session-storage`, `meta`) supports the optional `capture: { pattern, group? }` object, applied after reading the raw value (and after `jsonPath` when set).
+   - **Every** extraction type (`domain`, `subdomain`, `url`, `query`, `cookie`, `local-storage`, `session-storage`, `meta`, `title`) supports the optional `capture: { pattern, group? }` object, applied after reading the raw value (and after `jsonPath` when set).
    - `capture.pattern` (non-blank string `/\S/`) runs on the shared linear-time RE2 engine (`specs/spec.md` requirement 6) and is validated in Layer 2. If an invalid pattern reaches the engine at runtime, it is logged (without logging the extracted value) and yields `undefined`, so `defaultValue` applies.
    - `capture.group` (optional) selects either:
      - a positional capture group (`integer >= 0`: `0` = full match, `N >= 1` = numbered group `N`), or
@@ -101,6 +103,15 @@
       "key": "user-login",
       "attribute": "name",
       "targetVariable": "USER_LOGIN"
+    },
+    {
+      "id": "ext-project",
+      "type": "title",
+      "capture": {
+        "pattern": "– (.+?) – Google Cloud console$",
+        "group": 1
+      },
+      "targetVariable": "PROJECT"
     }
   ]
 }
@@ -108,7 +119,7 @@
 
 ### JSON Compatibility Contract
 - `extractions` is optional and defaults to `[]`.
-- Every extraction is a strict object discriminated by `type` (`"domain"`, `"subdomain"`, `"url"`, `"query"`, `"cookie"`, `"local-storage"`, `"session-storage"`, `"meta"`). Unknown properties are rejected.
+- Every extraction is a strict object discriminated by `type` (`"domain"`, `"subdomain"`, `"url"`, `"query"`, `"cookie"`, `"local-storage"`, `"session-storage"`, `"meta"`, `"title"`). Unknown properties are rejected.
 - Shared fields on every variant:
   - `id` (optional non-blank string `/\S/`): stable editor row key; editor always writes it.
   - `targetVariable` (required `^[a-zA-Z][a-zA-Z0-9_]*$`): unique within the configuration (Layer 2 error on duplicates).
@@ -121,6 +132,7 @@
   - `query`: `key` (required non-blank string `/\S/`).
   - `cookie`, `local-storage`, `session-storage`: `key` (required `/\S/`), `jsonPath` (optional `/\S/`).
   - `meta`: `key` (required `/\S/`), `attribute` (optional `"name"` | `"property"`, default `"name"`), `jsonPath` (optional `/\S/`).
+  - `title`: no variant-specific fields (only the shared fields).
 - Legacy fields (`source`, `sourceVariable`, `subdomainIndex`, `subdomainLevel`, `paramKey`, `metaAttribute`, flat `pattern`/`captureIndex`/`captureName`, `type: "path"`, `type: "query_parameter"`, camelCase `localStorage`/`sessionStorage`) are not accepted in v1.
 
 ---
