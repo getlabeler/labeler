@@ -180,6 +180,7 @@ describe("paste anywhere: detection", () => {
     expect(looksLikeSharedConfiguration("labeler1:%%%")).toBe(true);
     expect(looksLikeSharedConfiguration(serializeShareJson(PROD, NOW))).toBe(true);
     expect(looksLikeSharedConfiguration(JSON.stringify(PROD))).toBe(true);
+    expect(looksLikeSharedConfiguration(JSON.stringify({ schemaVersion: 2, configurations: [PROD] }))).toBe(true);
   });
 
   it("ignores other text, bare arrays, and legacy payloads", () => {

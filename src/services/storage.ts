@@ -107,8 +107,7 @@ function rawStoredItemCount(raw: unknown): number {
 export async function readConfigurationsOrThrow(): Promise<Configuration[]> {
   const parsed = parseStoredLibrary(await readRawLibrary());
   if (parsed.versionError) {
-    console.warn(`[Labeler] Ignoring invalid "${LIBRARY_KEY}" storage payload: ${parsed.versionError}`);
-    return [];
+    throw new LibraryVersionError(parsed.versionError);
   }
   warnRejected("storage", parsed.rejected);
   return parsed.configs;
@@ -175,19 +174,12 @@ export async function getStoredItemCount(): Promise<number> {
 
 /**
  * Reads stored items for a read-modify-write in a single Layer 1 pass.
- * Refuses to overwrite a newer or damaged library envelope by throwing `LibraryVersionError`.
+ * Refuses to overwrite storage on any read failure or newer/damaged library envelope,
+ * preventing transient read errors or corrupt data from erasing the library.
  * Invalid items stay in the list so the write keeps them untouched.
  */
 async function readEntriesForWrite(): Promise<StoredLibraryEntry[]> {
-  let raw: unknown;
-  try {
-    raw = await readRawLibrary();
-  } catch (err) {
-    if (!isExtensionContextInvalidated(err)) {
-      console.warn("[Labeler] Failed to read configurations from storage:", err);
-    }
-    return [];
-  }
+  const raw = await readRawLibrary();
   const parsed = parseStoredLibrary(raw);
   if (parsed.versionError) {
     throw new LibraryVersionError(parsed.versionError);

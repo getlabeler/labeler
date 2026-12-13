@@ -10,6 +10,7 @@ import {
   LIBRARY_KEY,
   LibraryVersionError,
   orderByIds,
+  readConfigurationsOrThrow,
   reorderConfigurations,
   replaceConfigurations,
   saveConfigurations,
@@ -280,6 +281,43 @@ describe("Storage validation (resilient per-item Layer 1 loading)", () => {
     const okState = await getLibraryState();
     expect(okState.configs.map((c) => c.id)).toEqual(["ok"]);
     expect(okState.error).toBeNull();
+  });
+
+  it("refuses writes instead of erasing the library when storage read fails (transient chrome error or corrupt localStorage)", async () => {
+    const corrupt = "{ not valid json";
+    localStorage.setItem(LIBRARY_KEY, corrupt);
+    await expect(addConfiguration(makeConfig("new-1", "New"))).rejects.toThrow();
+    expect(localStorage.getItem(LIBRARY_KEY)).toBe(corrupt);
+
+    const origChrome = (globalThis as unknown as { chrome?: unknown }).chrome;
+    let setCalled = false;
+    try {
+      (globalThis as unknown as { chrome: unknown }).chrome = {
+        runtime: { id: "test-ext-id" },
+        storage: {
+          local: {
+            get: () => Promise.reject(new Error("Transient storage I/O error")),
+            set: () => {
+              setCalled = true;
+              return Promise.resolve();
+            },
+          },
+        },
+      };
+      await expect(addConfiguration(makeConfig("new-2", "New 2"))).rejects.toThrow(/Transient storage I\/O error/);
+      expect(setCalled).toBe(false);
+    } finally {
+      if (origChrome === undefined) {
+        delete (globalThis as unknown as { chrome?: unknown }).chrome;
+      } else {
+        (globalThis as unknown as { chrome: unknown }).chrome = origChrome;
+      }
+    }
+  });
+
+  it("readConfigurationsOrThrow throws LibraryVersionError on newer/damaged envelopes so publisher keeps last good copy", async () => {
+    localStorage.setItem(LIBRARY_KEY, JSON.stringify({ schemaVersion: 2, configurations: [validConfig] }));
+    await expect(readConfigurationsOrThrow()).rejects.toBeInstanceOf(LibraryVersionError);
   });
 });
 

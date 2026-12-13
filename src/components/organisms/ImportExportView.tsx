@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Configuration } from '../../schema/configuration';
 import { CONFIGURATION_FILE_NAME } from '../../schema/configuration-file';
 import type { ValidationIssue } from '../../schema/validate';
@@ -61,6 +61,12 @@ export const STORAGE_CHANGED_MESSAGE =
  * parseConfigurationImport, asks for confirmation when stored items would be
  * replaced, and hands the validated configurations to `onImport`.
  */
+const warningsOf = (raw: string): ValidationIssue[] => {
+  if (raw.trim() === '') return [];
+  const parsed = parseConfigurationImport(raw);
+  return parsed.ok ? parsed.warnings : [];
+};
+
 export const ImportExportView: React.FC<ImportExportViewProps> = ({
   exportableCount,
   storedItemCount,
@@ -73,6 +79,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
   const [text, setText] = useState(initialText);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState<ImportError | null>(null);
+  const [warnings, setWarnings] = useState<ValidationIssue[]>(() => warningsOf(initialText));
   const [pending, setPending] = useState<PendingImport | null>(null);
   const [busy, setBusy] = useState(false);
   // A successful import makes the consumer leave this view; no state is set after that.
@@ -85,13 +92,6 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
   }, []);
 
   const skippedCount = storedItemCount === null ? 0 : Math.max(0, storedItemCount - exportableCount);
-
-  // Surface non-blocking Layer 2 warnings for valid v1 import JSON without blocking import.
-  const warnings = useMemo<ValidationIssue[]>(() => {
-    if (text.trim() === '') return [];
-    const parsed = parseConfigurationImport(text);
-    return parsed.ok ? parsed.warnings : [];
-  }, [text]);
 
   // Storage changed while the confirmation was open: the counts it showed are wrong.
   useEffect(() => {
@@ -120,9 +120,11 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
     const result = parseConfigurationImport(text);
     if (!result.ok) {
       setError({ message: result.error, details: result.details });
+      setWarnings([]);
       return;
     }
     setError(null);
+    setWarnings(result.warnings);
     if (storedItemCount > 0) {
       setPending({ configurations: result.configurations, warnings: result.warnings, storedItemCount, text });
     } else {
@@ -141,15 +143,19 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
         message: `The file exceeds the maximum size limit of ${MAX_IMPORT_SIZE_LABEL}.`,
         details: [],
       });
+      setWarnings([]);
       return;
     }
     try {
-      setText(await file.text());
+      const content = await file.text();
+      setText(content);
       setFileName(file.name);
       setError(null);
+      setWarnings(warningsOf(content));
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       setError({ message: `The file could not be read: ${reason}`, details: [] });
+      setWarnings([]);
     }
   };
 
@@ -227,6 +233,7 @@ export const ImportExportView: React.FC<ImportExportViewProps> = ({
               // The text is no longer the chosen file's content.
               setFileName('');
               setError(null);
+              setWarnings([]);
             }}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? 'import-error' : undefined}

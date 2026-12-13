@@ -230,14 +230,36 @@ describe("checkNameAndTarget", () => {
     });
   });
 
-  it("strips protocol, path and port from an exact target", () => {
+  it("strips protocol and path while preserving explicit ports on a host target", () => {
     expect(checkNameAndTarget("n", "HTTPS://App.Example.com:8080/a/b", "exact")).toEqual({
+      ok: true,
+      value: { name: "n", pattern: "app.example.com:8080" },
+    });
+    expect(checkNameAndTarget("n", "http://10.0.0.5:3000/", "exact")).toMatchObject({
+      value: { pattern: "10.0.0.5:3000" },
+    });
+    expect(checkNameAndTarget("Local", "localhost:3000", "exact")).toEqual({
+      ok: true,
+      value: { name: "Local", pattern: "localhost:3000" },
+    });
+    expect(checkNameAndTarget("n", "https://app.example.com/a/b?q=1#h", "exact")).toEqual({
       ok: true,
       value: { name: "n", pattern: "app.example.com" },
     });
-    expect(checkNameAndTarget("n", "http://10.0.0.5:3000/", "exact")).toMatchObject({
-      value: { pattern: "10.0.0.5" },
+  });
+
+  it("unwraps /pattern/i host regex syntax and rejects unsupported /pattern/flags", () => {
+    expect(checkNameAndTarget("n", "/^app\\.example\\.com$/i", "regex")).toEqual({
+      ok: true,
+      value: { name: "n", pattern: "^app\\.example\\.com$" },
     });
+    expect(checkNameAndTarget("n", "/^app\\.example\\.com$/", "regex")).toEqual({
+      ok: true,
+      value: { name: "n", pattern: "^app\\.example\\.com$" },
+    });
+    const badFlags = checkNameAndTarget("n", "/^app\\.example\\.com$/g", "regex");
+    expect(badFlags.ok).toBe(false);
+    if (!badFlags.ok) expect(badFlags.error.field).toBe("regex");
   });
 });
 

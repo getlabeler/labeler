@@ -229,7 +229,12 @@ export function looksLikeSharedConfiguration(text: string): boolean {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
     const obj = raw as Record<string, unknown>;
     if ("configurations" in obj && Array.isArray(obj.configurations)) {
-      return obj.schemaVersion === SCHEMA_VERSION && obj.configurations.some(isConfigurationLike);
+      return (
+        typeof obj.schemaVersion === "number" &&
+        Number.isInteger(obj.schemaVersion) &&
+        obj.schemaVersion >= 1 &&
+        obj.configurations.some(isConfigurationLike)
+      );
     }
     return isSingleConfigurationObject(obj);
   } catch {

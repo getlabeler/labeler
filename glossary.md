@@ -85,7 +85,7 @@ The extension interface runs inside the Chrome Side Panel and consists of dedica
 * **Purpose**: Step-by-step authoring form for creating new configurations.
 * **Key Components**:
   * **Name Input** (`data-testid="input-config-name"`): Mandatory name field with inline validation.
-  * **Domain Input** (`data-testid="input-config-domain"`): Target domain field with automatic normalization (stripping `http://`, `https://`, paths, and ports).
+  * **Domain Input** (`data-testid="input-config-domain"`): Target domain field with automatic normalization (stripping `http://`, `https://`, and paths while preserving explicit `:port`).
   * **Extractions Summary** (`data-testid="section-extractions-summary"`): Stage 2 status indicator (defaults to `0 Configured`).
   * **Transformations Summary** (`data-testid="section-transformations-summary"`): Stage 3 status indicator (defaults to `0 Configured`).
   * **Action Summary** (`data-testid="section-action-summary"`): Stage 4 action preview displaying the unconditional Red Page Outline box (`data-testid="preview-border"`).

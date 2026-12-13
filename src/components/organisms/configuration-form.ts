@@ -16,7 +16,7 @@ import {
 } from "../molecules/extraction-source-types";
 import { mergeStoredExtraction } from "../molecules/extraction-merge";
 import { bareName } from "../molecules/transformation-editing";
-import { compilePattern } from "../../engine/regex";
+import { compilePattern, parseSlashPattern } from "../../engine/regex";
 import { declaredVariables, validatePredicate } from "../../engine/predicates";
 import {
   EXTRACTION_DEFAULTS,
@@ -330,22 +330,38 @@ export function checkNameAndTarget(
       : { ok: false, error: { field: "target", message: "Target domain is required" } };
   }
   if (matchType === "regex") {
-    const compiled = compilePattern(trimmedDomain);
+    let pattern = trimmedDomain;
+    const isHostRegex = !existingFirst || existingFirst.type !== "regex" || existingFirst.target === "host";
+    if (isHostRegex) {
+      const slash = parseSlashPattern(trimmedDomain);
+      if (slash) {
+        if (slash.flags && slash.flags !== "i") {
+          return {
+            ok: false,
+            error: {
+              field: "regex",
+              message: "Write the pattern without surrounding /.../ flags (matching is case-insensitive by default).",
+            },
+          };
+        }
+        pattern = slash.pattern;
+      }
+    }
+    const compiled = compilePattern(pattern);
     if (!compiled.ok) {
       return { ok: false, error: { field: "regex", message: `Invalid regular expression: ${compiled.reason}` } };
     }
-    return { ok: true, value: { name: trimmedName, pattern: trimmedDomain } };
+    return { ok: true, value: { name: trimmedName, pattern } };
   }
   // Editing an existing host trigger without changing the field preserves its stored pattern verbatim (including :port).
   if (existingFirst?.type === "host" && trimmedDomain === existingFirst.pattern) {
     return { ok: true, value: { name: trimmedName, pattern: existingFirst.pattern } };
   }
-  // Host match: strip protocol, path, and port.
+  // Host match: strip protocol, path, query, and hash while preserving explicit :port.
   const pattern = trimmedDomain
     .toLowerCase()
     .replace(/^https?:\/\//i, "")
-    .replace(/\/.*$/, "")
-    .replace(/:\d+$/, "");
+    .replace(/[/?#].*$/, "");
   if (!pattern) {
     return { ok: false, error: { field: "target", message: "Target domain is required" } };
   }
