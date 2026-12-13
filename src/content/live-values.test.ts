@@ -4,8 +4,14 @@ import { emptyReferencedKeys, type ReferencedKeys } from "../engine/pipeline/wat
 import { createLiveValueWatcher, LIVE_CHECK_INTERVAL_MS } from "./live-values";
 
 /** Fake timers, document and window, so each test drives the watcher step by step. */
-function harness(initial: { local?: Record<string, string>; cookies?: Record<string, string> } = {}) {
-  const state = { local: { ...(initial.local ?? {}) }, cookies: { ...(initial.cookies ?? {}) } };
+function harness(
+  initial: { local?: Record<string, string>; cookies?: Record<string, string>; title?: string } = {}
+) {
+  const state: { local: Record<string, string>; cookies: Record<string, string>; title?: string } = {
+    local: { ...(initial.local ?? {}) },
+    cookies: { ...(initial.cookies ?? {}) },
+    title: initial.title,
+  };
   const intervals = new Map<number, { fn: () => void; ms: number }>();
   let nextId = 1;
   const timers = {
@@ -42,7 +48,9 @@ function harness(initial: { local?: Record<string, string>; cookies?: Record<str
   const storageEvent = (key: string | null) =>
     (winListeners.storage ?? []).forEach((f) => f({ key } as unknown as Event));
 
-  const createReader = mock(() => recordPageData({ localStorage: state.local, cookies: state.cookies }));
+  const createReader = mock(() =>
+    recordPageData({ localStorage: state.local, cookies: state.cookies, title: state.title })
+  );
   const onChange = mock(() => {});
   const watcher = createLiveValueWatcher({
     createReader,
@@ -168,6 +176,7 @@ describe("live value watcher", () => {
     }
     h.createReader.mockImplementation(() => ({
       metaName: () => null,
+      title: () => null,
       metaProperty: () => null,
       cookie: () => null,
       sessionStorage: () => null,
@@ -286,5 +295,118 @@ describe("live values: meta property keys and empty values", () => {
     h.tick();
     await h.flush();
     expect(h.onChange).toHaveBeenCalledTimes(2);
+  });
+});
+
+// specs/02-extract/title/spec.md rule 6 and specs/02-extract/live-values/spec.md §1.3.
+describe("live value watcher: page title", () => {
+  const TITLE = "document.title";
+
+  it("runs no timer for the title alone", () => {
+    const h = harness({ title: "A – Prod – Google Cloud console" });
+    h.watcher.update(keys({ title: [TITLE] }));
+    expect(h.watcher.isTimerRunning()).toBe(false);
+  });
+
+  it("a title change runs one check at once and evaluates on a new value", async () => {
+    const h = harness({ title: "Prod" });
+    h.watcher.update(keys({ title: [TITLE] }));
+    h.state.title = "Dev";
+    h.watcher.titleChanged();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("a title change to the same value evaluates nothing", async () => {
+    const h = harness({ title: "Prod" });
+    h.watcher.update(keys({ title: [TITLE] }));
+    h.watcher.titleChanged();
+    await h.flush();
+    expect(h.onChange).not.toHaveBeenCalled();
+  });
+
+  it("a title change checks also while the tab is hidden", async () => {
+    const h = harness({ title: "Prod" });
+    h.watcher.update(keys({ title: [TITLE] }));
+    h.setVisibility("hidden");
+    h.state.title = "Dev";
+    h.watcher.titleChanged();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("a title change reads nothing when the title is not watched", () => {
+    const h = harness({ local: { ws: "a" }, title: "Prod" });
+    h.watcher.update(keys({ localStorage: ["ws"] }));
+    h.createReader.mockClear();
+    h.watcher.titleChanged();
+    expect(h.createReader).not.toHaveBeenCalled();
+  });
+
+  it("the timer also reads the title when other keys are watched", async () => {
+    const h = harness({ local: { ws: "a" }, title: "Prod" });
+    h.watcher.update(keys({ localStorage: ["ws"], title: [TITLE] }));
+    expect(h.watcher.isTimerRunning()).toBe(true);
+    h.state.title = "Dev";
+    h.tick();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("a storage event never checks because of the title", () => {
+    const h = harness({ title: "Prod" });
+    h.watcher.update(keys({ title: [TITLE] }));
+    h.createReader.mockClear();
+    h.storageEvent(null);
+    expect(h.createReader).not.toHaveBeenCalled();
+  });
+
+  // Code review (Gemini 2 and 6, Sonnet 3 and 7): subscribe only while watched; one read.
+  it("subscribes to title changes only while the title is watched, and not after stop()", () => {
+    let subscribed = 0;
+    let unsubscribed = 0;
+    let listener: (() => void) | null = null;
+    const watcher = createLiveValueWatcher({
+      createReader: () => recordPageData({ title: "Prod" }),
+      onChange: () => {},
+      doc: { visibilityState: "visible", addEventListener() {}, removeEventListener() {} } as unknown as Document,
+      win: { addEventListener() {}, removeEventListener() {} } as unknown as Window,
+      timers: { setInterval: () => 1, clearInterval: () => {} },
+      subscribeTitle: (fn) => {
+        subscribed++;
+        listener = fn;
+        return () => {
+          unsubscribed++;
+          listener = null;
+        };
+      },
+    });
+    watcher.update(keys({ localStorage: ["ws"] }));
+    expect(subscribed).toBe(0);
+    watcher.update(keys({ title: [TITLE] }));
+    watcher.update(keys({ title: [TITLE] }));
+    expect(subscribed).toBe(1);
+    expect(listener).not.toBeNull();
+    watcher.update(keys({ localStorage: ["ws"] }));
+    expect(unsubscribed).toBe(1);
+    watcher.update(keys({ title: [TITLE] }));
+    watcher.stop();
+    expect(subscribed).toBe(2);
+    expect(unsubscribed).toBe(2);
+    expect(listener).toBeNull();
+  });
+
+  it("a title change on a hidden tab reads only the title, not other watched keys", async () => {
+    const h = harness({ cookies: { env: "a" }, title: "Prod" });
+    h.watcher.update(keys({ cookie: ["env"], title: [TITLE] }));
+    h.setVisibility("hidden");
+    h.state.cookies.env = "b"; // a cookie change while hidden waits for the visible check
+    h.watcher.titleChanged();
+    await h.flush();
+    expect(h.onChange).not.toHaveBeenCalled();
+    h.state.title = "Dev";
+    h.watcher.titleChanged();
+    await h.flush();
+    expect(h.onChange).toHaveBeenCalledTimes(1);
   });
 });

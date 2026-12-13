@@ -45,7 +45,7 @@ export interface TabContextResponseMessage {
 
 const bare = (name: string) => (name.startsWith("$") ? name.slice(1) : name);
 
-function extractionMissingReason(ext: Extraction): string {
+function extractionMissingReason(ext: Extraction, ctx: PageEvaluationContext): string {
   switch (ext.type) {
     case "local-storage":
       return `No localStorage key "${ext.key}".`;
@@ -57,6 +57,9 @@ function extractionMissingReason(ext: Extraction): string {
       const attr = ext.attribute === "property" ? "property" : EXTRACTION_DEFAULTS.metaAttribute;
       return `No <meta ${attr}="${ext.key}"> with content in the page head.`;
     }
+    case "title":
+      // The reader caches the title for this request, so this is not a second page read.
+      return ext.capture && ctx.data?.title() ? "The pattern does not match the page title." : "The page has no title.";
     case "query":
       return `The URL has no query parameter "${ext.key}".`;
     case "domain":
@@ -166,7 +169,7 @@ export function evaluateTabContext(
       } else {
         const ext = nameToExtraction.get(name);
         if (ext) {
-          reason = extractionMissingReason(ext);
+          reason = extractionMissingReason(ext, ctx);
         }
       }
 

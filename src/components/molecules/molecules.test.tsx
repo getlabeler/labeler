@@ -74,6 +74,21 @@ describe('Molecules', () => {
       defaultValue: 'production',
     };
 
+    // Code review (Gemini 7): an error that is not a pattern or variable error stays visible.
+    it('shows any other error of a page title row under Assign Variable', () => {
+      const html = renderToStaticMarkup(
+        <ExtractionRow
+          index={0}
+          data={{ source: 'title', type: 'title', targetVariable: 'P' }}
+          error="Some other problem."
+          onChange={mock()}
+          onRemove={mock()}
+        />
+      );
+      expect(html).toContain('Some other problem.');
+      expect(html).toContain('extraction-row-title-help-0');
+    });
+
     it('renders domain source with domain level options', () => {
       const onChange = mock();
       const onRemove = mock();

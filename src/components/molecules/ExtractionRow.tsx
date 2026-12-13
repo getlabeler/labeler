@@ -7,6 +7,7 @@ import {
   VARIABLE_NAME_INVALID,
   isDomainLevel,
   isKeyedValueSource,
+  ownsPattern,
   isStorageSource,
   ownsJsonPath,
   type DomainLevel,
@@ -22,7 +23,8 @@ export type ExtractionSource =
   | 'local-storage'
   | 'session-storage'
   | 'cookie'
-  | 'meta';
+  | 'meta'
+  | 'title';
 
 export type { DomainLevel };
 
@@ -130,10 +132,14 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
   const storageRow = isStorageSource(data.source);
   const cookieRow = data.source === 'cookie';
   const metaRow = data.source === 'meta';
+  const titleRow = data.source === 'title';
   const keyedRow = isKeyedValueSource(data.source);
+  const patternRow = ownsPattern(data.source);
   const variableError = error === VARIABLE_NAME_INVALID;
-  const patternError = keyedRow && error === PATTERN_INVALID;
+  const patternError = patternRow && error === PATTERN_INVALID;
   const keyError = keyedRow && Boolean(error) && !patternError && !variableError;
+  // Any other error belongs to Assign Variable, so no error is ever hidden.
+  const targetError = Boolean(error) && !patternError && !keyError;
   const errorMessage = error ? (
     <span className="form-error-msg" data-testid={`${testId}-error-${index}`}>
       {error}
@@ -192,7 +198,13 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
             <option value="session-storage">Session Storage</option>
             <option value="cookie">Cookie</option>
             <option value="meta">Meta Tag</option>
+            <option value="title">Page title</option>
           </select>
+          {titleRow && (
+            <span className="form-help-text" data-testid={`${testId}-title-help-${index}`}>
+              Reads the page's own title, without Labeler's tab label. Use a pattern to keep a part of it.
+            </span>
+          )}
         </div>
 
         {data.source === 'domain' && (
@@ -389,7 +401,7 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
           </>
         )}
 
-        {keyedRow && (
+        {patternRow && (
           <>
             {ownsJsonPath(data.source) && (
               <div className="form-group-block">
@@ -444,14 +456,14 @@ export const ExtractionRow: React.FC<ExtractionRowProps> = ({
           <input
             id={`ext-target-${index}`}
             type="text"
-            className={`form-text-input form-text-input-mono ${variableError || (error && !keyedRow) ? 'is-invalid' : ''}`.trim()}
+            className={`form-text-input form-text-input-mono ${targetError ? 'is-invalid' : ''}`.trim()}
             placeholder="$VAR"
             value={data.targetVariable}
             onChange={(e) => handleFieldChange('targetVariable', e.target.value)}
             disabled={disabled}
             data-testid={`${testId}-targetVariable-${index}`}
           />
-          {(variableError || !keyedRow) && errorMessage}
+          {targetError && errorMessage}
         </div>
 
         <div className="form-group-block">

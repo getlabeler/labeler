@@ -12,6 +12,7 @@ import {
   editorSourceOf,
   isDomainLevel,
   isKeyedValueSource,
+  ownsPattern,
   type DomainLevel,
 } from "../molecules/extraction-source-types";
 import { mergeStoredExtraction } from "../molecules/extraction-merge";
@@ -137,6 +138,11 @@ export function buildFormExtraction(e: ExtractionData): Extraction {
       ...(pattern !== undefined ? { capture: { pattern } } : {}),
     };
   }
+  if (e.source === "title") {
+    // The page's own title (specs/02-extract/title/spec.md): no key, an optional pattern.
+    const pattern = storedPattern(e.pattern);
+    return { ...base, type: "title", ...(pattern !== undefined ? { capture: { pattern } } : {}) };
+  }
   // Hash: the URL fragment, read as a URL component (specs/02-extract/url/spec.md).
   return { ...base, type: "url", part: "hash" };
 }
@@ -187,7 +193,7 @@ export function rowsFromExtractions(extractions: Extraction[], now: number = Dat
       ...(e.type === "cookie" || e.type === "local-storage" || e.type === "session-storage"
         ? { jsonPath: e.jsonPath }
         : {}),
-      ...(isKeyedValueSource(source) ? { pattern: e.capture?.pattern } : {}),
+      ...(ownsPattern(source) ? { pattern: e.capture?.pattern } : {}),
       targetVariable: e.targetVariable,
       defaultValue: e.defaultValue,
       stored: e,
@@ -214,7 +220,7 @@ function requiredKey(row: ExtractionData): { value: string | undefined; message:
  * (specs/06-user-interface/spec.md, Stage 2):
  * - a storage row needs a Storage Key, a cookie row a Cookie Name and a meta row a Meta Name,
  *   that is not empty after trimming;
- * - the Pattern of a cookie, storage or meta row must pass the shared regex compiler;
+ * - the Pattern of a cookie, storage, meta or page title row must pass the shared regex compiler;
  * - a non-empty variable name must match `VARIABLE_NAME_RE`.
  * When both key and pattern/variable apply, the key error shows first.
  */
@@ -222,11 +228,13 @@ export function extractionRowErrors(rows: readonly ExtractionData[]): Record<num
   const errors: Record<number, string> = {};
   rows.forEach((row, i) => {
     if (row.preserved) return;
-    if (isKeyedValueSource(row.source)) {
-      const key = requiredKey(row);
-      if (!(key.value ?? "").trim()) {
-        errors[i] = key.message;
-        return;
+    if (ownsPattern(row.source)) {
+      if (isKeyedValueSource(row.source)) {
+        const key = requiredKey(row);
+        if (!(key.value ?? "").trim()) {
+          errors[i] = key.message;
+          return;
+        }
       }
       const pattern = storedPattern(row.pattern);
       if (pattern !== undefined && !compilePattern(pattern).ok) {

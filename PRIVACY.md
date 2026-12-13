@@ -21,6 +21,7 @@ To evaluate your rules, Labeler's content script runs on the web pages you visit
 | **Cookies** visible to the page | Only for a cookie **name that one of your configurations references**, and only when that configuration applies to the page | To extract a value you asked for, e.g. a tenant or account ID |
 | **localStorage and sessionStorage** of the page | Only for a **key that one of your configurations references**, and only when that configuration applies to the page | Same as above |
 | **`<meta>` elements in the page head** (their `content` attribute) | Only for a meta **name or property that one of your configurations references**, and only when that configuration applies to the page | Same as above, e.g. the signed-in user name that a site puts in `<meta name="user-login">` |
+| **The page title** (the title the page sets, without Labeler's own tab label) | Only when one of your configurations has a **page title extraction**, and only when that configuration applies to the page | Same as above, e.g. the project name that the Google Cloud console puts only in the title |
 
 Some details about cookies, storage and meta elements:
 
@@ -33,7 +34,7 @@ Some details about cookies, storage and meta elements:
 - While a configuration form is open in the side panel, the editor displays the live values that variables have on the active tab (Tab Context), only when the draft triggers match the active tab's URL. These values are kept in memory only while the form is open and are discarded when the form closes. They are never written to extension storage, never logged and never sent anywhere else.
 - In a lookup step, the editor can add the value a step receives on the active tab as a key of the lookup map ("Add current value"). This happens only when you click the button. The value is stored only when you then save the configuration. After that it is part of the configuration: it is stored, exported and shared like any other field, so check a configuration before you share it.
 
-Apart from the `<meta>` elements that you configure, Labeler does not read page content such as page text or form contents. It does not read passwords, keystrokes, browsing history or bookmarks.
+Apart from the `<meta>` elements and the page title that you configure, Labeler does not read page content such as page text or form contents. It does not read passwords, keystrokes, browsing history or bookmarks.
 
 ## What Labeler stores
 

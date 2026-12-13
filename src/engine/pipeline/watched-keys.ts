@@ -1,9 +1,9 @@
 import type { Configuration } from "../../schema/configuration";
-import type { PageDataKind, PageEvaluationContext } from "../context/page-context";
+import { PAGE_TITLE_KEY, type PageDataKind, type PageEvaluationContext } from "../context/page-context";
 import { metaAttributeOf } from "../extractions/extraction-evaluator";
 import { findWinningConfiguration } from "./pipeline-evaluator";
 
-/** Cookie, localStorage, sessionStorage and meta keys (specs/02-extract/spec.md rule 6). */
+/** Cookie, localStorage, sessionStorage and meta keys, and the page title (specs/02-extract/spec.md rule 6). */
 export type ReferencedKeys = Record<PageDataKind, Set<string>>;
 
 export const emptyReferencedKeys = (): ReferencedKeys => ({
@@ -12,6 +12,7 @@ export const emptyReferencedKeys = (): ReferencedKeys => ({
   sessionStorage: new Set(),
   metaName: new Set(),
   metaProperty: new Set(),
+  title: new Set(),
 });
 
 /** True when no key of any kind is referenced. */
@@ -42,6 +43,9 @@ export function referencedKeys(
           const kind: PageDataKind = metaAttributeOf(ext) === "property" ? "metaProperty" : "metaName";
           into[kind].add(ext.key);
         }
+        break;
+      case "title":
+        into.title.add(PAGE_TITLE_KEY);
         break;
     }
   }

@@ -12,7 +12,7 @@ const FORM_OWNED_FIELDS = ['type', 'part', 'index', 'key', 'targetVariable', 'de
  * and cookie/storage rows own `jsonPath`. A meta row has no JSON Path field,
  * so a stored `jsonPath` on a meta extraction survives an unchanged save.
  */
-const CAPTURE_OWNED_TYPES = new Set<Extraction['type']>(['local-storage', 'session-storage', 'cookie', 'meta']);
+const CAPTURE_OWNED_TYPES = new Set<Extraction['type']>(['local-storage', 'session-storage', 'cookie', 'meta', 'title']);
 const JSON_PATH_OWNED_TYPES = new Set<Extraction['type']>(['local-storage', 'session-storage', 'cookie']);
 
 /** True when two extractions belong to the same editable variant (URL parts distinguish Path/Hash/Hostname). */

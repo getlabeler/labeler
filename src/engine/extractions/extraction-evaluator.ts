@@ -160,6 +160,9 @@ function extractRaw(
       if (raw === null || raw === undefined) return undefined;
       return ext.jsonPath ? resolveJsonPath(raw, ext.jsonPath, targetVar) : raw;
     }
+    case "title":
+      // The page's own title, never Labeler's tab label (specs/02-extract/title/spec.md).
+      return ctx.data?.title() ?? undefined;
     default:
       console.warn(
         `${LOG_PREFIX} unknown extraction type "${String((ext as { type?: unknown }).type)}" for "${targetVar}"`

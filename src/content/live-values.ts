@@ -4,14 +4,18 @@ import { isExtensionContextInvalidated } from "../services/context-invalidation"
 
 /**
  * Live values (specs/02-extract/live-values/spec.md): checks the watched cookie, web
- * storage and meta keys while the tab is visible, and asks for a new evaluation when one changes.
+ * storage and meta keys while the tab is visible, and the page title when it changes, and asks
+ * for a new evaluation when one changes.
  * It never patches page functions: it only polls with the key-scoped reader and listens
  * to `visibilitychange` and `storage` events.
  */
 
 export const LIVE_CHECK_INTERVAL_MS = 1000;
 
-const KINDS: readonly PageDataKind[] = ["cookie", "localStorage", "sessionStorage", "metaName", "metaProperty"];
+const KINDS: readonly PageDataKind[] = ["cookie", "localStorage", "sessionStorage", "metaName", "metaProperty", "title"];
+
+/** The page title is checked on a title change, never by the timer alone (title spec rule 6). */
+const isTimedKind = (kind: PageDataKind) => kind !== "title";
 
 /** The kinds that a `storage` event can report. */
 const isStorageKind = (kind: PageDataKind) => kind === "localStorage" || kind === "sessionStorage";
@@ -28,6 +32,12 @@ export interface LiveValueWatcherDeps {
     clearInterval: (handle: unknown) => void;
   };
   intervalMs?: number;
+  /**
+   * Subscribes to the page's own title changes (the tab manager's title observer) and returns
+   * the unsubscribe function. The watcher subscribes only while the title is watched, so no
+   * title is read on a page whose configuration has no title extraction.
+   */
+  subscribeTitle?: (onTitleChange: () => void) => () => void;
 }
 
 export interface LiveValueWatcher {
@@ -38,6 +48,12 @@ export interface LiveValueWatcher {
   update(keys: ReferencedKeys, baseline?: (kind: PageDataKind, key: string) => string | null | undefined): void;
   /** Reads each watched key once and runs `onChange` when a value differs. */
   check(): void;
+  /**
+   * The page's own title changed. Reads only the title, at once, when the title is watched,
+   * also while the tab is hidden (the tab strip shows the title). Does nothing when it is not
+   * watched. `subscribeTitle` calls it.
+   */
+  titleChanged(): void;
   /** Removes the timer and the listeners. */
   stop(): void;
   /** For tests: true while the interval timer runs. */
@@ -69,7 +85,7 @@ export function createLiveValueWatcher(deps: LiveValueWatcherDeps): LiveValueWat
   const visible = () => doc.visibilityState === "visible";
 
   const syncTimer = () => {
-    const shouldRun = !stopped && watched.length > 0 && visible();
+    const shouldRun = !stopped && watched.some((w) => isTimedKind(w.kind)) && visible();
     if (shouldRun && timer === null) timer = timers.setInterval(check, intervalMs);
     if (!shouldRun && timer !== null) {
       timers.clearInterval(timer);
@@ -77,12 +93,15 @@ export function createLiveValueWatcher(deps: LiveValueWatcherDeps): LiveValueWat
     }
   };
 
-  function check(): void {
+  /** Reads the watched entries (all, or only one kind) and evaluates when one differs. */
+  function check(onlyKind?: PageDataKind): void {
     if (stopped || evaluating || watched.length === 0) return;
     let changed = false;
     try {
       const reader = deps.createReader();
-      changed = watched.some((w) => safeRead(reader, w.kind, w.key) !== w.value);
+      changed = watched.some(
+        (w) => (onlyKind === undefined || w.kind === onlyKind) && safeRead(reader, w.kind, w.key) !== w.value
+      );
     } catch (err) {
       if (!isExtensionContextInvalidated(err)) {
         console.warn("[Labeler] live values: check failed", err);
@@ -114,6 +133,20 @@ export function createLiveValueWatcher(deps: LiveValueWatcherDeps): LiveValueWat
     if (watched.some((w) => isStorageKind(w.kind) && (key === null || w.key === key))) check();
   };
 
+  let unsubscribeTitle: (() => void) | null = null;
+  const titleChanged = () => {
+    // Only the title is read: the check costs one read (title spec rule 6).
+    if (watched.some((w) => w.kind === "title")) check("title");
+  };
+  const syncTitleSubscription = () => {
+    const wanted = !stopped && watched.some((w) => w.kind === "title");
+    if (wanted && !unsubscribeTitle && deps.subscribeTitle) unsubscribeTitle = deps.subscribeTitle(titleChanged);
+    if (!wanted && unsubscribeTitle) {
+      unsubscribeTitle();
+      unsubscribeTitle = null;
+    }
+  };
+
   doc.addEventListener("visibilitychange", onVisibility);
   win.addEventListener("storage", onStorage);
 
@@ -133,11 +166,14 @@ export function createLiveValueWatcher(deps: LiveValueWatcherDeps): LiveValueWat
       }
       watched = next;
       syncTimer();
+      syncTitleSubscription();
     },
-    check,
+    check: () => check(),
+    titleChanged,
     stop() {
       stopped = true;
       syncTimer();
+      syncTitleSubscription();
       doc.removeEventListener?.("visibilitychange", onVisibility);
       win.removeEventListener?.("storage", onStorage);
     },

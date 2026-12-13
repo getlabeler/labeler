@@ -14,6 +14,7 @@ export {
   extractValue,
   createPageDataReader,
   recordPageData,
+  browserSources,
   type PageEvaluationContext,
   type PageDataReader,
   type PageDataKind,

@@ -192,7 +192,7 @@ function startVHostServer(port = BASE_PORT): Promise<http.Server> {
       console.log(`  -> app.labeler.test     => Vanilla MPA (direct: :${BASE_PORT + 1})`);
       console.log(`  -> spa.labeler.test     => React SPA (direct: :${BASE_PORT + 2})`);
       console.log(`  -> state.labeler.test   => State Mutator Lab (direct: :${BASE_PORT + 3})`);
-      console.log(`     seed: ?clear=1&local.<k>=<v>&session.<k>=<v>&cookie.<k>=<v>&meta.<name>=<v>&metaprop.<p>=<v>&delay=<ms>`);
+      console.log(`     seed: ?clear=1&local.<k>=<v>&session.<k>=<v>&cookie.<k>=<v>&meta.<name>=<v>&metaprop.<p>=<v>&title=<v>&delay=<ms>`);
       console.log(`  -> stress.labeler.test  => CSS Stress Lab (direct: :${BASE_PORT + 4})`);
       console.log(`  -> console.labeler.test => Cloud Console (direct: :${BASE_PORT + 5})`);
       console.log(`     sign in: ?account=<12 digits>&role=user|assumed-role&arn=<raw>&signout=1`);

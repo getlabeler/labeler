@@ -327,3 +327,48 @@ export const MetaNameRequired: Story = {
     error: 'Meta name is required.',
   },
 };
+
+/** The page's own title with a pattern (specs/02-extract/title/spec.md rule 12). */
+export const PageTitleSource: Story = {
+  args: {
+    data: {
+      id: 'ext-title',
+      source: 'title',
+      type: 'title',
+      pattern: '– (.+?) – Google Cloud console$',
+      targetVariable: 'PROJECT',
+      defaultValue: 'unknown project',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('extraction-row-source-0')).toHaveValue('title');
+    await expect(canvas.getByTestId('extraction-row-title-help-0')).toHaveTextContent("page's own title");
+    await expect(canvas.getByTestId('extraction-row-pattern-0')).toHaveValue('– (.+?) – Google Cloud console$');
+    await expect(canvas.getByTestId('extraction-row-pattern-help-0')).toBeInTheDocument();
+    await expect(canvas.queryByTestId('extraction-row-jsonPath-0')).toBeNull();
+    await expect(canvas.queryByTestId('extraction-row-metaName-0')).toBeNull();
+    await expect(canvas.queryByTestId('extraction-row-metaAttribute-0')).toBeNull();
+    await expect(canvas.queryByTestId('extraction-row-storageKey-0')).toBeNull();
+    await expect(canvas.queryByTestId('extraction-row-cookieName-0')).toBeNull();
+  },
+};
+
+/** An invalid pattern on a page title row shows under the Pattern field. */
+export const PageTitleInvalidPattern: Story = {
+  args: {
+    data: {
+      id: 'ext-title-bad',
+      source: 'title',
+      type: 'title',
+      pattern: '(',
+      targetVariable: 'PROJECT',
+    },
+    error: 'Pattern is not a valid regular expression.',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('extraction-row-pattern-0')).toHaveClass('is-invalid');
+    await expect(canvas.getByTestId('extraction-row-targetVariable-0')).not.toHaveClass('is-invalid');
+  },
+};
