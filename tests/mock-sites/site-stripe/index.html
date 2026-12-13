@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="stripe:ssr" content="true">
+  <title>Stripe</title>
+  <!--
+    Stripe dashboard fixture: workspace tasks/site-data/stripe.md, tests/e2e/site-stripe.spec.ts.
+    - Paths: /acct_<16 alphanumerics>/test/<page> (sandbox / test mode) and /acct_<id>/<page>
+      (live). The dashboard adds the account back: /test/payments and /payments are rewritten
+      to /acct_<merchant cookie>/… (replaceState). /settings/user has no account segment.
+    - Cookies (server, stripePageHeaders in tests/server/site-fixtures.ts): merchant=acct_…,
+      user=usr_… (both readable), plus readable session/device decoys. ?merchant=<acct> sets
+      the merchant cookie.
+    - Title: "<Page> – <account name> – Stripe [Test]" (en dashes; live mode has no "[Test]").
+    - In test mode a fixed dark "Sandbox" top bar.
+    - Test ↔ live and page switches use history.pushState.
+    Fake API keys only (sk_test_PLACEHOLDER, pk_test_PLACEHOLDER).
+  -->
+  <style>
+    body { margin: 0; font-family: -apple-system, "Segoe UI", sans-serif; }
+    #sandbox-bar { position: fixed; top: 0; left: 0; right: 0; height: 44px; background: #1a2c44; color: #fff; display: none; align-items: center; justify-content: space-between; padding: 0 16px; z-index: 10; }
+    body.test #sandbox-bar { display: flex; }
+    nav { position: fixed; top: 0; bottom: 0; left: 0; width: 220px; border-right: 1px solid #e3e8ee; padding: 56px 8px 8px; }
+    nav button { display: block; width: 100%; text-align: left; margin: 2px 0; }
+    main { margin-left: 236px; padding: 60px 16px 16px; }
+    code { background: #f6f8fa; padding: 2px 4px; }
+  </style>
+</head>
+<body>
+  <div id="sandbox-bar" data-testid="stripe-sandbox-bar">
+    <span>Sandbox · You're testing in a sandbox. Changes you make here don't affect your live account.</span>
+    <button data-testid="btn-switch-live" onclick="setMode(false)">Switch to live account</button>
+  </div>
+  <nav>
+    <div data-testid="stripe-account">-</div>
+    <button data-testid="nav-home" onclick="goPage('dashboard')">Home</button>
+    <button data-testid="nav-payments" onclick="goPage('payments')">Payments</button>
+    <button data-testid="nav-customers" onclick="goPage('customers')">Customers</button>
+    <button data-testid="btn-switch-test" onclick="setMode(true)">Test mode</button>
+  </nav>
+  <main>
+    <h1 data-testid="stripe-page">-</h1>
+    <p>Path: <span data-testid="stripe-path"></span></p>
+    <p>Secret key: <code data-testid="stripe-secret-key">sk_test_PLACEHOLDER</code> · Publishable key: <code>pk_test_PLACEHOLDER</code></p>
+  </main>
+  <script>
+    var NAMES = { acct_1AAAAAAAAAAAAAAA: 'Acme US', acct_1BBBBBBBBBBBBBBB: 'Acme EU' };
+    var PAGES = { dashboard: 'Home', payments: 'Payments', customers: 'Customers', user: 'User settings' };
+    function readCookie(name) {
+      var m = new RegExp('(?:^|; )' + name + '=([^;]*)').exec(document.cookie);
+      return m ? m[1] : null;
+    }
+    function parse() {
+      var m = /^\/(acct_[A-Za-z0-9]+)(?:\/(test))?(?:\/([^/]+))?/.exec(location.pathname);
+      if (m) return { account: m[1], test: !!m[2], page: m[3] || 'dashboard' };
+      var t = /^\/(test)?\/?([^/]*)/.exec(location.pathname);
+      return { account: null, test: !!(t && t[1]), page: (t && t[2]) || 'dashboard' };
+    }
+    function render() {
+      var p = parse();
+      var account = p.account || readCookie('merchant');
+      var name = NAMES[account] || account;
+      var page = location.pathname.indexOf('/settings/') === 0 ? 'User settings' : (PAGES[p.page] || p.page);
+      document.title = page + ' – ' + name + ' – Stripe' + (p.test ? ' [Test]' : '');
+      document.body.className = p.test ? 'test' : 'live';
+      document.querySelector('[data-testid="stripe-account"]').textContent = name;
+      document.querySelector('[data-testid="stripe-page"]').textContent = page;
+      document.querySelector('[data-testid="stripe-path"]').textContent = location.pathname;
+    }
+    function path(account, test, page) {
+      return '/' + account + (test ? '/test' : '') + '/' + page;
+    }
+    function go(url) { history.pushState({}, '', url); render(); }
+    function goPage(page) { var p = parse(); go(path(p.account || readCookie('merchant'), p.test, page)); }
+    function setMode(test) { var p = parse(); go(path(p.account || readCookie('merchant'), test, p.page)); }
+    window.addEventListener('popstate', render);
+    // The dashboard adds the account back on account pages.
+    var first = parse();
+    if (!first.account && location.pathname.indexOf('/settings/') !== 0) {
+      history.replaceState({}, '', path(readCookie('merchant'), first.test, first.page));
+    }
+    render();
+  </script>
+</body>
+</html>
