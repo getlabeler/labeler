@@ -33,7 +33,7 @@ Every **configuration** runs through a 4-stage pipeline:
 
 - **First match wins.** Only the first matching configuration in array order runs.
 - When every trigger fails, the configuration's indicators are torn down.
-- Configurations are 100% JSON using the pre-release **v1** schema (`schemaVersion: 1`, strict discriminated unions, no legacy compatibility). Additive backwards-compatible evolution starts at the public v1.0 release.
+- Configurations are 100% JSON using the pre-release **v1** schema (`schemaVersion: 1`, strict discriminated unions, no legacy compatibility). Until the initial public release, breaking schema changes are allowed without migrations or legacy fallbacks; backwards compatibility starts at the initial public release.
 - Storage uses a single source key, `"library"`, storing `{ schemaVersion: 1, configurations: [...] }` in `chrome.storage.local` (and in the dev `localStorage` fallback).
 - Content scripts do not read `"library"`. They read `"configurations_validated"` (`VALIDATED_COPY_VERSION = 2`), a copy the background validates with Layer 1 schemas (`src/services/validated-copy.ts`). Never import `src/schema/configuration.ts`, `src/schema/configuration-file.ts`, `src/schema/parse.ts`, or `src/services/storage.ts` from `src/content/`: that pulls zod into every page. (`src/schema/values.ts` and `src/schema/validate.ts` are Zod-free.)
 
