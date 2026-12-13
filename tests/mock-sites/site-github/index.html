@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width">
+  <meta name="github-keyboard-shortcuts" content="repository">
+  <!--SSR:HEAD-->
+  <title><!--SSR:TITLE--></title>
+  <!--
+    GitHub fixture: workspace tasks/site-data/github.md, tests/e2e/site-github.spec.ts.
+    The server renders the head meta (githubRender in tests/server/site-fixtures.ts):
+      signed-in user  user-login, octolytics-actor-login, octolytics-actor-id, octolytics-actor-hash
+      current repo    current-repo-nwo, octolytics-dimension-user_login (the owner),
+                      octolytics-dimension-*, route-pattern
+      decoys          request-id, html-safe-nonce, visitor-payload, visitor-hmac, fetch-nonce
+    ?login=<login> signs in (kept in a mock cookie), ?signout=1 signs out.
+    Links marked data-soft navigate Turbo-style: pushState, then the repo meta and the title are
+    swapped in the head without a reload. The Issues link is a full page load.
+    Placeholder logins and repos only.
+  -->
+  <style>
+    body { margin: 0; font-family: -apple-system, "Segoe UI", sans-serif; }
+    header { position: sticky; top: 0; height: 62px; background: #f6f8fa; border-bottom: 1px solid #d0d7de; display: flex; align-items: center; gap: 16px; padding: 0 16px; z-index: 5; }
+    main { padding: 16px; }
+    a { margin-right: 12px; }
+  </style>
+</head>
+<body>
+  <header data-testid="gh-header"><strong>GitHub</strong> <span data-testid="gh-login">-</span></header>
+  <main>
+    <h1 data-testid="gh-page">-</h1>
+    <nav>
+      <a href="/" data-soft data-testid="link-dashboard">Dashboard</a>
+      <a href="/acme/payments" data-soft data-testid="link-acme-payments">acme/payments</a>
+      <a href="/janedoe/dotfiles" data-soft data-testid="link-janedoe-dotfiles">janedoe/dotfiles</a>
+      <a href="/octo-org/website" data-soft data-testid="link-octo-org-website">octo-org/website</a>
+      <a href="/acme/payments/issues" data-testid="link-acme-payments-issues">acme/payments issues (full load)</a>
+    </nav>
+  </main>
+  <script>
+    /** Same table as GITHUB_REPOS in tests/server/site-fixtures.ts. */
+    var REPOS = {
+      'acme/payments': { ownerId: '1000001', repoId: '2000001' },
+      'janedoe/dotfiles': { ownerId: '1000002', repoId: '2000002' },
+      'octo-org/website': { ownerId: '1000003', repoId: '2000003' },
+    };
+    var REPO_META = [
+      'route-pattern', 'current-repo-nwo', 'octolytics-dimension-user_login', 'octolytics-dimension-user_id',
+      'octolytics-dimension-repository_nwo', 'octolytics-dimension-repository_id',
+    ];
+
+    function setHeadMeta(name, content) {
+      var el = document.createElement('meta');
+      el.setAttribute('name', name);
+      el.setAttribute('content', content);
+      document.head.appendChild(el);
+    }
+
+    function meta(name) {
+      var el = document.head.querySelector('meta[name="' + name + '"]');
+      return el ? el.getAttribute('content') : null;
+    }
+
+    /** Turbo-style head merge: drop the old page's repo meta, add the new page's meta. */
+    function swapHead(path) {
+      REPO_META.forEach(function (name) {
+        document.head.querySelectorAll('meta[name="' + name + '"]').forEach(function (el) { el.remove(); });
+      });
+      var m = /^\/([^/]+)\/([^/]+)/.exec(path);
+      var nwo = m ? m[1] + '/' + m[2] : null;
+      var repo = nwo && REPOS[nwo];
+      if (repo) {
+        setHeadMeta('route-pattern', '/$owner/$repo/');
+        setHeadMeta('current-repo-nwo', nwo);
+        setHeadMeta('octolytics-dimension-user_login', m[1]);
+        setHeadMeta('octolytics-dimension-user_id', repo.ownerId);
+        setHeadMeta('octolytics-dimension-repository_nwo', nwo);
+        setHeadMeta('octolytics-dimension-repository_id', repo.repoId);
+        document.title = nwo + ': Placeholder repository';
+      } else {
+        setHeadMeta('route-pattern', '/');
+        document.title = 'GitHub';
+      }
+    }
+
+    function render() {
+      document.querySelector('[data-testid="gh-login"]').textContent = meta('user-login') || 'Sign in';
+      document.querySelector('[data-testid="gh-page"]').textContent = meta('current-repo-nwo') || 'Dashboard';
+    }
+
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[data-soft]');
+      if (!a) return;
+      e.preventDefault();
+      history.pushState({}, '', a.getAttribute('href'));
+      swapHead(location.pathname);
+      render();
+    });
+    window.addEventListener('popstate', function () {
+      swapHead(location.pathname);
+      render();
+    });
+    render();
+  </script>
+</body>
+</html>
