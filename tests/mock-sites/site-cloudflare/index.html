@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="application-name" content="Cloudflare">
+  <meta name="description" content="Cloudflare dashboard">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Cloudflare</title>
+  <!--
+    Cloudflare dashboard fixture: workspace tasks/site-data/cloudflare.md,
+    tests/e2e/site-cloudflare.spec.ts.
+    - Paths: /<32 hex account id>/home, /<id>/<zone> (a zone has a dot), /<id>/workers-and-pages,
+      and /profile (outside an account). Client-side navigation with history.pushState.
+    - Title: "<Page> | <zone> | <account name> | Cloudflare" or "<Page> | <account name> | Cloudflare".
+    - Storage (set by the app at start, placeholder values):
+        sessionStorage cf_login_email   the login email, plain string
+        localStorage   _zaraz_email     the login email as a JSON string (in quotes)
+        localStorage   bootstrap-cache  decoy JSON with a fake API token "atok"
+        localStorage   home-dash:<32 hex>:<account id>
+  -->
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; }
+    header { height: 56px; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: #fff; border-bottom: 1px solid #ddd; }
+    nav { position: fixed; top: 56px; bottom: 0; left: 0; width: 220px; border-right: 1px solid #ddd; padding: 8px; }
+    nav button { display: block; width: 100%; text-align: left; margin: 2px 0; }
+    main { margin-left: 240px; padding: 16px; }
+  </style>
+</head>
+<body>
+  <header><strong>Cloudflare</strong> <span data-testid="cf-account-name">-</span></header>
+  <nav>
+    <button data-testid="nav-home" onclick="goAccount('home')">Account home</button>
+    <button data-testid="nav-zone" onclick="goAccount('example.com')">example.com</button>
+    <button data-testid="nav-workers" onclick="goAccount('workers-and-pages')">Workers &amp; Pages</button>
+    <button data-testid="nav-switch-sandbox" onclick="switchAccount('fedcba9876543210fedcba9876543210')">Switch to Acme Sandbox</button>
+    <button data-testid="nav-switch-production" onclick="switchAccount('0123456789abcdef0123456789abcdef')">Switch to Acme Production</button>
+    <button data-testid="nav-profile" onclick="go('/profile')">My profile</button>
+  </nav>
+  <main>
+    <h1 data-testid="cf-page">-</h1>
+    <p>Path: <span data-testid="cf-path"></span></p>
+  </main>
+  <script>
+    var LOGIN_EMAIL = 'dev@example.com';
+    var USER_ID = '00000000000000000000000000000000';
+    var ACCOUNTS = {
+      '0123456789abcdef0123456789abcdef': 'Acme Production',
+      'fedcba9876543210fedcba9876543210': 'Acme Sandbox',
+    };
+    var SECTIONS = { home: 'Account home', 'workers-and-pages': 'Workers & Pages', domains: 'Domains' };
+    var DEFAULT_ACCOUNT = '0123456789abcdef0123456789abcdef';
+
+    // The dashboard writes these at start.
+    sessionStorage.setItem('cf_login_email', LOGIN_EMAIL);
+    localStorage.setItem('_zaraz_email', JSON.stringify(LOGIN_EMAIL));
+    localStorage.setItem('bootstrap-cache', JSON.stringify({ atok: 'PLACEHOLDER-ATOK-0000', ip_country: 'XX', locale: 'en-US', data: {} }));
+    localStorage.setItem('bootstrap-cache-expire', String(Date.now() + 3600000));
+    localStorage.setItem('cf-locale', 'en-US');
+
+    function parts() {
+      var m = /^\/([0-9a-f]{32})(?:\/([^/]+))?/.exec(location.pathname);
+      return m ? { account: m[1], section: m[2] || 'home' } : null;
+    }
+
+    function render() {
+      var p = parts();
+      var title;
+      if (!p) {
+        title = 'Profile | Cloudflare';
+        document.querySelector('[data-testid="cf-account-name"]').textContent = '-';
+      } else {
+        var name = ACCOUNTS[p.account] || p.account + "'s Account";
+        localStorage.setItem('home-dash:' + USER_ID + ':' + p.account, '{}');
+        document.querySelector('[data-testid="cf-account-name"]').textContent = name;
+        title = p.section.indexOf('.') !== -1
+          ? 'Overview | ' + p.section + ' | ' + name + ' | Cloudflare'
+          : (SECTIONS[p.section] || p.section) + ' | ' + name + ' | Cloudflare';
+      }
+      document.title = title;
+      document.querySelector('[data-testid="cf-page"]').textContent = title.split(' | ')[0];
+      document.querySelector('[data-testid="cf-path"]').textContent = location.pathname;
+    }
+
+    function go(path) {
+      history.pushState({}, '', path);
+      render();
+    }
+
+    function goAccount(section) {
+      var p = parts();
+      go('/' + (p ? p.account : DEFAULT_ACCOUNT) + '/' + section);
+    }
+
+    function switchAccount(id) {
+      go('/' + id + '/home');
+    }
+
+    window.addEventListener('popstate', render);
+    if (location.pathname === '/') history.replaceState({}, '', '/' + DEFAULT_ACCOUNT + '/home');
+    render();
+  </script>
+</body>
+</html>

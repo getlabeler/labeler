@@ -250,6 +250,8 @@ function getMimeType(filePath: string): string {
   }
 }
 
+const ASSET_EXTENSION = /\.(?:ico|png|jpe?g|gif|svg|webp|js|mjs|css|map|json|txt|xml|woff2?)$/i;
+
 function serveStaticFile(req: http.IncomingMessage, res: http.ServerResponse, site: SiteConfig) {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   let reqPath = url.pathname;
@@ -261,10 +263,11 @@ function serveStaticFile(req: http.IncomingMessage, res: http.ServerResponse, si
   let filePath = path.join(site.dir, reqPath);
 
   // SPA fallback, for routes only: a missing asset such as /favicon.ico stays a 404, so it
-  // never runs a page's Set-Cookie logic (that would undo `?signout=1`).
+  // never runs a page's Set-Cookie logic (that would undo `?signout=1`). Routes may contain a
+  // dot (a Cloudflare zone path ends in `example.com`), so only asset extensions are excluded.
   if (
     site.spaFallback &&
-    path.extname(reqPath) === '' &&
+    !ASSET_EXTENSION.test(reqPath) &&
     (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory())
   ) {
     filePath = path.join(site.dir, 'index.html');
