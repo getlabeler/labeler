@@ -87,6 +87,7 @@ The side panel can read the URL of the active tab, but only the page can read it
     - **Two modes** (`data-state` on the button):
       - `add`: no row of the map matches the value. The text is `Add current value (<value>)`.
       - `exists`: a row matches the value. The text is `Go to current value (<value>)`.
+    - **Row order**: the rows show the keys in map order. A JSON object puts keys that are array indexes (for example `"123"`) first, in ascending numeric order, so numeric keys can show in a different order than the user typed them.
     - **Match**: a row matches when its key matches the value with the key rules of the step: case-insensitive unless `caseSensitive` is `true` (`specs/03-transform/lookup-table/spec.md` rule 2). The key and the value are compared as they are, without trimming. When more than one row matches, the first row in map order is used, because that is the row that the lookup uses.
     - **Click in the mode `add`**: the editor adds a row at the end of the map, with the value as its key and an empty value. Then it moves the focus to the value input of the new row (`input-lookup-value-<id>-<n>`), so the user can type the label at once. The button then changes to the mode `exists`.
     - **Click in the mode `exists`**: the editor adds no row. It scrolls the first matching row into view and moves the focus to its value input.
@@ -234,7 +235,7 @@ Feature: Add the current value to a lookup
 
   Background:
     Given the side panel is open
-    And the active tab is "http://state.labeler.test/?cookie.twid=u%253D123"
+    And the active tab is "http://state.labeler.test/?cookie.twid=u%3D123"
     And a configuration form whose draft has the trigger "state.labeler.test"
     And the draft extracts the cookie "twid" with the capture pattern "^u=(\d+)$" into "X_ID"
     And the draft has a lookup step "handle" from "X_ID" to "HANDLE" with an empty map
@@ -261,7 +262,7 @@ Feature: Add the current value to a lookup
     Then the page banner must show "Posting as @BrandAccount"
 
   Scenario: A value that is already in the map focuses its row
-    Given the lookup step "handle" has the map "999" = "@other" and "123" = "@BrandAccount"
+    Given the lookup step "handle" has the map "100" = "@other" and "123" = "@BrandAccount"
     And the Tab Context is ready
     When I click "btn-add-current-to-lookup-handle"
     Then the map must still have 2 rows
@@ -290,5 +291,5 @@ Feature: Add the current value to a lookup
       | the page has no cookie "twid"                                |
       | the draft trigger is "other.labeler.test"                    |
       | the active tab is "chrome://extensions"                      |
-      | the cookie "twid" is "u%3D" so the capture gives no value    |
+      | the cookie "twid" is "u=" so the capture gives no value      |
 ```
